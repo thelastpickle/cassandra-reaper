@@ -1506,6 +1506,104 @@ public final class RepairRunnerTest {
   }
 
   @Test
+  public void raiseTimeoutDoublesTimeoutTest() throws Exception {
+    assertEquals(60, raiseTimeoutOfUnitAndGetNewTimeout(30, 30));
+    assertEquals(2 * 60, raiseTimeoutOfUnitAndGetNewTimeout(60, 30));
+  }
+
+  @Test
+  public void raiseTimeoutIsCappedTest() throws Exception {
+    final int max = RepairRunner.MAX_ADAPTIVE_TIMEOUT_MINS;
+
+    // Doubling would exceed the cap
+    assertEquals(max, raiseTimeoutOfUnitAndGetNewTimeout(max - 1, 30));
+    // Already at the cap, stays there
+    assertEquals(max, raiseTimeoutOfUnitAndGetNewTimeout(max, 30));
+    // Already above the cap (e.g. set by a user), gets pulled back down to it
+    assertEquals(max, raiseTimeoutOfUnitAndGetNewTimeout(max * 10, 30));
+    // Doubling would overflow an int and wrap around to a negative value
+    assertEquals(max, raiseTimeoutOfUnitAndGetNewTimeout(Integer.MAX_VALUE / 2 + 1, 30));
+    assertEquals(max, raiseTimeoutOfUnitAndGetNewTimeout(Integer.MAX_VALUE, 30));
+  }
+
+  @Test
+  public void raiseTimeoutHasFloorTest() throws Exception {
+    // Doubled value (20) is below hangingRepairTimeoutMins, so the floor applies
+    assertEquals(30, raiseTimeoutOfUnitAndGetNewTimeout(10, 30));
+    // Zero and negative timeouts already stored on a unit are repaired up to the floor
+    assertEquals(30, raiseTimeoutOfUnitAndGetNewTimeout(0, 30));
+    assertEquals(30, raiseTimeoutOfUnitAndGetNewTimeout(-1, 30));
+    assertEquals(30, raiseTimeoutOfUnitAndGetNewTimeout(Integer.MIN_VALUE, 30));
+    // Doubled value above the floor is left alone
+    assertEquals(40, raiseTimeoutOfUnitAndGetNewTimeout(20, 30));
+  }
+
+  /**
+   * Runs RepairRunner.raiseTimeoutOfUnit() for a repair unit with the given timeout and returns the
+   * timeout of the unit that was written back to storage.
+   */
+  private int raiseTimeoutOfUnitAndGetNewTimeout(int unitTimeout, int hangingRepairTimeoutMins)
+      throws Exception {
+    final AppContext context = new AppContext();
+    context.storage = Mockito.mock(CassandraStorageFacade.class);
+    RepairUnit repairUnit =
+        RepairUnit.builder()
+            .clusterName(cluster.getName())
+            .keyspaceName("reaper")
+            .columnFamilies(Sets.newHashSet("reaper"))
+            .incrementalRepair(false)
+            .subrangeIncrementalRepair(false)
+            .nodes(Sets.newHashSet("127.0.0.1", "127.0.0.2", "127.0.0.3"))
+            .datacenters(Collections.emptySet())
+            .blacklistedTables(Collections.emptySet())
+            .repairThreadCount(1)
+            .timeout(unitTimeout)
+            .build(UUID.randomUUID());
+
+    RepairRun run =
+        RepairRun.builder(cluster.getName(), repairUnit.getId())
+            .intensity(0.5)
+            .segmentCount(100)
+            .repairParallelism(RepairParallelism.PARALLEL)
+            .adaptiveSchedule(true)
+            .tables(TABLES)
+            .build(UUID.randomUUID());
+
+    IRepairRunDao mockedRepairRunDao = mock(IRepairRunDao.class);
+    Mockito.when(context.storage.getRepairRunDao()).thenReturn(mockedRepairRunDao);
+    Mockito.when(mockedRepairRunDao.getRepairRun(any())).thenReturn(Optional.of(run));
+
+    Mockito.when(((IDistributedStorage) context.storage).countRunningReapers()).thenReturn(1);
+    IRepairUnitDao mockedRepairUnitDao = mock(IRepairUnitDao.class);
+    Mockito.when(((CassandraStorageFacade) context.storage).getRepairUnitDao())
+        .thenReturn(mockedRepairUnitDao);
+    Mockito.when(mockedRepairUnitDao.getRepairUnit(any(UUID.class))).thenReturn(repairUnit);
+
+    IClusterDao mockedClusterDao = Mockito.mock(IClusterDao.class);
+    Mockito.when(context.storage.getClusterDao()).thenReturn(mockedClusterDao);
+    Mockito.when(mockedClusterDao.getCluster(any())).thenReturn(cluster);
+
+    context.config = new ReaperApplicationConfiguration();
+    context.config.setHangingRepairTimeoutMins(hangingRepairTimeoutMins);
+    context.config.setDatacenterAvailability(DatacenterAvailability.LOCAL);
+
+    RepairRunner repairRunner =
+        new RepairRunner(
+            context,
+            UUID.randomUUID(),
+            mock(ClusterFacade.class),
+            context.storage.getRepairRunDao(),
+            mock(RepairRunService.class));
+
+    repairRunner.raiseTimeoutOfUnit();
+
+    org.mockito.ArgumentCaptor<RepairUnit> captor =
+        org.mockito.ArgumentCaptor.forClass(RepairUnit.class);
+    verify(mockedRepairUnitDao).updateRepairUnit(captor.capture());
+    return captor.getValue().getTimeout();
+  }
+
+  @Test
   public void notAdaptiveScheduleTest() throws Exception {
     final String ksName = "reaper";
     final Set<String> cfNames = Sets.newHashSet("reaper");
