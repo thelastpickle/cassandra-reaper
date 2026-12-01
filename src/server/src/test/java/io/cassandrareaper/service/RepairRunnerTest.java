@@ -1545,7 +1545,7 @@ public final class RepairRunnerTest {
   private int raiseTimeoutOfUnitAndGetNewTimeout(int unitTimeout, int hangingRepairTimeoutMins)
       throws Exception {
     final AppContext context = new AppContext();
-    context.storage = Mockito.mock(CassandraStorageFacade.class);
+    context.storage = mock(CassandraStorageFacade.class);
     RepairUnit repairUnit =
         RepairUnit.builder()
             .clusterName(cluster.getName())
@@ -1570,18 +1570,18 @@ public final class RepairRunnerTest {
             .build(UUID.randomUUID());
 
     IRepairRunDao mockedRepairRunDao = mock(IRepairRunDao.class);
-    Mockito.when(context.storage.getRepairRunDao()).thenReturn(mockedRepairRunDao);
-    Mockito.when(mockedRepairRunDao.getRepairRun(any())).thenReturn(Optional.of(run));
+    when(context.storage.getRepairRunDao()).thenReturn(mockedRepairRunDao);
+    when(mockedRepairRunDao.getRepairRun(any())).thenReturn(Optional.of(run));
 
-    Mockito.when(((IDistributedStorage) context.storage).countRunningReapers()).thenReturn(1);
+    when(((IDistributedStorage) context.storage).countRunningReapers()).thenReturn(1);
     IRepairUnitDao mockedRepairUnitDao = mock(IRepairUnitDao.class);
-    Mockito.when(((CassandraStorageFacade) context.storage).getRepairUnitDao())
+    when(((CassandraStorageFacade) context.storage).getRepairUnitDao())
         .thenReturn(mockedRepairUnitDao);
-    Mockito.when(mockedRepairUnitDao.getRepairUnit(any(UUID.class))).thenReturn(repairUnit);
+    when(mockedRepairUnitDao.getRepairUnit(any(UUID.class))).thenReturn(repairUnit);
 
-    IClusterDao mockedClusterDao = Mockito.mock(IClusterDao.class);
-    Mockito.when(context.storage.getClusterDao()).thenReturn(mockedClusterDao);
-    Mockito.when(mockedClusterDao.getCluster(any())).thenReturn(cluster);
+    IClusterDao mockedClusterDao = mock(IClusterDao.class);
+    when(context.storage.getClusterDao()).thenReturn(mockedClusterDao);
+    when(mockedClusterDao.getCluster(any())).thenReturn(cluster);
 
     context.config = new ReaperApplicationConfiguration();
     context.config.setHangingRepairTimeoutMins(hangingRepairTimeoutMins);
