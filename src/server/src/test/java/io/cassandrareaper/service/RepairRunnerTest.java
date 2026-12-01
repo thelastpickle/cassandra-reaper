@@ -1487,6 +1487,7 @@ public final class RepairRunnerTest {
     when(jmx.getPendingCompactions()).thenReturn(3);
     context.managementConnectionFactory = jmxManagementConnectionFactory;
     context.config = new ReaperApplicationConfiguration();
+    context.config.setHangingRepairTimeoutMins(segmentTimeout);
     context.config.setDatacenterAvailability(DatacenterAvailability.LOCAL);
     context.schedulingManager = mock(SchedulingManager.class);
     doNothing().when(context.schedulingManager).maybeRegisterRepairRunCompleted(any());

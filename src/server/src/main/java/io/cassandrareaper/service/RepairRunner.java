@@ -90,6 +90,8 @@ final class RepairRunner implements Runnable {
   private static final int MIN_SEGMENTS_PER_NODE_REDUCTION = 16;
   // Segment duration under which adaptive schedules will get a reduction in segments per node.
   private static final int SEGMENT_DURATION_FOR_REDUCTION_THRESHOLD = 5;
+  // Upper bound (in minutes) for the segment timeout that adaptive schedules can raise to (7 days).
+  static final int MAX_ADAPTIVE_TIMEOUT_MINS = 7 * 24 * 60;
 
   private final AppContext context;
   private final ClusterFacade clusterFacade;
@@ -557,9 +559,16 @@ final class RepairRunner implements Runnable {
 
   @VisibleForTesting
   void raiseTimeoutOfUnit() {
+    // Double the timeout, with a floor of hangingRepairTimeoutMins and
+    // ceiling of MAX_ADAPTIVE_TIMEOUT_MINS
+
+    int newTimeout =
+        Math.max(
+            (int) Math.min(repairUnit.getTimeout() * 2L, (long) MAX_ADAPTIVE_TIMEOUT_MINS),
+            context.config.getHangingRepairTimeoutMins());
+
     // Build updated repair unit
-    RepairUnit updatedUnit =
-        repairUnit.with().timeout(repairUnit.getTimeout() * 2).build(repairUnit.getId());
+    RepairUnit updatedUnit = repairUnit.with().timeout(newTimeout).build(repairUnit.getId());
 
     // update unit with new timeout
     context.storage.getRepairUnitDao().updateRepairUnit(updatedUnit);
@@ -898,7 +907,10 @@ final class RepairRunner implements Runnable {
               clusterFacade,
               segmentId,
               potentialCoordinators,
-              TimeUnit.MINUTES.toMillis(repairUnit.getTimeout()),
+              TimeUnit.MINUTES.toMillis(
+                  repairUnit.getTimeout() > 0
+                      ? repairUnit.getTimeout()
+                      : context.config.getHangingRepairTimeoutMins()),
               intensity,
               validationParallelism,
               clusterName,
