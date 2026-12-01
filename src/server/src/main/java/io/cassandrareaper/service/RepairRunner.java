@@ -564,7 +564,7 @@ final class RepairRunner implements Runnable {
 
     int newTimeout =
         Math.max(
-            (int) Math.min(repairUnit.getTimeout() * 2L, (long) MAX_ADAPTIVE_TIMEOUT_MINS),
+            (int) Math.min(repairUnit.getTimeout() * 2L, MAX_ADAPTIVE_TIMEOUT_MINS),
             context.config.getHangingRepairTimeoutMins());
 
     // Build updated repair unit
