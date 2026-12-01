@@ -557,6 +557,19 @@ final class RepairRunner implements Runnable {
     context.storage.getRepairScheduleDao().updateRepairSchedule(newSchedule);
   }
 
+  /**
+   * Segment timeout in milliseconds. A zero or negative timeout stored on the unit would make every
+   * segment time out immediately, so fall back to hangingRepairTimeoutMins in that case.
+   */
+  @VisibleForTesting
+  long getSegmentTimeoutMillis() {
+    int timeoutMins =
+        repairUnit.getTimeout() > 0
+            ? repairUnit.getTimeout()
+            : context.config.getHangingRepairTimeoutMins();
+    return TimeUnit.MINUTES.toMillis(timeoutMins);
+  }
+
   @VisibleForTesting
   void raiseTimeoutOfUnit() {
     // Double the timeout, with a floor of hangingRepairTimeoutMins and
@@ -907,10 +920,7 @@ final class RepairRunner implements Runnable {
               clusterFacade,
               segmentId,
               potentialCoordinators,
-              TimeUnit.MINUTES.toMillis(
-                  repairUnit.getTimeout() > 0
-                      ? repairUnit.getTimeout()
-                      : context.config.getHangingRepairTimeoutMins()),
+              getSegmentTimeoutMillis(),
               intensity,
               validationParallelism,
               clusterName,

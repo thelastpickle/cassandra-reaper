@@ -1538,6 +1538,26 @@ public final class RepairRunnerTest {
     assertEquals(40, raiseTimeoutOfUnitAndGetNewTimeout(20, 30));
   }
 
+  @Test
+  public void segmentTimeoutUsesUnitTimeoutTest() throws Exception {
+    assertEquals(TimeUnit.MINUTES.toMillis(45), segmentTimeoutMillis(45, 30));
+  }
+
+  @Test
+  public void segmentTimeoutFallsBackWhenUnitTimeoutNotPositiveTest() throws Exception {
+    // A zero or negative timeout stored on the unit must not turn into a zero/negative wait
+    assertEquals(TimeUnit.MINUTES.toMillis(30), segmentTimeoutMillis(0, 30));
+    assertEquals(TimeUnit.MINUTES.toMillis(30), segmentTimeoutMillis(-1, 30));
+    assertEquals(TimeUnit.MINUTES.toMillis(30), segmentTimeoutMillis(Integer.MIN_VALUE, 30));
+  }
+
+  private long segmentTimeoutMillis(int unitTimeout, int hangingRepairTimeoutMins)
+      throws Exception {
+    return createRunnerForUnitTimeout(
+            new AppContext(), mock(IRepairUnitDao.class), unitTimeout, hangingRepairTimeoutMins)
+        .getSegmentTimeoutMillis();
+  }
+
   /**
    * Runs RepairRunner.raiseTimeoutOfUnit() for a repair unit with the given timeout and returns the
    * timeout of the unit that was written back to storage.
@@ -1545,6 +1565,25 @@ public final class RepairRunnerTest {
   private int raiseTimeoutOfUnitAndGetNewTimeout(int unitTimeout, int hangingRepairTimeoutMins)
       throws Exception {
     final AppContext context = new AppContext();
+    final IRepairUnitDao mockedRepairUnitDao = mock(IRepairUnitDao.class);
+    final RepairRunner repairRunner =
+        createRunnerForUnitTimeout(
+            context, mockedRepairUnitDao, unitTimeout, hangingRepairTimeoutMins);
+
+    repairRunner.raiseTimeoutOfUnit();
+
+    org.mockito.ArgumentCaptor<RepairUnit> captor =
+        org.mockito.ArgumentCaptor.forClass(RepairUnit.class);
+    verify(mockedRepairUnitDao).updateRepairUnit(captor.capture());
+    return captor.getValue().getTimeout();
+  }
+
+  private RepairRunner createRunnerForUnitTimeout(
+      AppContext context,
+      IRepairUnitDao mockedRepairUnitDao,
+      int unitTimeout,
+      int hangingRepairTimeoutMins)
+      throws Exception {
     context.storage = mock(CassandraStorageFacade.class);
     RepairUnit repairUnit =
         RepairUnit.builder()
@@ -1574,7 +1613,6 @@ public final class RepairRunnerTest {
     when(mockedRepairRunDao.getRepairRun(any())).thenReturn(Optional.of(run));
 
     when(((IDistributedStorage) context.storage).countRunningReapers()).thenReturn(1);
-    IRepairUnitDao mockedRepairUnitDao = mock(IRepairUnitDao.class);
     when(((CassandraStorageFacade) context.storage).getRepairUnitDao())
         .thenReturn(mockedRepairUnitDao);
     when(mockedRepairUnitDao.getRepairUnit(any(UUID.class))).thenReturn(repairUnit);
@@ -1587,20 +1625,12 @@ public final class RepairRunnerTest {
     context.config.setHangingRepairTimeoutMins(hangingRepairTimeoutMins);
     context.config.setDatacenterAvailability(DatacenterAvailability.LOCAL);
 
-    RepairRunner repairRunner =
-        new RepairRunner(
-            context,
-            UUID.randomUUID(),
-            mock(ClusterFacade.class),
-            context.storage.getRepairRunDao(),
-            mock(RepairRunService.class));
-
-    repairRunner.raiseTimeoutOfUnit();
-
-    org.mockito.ArgumentCaptor<RepairUnit> captor =
-        org.mockito.ArgumentCaptor.forClass(RepairUnit.class);
-    verify(mockedRepairUnitDao).updateRepairUnit(captor.capture());
-    return captor.getValue().getTimeout();
+    return new RepairRunner(
+        context,
+        UUID.randomUUID(),
+        mock(ClusterFacade.class),
+        context.storage.getRepairRunDao(),
+        mock(RepairRunService.class));
   }
 
   @Test
