@@ -42,6 +42,8 @@ import io.cassandrareaper.storage.repairunit.IRepairUnitDao;
 import io.cassandrareaper.storage.snapshot.CassandraSnapshotDao;
 import io.cassandrareaper.storage.snapshot.ISnapshotDao;
 
+import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -52,13 +54,18 @@ import brave.Tracing;
 import com.datastax.oss.driver.api.core.ConsistencyLevel;
 import com.datastax.oss.driver.api.core.CqlSession;
 import com.datastax.oss.driver.api.core.Version;
+import com.datastax.oss.driver.api.core.config.DefaultDriverOption;
 import com.datastax.oss.driver.api.core.cql.PreparedStatement;
 import com.datastax.oss.driver.api.core.cql.ResultSet;
 import com.datastax.oss.driver.api.core.cql.SimpleStatement;
 import com.datastax.oss.driver.api.core.uuid.Uuids;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.dropwizard.cassandra.CassandraFactory;
+import io.dropwizard.cassandra.options.AbstractCassandraOption;
+import io.dropwizard.cassandra.options.CassandraOption;
+import io.dropwizard.cassandra.options.DurationCassandraOption;
 import io.dropwizard.cassandra.request.RequestOptionsFactory;
+import io.dropwizard.cassandra.schema.SchemaOptionsFactory;
 import io.dropwizard.core.setup.Environment;
 import org.joda.time.DateTime;
 import org.slf4j.Logger;
@@ -97,6 +104,7 @@ public final class CassandraStorageFacade implements IStorageDao, IDistributedSt
     CassandraFactory cassandraFactory = config.getCassandraFactory();
     overrideQueryOptions(cassandraFactory, mode);
     overrideRetryPolicy(cassandraFactory);
+    overrideSchemaOptions(cassandraFactory);
 
     // https://docs.datastax.com/en/developer/java-driver/3.5/manual/metrics/#metrics-4-compatibility
     // cassandraFactory.setJmxEnabled(false);
@@ -160,6 +168,53 @@ public final class CassandraStorageFacade implements IStorageDao, IDistributedSt
       LOG.warn("Customization of cassandra's retry policy is not supported and will be overridden");
     }
     cassandraFactory.setRetryPolicy(new ReaperRetryPolicyFactory());
+  }
+
+  public static void overrideSchemaOptions(CassandraFactory cassandraFactory) {
+    if (cassandraFactory.getSchemaOptions() != null) {
+      SchemaOptionsFactory schemaOptions = cassandraFactory.getSchemaOptions();
+      List<CassandraOption> cassandraOptions = cassandraFactory.getCassandraOptions();
+      List<CassandraOption> updatedOptions =
+          cassandraOptions == null ? new ArrayList<>() : new ArrayList<>(cassandraOptions);
+
+      if (schemaOptions.getAgreementTimeoutSeconds() != null) {
+        boolean timeoutPresent =
+            updatedOptions.stream()
+                .anyMatch(
+                    opt ->
+                        opt instanceof AbstractCassandraOption
+                            && DefaultDriverOption.CONTROL_CONNECTION_AGREEMENT_TIMEOUT
+                                .getPath()
+                                .equals(((AbstractCassandraOption<?>) opt).getName()));
+        if (!timeoutPresent) {
+          DurationCassandraOption timeoutOption = new DurationCassandraOption();
+          timeoutOption.setName(DefaultDriverOption.CONTROL_CONNECTION_AGREEMENT_TIMEOUT.getPath());
+          timeoutOption.setValue(Duration.ofSeconds(schemaOptions.getAgreementTimeoutSeconds()));
+          updatedOptions.add(timeoutOption);
+        }
+      }
+
+      if (schemaOptions.getAgreementIntervalMilliseconds() != null) {
+        boolean intervalPresent =
+            updatedOptions.stream()
+                .anyMatch(
+                    opt ->
+                        opt instanceof AbstractCassandraOption
+                            && DefaultDriverOption.CONTROL_CONNECTION_AGREEMENT_INTERVAL
+                                .getPath()
+                                .equals(((AbstractCassandraOption<?>) opt).getName()));
+        if (!intervalPresent) {
+          DurationCassandraOption intervalOption = new DurationCassandraOption();
+          intervalOption.setName(
+              DefaultDriverOption.CONTROL_CONNECTION_AGREEMENT_INTERVAL.getPath());
+          intervalOption.setValue(
+              Duration.ofMillis(schemaOptions.getAgreementIntervalMilliseconds()));
+          updatedOptions.add(intervalOption);
+        }
+      }
+
+      cassandraFactory.setCassandraOptions(updatedOptions);
+    }
   }
 
   private void prepareStatements() {
