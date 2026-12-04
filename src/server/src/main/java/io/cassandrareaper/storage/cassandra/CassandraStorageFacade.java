@@ -170,51 +170,65 @@ public final class CassandraStorageFacade implements IStorageDao, IDistributedSt
     cassandraFactory.setRetryPolicy(new ReaperRetryPolicyFactory());
   }
 
+  /**
+   * Passes the schema agreement timeout and interval to the Java driver as explicit {@link
+   * Duration}s.
+   *
+   * <p>Workaround for https://github.com/dropwizard/dropwizard-cassandra/issues/619:
+   * dropwizard-cassandra 4.0.0 hands {@code agreementTimeoutSeconds} and {@code
+   * agreementIntervalMilliseconds} to the driver as plain integers, which the driver reads as
+   * milliseconds (so {@code agreementTimeoutSeconds: 10} became a 10 ms timeout). Options added
+   * here are applied after those raw integers and therefore take precedence. An option already
+   * present in {@code cassandraOptions} for the same driver key is never overwritten. This can be
+   * removed once a dropwizard-cassandra release converts these values to {@link Duration}s.
+   */
   public static void overrideSchemaOptions(CassandraFactory cassandraFactory) {
-    if (cassandraFactory.getSchemaOptions() != null) {
-      SchemaOptionsFactory schemaOptions = cassandraFactory.getSchemaOptions();
-      List<CassandraOption> cassandraOptions = cassandraFactory.getCassandraOptions();
-      List<CassandraOption> updatedOptions =
-          cassandraOptions == null ? new ArrayList<>() : new ArrayList<>(cassandraOptions);
+    SchemaOptionsFactory schemaOptions = cassandraFactory.getSchemaOptions();
+    if (schemaOptions == null) {
+      return;
+    }
+    List<CassandraOption> cassandraOptions = cassandraFactory.getCassandraOptions();
+    List<CassandraOption> updatedOptions =
+        cassandraOptions == null ? new ArrayList<>() : new ArrayList<>(cassandraOptions);
 
-      if (schemaOptions.getAgreementTimeoutSeconds() != null) {
-        boolean timeoutPresent =
-            updatedOptions.stream()
-                .anyMatch(
-                    opt ->
-                        opt instanceof AbstractCassandraOption
-                            && DefaultDriverOption.CONTROL_CONNECTION_AGREEMENT_TIMEOUT
-                                .getPath()
-                                .equals(((AbstractCassandraOption<?>) opt).getName()));
-        if (!timeoutPresent) {
-          DurationCassandraOption timeoutOption = new DurationCassandraOption();
-          timeoutOption.setName(DefaultDriverOption.CONTROL_CONNECTION_AGREEMENT_TIMEOUT.getPath());
-          timeoutOption.setValue(Duration.ofSeconds(schemaOptions.getAgreementTimeoutSeconds()));
-          updatedOptions.add(timeoutOption);
-        }
-      }
-
-      if (schemaOptions.getAgreementIntervalMilliseconds() != null) {
-        boolean intervalPresent =
-            updatedOptions.stream()
-                .anyMatch(
-                    opt ->
-                        opt instanceof AbstractCassandraOption
-                            && DefaultDriverOption.CONTROL_CONNECTION_AGREEMENT_INTERVAL
-                                .getPath()
-                                .equals(((AbstractCassandraOption<?>) opt).getName()));
-        if (!intervalPresent) {
-          DurationCassandraOption intervalOption = new DurationCassandraOption();
-          intervalOption.setName(
-              DefaultDriverOption.CONTROL_CONNECTION_AGREEMENT_INTERVAL.getPath());
-          intervalOption.setValue(
+    boolean changed = false;
+    if (schemaOptions.getAgreementTimeoutSeconds() != null) {
+      changed |=
+          addDurationOptionIfAbsent(
+              updatedOptions,
+              DefaultDriverOption.CONTROL_CONNECTION_AGREEMENT_TIMEOUT,
+              Duration.ofSeconds(schemaOptions.getAgreementTimeoutSeconds()));
+    }
+    if (schemaOptions.getAgreementIntervalMilliseconds() != null) {
+      changed |=
+          addDurationOptionIfAbsent(
+              updatedOptions,
+              DefaultDriverOption.CONTROL_CONNECTION_AGREEMENT_INTERVAL,
               Duration.ofMillis(schemaOptions.getAgreementIntervalMilliseconds()));
-          updatedOptions.add(intervalOption);
-        }
-      }
+    }
 
+    if (changed) {
       cassandraFactory.setCassandraOptions(updatedOptions);
     }
+  }
+
+  private static boolean addDurationOptionIfAbsent(
+      List<CassandraOption> options, DefaultDriverOption driverOption, Duration value) {
+    String name = driverOption.getPath();
+    boolean present =
+        options.stream()
+            .anyMatch(
+                opt ->
+                    opt instanceof AbstractCassandraOption
+                        && name.equals(((AbstractCassandraOption<?>) opt).getName()));
+    if (present) {
+      return false;
+    }
+    DurationCassandraOption option = new DurationCassandraOption();
+    option.setName(name);
+    option.setValue(value);
+    options.add(option);
+    return true;
   }
 
   private void prepareStatements() {
