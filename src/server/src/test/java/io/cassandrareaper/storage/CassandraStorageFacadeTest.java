@@ -49,46 +49,34 @@ public final class CassandraStorageFacadeTest {
     Assertions.assertThat(migration.getLatestVersion()).isGreaterThan(0);
   }
 
-  @Test
-  public void testOverrideSchemaOptionsWithDefaultValues() {
+  private static DriverExecutionProfile buildProfile(TestCassandraFactory factory) {
+    DriverConfigLoader configLoader = factory.buildConfig(new MetricRegistry());
+    return configLoader.getInitialConfig().getDefaultProfile();
+  }
+
+  private static void assertEffectiveDurations(int timeoutSeconds, int intervalMillis) {
     TestCassandraFactory factory = new TestCassandraFactory();
     SchemaOptionsFactory schemaOptions = new SchemaOptionsFactory();
-    schemaOptions.setAgreementTimeoutSeconds(10);
-    schemaOptions.setAgreementIntervalMilliseconds(2000);
+    schemaOptions.setAgreementTimeoutSeconds(timeoutSeconds);
+    schemaOptions.setAgreementIntervalMilliseconds(intervalMillis);
     factory.setSchemaOptions(schemaOptions);
 
     CassandraStorageFacade.overrideSchemaOptions(factory);
 
-    DriverConfigLoader configLoader = factory.buildConfig(new MetricRegistry());
-    DriverExecutionProfile profile = configLoader.getInitialConfig().getDefaultProfile();
-
+    DriverExecutionProfile profile = buildProfile(factory);
     Assertions.assertThat(
             profile.getDuration(DefaultDriverOption.CONTROL_CONNECTION_AGREEMENT_TIMEOUT))
-        .isEqualTo(Duration.ofSeconds(10));
+        .isEqualTo(Duration.ofSeconds(timeoutSeconds));
     Assertions.assertThat(
             profile.getDuration(DefaultDriverOption.CONTROL_CONNECTION_AGREEMENT_INTERVAL))
-        .isEqualTo(Duration.ofMillis(2000));
+        .isEqualTo(Duration.ofMillis(intervalMillis));
   }
 
   @Test
-  public void testOverrideSchemaOptionsWithPackagedValues() {
-    TestCassandraFactory factory = new TestCassandraFactory();
-    SchemaOptionsFactory schemaOptions = new SchemaOptionsFactory();
-    schemaOptions.setAgreementTimeoutSeconds(60);
-    schemaOptions.setAgreementIntervalMilliseconds(2000);
-    factory.setSchemaOptions(schemaOptions);
-
-    CassandraStorageFacade.overrideSchemaOptions(factory);
-
-    DriverConfigLoader configLoader = factory.buildConfig(new MetricRegistry());
-    DriverExecutionProfile profile = configLoader.getInitialConfig().getDefaultProfile();
-
-    Assertions.assertThat(
-            profile.getDuration(DefaultDriverOption.CONTROL_CONNECTION_AGREEMENT_TIMEOUT))
-        .isEqualTo(Duration.ofSeconds(60));
-    Assertions.assertThat(
-            profile.getDuration(DefaultDriverOption.CONTROL_CONNECTION_AGREEMENT_INTERVAL))
-        .isEqualTo(Duration.ofMillis(2000));
+  public void testOverrideSchemaOptionsAppliesSecondsAndMilliseconds() {
+    // 10s / 2000ms: Docker defaults. 60s / 2000ms: packaged yaml values.
+    assertEffectiveDurations(10, 2000);
+    assertEffectiveDurations(60, 2000);
   }
 
   @Test
@@ -124,5 +112,99 @@ public final class CassandraStorageFacadeTest {
     Assertions.assertThat(
             profile.getDuration(DefaultDriverOption.CONTROL_CONNECTION_AGREEMENT_TIMEOUT))
         .isEqualTo(Duration.ofSeconds(45));
+  }
+
+  @Test
+  public void testOverrideSchemaOptionsDoesNotOverwriteExistingExplicitInterval() {
+    TestCassandraFactory factory = new TestCassandraFactory();
+    SchemaOptionsFactory schemaOptions = new SchemaOptionsFactory();
+    schemaOptions.setAgreementTimeoutSeconds(10);
+    schemaOptions.setAgreementIntervalMilliseconds(2000);
+    factory.setSchemaOptions(schemaOptions);
+
+    List<CassandraOption> existingOptions = new ArrayList<>();
+    DurationCassandraOption customInterval = new DurationCassandraOption();
+    customInterval.setName(DefaultDriverOption.CONTROL_CONNECTION_AGREEMENT_INTERVAL.getPath());
+    customInterval.setValue(Duration.ofMillis(500));
+    existingOptions.add(customInterval);
+    factory.setCassandraOptions(existingOptions);
+
+    CassandraStorageFacade.overrideSchemaOptions(factory);
+
+    DriverExecutionProfile profile = buildProfile(factory);
+    Assertions.assertThat(
+            profile.getDuration(DefaultDriverOption.CONTROL_CONNECTION_AGREEMENT_INTERVAL))
+        .isEqualTo(Duration.ofMillis(500));
+    // The timeout was not explicitly set, so it must still be converted from seconds.
+    Assertions.assertThat(
+            profile.getDuration(DefaultDriverOption.CONTROL_CONNECTION_AGREEMENT_TIMEOUT))
+        .isEqualTo(Duration.ofSeconds(10));
+  }
+
+  @Test
+  public void testOverrideSchemaOptionsOnlyTimeoutSet() {
+    TestCassandraFactory factory = new TestCassandraFactory();
+    SchemaOptionsFactory schemaOptions = new SchemaOptionsFactory();
+    schemaOptions.setAgreementTimeoutSeconds(30);
+    schemaOptions.setAgreementIntervalMilliseconds(null);
+    factory.setSchemaOptions(schemaOptions);
+
+    CassandraStorageFacade.overrideSchemaOptions(factory);
+
+    Assertions.assertThat(factory.getCassandraOptions()).hasSize(1);
+    DriverExecutionProfile profile = buildProfile(factory);
+    Assertions.assertThat(
+            profile.getDuration(DefaultDriverOption.CONTROL_CONNECTION_AGREEMENT_TIMEOUT))
+        .isEqualTo(Duration.ofSeconds(30));
+  }
+
+  @Test
+  public void testOverrideSchemaOptionsOnlyIntervalSet() {
+    TestCassandraFactory factory = new TestCassandraFactory();
+    SchemaOptionsFactory schemaOptions = new SchemaOptionsFactory();
+    schemaOptions.setAgreementTimeoutSeconds(null);
+    schemaOptions.setAgreementIntervalMilliseconds(1500);
+    factory.setSchemaOptions(schemaOptions);
+
+    CassandraStorageFacade.overrideSchemaOptions(factory);
+
+    Assertions.assertThat(factory.getCassandraOptions()).hasSize(1);
+    DriverExecutionProfile profile = buildProfile(factory);
+    Assertions.assertThat(
+            profile.getDuration(DefaultDriverOption.CONTROL_CONNECTION_AGREEMENT_INTERVAL))
+        .isEqualTo(Duration.ofMillis(1500));
+  }
+
+  @Test
+  public void testOverrideSchemaOptionsWithLibraryDefaults() {
+    // A bare `schemaOptions:` key in the yaml yields a SchemaOptionsFactory with its defaults.
+    TestCassandraFactory factory = new TestCassandraFactory();
+    factory.setSchemaOptions(new SchemaOptionsFactory());
+
+    CassandraStorageFacade.overrideSchemaOptions(factory);
+
+    DriverExecutionProfile profile = buildProfile(factory);
+    Assertions.assertThat(
+            profile.getDuration(DefaultDriverOption.CONTROL_CONNECTION_AGREEMENT_TIMEOUT))
+        .isEqualTo(
+            Duration.ofSeconds(SchemaOptionsFactory.DEFAULT_SCHEMA_AGREEMENT_TIMEOUT_SECONDS));
+    Assertions.assertThat(
+            profile.getDuration(DefaultDriverOption.CONTROL_CONNECTION_AGREEMENT_INTERVAL))
+        .isEqualTo(
+            Duration.ofMillis(SchemaOptionsFactory.DEFAULT_SCHEMA_AGREEMENT_INTERVAL_MILLISECONDS));
+  }
+
+  @Test
+  public void testOverrideSchemaOptionsNothingToAddLeavesOptionsUntouched() {
+    TestCassandraFactory factory = new TestCassandraFactory();
+    SchemaOptionsFactory schemaOptions = new SchemaOptionsFactory();
+    schemaOptions.setAgreementTimeoutSeconds(null);
+    schemaOptions.setAgreementIntervalMilliseconds(null);
+    factory.setSchemaOptions(schemaOptions);
+
+    CassandraStorageFacade.overrideSchemaOptions(factory);
+
+    // cassandraOptions was null before the call and must stay null (not become an empty list).
+    Assertions.assertThat(factory.getCassandraOptions()).isNull();
   }
 }
