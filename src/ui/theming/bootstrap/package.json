@@ -66,7 +66,7 @@
     "markdown-it": "^14.3.1",
     "qunitjs": "^1.23.1",
     "replace-in-file": "^3.4.2",
-    "shelljs": "^0.8.3",
+    "shelljs": "^0.9.0",
     "shx": "^0.3.2",
     "stylelint": "~17.16.0",
     "stylelint-config-standard": "^40.0.0",
