@@ -1,5 +1,18 @@
 ## Change Log
 
+### 5.2.0 (2026/12/07 16:39 +00:00)
+- [#1760](https://github.com/thelastpickle/cassandra-reaper/pull/1760) build(deps): bump follow-redirects, morgan, on-headers, grunt-contrib-pug (pug 3) and grunt-contrib-jshint in /src/ui/theming/bootstrap (#1760) (@dependabot[bot])
+- [#1740](https://github.com/thelastpickle/cassandra-reaper/pull/1740) build(deps): bump postcss-selector-parser, grunt-stylelint, stylelint, stylelint-config-standard and stylelint-order (#1740) (@dependabot[bot])
+- [#1741](https://github.com/thelastpickle/cassandra-reaper/pull/1741) build(deps): bump com.rabbitmq:amqp-client in /src/server (#1741) (@dependabot[bot])
+- [#1743](https://github.com/thelastpickle/cassandra-reaper/pull/1743) build(deps-dev): bump markdown-it in /src/ui/theming/bootstrap (#1743) (@dependabot[bot])
+- [#1747](https://github.com/thelastpickle/cassandra-reaper/pull/1747) build(deps): bump qs and body-parser in /src/ui/theming/bootstrap (#1747) (@dependabot[bot])
+- [#1756](https://github.com/thelastpickle/cassandra-reaper/pull/1756) build(deps-dev): bump websocket-driver in /src/ui/theming/bootstrap (#1756) (@dependabot[bot])
+- [#1758](https://github.com/thelastpickle/cassandra-reaper/pull/1758) build(deps-dev): bump cross-spawn in /src/ui/theming/bootstrap (#1758) (@dependabot[bot])
+- [#1759](https://github.com/thelastpickle/cassandra-reaper/pull/1759) build(deps-dev): bump glob in /src/ui/theming/bootstrap (#1759) (@dependabot[bot])
+- [#1757](https://github.com/thelastpickle/cassandra-reaper/pull/1757) Fix Cassandra schema agreement timeout unit interpretation (#1750) (#1757) (@adejanovski)
+- [#1735](https://github.com/thelastpickle/cassandra-reaper/pull/1735) Send token ranges to the management API only for subrange repairs (#1735) (@xadips)
+- [#1746](https://github.com/thelastpickle/cassandra-reaper/pull/1746) Bump amqp-client, lz4-java, guava and netty to fix high-severity CVEs (#1746) (@gmanojDS)
+
 ### 5.1.0 (2026/10/26 09:25 +00:00)
 - [#1690](https://github.com/thelastpickle/cassandra-reaper/pull/1690) Handle topology changes by creating replacement repair segments (#1690) (@gmanojDS)
 - [#1696](https://github.com/thelastpickle/cassandra-reaper/pull/1696) build(deps-dev): bump @babel/core in /src/ui/theming/bootstrap (#1696) (@dependabot[bot])
