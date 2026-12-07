@@ -177,8 +177,7 @@ public final class ReaperApplication extends Application<ReaperApplicationConfig
     environment
         .admin()
         .addServlet("prometheusMetrics", new MetricsServlet(CollectorRegistry.defaultRegistry))
-        .addMapping("/prometheusMetrics")
-        .addMapping("/prometheusmetrics");
+        .addMapping("/prometheusMetrics");
 
     int repairThreads = config.getRepairRunThreadCount();
     int maxParallelRepairs = config.getMaxParallelRepairs();
