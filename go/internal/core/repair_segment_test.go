@@ -188,3 +188,29 @@ func TestRepairSegment_TokenRangeNotAliased(t *testing.T) {
 		t.Error("With() shares TokenRange.Replicas")
 	}
 }
+
+func TestRepairSegmentBuilder_WithTruncatesStructTimes(t *testing.T) {
+	ns := time.Date(2030, 1, 1, 12, 0, 0, 123456789, time.UTC)
+	s, err := repairSegmentBaseBuilder().Build()
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.State, s.StartTime, s.EndTime = SegmentStateDone, ns, ns
+	s2, err := s.With().Build()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s2.StartTime.Nanosecond() != 123000000 || s2.EndTime.Nanosecond() != 123000000 {
+		t.Errorf("not truncated: %v %v", s2.StartTime, s2.EndTime)
+	}
+}
+
+func TestRepairSegmentBuilder_EmptyReplicasAreNil(t *testing.T) {
+	s, err := NewRepairSegmentBuilder(Segment{}, NewTimeUUID()).WithRunID(NewTimeUUID()).WithReplicas(map[string]string{}).Build()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.Replicas != nil {
+		t.Errorf("Replicas = %#v, want nil", s.Replicas)
+	}
+}

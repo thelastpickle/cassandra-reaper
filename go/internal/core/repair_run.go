@@ -33,6 +33,7 @@ import (
 // Builder.tables(Set)                  | WithTables                        | Copy, sort and deduplicate instead of Collections.unmodifiableSet.
 // Builder.build(UUID)                  | RepairRunBuilder.Build(id)        | The four "must be called" checks, then six state/timestamp checks, Java order and messages. Java's %s becomes %v; a null time prints as the zero time.Time.
 // RepairRun.compareTo                  | RepairRun.Compare                 | EndTime then StartTime, descending; a zero time compares as now (Joda DateTimeComparator).
+//                                      | RepairRun.CompareAt               | Go-only: Compare with an injectable "now" (Compare passes time.Now()).
 // RepairRun.equals / hashCode          | (none)                            | Not ported: callers compare IDs.
 // RepairRun.toString                   | RepairRun.String                  | "RepairRun[<id>] for <clusterName>".
 
@@ -64,13 +65,6 @@ type RepairRunBuilder struct {
 	tables                                      []string
 	tablesSet                                   bool
 	adaptiveSchedule                            bool
-}
-
-func truncMillis(t time.Time) time.Time {
-	if t.IsZero() {
-		return time.Time{}
-	}
-	return t.Truncate(time.Millisecond)
 }
 
 // NewRepairRunBuilder returns a builder with the Java defaults.
@@ -225,10 +219,10 @@ func (b RepairRunBuilder) Build(id UUID) (RepairRun, error) {
 		Cause:             b.cause,
 		Owner:             b.owner,
 		RunState:          s,
-		CreationTime:      b.creationTime,
-		StartTime:         b.startTime,
-		EndTime:           b.endTime,
-		PauseTime:         b.pauseTime,
+		CreationTime:      truncMillis(b.creationTime),
+		StartTime:         truncMillis(b.startTime),
+		EndTime:           truncMillis(b.endTime),
+		PauseTime:         truncMillis(b.pauseTime),
 		Intensity:         *b.intensity,
 		LastEvent:         b.lastEvent,
 		SegmentCount:      *b.segmentCount,
@@ -241,7 +235,11 @@ func (b RepairRunBuilder) Build(id UUID) (RepairRun, error) {
 // Compare orders runs by EndTime then StartTime, descending (latest first).
 // A zero time compares as now, like Joda's DateTimeComparator does for null.
 func (r RepairRun) Compare(o RepairRun) int {
-	now := time.Now()
+	return r.CompareAt(o, time.Now())
+}
+
+// CompareAt is Compare with an explicit "now" for unset times.
+func (r RepairRun) CompareAt(o RepairRun, now time.Time) int {
 	orNow := func(t time.Time) time.Time {
 		if t.IsZero() {
 			return now

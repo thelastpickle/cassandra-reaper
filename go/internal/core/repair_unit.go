@@ -180,14 +180,3 @@ func (b RepairUnitBuilder) Equal(o RepairUnitBuilder) bool {
 		samePtr(b.RepairThreadCount, o.RepairThreadCount) &&
 		samePtr(b.Timeout, o.Timeout)
 }
-
-func sameSet(a, b []string) bool {
-	return slices.Equal(sortedUnique(a), sortedUnique(b))
-}
-
-func samePtr[T comparable](a, b *T) bool {
-	if a == nil || b == nil {
-		return a == b
-	}
-	return *a == *b
-}

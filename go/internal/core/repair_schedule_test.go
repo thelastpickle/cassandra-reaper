@@ -179,3 +179,21 @@ func TestEditableRepairSchedule_PercentUnrepairedThresholdOrDefault(t *testing.T
 		t.Fatalf("30 -> %d", got)
 	}
 }
+
+func TestRepairScheduleBuilder_WithTruncatesStructTimes(t *testing.T) {
+	ns := time.Date(2030, 1, 1, 12, 0, 0, 123456789, time.UTC)
+	s, err := repairScheduleBaseBuilder().Build(NewTimeUUID())
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.CreationTime, s.NextActivation, s.PauseTime = ns, ns, ns
+	s2, err := s.With().Build(s.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tm := range []time.Time{s2.CreationTime, s2.NextActivation, s2.PauseTime} {
+		if tm.Nanosecond() != 123000000 {
+			t.Errorf("not truncated: %v", tm)
+		}
+	}
+}

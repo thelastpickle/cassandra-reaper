@@ -132,3 +132,25 @@ func TestParseEnums(t *testing.T) {
 		t.Error("ParseRepairType(bogus) should fail")
 	}
 }
+
+func TestRepairParallelism_WireNames(t *testing.T) {
+	cases := map[RepairParallelism]string{
+		RepairParallelismSequential:      "sequential",
+		RepairParallelismParallel:        "parallel",
+		RepairParallelismDatacenterAware: "dc_parallel",
+	}
+	for p, name := range cases {
+		if p.Name() != name {
+			t.Errorf("%v.Name() = %q, want %q", p, p.Name(), name)
+		}
+		if got := RepairParallelismFromName(name); got != p {
+			t.Errorf("FromName(%q) = %v, want %v", name, got, p)
+		}
+	}
+	if got := RepairParallelism(9).Name(); got != "RepairParallelism(9)" {
+		t.Errorf("out of range Name() = %q", got)
+	}
+	if got := RepairParallelismFromName("bogus"); got != RepairParallelismSequential {
+		t.Errorf("FromName(bogus) = %v", got)
+	}
+}

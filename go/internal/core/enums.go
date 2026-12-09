@@ -23,6 +23,9 @@ import (
 // RepairType.isFull()                         | RepairType.IsFull()                  | SUBRANGE_FULL only.
 // RepairType.isSubrange()                     | RepairType.IsSubrange()              | SUBRANGE_FULL or SUBRANGE_INCREMENTAL.
 // org.apache.cassandra.repair.RepairParallelism | RepairParallelism (int, iota)      | Recreated here (Cassandra class): SEQUENTIAL, PARALLEL, DATACENTER_AWARE.
+// RepairParallelism.name()                    | RepairParallelism.String()           | Java name(): used by SQLite, valueOf and Jackson JSON.
+// RepairParallelism.getName() / toString()    | RepairParallelism.Name()             | Management API wire value: "sequential", "parallel", "dc_parallel".
+// RepairParallelism.fromName(String)          | RepairParallelismFromName            | Matches the wire name; unknown gives SEQUENTIAL.
 // RepairParallelism.valueOf(String)           | ParseRepairParallelism               | Exact, case-sensitive.
 // Enum.ordinal() / name()                     | int(v) / String()                    | String() gives "Name(n)" when out of range.
 
@@ -193,6 +196,23 @@ var repairParallelismNames = []string{"SEQUENTIAL", "PARALLEL", "DATACENTER_AWAR
 // String returns the Java name.
 func (p RepairParallelism) String() string {
 	return enumString("RepairParallelism", repairParallelismNames, int(p))
+}
+
+var repairParallelismWireNames = []string{"sequential", "parallel", "dc_parallel"}
+
+// Name returns Cassandra's getName()/toString() wire value.
+func (p RepairParallelism) Name() string {
+	return enumString("RepairParallelism", repairParallelismWireNames, int(p))
+}
+
+// RepairParallelismFromName is Cassandra's fromName: unknown names give Sequential.
+func RepairParallelismFromName(s string) RepairParallelism {
+	for i, n := range repairParallelismWireNames {
+		if n == s {
+			return RepairParallelism(i)
+		}
+	}
+	return RepairParallelismSequential
 }
 
 // ParseRepairParallelism is Java valueOf.

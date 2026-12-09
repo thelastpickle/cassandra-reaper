@@ -2,7 +2,6 @@ package core
 
 import (
 	"errors"
-	"slices"
 	"strings"
 	"time"
 )
@@ -155,15 +154,8 @@ func (b ClusterBuilder) Build() (Cluster, error) {
 	return Cluster{
 		Name:        ToSymbolicName(b.name),
 		Partitioner: b.partitioner,
-		SeedHosts:   slices.Clone(b.seedHosts),
+		SeedHosts:   nilIfEmpty(b.seedHosts),
 		State:       b.state,
 		LastContact: b.lastContact,
 	}, nil
-}
-
-// sortedUnique returns a sorted, deduplicated copy of in.
-func sortedUnique(in []string) []string {
-	out := slices.Clone(in)
-	slices.Sort(out)
-	return slices.Compact(out)
 }

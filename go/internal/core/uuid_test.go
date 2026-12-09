@@ -34,7 +34,7 @@ func TestParseUUID_JavaLenientForms(t *testing.T) {
 func TestParseUUID_Rejects(t *testing.T) {
 	for _, in := range []string{
 		"", "123e4567e89b12d3a456426614174000", "1-2-3-4", "1-2-3-4-5-6", "g-2-3-4-5",
-		"1--3-4-5", "123456789-2-3-4-5", "123e4567-e89b-12d3-a456-4266141740000", "+1-2-3-4-5",
+		"1--3-4-5", "123456789-2-3-4-5", "123e4567-e89b-12d3-a456-4266141740000", "+1-2-3-4-5", "1-12345-3-4-5",
 	} {
 		if _, err := ParseUUID(in); err == nil {
 			t.Errorf("%q: expected error", in)

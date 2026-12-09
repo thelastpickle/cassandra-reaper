@@ -317,3 +317,39 @@ func TestRepairRun_String(t *testing.T) {
 		t.Fatalf("String() = %q, want %q", r.String(), want)
 	}
 }
+
+func TestRepairRun_CompareUnsetEndTimeIsNowFuture(t *testing.T) {
+	a := repairRunWithTimes(t, time.Now().Add(-2*time.Hour), time.Time{})
+	b := repairRunWithTimes(t, time.Now().Add(-3*time.Hour), time.Now().Add(time.Hour))
+	if got := a.Compare(b); got != 1 {
+		t.Fatalf("a.Compare(b) = %d, want 1", got)
+	}
+}
+
+func TestRepairRun_CompareAtFixedNow(t *testing.T) {
+	now := time.Date(2030, 1, 1, 12, 0, 0, 0, time.UTC)
+	a := repairRunWithTimes(t, now.Add(-2*time.Hour), time.Time{})
+	b := repairRunWithTimes(t, now.Add(-3*time.Hour), now.Add(-time.Hour))
+	if got := a.CompareAt(b, now); got != -1 {
+		t.Fatalf("a.CompareAt(b, now) = %d, want -1", got)
+	}
+	// A later "now" than b's end keeps the unset end ahead; an earlier one puts it behind.
+	if got := a.CompareAt(b, now.Add(-2*time.Hour)); got != 1 {
+		t.Fatalf("a.CompareAt(b, early) = %d, want 1", got)
+	}
+}
+
+func TestRepairRunBuilder_WithTruncatesStructTimes(t *testing.T) {
+	ns := time.Date(2030, 1, 1, 12, 0, 0, 123456789, time.UTC)
+	r := repairRunWithTimes(t, ns, ns)
+	r.CreationTime, r.StartTime, r.EndTime = ns, ns, ns
+	r2, err := r.With().Build(r.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tm := range []time.Time{r2.CreationTime, r2.StartTime, r2.EndTime} {
+		if tm.Nanosecond() != 123000000 {
+			t.Errorf("not truncated: %v", tm)
+		}
+	}
+}

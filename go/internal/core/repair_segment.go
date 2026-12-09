@@ -17,7 +17,7 @@ import (
 // RepairSegment.coordinatorHost        | RepairSegment.CoordinatorHost        | string; "" stands for null.
 // RepairSegment.startTime              | RepairSegment.StartTime              | time.Time, truncated to ms; zero stands for null.
 // RepairSegment.endTime                | RepairSegment.EndTime                | time.Time, truncated to ms; zero stands for null.
-// RepairSegment.replicas               | RepairSegment.Replicas               | map[string]string, cloned (maps.Clone) on every path in and out of builders; ConcurrentHashMap is dropped.
+// RepairSegment.replicas               | RepairSegment.Replicas               | map[string]string, cloned (maps.Clone) on every path in and out of builders, nil when empty; ConcurrentHashMap is dropped.
 // RepairSegment.hostID                 | RepairSegment.HostID                 | UUID; only populated for incremental repairs, zero otherwise.
 // RepairSegment.getStartToken/EndToken | StartToken / EndToken                | From TokenRange.BaseRange.
 // RepairSegment.hasStartTime/EndTime   | HasStartTime / HasEndTime            | !IsZero().
@@ -208,9 +208,10 @@ func (b RepairSegmentBuilder) Build() (RepairSegment, error) {
 	if b.startTime.IsZero() && b.state != SegmentStateNotStarted {
 		return RepairSegment{}, errors.New("startTime must be set if segment is RUNNING or DONE")
 	}
-	replicas := maps.Clone(b.replicas)
-	if replicas == nil {
-		replicas = map[string]string{}
+	startTime, endTime := truncMillis(b.startTime), truncMillis(b.endTime)
+	var replicas map[string]string
+	if len(b.replicas) > 0 {
+		replicas = maps.Clone(b.replicas)
 	}
 	return RepairSegment{
 		ID:              b.id,
@@ -220,8 +221,8 @@ func (b RepairSegmentBuilder) Build() (RepairSegment, error) {
 		FailCount:       b.failCount,
 		State:           b.state,
 		CoordinatorHost: b.coordinatorHost,
-		StartTime:       b.startTime,
-		EndTime:         b.endTime,
+		StartTime:       startTime,
+		EndTime:         endTime,
 		Replicas:        replicas,
 		HostID:          b.hostID,
 	}, nil
