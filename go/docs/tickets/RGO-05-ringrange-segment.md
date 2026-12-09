@@ -7,7 +7,7 @@ Token arithmetic decides which segments exist. An off-by-one here changes what g
 which the spec names as an anti-goal.
 
 ## Scope
-`internal/service/ring_range.go` (the Java class is in `service`) and `core.Segment`.
+`internal/core/ring_range.go` (the Java class is in `service`, but `core.Segment` needs the type and `core` cannot import `service`; the `RingRange` and `Segment` structs already exist from RGO-04, add their methods and the `Segment` builder) and `core.Segment`.
 - Port `service/RingRange.java` exactly: `start`/`end` as `*big.Int`, `span(ringSize)`,
   `encloses`, `isWrapping`, `merge`, the comparator(s), `toString` format, and the static helpers.
 - Port `core/Segment.java`: a list of `RingRange` (coalesced segments) plus a replicas map, with
