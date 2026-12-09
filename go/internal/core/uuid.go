@@ -29,7 +29,7 @@ var groupMax = [5]int{8, 4, 4, 4, 12}
 
 // ParseUUID parses s following Java's UUID.fromString, minus its sloppy corners.
 func ParseUUID(s string) (UUID, error) {
-	bad := func() (UUID, error) { return UUID{}, fmt.Errorf("Invalid UUID string: %s", s) }
+	bad := func() (UUID, error) { return UUID{}, fmt.Errorf("invalid UUID string: %s", s) }
 	if len(s) > 36 {
 		return bad()
 	}
