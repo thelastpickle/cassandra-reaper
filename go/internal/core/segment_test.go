@@ -57,7 +57,7 @@ func TestSegmentBuilder_CopiesInputs(t *testing.T) {
 	}
 	s1.TokenRanges[1] = rr(7, 8)
 	s1.Replicas["z"] = "x"
-	if s2.TokenRanges[1].Start.Int64() != 20 || len(s2.Replicas) != 1 {
+	if s2.TokenRanges[0].Start.Int64() != 0 || s2.TokenRanges[1].Start.Int64() != 20 || len(s2.Replicas) != 1 {
 		t.Errorf("builds share storage: %v %v", s2.TokenRanges, s2.Replicas)
 	}
 }
