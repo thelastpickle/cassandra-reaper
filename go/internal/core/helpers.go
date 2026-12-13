@@ -1,6 +1,7 @@
 package core
 
 import (
+	"maps"
 	"slices"
 	"time"
 )
@@ -40,4 +41,12 @@ func nilIfEmpty[T any](in []T) []T {
 		return nil
 	}
 	return slices.Clone(in)
+}
+
+// nilIfEmptyMap returns nil for an empty map, otherwise a copy.
+func nilIfEmptyMap[K comparable, V any](m map[K]V) map[K]V {
+	if len(m) == 0 {
+		return nil
+	}
+	return maps.Clone(m)
 }
