@@ -49,3 +49,18 @@ Package `internal/metrics`.
 ## Acceptance criteria
 - `go/docs/metrics.md` exists and is reviewed.
 - The golden test passes.
+
+## Note from RGO-18
+
+- `internal/metrics/registry.go` defines the `Registry` interface the connection factory
+  registers through (`Counter(name) Counter` get-or-create, `Gauge(name, f) error`) and a
+  `NewNoop()` stand-in. The facade must satisfy it; its `Counter` needs `Dec` as well as `Inc`.
+  Replace the `NewNoop()` the wiring passes (RGO-43) with the facade.
+- Names the factory registers (Dropwizard dotted form), to appear in `go/docs/metrics.md`:
+  - counter `io.cassandrareaper.management.ICassandraManagementProxy.connections.<h>`, `h` = host
+    with `.`→`x` then every `[^A-Za-z0-9]` removed; moved on every connect attempt.
+  - gauge `io.cassandrareaper.management.http.HttpManagementConnectionFactory.openHttpManagementConnections`
+    (size of the per-host proxy cache).
+- Not ported: Java wraps the job-status poller executor in an
+  `InstrumentedScheduledExecutorService` per proxy, which registers auto-numbered
+  `instrumented-scheduled-executor-service-N.*` meters. List them as removed in the inventory.

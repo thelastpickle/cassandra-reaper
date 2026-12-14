@@ -1,0 +1,16 @@
+package metrics
+
+import "testing"
+
+func TestNoopRegistry(t *testing.T) {
+	r := NewNoop()
+	c := r.Counter("io.cassandrareaper.x")
+	c.Inc()
+	c.Dec()
+	if err := r.Gauge("io.cassandrareaper.g", func() float64 { return 1 }); err != nil {
+		t.Fatalf("Gauge: %v", err)
+	}
+	if err := r.Gauge("io.cassandrareaper.g", func() float64 { return 1 }); err != nil {
+		t.Fatalf("second Gauge: %v", err)
+	}
+}
