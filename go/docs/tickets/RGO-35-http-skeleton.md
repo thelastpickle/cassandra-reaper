@@ -41,3 +41,17 @@ Package `internal/api`.
 ## Acceptance criteria
 - Tests for each item. The CORS preflight test compares headers to a Java capture.
 - Admin `/healthcheck` returns 200 with JSON when healthy and 500 when storage is closed.
+
+## Note from RGO-02: server TLS
+k8ssandra-operator (`pkg/reaper/deployment.go`) sets `REAPER_SERVER_TLS_ENABLE=true`,
+`REAPER_SERVER_TLS_KEYSTORE_PATH`, `REAPER_SERVER_TLS_TRUSTSTORE_PATH`,
+`REAPER_SERVER_TLS_CLIENT_AUTH` (only with a client cert) and `REAPER_SERVER_TLS_DISABLE_SNI` when
+`spec.encryption.serverCertName` is set. Java's `configure-server.sh` then serves HTTPS on the app
+port; the admin port stays HTTP. So Go supports it:
+- `config.Load` fills `Config.Server.TLS`. As in the script (`[ -z ... ]`), **any non-empty
+  `REAPER_SERVER_TLS_ENABLE` enables TLS**, including `false`; Load adds a warning for values other
+  than `true`.
+- Both stores use the password `changeit` (`config.ServerTLSPassword`).
+- Load the key and trust stores with RGO-14's loader. `ClientAuth` maps to Jetty's
+  `needClientAuth` (require and verify a client certificate); `DisableSNI` to
+  `disableSniHostCheck`.

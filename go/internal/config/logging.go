@@ -2,6 +2,7 @@ package config
 
 import (
 	"fmt"
+	"io"
 	"log/slog"
 	"math"
 	"strings"
@@ -34,4 +35,16 @@ func ParseLevel(s string) (slog.Level, error) {
 		return LevelAll, nil
 	}
 	return 0, fmt.Errorf("invalid log level %q: want OFF, ERROR, WARN, INFO, DEBUG, TRACE or ALL", s)
+}
+
+// EffectiveLevel is the higher of the root level and the console threshold: Logback filters
+// at both.
+func (l Logging) EffectiveLevel() slog.Level {
+	return max(l.RootLevel, l.ConsoleThreshold)
+}
+
+// NewLogger returns a text logger writing to w at l's effective level. No REAPER_* variable
+// selects JSON output, so none is offered.
+func NewLogger(l Logging, w io.Writer) *slog.Logger {
+	return slog.New(slog.NewTextHandler(w, &slog.HandlerOptions{Level: l.EffectiveLevel()}))
 }
