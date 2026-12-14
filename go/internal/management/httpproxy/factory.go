@@ -8,8 +8,8 @@ package httpproxy
 //   - Each host's *http.Client has OkHttp's 10 s connect timeout, plus 10 s for the TLS handshake
 //     and for the response headers. OkHttp's 10 s read and write timeouts are per-I/O idle
 //     timeouts; net/http has no equivalent for reading a body, so a body that stalls after the
-//     headers is not timed out. Like Java (which ignores the http.proxyHost-free environment),
-//     no HTTP proxy is used.
+//     headers is not timed out. No HTTP proxy is used: OkHttp does not read HTTP_PROXY, so
+//     neither does this client.
 //   - The base URL joins host and port with net.JoinHostPort, so an IPv6 literal works; Java's
 //     host + ":" + port does not.
 //   - Java wraps the job-status poller executor in an InstrumentedScheduledExecutorService per
