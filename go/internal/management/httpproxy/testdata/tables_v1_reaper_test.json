@@ -1,0 +1,1 @@
+[{"name":"t_stcs","compaction":{"class":"org.apache.cassandra.db.compaction.SizeTieredCompactionStrategy","max_threshold":"32","min_threshold":"4"}},{"name":"t_twcs","compaction":{"class":"org.apache.cassandra.db.compaction.TimeWindowCompactionStrategy","max_threshold":"32","min_threshold":"4"}}]
