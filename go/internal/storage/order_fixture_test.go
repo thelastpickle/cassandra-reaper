@@ -163,7 +163,7 @@ func TestDaoFixture_runOrderingMatchesJava(t *testing.T) {
 		ctx := context.Background()
 		loadOrderRows(t, db, f)
 		units := NewRepairUnitDAO(db)
-		runs := NewRepairRunDAO(db, units, &fakeSegments{db: db})
+		runs := NewRepairRunDAO(db, units, NewRepairSegmentDAO(db, fakeLocks{}))
 		schedules := NewRepairScheduleDAO(db, units)
 
 		r0, ok, err := runs.GetRepairRun(ctx, core.MustParseUUID(f.Runs["r0"]))

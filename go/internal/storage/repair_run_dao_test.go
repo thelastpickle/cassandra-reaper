@@ -18,7 +18,7 @@ var fixedNow = time.Date(2026, 12, 14, 12, 0, 0, 0, time.UTC)
 type runEnv struct {
 	db     *DB
 	units  *SQLRepairUnitDAO
-	segs   *fakeSegments
+	segs   *SQLRepairSegmentDAO
 	runs   *SQLRepairRunDAO
 	unitID core.UUID
 }
@@ -36,7 +36,7 @@ func newRunEnv(t *testing.T, db *DB) runEnv {
 		WithSubrangeIncrementalRepair(false).
 		WithRepairThreadCount(1).
 		WithTimeout(30))
-	segs := &fakeSegments{db: db}
+	segs := NewRepairSegmentDAO(db, fakeLocks{})
 	runs := NewRepairRunDAO(db, units, segs)
 	runs.now = func() time.Time { return fixedNow }
 	return runEnv{db: db, units: units, segs: segs, runs: runs, unitID: unit.ID}

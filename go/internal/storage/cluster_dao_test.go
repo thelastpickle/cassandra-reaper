@@ -507,7 +507,7 @@ func TestClusterDAO_realRunAndScheduleStores(t *testing.T) {
 	forEachStore(t, func(t *testing.T, db *DB) {
 		ctx := context.Background()
 		units := NewRepairUnitDAO(db)
-		runs := NewRepairRunDAO(db, units, &fakeSegments{db: db})
+		runs := NewRepairRunDAO(db, units, NewRepairSegmentDAO(db, fakeLocks{}))
 		schedules := NewRepairScheduleDAO(db, units)
 		d := NewClusterDAO(db, units, schedules, runs)
 		for _, name := range []string{"Gone", "kept"} {
