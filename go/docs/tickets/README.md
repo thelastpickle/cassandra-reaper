@@ -36,7 +36,7 @@ go/
 1. **Repair engine (`internal/service`) is a translation, not a redesign.** Keep Java method names
    (in Go casing), the same branches in the same order, the same log messages where they carry
    meaning. Put `// Java: RepairRunner.startNextSegment` above each ported method so reviewers can
-   diff side by side. Any deviation must be written in the PR description with the reason.
+   diff side by side. Any deviation must be written in the ticket plan or commit message with the reason.
 2. **Everything else is written fresh in idiomatic Go** (HTTP, config, storage, Management API).
    Behavior at the edges (HTTP status codes, JSON, SQL encodings, env vars) must match Java exactly.
 3. **Concurrency mapping.** Java `ScheduledExecutorService` / `ListeningExecutorService` / `Timer`
@@ -50,7 +50,7 @@ go/
 5. **Dependencies.** Allowed without discussion: stdlib, `modernc.org/sqlite`,
    `github.com/prometheus/client_golang`, `github.com/golang-jwt/jwt/v5`, a small JKS/PKCS12 library
    (RGO-14), `gopkg.in/yaml.v3` (optional config file only), and a test-only assertion library if
-   the team wants one. Anything else needs a line in the PR explaining why. No web framework,
+   the team wants one. Anything else needs a line in the plan explaining why. No web framework,
    no ORM, no DI container.
 6. **Logging.** `log/slog`, JSON or text handler chosen from `REAPER_LOGGING_*` (RGO-02).
 
@@ -70,8 +70,8 @@ Run the Java tests for reference: `mvn -pl src/server test -Dtest=SegmentRunnerT
 - `go build ./...`, `go vet ./...`, `go test ./...` (with `-race` for `internal/service`) green in CI.
 - Acceptance criteria of the ticket met and demonstrated by tests.
 - No new dependency outside the allowed list without justification.
-- PR description lists every intentional deviation from Java (should usually be "none").
-- The PR is merged into `go-rewrite`, not `master` (see below).
+- The plan or commit messages list every intentional deviation from Java (should usually be "none").
+- The ticket is merged into `go-rewrite`, not `master` (see below).
 
 ### Branching and integration
 
@@ -81,11 +81,14 @@ Run the Java tests for reference: `mvn -pl src/server test -Dtest=SegmentRunnerT
 - **Branch off `go-rewrite`.** Name the branch after the ticket: `rgo-NN-<short-name>`, for
   example `rgo-04-core-model`. Do not branch from `master`, and do not commit tickets directly on
   `go-rewrite`.
-- **One ticket per branch and per PR.** The PR targets `go-rewrite` and must have a green `Go` CI
-  job before merge. Tickets on independent tracks (see "Parallel tracks") can be in flight at the
-  same time, each in its own branch or git worktree.
+- **One ticket per branch.** When `make lint test build` passes, fast-forward merge the ticket branch
+  into `go-rewrite` locally and push `go-rewrite`. There is no per-ticket PR. The `Go` CI job must be
+  green on the pushed commit before the next ticket starts. If it's red, fix it on `go-rewrite`
+  first. Tickets on independent tracks (see "Parallel tracks") can be in flight at the same time,
+  each in its own branch or git worktree. Automated batches follow
+  [the ticket automation design](../specs/2026-12-14-ticket-automation-design.md).
 - **Depending on an unmerged ticket.** Wait for it to merge into `go-rewrite` and branch from
-  there. If you can't wait, branch from the dependency's branch and retarget the PR to
+  there. If you can't wait, branch from the dependency's branch and rebase onto
   `go-rewrite` once the dependency merges.
 - **Keeping up with Java.** Merge `master` into `go-rewrite` from time to time, and always after a
   change under `src/server/src/main/resources/db/sqlite/`, because the Go storage embeds those
