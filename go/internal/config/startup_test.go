@@ -1,0 +1,96 @@
+package config
+
+import (
+	"bytes"
+	"strings"
+	"testing"
+)
+
+func environOf(m map[string]string) []string {
+	out := make([]string, 0, len(m))
+	for k, v := range m {
+		out = append(out, k+"="+v)
+	}
+	return out
+}
+
+func TestStartup_imageDefaultsClean(t *testing.T) {
+	env := dockerfileEnv(t)
+	env["REAPER_HTTP_MANAGEMENT_ENABLE"] = "true"
+	env["REAPER_MEMORY_STORAGE_DIRECTORY"] = t.TempDir()
+	var buf bytes.Buffer
+	cfg, log, err := Startup(environOf(env), &buf)
+	if err != nil {
+		t.Fatalf("Startup: %v", err)
+	}
+	if cfg == nil || log == nil {
+		t.Fatalf("Startup returned cfg=%v log=%v", cfg, log)
+	}
+	if buf.Len() != 0 {
+		t.Errorf("log output = %q, want none", buf.String())
+	}
+}
+
+func TestStartup_operatorLocalStorage(t *testing.T) {
+	env := map[string]string{
+		"REAPER_STORAGE_TYPE":             "memory",
+		"REAPER_HTTP_MANAGEMENT_ENABLE":   "true",
+		"REAPER_MEMORY_STORAGE_DIRECTORY": t.TempDir(),
+		"REAPER_CASS_KEYSPACE":            "reaper_db",
+		"REAPER_CASS_LOCAL_DC":            "dc1",
+		"REAPER_HEAP_SIZE":                "536870912",
+		"REAPER_SKIP_SCHEMA_MIGRATION":    "true",
+	}
+	var buf bytes.Buffer
+	if _, _, err := Startup(environOf(env), &buf); err != nil {
+		t.Fatalf("Startup: %v", err)
+	}
+	lines := strings.Split(strings.TrimSuffix(buf.String(), "\n"), "\n")
+	want := []string{"REAPER_CASS_LOCAL_DC", "REAPER_HEAP_SIZE", "REAPER_SKIP_SCHEMA_MIGRATION"}
+	if len(lines) != len(want) {
+		t.Fatalf("log =\n%s\nwant %d lines", buf.String(), len(want))
+	}
+	for i, name := range want {
+		if !strings.Contains(lines[i], "level=WARN") || !strings.Contains(lines[i], "var="+name) {
+			t.Errorf("line %d = %q, want a WARN with var=%s", i, lines[i], name)
+		}
+	}
+	if strings.Contains(buf.String(), "dc1") || strings.Contains(buf.String(), "536870912") {
+		t.Errorf("log leaks a value: %s", buf.String())
+	}
+}
+
+func TestStartup_loadWarningsLogged(t *testing.T) {
+	env := map[string]string{
+		"REAPER_HTTP_MANAGEMENT_ENABLE":   "true",
+		"REAPER_MEMORY_STORAGE_DIRECTORY": t.TempDir(),
+		"REAPER_LOGGING_LOGGERS":          "{io.cassandrareaper: DEBUG}",
+	}
+	var buf bytes.Buffer
+	if _, _, err := Startup(environOf(env), &buf); err != nil {
+		t.Fatalf("Startup: %v", err)
+	}
+	if !strings.Contains(buf.String(), "level=WARN") || !strings.Contains(buf.String(), "var=REAPER_LOGGING_LOGGERS") {
+		t.Errorf("log = %q, want the Load warning for REAPER_LOGGING_LOGGERS", buf.String())
+	}
+}
+
+func TestStartup_loadErrorAndRefusal(t *testing.T) {
+	cases := []struct {
+		env     map[string]string
+		wantVar string
+	}{
+		{map[string]string{"REAPER_HTTP_MANAGEMENT_ENABLE": "true", "REAPER_REPAIR_INTENSITY": "lots"}, "REAPER_REPAIR_INTENSITY"},
+		{map[string]string{"REAPER_HTTP_MANAGEMENT_ENABLE": "false"}, "REAPER_HTTP_MANAGEMENT_ENABLE"},
+	}
+	for _, tc := range cases {
+		var buf bytes.Buffer
+		cfg, log, err := Startup(environOf(tc.env), &buf)
+		if err == nil || !strings.HasPrefix(err.Error(), tc.wantVar) {
+			t.Errorf("%v: err = %v, want one naming %s", tc.env, err, tc.wantVar)
+		}
+		if cfg != nil || log != nil {
+			t.Errorf("%v: cfg=%v log=%v, want nil", tc.env, cfg, log)
+		}
+	}
+}

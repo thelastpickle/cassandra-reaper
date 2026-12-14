@@ -22,11 +22,13 @@ on:
     paths:
       - 'go/**'
       - 'src/server/src/main/resources/db/sqlite/**'
+      - 'src/server/src/main/docker/**'
       - '.github/workflows/go.yml'
   pull_request:
     paths:
       - 'go/**'
       - 'src/server/src/main/resources/db/sqlite/**'
+      - 'src/server/src/main/docker/**'
       - '.github/workflows/go.yml'
 
 jobs:
