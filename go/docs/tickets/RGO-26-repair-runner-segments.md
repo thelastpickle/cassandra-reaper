@@ -29,3 +29,13 @@ Port:
 ## Acceptance criteria
 - All 16 `RepairRunnerTest` cases, across RGO-25 and this ticket, plus the hanging and
   incremental-replicas tests, pass under `-race`.
+
+## Note from RGO-19
+- `EndpointSnitchInfoProxy.create(coordinator).getDataCenter(host)` is
+  `facade.SnitchInfo().GetDataCenter(ctx, proxy, host)`; the no-argument `getDataCenter()` is
+  `GetDataCenterOfProxy(ctx, proxy)`. An unknown host is an error, not cached.
+- `ClusterFacade.ListActiveCompactions(ctx, cluster, node)` takes the cluster, since `core.Node`
+  has only `ClusterName`. With `LOCAL` availability and the node's DC not accessible it returns an
+  error (Java's distributed-storage branch is dropped); `getNodeMetrics` should treat that as Java
+  treats its exceptions there.
+- `ListCompactionStatsDirect` returns `PendingCompactions` = -1 when the proxy can't read it.

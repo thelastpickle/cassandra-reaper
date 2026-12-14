@@ -41,3 +41,15 @@ connection factory.
   DAO returned `null`.
 - A cluster whose `last_contact` is `LocalDate.MIN` is stored as Java's overflowed long and
   reads back as a date in year 169108099, the same as in Java. Render it as Java does.
+
+## Note from RGO-19
+- `ClusterFacade.GetTokensByNode(ctx, cluster)` returns each node's tokens sorted numerically
+  ascending. Java groups a `HashMap`, so its lists are in hash order (deterministic, not
+  meaningful). **The token order in `GET /node/tokens/{clusterName}/{host}` (NodeStatsResource)
+  therefore differs from Java**: the contract suite must compare those lists as sets. This is a
+  user-visible difference awaiting the user's confirmation. A nil token map (endpoint states
+  unreadable, Java NPE) comes back as an error.
+- `GetTablesForKeyspace` and `GetRangeToEndpointMap` are cached 60 s per (cluster name, keyspace)
+  and return shared values: do not modify them.
+- `NodeIsDirectlyAccessible(nodeDc, host)` drives `datacenterAvailability`; the SIDECAR disjunct is
+  dropped (refused at startup).

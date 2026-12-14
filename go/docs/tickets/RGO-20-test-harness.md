@@ -45,3 +45,17 @@ Some Java tests spy or mock DAOs to inject failures, e.g. the "LostRetireLwt" ca
   percent repaired); `ClusterFacade` type-asserts to it as Java checks `instanceof`.
 - `httpproxy.Factory` keeps `shuffle` and `connect` as unexported fields for its own tests; the
   harness should not need them.
+
+## Note from RGO-19
+- `management.NewClusterFacade(cfg, factory, clusterDAO, clock)` takes a
+  `management.Clock` (`Now() time.Time`); `testutil.FakeClock` satisfies it. Its 60 s caches read
+  that clock, so engine tests can expire them by advancing it, or call `ClearCaches()`.
+- Cluster state updates (`markClusterActive`/`markClusterUnreachable`) run on a background serial
+  worker. Inside the package, tests set `f.async = func(fn func()) { fn() }`; the harness, outside
+  it, gets asynchronous `UpdateCluster` calls. If engine tests assert on cluster state, add an
+  exported option for a synchronous runner (not added yet: no caller).
+- Engine code should depend on a consumer-side interface listing the exported `ClusterFacade`
+  methods it calls, so tests can stub them as Java spies `ClusterFacade`. The package-internal
+  `scriptedProxy` (`internal/management/fake_proxy_test.go`) and `fakeFactory`
+  (`cluster_facade_test.go`) show the minimum a fake proxy and factory need; they are test-only
+  and not importable.
