@@ -1,0 +1,600 @@
+{
+  "inputs" : [ {
+    "case" : "a",
+    "ranges" : [ [ "-100", "100" ] ],
+    "replicas" : {
+      "127.0.0.2" : "dc1",
+      "127.0.0.1" : "dc1"
+    }
+  }, {
+    "case" : "b",
+    "ranges" : [ [ "-9223372036854775808", "-9223372036854775000" ], [ "0", "100" ], [ "9223372036854775000", "9223372036854775807" ] ],
+    "replicas" : {
+      "127.0.0.3" : "dc2"
+    }
+  }, {
+    "case" : "c",
+    "ranges" : [ [ "18446744073709551616", "170141183460469231731687303715884105727" ] ],
+    "replicas" : {
+      "127.0.0.1" : "dc1"
+    }
+  }, {
+    "case" : "d",
+    "ranges" : [ [ "200", "300" ] ],
+    "replicas" : {
+      "127.0.0.4" : "dc1"
+    },
+    "update" : {
+      "coordinator_host" : "127.0.0.9",
+      "start_time" : 1797242400123,
+      "end_time" : 1797242700123,
+      "fail_count" : 2,
+      "state" : "DONE"
+    }
+  }, {
+    "case" : "e",
+    "ranges" : [ [ "300", "400" ] ],
+    "replicas" : {
+      "127.0.0.5" : "dc1"
+    },
+    "host_id" : "6f1c1a52-1b3e-4c4f-9a39-0d1e2f3a4b5c"
+  } ],
+  "expected" : [ {
+    "id" : "9b4905a0-f7a3-11f1-a9f9-2beeee78d6f3",
+    "run_id" : "9b484250-f7a3-11f1-a9f9-2beeee78d6f3",
+    "repair_unit_id" : "9ae7f9e0-f7a3-11f1-a9f9-2beeee78d6f3",
+    "start_token" : "-100",
+    "end_token" : "100",
+    "ranges" : [ [ "-100", "100" ] ],
+    "replicas" : {
+      "127.0.0.2" : "dc1",
+      "127.0.0.1" : "dc1"
+    },
+    "state" : "NOT_STARTED",
+    "coordinator_host" : null,
+    "start_time" : null,
+    "end_time" : null,
+    "fail_count" : 0,
+    "host_id" : null
+  }, {
+    "id" : "9b4d9980-f7a3-11f1-a9f9-2beeee78d6f3",
+    "run_id" : "9b484250-f7a3-11f1-a9f9-2beeee78d6f3",
+    "repair_unit_id" : "9ae7f9e0-f7a3-11f1-a9f9-2beeee78d6f3",
+    "start_token" : "-9223372036854775808",
+    "end_token" : "-9223372036854775000",
+    "ranges" : [ [ "-9223372036854775808", "-9223372036854775000" ], [ "0", "100" ], [ "9223372036854775000", "9223372036854775807" ] ],
+    "replicas" : {
+      "127.0.0.3" : "dc2"
+    },
+    "state" : "NOT_STARTED",
+    "coordinator_host" : null,
+    "start_time" : null,
+    "end_time" : null,
+    "fail_count" : 0,
+    "host_id" : null
+  }, {
+    "id" : "9b4de7a0-f7a3-11f1-a9f9-2beeee78d6f3",
+    "run_id" : "9b484250-f7a3-11f1-a9f9-2beeee78d6f3",
+    "repair_unit_id" : "9ae7f9e0-f7a3-11f1-a9f9-2beeee78d6f3",
+    "start_token" : "18446744073709551616",
+    "end_token" : "170141183460469231731687303715884105727",
+    "ranges" : [ [ "18446744073709551616", "170141183460469231731687303715884105727" ] ],
+    "replicas" : {
+      "127.0.0.1" : "dc1"
+    },
+    "state" : "NOT_STARTED",
+    "coordinator_host" : null,
+    "start_time" : null,
+    "end_time" : null,
+    "fail_count" : 0,
+    "host_id" : null
+  }, {
+    "id" : "9b4e0eb0-f7a3-11f1-a9f9-2beeee78d6f3",
+    "run_id" : "9b484250-f7a3-11f1-a9f9-2beeee78d6f3",
+    "repair_unit_id" : "9ae7f9e0-f7a3-11f1-a9f9-2beeee78d6f3",
+    "start_token" : "200",
+    "end_token" : "300",
+    "ranges" : [ [ "200", "300" ] ],
+    "replicas" : {
+      "127.0.0.4" : "dc1"
+    },
+    "state" : "DONE",
+    "coordinator_host" : "127.0.0.9",
+    "start_time" : 1797242400123,
+    "end_time" : 1797242700123,
+    "fail_count" : 2,
+    "host_id" : null
+  }, {
+    "id" : "9b4e5cd0-f7a3-11f1-a9f9-2beeee78d6f3",
+    "run_id" : "9b484250-f7a3-11f1-a9f9-2beeee78d6f3",
+    "repair_unit_id" : "9ae7f9e0-f7a3-11f1-a9f9-2beeee78d6f3",
+    "start_token" : "300",
+    "end_token" : "400",
+    "ranges" : [ [ "300", "400" ] ],
+    "replicas" : {
+      "127.0.0.5" : "dc1"
+    },
+    "state" : "NOT_STARTED",
+    "coordinator_host" : null,
+    "start_time" : null,
+    "end_time" : null,
+    "fail_count" : 0,
+    "host_id" : "6f1c1a52-1b3e-4c4f-9a39-0d1e2f3a4b5c"
+  }, {
+    "id" : "9b500a80-f7a3-11f1-a9f9-2beeee78d6f3",
+    "run_id" : "9b484250-f7a3-11f1-a9f9-2beeee78d6f3",
+    "repair_unit_id" : "9ae7f9e0-f7a3-11f1-a9f9-2beeee78d6f3",
+    "start_token" : "500",
+    "end_token" : "600",
+    "ranges" : [ [ "500", "600" ] ],
+    "replicas" : {
+      "127.0.0.6" : "dc1"
+    },
+    "state" : "NOT_STARTED",
+    "coordinator_host" : null,
+    "start_time" : null,
+    "end_time" : null,
+    "fail_count" : 0,
+    "host_id" : null
+  } ],
+  "cluster_rows" : [ [ {
+    "name" : "name",
+    "type" : "text",
+    "value" : "segments"
+  }, {
+    "name" : "partitioner",
+    "type" : "text",
+    "value" : "org.apache.cassandra.dht.Murmur3Partitioner"
+  }, {
+    "name" : "seed_hosts",
+    "type" : "text",
+    "value" : "[\"127.0.0.1\"]"
+  }, {
+    "name" : "properties",
+    "type" : "text",
+    "value" : "{\"jmxPort\":7199,\"jmxCredentials\":null}"
+  }, {
+    "name" : "state",
+    "type" : "text",
+    "value" : "ACTIVE"
+  }, {
+    "name" : "last_contact",
+    "type" : "integer",
+    "value" : 5336474011822303232
+  }, {
+    "name" : "namespace",
+    "type" : "null",
+    "value" : null
+  }, {
+    "name" : "jmx_username",
+    "type" : "null",
+    "value" : null
+  }, {
+    "name" : "jmx_password",
+    "type" : "null",
+    "value" : null
+  } ] ],
+  "repair_unit_rows" : [ [ {
+    "name" : "id",
+    "type" : "blob",
+    "value" : "9ae7f9e0f7a311f1a9f92beeee78d6f3"
+  }, {
+    "name" : "cluster_name",
+    "type" : "text",
+    "value" : "segments"
+  }, {
+    "name" : "keyspace_name",
+    "type" : "text",
+    "value" : "ks"
+  }, {
+    "name" : "column_families",
+    "type" : "text",
+    "value" : "[\"t1\"]"
+  }, {
+    "name" : "incremental_repair",
+    "type" : "integer",
+    "value" : 0
+  }, {
+    "name" : "subrange_incremental",
+    "type" : "integer",
+    "value" : 0
+  }, {
+    "name" : "nodes",
+    "type" : "text",
+    "value" : "[]"
+  }, {
+    "name" : "datacenters",
+    "type" : "text",
+    "value" : "[]"
+  }, {
+    "name" : "blacklisted_tables",
+    "type" : "text",
+    "value" : "[]"
+  }, {
+    "name" : "repair_thread_count",
+    "type" : "integer",
+    "value" : 1
+  }, {
+    "name" : "timeout",
+    "type" : "integer",
+    "value" : 30
+  } ] ],
+  "repair_run_rows" : [ [ {
+    "name" : "id",
+    "type" : "blob",
+    "value" : "9b484250f7a311f1a9f92beeee78d6f3"
+  }, {
+    "name" : "cluster_name",
+    "type" : "text",
+    "value" : "segments"
+  }, {
+    "name" : "repair_unit_id",
+    "type" : "blob",
+    "value" : "9ae7f9e0f7a311f1a9f92beeee78d6f3"
+  }, {
+    "name" : "cause",
+    "type" : "text",
+    "value" : ""
+  }, {
+    "name" : "owner",
+    "type" : "text",
+    "value" : ""
+  }, {
+    "name" : "state",
+    "type" : "text",
+    "value" : "NOT_STARTED"
+  }, {
+    "name" : "creation_time",
+    "type" : "integer",
+    "value" : 1797241748202
+  }, {
+    "name" : "start_time",
+    "type" : "null",
+    "value" : null
+  }, {
+    "name" : "end_time",
+    "type" : "null",
+    "value" : null
+  }, {
+    "name" : "pause_time",
+    "type" : "null",
+    "value" : null
+  }, {
+    "name" : "intensity",
+    "type" : "real",
+    "value" : 0.5
+  }, {
+    "name" : "last_event",
+    "type" : "text",
+    "value" : "no events"
+  }, {
+    "name" : "segment_count",
+    "type" : "integer",
+    "value" : 5
+  }, {
+    "name" : "repair_parallelism",
+    "type" : "text",
+    "value" : "PARALLEL"
+  }, {
+    "name" : "tables",
+    "type" : "text",
+    "value" : "[\"t1\"]"
+  }, {
+    "name" : "adaptive_schedule",
+    "type" : "integer",
+    "value" : 0
+  } ] ],
+  "repair_segment_rows" : [ [ {
+    "name" : "id",
+    "type" : "blob",
+    "value" : "9b4905a0f7a311f1a9f92beeee78d6f3"
+  }, {
+    "name" : "run_id",
+    "type" : "blob",
+    "value" : "9b484250f7a311f1a9f92beeee78d6f3"
+  }, {
+    "name" : "repair_unit_id",
+    "type" : "blob",
+    "value" : "9ae7f9e0f7a311f1a9f92beeee78d6f3"
+  }, {
+    "name" : "start_token",
+    "type" : "text",
+    "value" : "-100"
+  }, {
+    "name" : "end_token",
+    "type" : "text",
+    "value" : "100"
+  }, {
+    "name" : "token_ranges",
+    "type" : "text",
+    "value" : "[{\"start\":-100,\"end\":100}]"
+  }, {
+    "name" : "state",
+    "type" : "text",
+    "value" : "NOT_STARTED"
+  }, {
+    "name" : "coordinator_host",
+    "type" : "null",
+    "value" : null
+  }, {
+    "name" : "start_time",
+    "type" : "null",
+    "value" : null
+  }, {
+    "name" : "end_time",
+    "type" : "null",
+    "value" : null
+  }, {
+    "name" : "fail_count",
+    "type" : "integer",
+    "value" : 0
+  }, {
+    "name" : "replicas",
+    "type" : "text",
+    "value" : "{\"127.0.0.2\":\"dc1\",\"127.0.0.1\":\"dc1\"}"
+  }, {
+    "name" : "host_id",
+    "type" : "null",
+    "value" : null
+  } ], [ {
+    "name" : "id",
+    "type" : "blob",
+    "value" : "9b4d9980f7a311f1a9f92beeee78d6f3"
+  }, {
+    "name" : "run_id",
+    "type" : "blob",
+    "value" : "9b484250f7a311f1a9f92beeee78d6f3"
+  }, {
+    "name" : "repair_unit_id",
+    "type" : "blob",
+    "value" : "9ae7f9e0f7a311f1a9f92beeee78d6f3"
+  }, {
+    "name" : "start_token",
+    "type" : "text",
+    "value" : "-9223372036854775808"
+  }, {
+    "name" : "end_token",
+    "type" : "text",
+    "value" : "-9223372036854775000"
+  }, {
+    "name" : "token_ranges",
+    "type" : "text",
+    "value" : "[{\"start\":-9223372036854775808,\"end\":-9223372036854775000},{\"start\":0,\"end\":100},{\"start\":9223372036854775000,\"end\":9223372036854775807}]"
+  }, {
+    "name" : "state",
+    "type" : "text",
+    "value" : "NOT_STARTED"
+  }, {
+    "name" : "coordinator_host",
+    "type" : "null",
+    "value" : null
+  }, {
+    "name" : "start_time",
+    "type" : "null",
+    "value" : null
+  }, {
+    "name" : "end_time",
+    "type" : "null",
+    "value" : null
+  }, {
+    "name" : "fail_count",
+    "type" : "integer",
+    "value" : 0
+  }, {
+    "name" : "replicas",
+    "type" : "text",
+    "value" : "{\"127.0.0.3\":\"dc2\"}"
+  }, {
+    "name" : "host_id",
+    "type" : "null",
+    "value" : null
+  } ], [ {
+    "name" : "id",
+    "type" : "blob",
+    "value" : "9b4de7a0f7a311f1a9f92beeee78d6f3"
+  }, {
+    "name" : "run_id",
+    "type" : "blob",
+    "value" : "9b484250f7a311f1a9f92beeee78d6f3"
+  }, {
+    "name" : "repair_unit_id",
+    "type" : "blob",
+    "value" : "9ae7f9e0f7a311f1a9f92beeee78d6f3"
+  }, {
+    "name" : "start_token",
+    "type" : "text",
+    "value" : "18446744073709551616"
+  }, {
+    "name" : "end_token",
+    "type" : "text",
+    "value" : "170141183460469231731687303715884105727"
+  }, {
+    "name" : "token_ranges",
+    "type" : "text",
+    "value" : "[{\"start\":18446744073709551616,\"end\":170141183460469231731687303715884105727}]"
+  }, {
+    "name" : "state",
+    "type" : "text",
+    "value" : "NOT_STARTED"
+  }, {
+    "name" : "coordinator_host",
+    "type" : "null",
+    "value" : null
+  }, {
+    "name" : "start_time",
+    "type" : "null",
+    "value" : null
+  }, {
+    "name" : "end_time",
+    "type" : "null",
+    "value" : null
+  }, {
+    "name" : "fail_count",
+    "type" : "integer",
+    "value" : 0
+  }, {
+    "name" : "replicas",
+    "type" : "text",
+    "value" : "{\"127.0.0.1\":\"dc1\"}"
+  }, {
+    "name" : "host_id",
+    "type" : "null",
+    "value" : null
+  } ], [ {
+    "name" : "id",
+    "type" : "blob",
+    "value" : "9b4e0eb0f7a311f1a9f92beeee78d6f3"
+  }, {
+    "name" : "run_id",
+    "type" : "blob",
+    "value" : "9b484250f7a311f1a9f92beeee78d6f3"
+  }, {
+    "name" : "repair_unit_id",
+    "type" : "blob",
+    "value" : "9ae7f9e0f7a311f1a9f92beeee78d6f3"
+  }, {
+    "name" : "start_token",
+    "type" : "text",
+    "value" : "200"
+  }, {
+    "name" : "end_token",
+    "type" : "text",
+    "value" : "300"
+  }, {
+    "name" : "token_ranges",
+    "type" : "text",
+    "value" : "[{\"start\":200,\"end\":300}]"
+  }, {
+    "name" : "state",
+    "type" : "text",
+    "value" : "DONE"
+  }, {
+    "name" : "coordinator_host",
+    "type" : "text",
+    "value" : "127.0.0.9"
+  }, {
+    "name" : "start_time",
+    "type" : "integer",
+    "value" : 1797242400123
+  }, {
+    "name" : "end_time",
+    "type" : "integer",
+    "value" : 1797242700123
+  }, {
+    "name" : "fail_count",
+    "type" : "integer",
+    "value" : 2
+  }, {
+    "name" : "replicas",
+    "type" : "text",
+    "value" : "{\"127.0.0.4\":\"dc1\"}"
+  }, {
+    "name" : "host_id",
+    "type" : "null",
+    "value" : null
+  } ], [ {
+    "name" : "id",
+    "type" : "blob",
+    "value" : "9b4e5cd0f7a311f1a9f92beeee78d6f3"
+  }, {
+    "name" : "run_id",
+    "type" : "blob",
+    "value" : "9b484250f7a311f1a9f92beeee78d6f3"
+  }, {
+    "name" : "repair_unit_id",
+    "type" : "blob",
+    "value" : "9ae7f9e0f7a311f1a9f92beeee78d6f3"
+  }, {
+    "name" : "start_token",
+    "type" : "text",
+    "value" : "300"
+  }, {
+    "name" : "end_token",
+    "type" : "text",
+    "value" : "400"
+  }, {
+    "name" : "token_ranges",
+    "type" : "text",
+    "value" : "[{\"start\":300,\"end\":400}]"
+  }, {
+    "name" : "state",
+    "type" : "text",
+    "value" : "NOT_STARTED"
+  }, {
+    "name" : "coordinator_host",
+    "type" : "null",
+    "value" : null
+  }, {
+    "name" : "start_time",
+    "type" : "null",
+    "value" : null
+  }, {
+    "name" : "end_time",
+    "type" : "null",
+    "value" : null
+  }, {
+    "name" : "fail_count",
+    "type" : "integer",
+    "value" : 0
+  }, {
+    "name" : "replicas",
+    "type" : "text",
+    "value" : "{\"127.0.0.5\":\"dc1\"}"
+  }, {
+    "name" : "host_id",
+    "type" : "blob",
+    "value" : "6f1c1a521b3e4c4f9a390d1e2f3a4b5c"
+  } ], [ {
+    "name" : "id",
+    "type" : "blob",
+    "value" : "9b500a80f7a311f1a9f92beeee78d6f3"
+  }, {
+    "name" : "run_id",
+    "type" : "blob",
+    "value" : "9b484250f7a311f1a9f92beeee78d6f3"
+  }, {
+    "name" : "repair_unit_id",
+    "type" : "blob",
+    "value" : "9ae7f9e0f7a311f1a9f92beeee78d6f3"
+  }, {
+    "name" : "start_token",
+    "type" : "text",
+    "value" : "500"
+  }, {
+    "name" : "end_token",
+    "type" : "text",
+    "value" : "600"
+  }, {
+    "name" : "token_ranges",
+    "type" : "text",
+    "value" : "[]"
+  }, {
+    "name" : "state",
+    "type" : "text",
+    "value" : "NOT_STARTED"
+  }, {
+    "name" : "coordinator_host",
+    "type" : "null",
+    "value" : null
+  }, {
+    "name" : "start_time",
+    "type" : "null",
+    "value" : null
+  }, {
+    "name" : "end_time",
+    "type" : "null",
+    "value" : null
+  }, {
+    "name" : "fail_count",
+    "type" : "integer",
+    "value" : 0
+  }, {
+    "name" : "replicas",
+    "type" : "text",
+    "value" : "{\"127.0.0.6\":\"dc1\"}"
+  }, {
+    "name" : "host_id",
+    "type" : "null",
+    "value" : null
+  } ] ]
+}
