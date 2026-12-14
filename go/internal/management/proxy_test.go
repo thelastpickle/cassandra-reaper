@@ -23,6 +23,16 @@ func TestVersionCompare(t *testing.T) {
 		{"4.0+b1", "4.0+b2", 0},
 		{"4.0~x", "4.0-x", 0},
 		{"4.0.0-SNAPSHOT", "4.0.0", -1},
+		// Branches below follow Version.compareTo's source (Integer.compare on the dse patch and
+		// on the pre-release count), not a run of the jar.
+		{"4.1.5", "4.1.6", -1},
+		{"4.2.0", "4.1.9", 1},
+		{"4.0.0", "4.0.0.1", -1},
+		{"4.0.0.2", "4.0.0.1", 1},
+		{"4.0.0.1", "4.0.0.2", -1},
+		{"4.0.0.1", "4.0.0.1", 0},
+		{"4.0-a", "4.0-a-b", -1},
+		{"4.0-rc1", "4.0-rc1+build", 0},
 	}
 	for _, c := range cases {
 		got, err := VersionCompare(c.a, c.b)
@@ -37,7 +47,9 @@ func TestVersionCompare(t *testing.T) {
 }
 
 func TestVersionCompare_invalid(t *testing.T) {
-	for _, s := range []string{"foo", "4", "4.0.0.0.0", "99999999999.0", "4.0-", "4.0+", "", " 4.0"} {
+	for _, s := range []string{"foo", "4", "4.0.0.0.0", "99999999999.0", "4.0-", "4.0+", "", " 4.0",
+		// Integer.parseInt overflow in each numeric part.
+		"4.99999999999", "4.0.99999999999", "4.0.0.99999999999"} {
 		if _, err := VersionCompare(s, "4.0.0"); err == nil {
 			t.Errorf("VersionCompare(%q, 4.0.0) succeeded, want error", s)
 		} else if want := "Invalid version number: " + s; err.Error() != want {

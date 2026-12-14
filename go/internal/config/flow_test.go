@@ -2,6 +2,7 @@ package config
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -61,6 +62,45 @@ func TestParseFlowMap(t *testing.T) {
 	for _, in := range []string{"", "{a", "a: b", "{a}", "{a: {b: c}", "[]"} {
 		if got, err := ParseFlowMap(in); err == nil {
 			t.Errorf("ParseFlowMap(%q) = %#v, want error", in, got)
+		}
+	}
+}
+
+func TestFlowScalar_escapes(t *testing.T) {
+	got, err := ParseFlowList(`["a\nb\tc\rd\0e\/f"]`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"a\nb\tc\rd\x00e/f"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("ParseFlowList = %q, want %q", got, want)
+	}
+}
+
+func TestFlowScalar_errors(t *testing.T) {
+	for in, want := range map[string]string{
+		`"abc`:     "unterminated",
+		`"a\qb"`:   `unsupported escape \q`,
+		`"a" tail`: "text after closing quote",
+	} {
+		if got, err := flowScalar(in); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("flowScalar(%q) = %q, %v; want an error containing %q", in, got, err, want)
+		}
+	}
+	for in, want := range map[string]string{
+		`["a\qb"]`:      `unsupported escape \q`,
+		`[a}`:           "mismatched brackets",
+		`{"k" x: v}`:    "text after closing quote",
+		`{k: "v\qx"}`:   `unsupported escape \q`,
+		`{k: v, "a" b}`: `missing ": "`,
+	} {
+		var err error
+		if strings.HasPrefix(in, "[") {
+			_, err = ParseFlowList(in)
+		} else {
+			_, err = ParseFlowMap(in)
+		}
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("parse %q: err = %v, want one containing %q", in, err, want)
 		}
 	}
 }

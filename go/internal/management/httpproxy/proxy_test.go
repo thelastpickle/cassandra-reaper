@@ -1092,3 +1092,16 @@ func TestProxy_recordedPayloads(t *testing.T) {
 		t.Errorf("IsRepairRunning = %v, %v", running, err)
 	}
 }
+
+func TestResolveHostAddress(t *testing.T) {
+	ctx := context.Background()
+	// Java: InetAddress.getByName("") is the loopback address.
+	if got, err := resolveHostAddress(ctx, ""); err != nil || got != "127.0.0.1" {
+		t.Errorf(`resolveHostAddress("") = %q, %v; want 127.0.0.1`, got, err)
+	}
+	// .invalid never resolves (RFC 6761): Java's UnknownHostException, naming the host.
+	const host = "no-such-host.invalid"
+	if got, err := resolveHostAddress(ctx, host); err == nil || !strings.HasPrefix(err.Error(), host+": ") {
+		t.Errorf("resolveHostAddress(%q) = %q, %v; want an error naming the host", host, got, err)
+	}
+}
