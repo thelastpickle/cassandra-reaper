@@ -1,13 +1,70 @@
 package service
 
+// AppContext ports io.cassandrareaper.AppContext, the engine's shared state.
+//
+// Java member                          | Go member                    | Notes
+// reaperInstanceId (Uuids.timeBased()) | ReaperInstanceID             | core.NewTimeUUID().
+// isRunning (AtomicBoolean, true)      | IsRunning                    | atomic.Bool, set true by NewAppContext.
+// isDistributed                        | (none)                       | dropped: distributed-only.
+// storage                              | Storage                      | *storage.Storage.
+// repairManager                        | (none yet)                   | Added by RGO-30 (its type doesn't exist yet).
+// schedulingManager                    | (none yet)                   | Added by RGO-32.
+// managementConnectionFactory          | ManagementConnectionFactory  |
+// config                               | Config                       |
+// metricRegistry (new MetricRegistry)  | Metrics                      | metrics.NewNoop() until RGO-41's registry.
+// localNodeAddress, getLocalNodeAddress| (none)                       | dropped: SIDECAR only, refused at startup (RGO-03).
+// REAPER_INSTANCE_ADDRESS              | (none yet)                   | Added with its first user.
+// (ClusterFacade.create(context))      | ClusterFacade                | One facade built at wiring; Java creates one per use.
+// (DateTime.now())                     | Clock                        | Injected so tests control time (porting rule 4).
+
 import (
 	"context"
 	"math/big"
+	"sync/atomic"
+	"time"
 
 	"github.com/thelastpickle/cassandra-reaper/go/internal/api/view"
+	"github.com/thelastpickle/cassandra-reaper/go/internal/config"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/core"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/management"
+	"github.com/thelastpickle/cassandra-reaper/go/internal/metrics"
+	"github.com/thelastpickle/cassandra-reaper/go/internal/storage"
 )
+
+// Clock tells the current time; the engine reads it wherever Java calls DateTime.now() or
+// System.currentTimeMillis(). testutil.FakeClock satisfies it.
+type Clock interface {
+	Now() time.Time
+}
+
+type wallClock struct{}
+
+func (wallClock) Now() time.Time { return time.Now() }
+
+// AppContext holds what the engine shares: configuration, storage, Management API access,
+// metrics and the clock. Fields are set at wiring (RGO-43) or by tests, before use.
+//
+// Java: AppContext
+type AppContext struct {
+	ReaperInstanceID            core.UUID
+	IsRunning                   atomic.Bool
+	Config                      *config.Config
+	Storage                     *storage.Storage
+	ManagementConnectionFactory management.ConnectionFactory
+	ClusterFacade               ClusterFacade
+	Metrics                     metrics.Registry
+	Clock                       Clock
+}
+
+// NewAppContext returns a running context with a new time-based instance id, a no-op metrics
+// registry and the wall clock; the other fields are nil until set.
+//
+// Java: AppContext.<init>
+func NewAppContext() *AppContext {
+	a := &AppContext{ReaperInstanceID: core.NewTimeUUID(), Metrics: metrics.NewNoop(), Clock: wallClock{}}
+	a.IsRunning.Store(true)
+	return a
+}
 
 // ClusterFacade is what the engine needs of *management.ClusterFacade: every exported method,
 // so engine tests can stub it with enginetest.FakeClusterFacade as Java tests mock or spy

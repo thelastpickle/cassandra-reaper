@@ -39,3 +39,15 @@ Port these `RepairRunnerTest` cases: `adaptiveRepairReduceSegmentsTest`, `adapti
 ## Acceptance criteria
 - Listed cases pass under `-race`.
 - Metric names registered match Java (string-compare test).
+
+## Note from RGO-20
+- `internal/service/repair_runner_example_test.go` already ports `testGetRunningRepairRunIds`
+  and `testGetRunningRepairRunIdsEmpty` against a stub. Delete the stub
+  `getRunningRepairRunIDs` and the test-local `runnerInfo` interface (keep or adapt `fakeRunner`
+  as the stand-in for Java's mocked runners), and point the two tests at the real
+  `RepairRunner.getRunningRepairRunIds`. Move them into `repair_runner_test.go` if you like.
+- Engine code takes `AppContext` (`internal/service/context.go`) and its `ClusterFacade`
+  interface, never `*management.ClusterFacade`. Add `RepairManager` to `AppContext` here
+  (Java's `repairManager` field) as far as this ticket implements it.
+- Tests build their context with `newTestContext(t)` (`internal/service/harness_test.go`); see
+  `internal/testutil/README.md` for the Mockito-to-harness table.
