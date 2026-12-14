@@ -132,7 +132,7 @@ Existing Go code: `internal/config/doc.go` only. From `internal/core`:
 
 1. **The operator's actual environment.** The variables `deployment.go` sets for a local-storage,
    HTTP-management, auto-scheduling, server-TLS Reaper load without error and with the
-   operator's values (`REAPER_ENABLE_DYNAMIC_SEED_LIST=false`, `REAPER_STORAGE_TYPE=local`,
+   operator's values (`REAPER_ENABLE_DYNAMIC_SEED_LIST=false`, `REAPER_STORAGE_TYPE=memory`,
    `REAPER_HTTP_MANAGEMENT_PORT=8080`, excluded lists `[a, b]`, durations from CRD defaults).
    (Task 3: `TestLoad_operatorEnvironment`.)
 2. **Empty values** behave per decision 1, both the fallback ones and the error ones.

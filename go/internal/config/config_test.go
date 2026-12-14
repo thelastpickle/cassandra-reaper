@@ -1,0 +1,464 @@
+package config
+
+import (
+	"log/slog"
+	"reflect"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/thelastpickle/cassandra-reaper/go/internal/core"
+)
+
+func envOf(m map[string]string) func(string) (string, bool) {
+	return func(k string) (string, bool) {
+		v, ok := m[k]
+		return v, ok
+	}
+}
+
+// defaultConfig is the ticket's default column written out in full.
+func defaultConfig() *Config {
+	return &Config{
+		SegmentCountPerNode:                    64,
+		RepairParallelism:                      core.RepairParallelismDatacenterAware,
+		RepairIntensity:                        0.9,
+		MaxPendingCompactions:                  20,
+		ScheduleDaysBetween:                    7,
+		RepairRunThreadCount:                   15,
+		HangingRepairTimeoutMins:               30,
+		StorageType:                            "memory",
+		EnableCrossOrigin:                      true,
+		IncrementalRepair:                      false,
+		SubrangeIncrementalRepair:              false,
+		BlacklistTwcsTables:                    false,
+		EnableDynamicSeedList:                  true,
+		RepairManagerSchedulingIntervalSeconds: 30,
+		UseAddressTranslator:                   false,
+		MaxParallelRepairs:                     2,
+		ScheduleRetryOnError:                   false,
+		ScheduleRetryDelay:                     time.Hour,
+		PurgeRecordsAfterInDays:                30,
+		DatacenterAvailability:                 DatacenterAvailabilityAll,
+		PersistenceStoragePath:                 "/var/lib/cassandra-reaper/storage",
+		AutoScheduling: AutoScheduling{
+			Enabled:                    false,
+			InitialDelayPeriod:         15 * time.Second,
+			PeriodBetweenPolls:         10 * time.Minute,
+			TimeBeforeFirstSchedule:    5 * time.Minute,
+			ScheduleSpreadPeriod:       6 * time.Hour,
+			Adaptive:                   true,
+			Incremental:                false,
+			PercentUnrepairedThreshold: 10,
+			ExcludedKeyspaces:          []string{},
+			ExcludedClusters:           []string{},
+		},
+		HTTPManagement: HTTPManagement{
+			Enabled:            false,
+			ManagementAPIPort:  8080,
+			MgmtAPIMetricsPort: 9000,
+			MetricsTLSEnabled:  false,
+		},
+		AccessControl: AccessControl{
+			Enabled:        true,
+			SessionTimeout: 10 * time.Minute,
+			JWTSecret:      "MySecretKeyForJWTWhichMustBeLongEnoughForHS256Algorithm",
+			Users:          []User{{Username: "", Password: "", Roles: []string{"operator"}}},
+		},
+		Server: Server{
+			App:   Connector{Port: 8080, BindHost: "0.0.0.0"},
+			Admin: Connector{Port: 8081, BindHost: "0.0.0.0"},
+		},
+		Logging: Logging{
+			RootLevel:        slog.LevelInfo,
+			ConsoleThreshold: slog.LevelInfo,
+			Loggers:          []FlowEntry{},
+		},
+	}
+}
+
+func mustLoad(t *testing.T, env map[string]string) (*Config, []Warning) {
+	t.Helper()
+	c, w, err := Load(envOf(env))
+	if err != nil {
+		t.Fatalf("Load(%v): %v", env, err)
+	}
+	return c, w
+}
+
+func TestLoad_defaults(t *testing.T) {
+	c, w := mustLoad(t, nil)
+	if want := defaultConfig(); !reflect.DeepEqual(c, want) {
+		t.Errorf("Load(empty) =\n%+v\nwant\n%+v", c, want)
+	}
+	if len(w) != 0 {
+		t.Errorf("warnings = %v, want none", w)
+	}
+}
+
+func TestLoad_imageEnvironment(t *testing.T) {
+	c, w := mustLoad(t, dockerfileEnv(t))
+	if want := defaultConfig(); !reflect.DeepEqual(c, want) {
+		t.Errorf("Load(image env) =\n%+v\nwant\n%+v", c, want)
+	}
+	if len(w) != 0 {
+		t.Errorf("warnings = %v, want none", w)
+	}
+}
+
+func TestLoad_eachVariable(t *testing.T) {
+	valid := []struct {
+		name, value string
+		mutate      func(*Config)
+	}{
+		{"REAPER_SEGMENT_COUNT_PER_NODE", "16", func(c *Config) { c.SegmentCountPerNode = 16 }},
+		{"REAPER_REPAIR_PARALELLISM", "PARALLEL", func(c *Config) { c.RepairParallelism = core.RepairParallelismParallel }},
+		{"REAPER_REPAIR_PARALELLISM", "SEQUENTIAL", func(c *Config) { c.RepairParallelism = core.RepairParallelismSequential }},
+		{"REAPER_REPAIR_INTENSITY", "0.0001", func(c *Config) { c.RepairIntensity = 0.0001 }},
+		{"REAPER_REPAIR_INTENSITY", "1", func(c *Config) { c.RepairIntensity = 1 }},
+		{"REAPER_MAX_PENDING_COMPACTIONS", "5", func(c *Config) { c.MaxPendingCompactions = 5 }},
+		{"REAPER_SCHEDULE_DAYS_BETWEEN", "1", func(c *Config) { c.ScheduleDaysBetween = 1 }},
+		{"REAPER_REPAIR_RUN_THREADS", "4", func(c *Config) { c.RepairRunThreadCount = 4 }},
+		{"REAPER_HANGING_REPAIR_TIMEOUT_MINS", "90", func(c *Config) { c.HangingRepairTimeoutMins = 90 }},
+		{"REAPER_STORAGE_TYPE", "cassandra", func(c *Config) { c.StorageType = "cassandra"; c.PersistenceStoragePath = "" }},
+		{"REAPER_ENABLE_CROSS_ORIGIN", "false", func(c *Config) { c.EnableCrossOrigin = false }},
+		{"REAPER_ENABLE_CROSS_ORIGIN", "TRUE", func(c *Config) { c.EnableCrossOrigin = true }},
+		{"REAPER_ENABLE_CROSS_ORIGIN", "yes", func(c *Config) { c.EnableCrossOrigin = false }},
+		{"REAPER_INCREMENTAL_REPAIR", "true", func(c *Config) { c.IncrementalRepair = true }},
+		{"REAPER_SUBRANGE_INCREMENTAL", "True", func(c *Config) { c.SubrangeIncrementalRepair = true }},
+		{"REAPER_BLACKLIST_TWCS", "true", func(c *Config) { c.BlacklistTwcsTables = true }},
+		{"REAPER_ENABLE_DYNAMIC_SEED_LIST", "false", func(c *Config) { c.EnableDynamicSeedList = false }},
+		{"REAPER_REPAIR_MANAGER_SCHEDULING_INTERVAL_SECONDS", "10", func(c *Config) { c.RepairManagerSchedulingIntervalSeconds = 10 }},
+		{"REAPER_USE_ADDRESS_TRANSLATOR", "true", func(c *Config) { c.UseAddressTranslator = true }},
+		{"REAPER_MAX_PARALLEL_REPAIRS", "8", func(c *Config) { c.MaxParallelRepairs = 8 }},
+		{"REAPER_SCHEDULE_RETRY_ON_ERROR", "true", func(c *Config) { c.ScheduleRetryOnError = true }},
+		{"REAPER_SCHEDULE_RETRY_DELAY", "PT30M", func(c *Config) { c.ScheduleRetryDelay = 30 * time.Minute }},
+		{"REAPER_PURGE_RECORDS_AFTER_IN_DAYS", "0", func(c *Config) { c.PurgeRecordsAfterInDays = 0 }},
+		{"REAPER_DATACENTER_AVAILABILITY", "LOCAL", func(c *Config) { c.DatacenterAvailability = DatacenterAvailabilityLocal }},
+		{"REAPER_DATACENTER_AVAILABILITY", "EACH", func(c *Config) { c.DatacenterAvailability = DatacenterAvailabilityEach }},
+		{"REAPER_DATACENTER_AVAILABILITY", "SIDECAR", func(c *Config) { c.DatacenterAvailability = DatacenterAvailabilitySidecar }},
+		{"REAPER_MEMORY_STORAGE_DIRECTORY", "/data", func(c *Config) { c.PersistenceStoragePath = "/data" }},
+		{"REAPER_AUTO_SCHEDULING_ENABLED", "true", func(c *Config) { c.AutoScheduling.Enabled = true }},
+		{"REAPER_AUTO_SCHEDULING_INITIAL_DELAY_PERIOD", "PT1M", func(c *Config) { c.AutoScheduling.InitialDelayPeriod = time.Minute }},
+		{"REAPER_AUTO_SCHEDULING_PERIOD_BETWEEN_POLLS", "PT1H", func(c *Config) { c.AutoScheduling.PeriodBetweenPolls = time.Hour }},
+		{"REAPER_AUTO_SCHEDULING_TIME_BEFORE_FIRST_SCHEDULE", "P1D", func(c *Config) { c.AutoScheduling.TimeBeforeFirstSchedule = 24 * time.Hour }},
+		{"REAPER_AUTO_SCHEDULING_SCHEDULE_SPREAD_PERIOD", "PT0S", func(c *Config) { c.AutoScheduling.ScheduleSpreadPeriod = 0 }},
+		{"REAPER_AUTO_SCHEDULING_ADAPTIVE", "false", func(c *Config) { c.AutoScheduling.Adaptive = false }},
+		{"REAPER_AUTO_SCHEDULING_INCREMENTAL", "true", func(c *Config) { c.AutoScheduling.Incremental = true }},
+		{"REAPER_AUTO_SCHEDULING_PERCENT_UNREPAIRED_THRESHOLD", "25", func(c *Config) { c.AutoScheduling.PercentUnrepairedThreshold = 25 }},
+		{"REAPER_AUTO_SCHEDULING_EXCLUDED_KEYSPACES", "[ks1, ks2]", func(c *Config) { c.AutoScheduling.ExcludedKeyspaces = []string{"ks1", "ks2"} }},
+		{"REAPER_AUTO_SCHEDULING_EXCLUDED_CLUSTERS", `["c1"]`, func(c *Config) { c.AutoScheduling.ExcludedClusters = []string{"c1"} }},
+		{"REAPER_HTTP_MANAGEMENT_ENABLE", "true", func(c *Config) { c.HTTPManagement.Enabled = true }},
+		{"REAPER_HTTP_MANAGEMENT_PORT", "8443", func(c *Config) { c.HTTPManagement.ManagementAPIPort = 8443 }},
+		{"REAPER_MGMT_API_METRICS_PORT", "9100", func(c *Config) { c.HTTPManagement.MgmtAPIMetricsPort = 9100 }},
+		{"REAPER_HTTP_MANAGEMENT_KEYSTORE_PATH", "/ks", func(c *Config) { c.HTTPManagement.Keystore = "/ks" }},
+		{"REAPER_HTTP_MANAGEMENT_TRUSTSTORE_PATH", "/ts", func(c *Config) { c.HTTPManagement.Truststore = "/ts" }},
+		{"REAPER_HTTP_MANAGEMENT_TRUSTSTORES_DIR", "/tsd", func(c *Config) { c.HTTPManagement.TruststoresDir = "/tsd" }},
+		{"REAPER_MGMT_API_METRICS_TLS", "true", func(c *Config) { c.HTTPManagement.MetricsTLSEnabled = true }},
+		{"REAPER_AUTH_ENABLED", "false", func(c *Config) { c.AccessControl.Enabled = false }},
+		{"JWT_SECRET", "s3cret", func(c *Config) { c.AccessControl.JWTSecret = "s3cret" }},
+		{"REAPER_AUTH_USER", "admin", func(c *Config) { c.AccessControl.Users[0].Username = "admin" }},
+		{"REAPER_AUTH_PASSWORD", "pw", func(c *Config) { c.AccessControl.Users[0].Password = "pw" }},
+		{"REAPER_SERVER_APP_PORT", "9080", func(c *Config) { c.Server.App.Port = 9080 }},
+		{"REAPER_SERVER_APP_BIND_HOST", "127.0.0.1", func(c *Config) { c.Server.App.BindHost = "127.0.0.1" }},
+		{"REAPER_SERVER_ADMIN_PORT", "9081", func(c *Config) { c.Server.Admin.Port = 9081 }},
+		{"REAPER_SERVER_ADMIN_BIND_HOST", "::", func(c *Config) { c.Server.Admin.BindHost = "::" }},
+		{"REAPER_LOGGING_ROOT_LEVEL", "DEBUG", func(c *Config) { c.Logging.RootLevel = slog.LevelDebug }},
+		{"REAPER_LOGGING_ROOT_LEVEL", "info", func(c *Config) { c.Logging.RootLevel = slog.LevelInfo }},
+		{"REAPER_LOGGING_APPENDERS_CONSOLE_THRESHOLD", "WARN", func(c *Config) { c.Logging.ConsoleThreshold = slog.LevelWarn }},
+		{"REAPER_SEGMENT_COUNT_PER_NODE", " 64 ", func(*Config) {}},
+	}
+	for _, v := range valid {
+		t.Run(v.name+"="+v.value, func(t *testing.T) {
+			c, _ := mustLoad(t, map[string]string{v.name: v.value})
+			want := defaultConfig()
+			v.mutate(want)
+			if !reflect.DeepEqual(c, want) {
+				t.Errorf("got\n%+v\nwant\n%+v", c, want)
+			}
+		})
+	}
+
+	malformed := []struct{ name, value string }{
+		{"REAPER_SEGMENT_COUNT_PER_NODE", "lots"},
+		{"REAPER_REPAIR_PARALELLISM", "datacenter_aware"},
+		{"REAPER_REPAIR_PARALELLISM", "DC_PARALLEL"},
+		{"REAPER_REPAIR_INTENSITY", "0"},
+		{"REAPER_REPAIR_INTENSITY", "1.1"},
+		{"REAPER_REPAIR_INTENSITY", "-0.5"},
+		{"REAPER_REPAIR_INTENSITY", "high"},
+		{"REAPER_MAX_PENDING_COMPACTIONS", "1.5"},
+		{"REAPER_SCHEDULE_DAYS_BETWEEN", "0x7"},
+		{"REAPER_REPAIR_RUN_THREADS", "x"},
+		{"REAPER_HANGING_REPAIR_TIMEOUT_MINS", "30m"},
+		{"REAPER_INCREMENTAL_REPAIR", "yes"},
+		{"REAPER_SUBRANGE_INCREMENTAL", "1"},
+		{"REAPER_BLACKLIST_TWCS", "on"},
+		{"REAPER_ENABLE_DYNAMIC_SEED_LIST", "no"},
+		{"REAPER_REPAIR_MANAGER_SCHEDULING_INTERVAL_SECONDS", "30s"},
+		{"REAPER_USE_ADDRESS_TRANSLATOR", "y"},
+		{"REAPER_MAX_PARALLEL_REPAIRS", "two"},
+		{"REAPER_SCHEDULE_RETRY_ON_ERROR", "0"},
+		{"REAPER_SCHEDULE_RETRY_DELAY", "1h"},
+		{"REAPER_PURGE_RECORDS_AFTER_IN_DAYS", "30d"},
+		{"REAPER_DATACENTER_AVAILABILITY", "each"},
+		{"REAPER_AUTO_SCHEDULING_ENABLED", "enabled"},
+		{"REAPER_AUTO_SCHEDULING_INITIAL_DELAY_PERIOD", "15s"},
+		{"REAPER_AUTO_SCHEDULING_PERIOD_BETWEEN_POLLS", "PT"},
+		{"REAPER_AUTO_SCHEDULING_TIME_BEFORE_FIRST_SCHEDULE", "P1W"},
+		{"REAPER_AUTO_SCHEDULING_SCHEDULE_SPREAD_PERIOD", "PT9999999999H"},
+		{"REAPER_AUTO_SCHEDULING_ADAPTIVE", "maybe"},
+		{"REAPER_AUTO_SCHEDULING_INCREMENTAL", "2"},
+		{"REAPER_AUTO_SCHEDULING_PERCENT_UNREPAIRED_THRESHOLD", "10%"},
+		{"REAPER_AUTO_SCHEDULING_EXCLUDED_KEYSPACES", "ks1"},
+		{"REAPER_AUTO_SCHEDULING_EXCLUDED_CLUSTERS", "[c1"},
+		{"REAPER_HTTP_MANAGEMENT_ENABLE", "1"},
+		{"REAPER_HTTP_MANAGEMENT_PORT", "http"},
+		{"REAPER_MGMT_API_METRICS_PORT", "9000.0"},
+		{"REAPER_MGMT_API_METRICS_TLS", "tls"},
+		{"REAPER_AUTH_ENABLED", "off"},
+		{"REAPER_SERVER_APP_PORT", "80a"},
+		{"REAPER_SERVER_ADMIN_PORT", ":8081"},
+		{"REAPER_LOGGING_ROOT_LEVEL", "VERBOSE"},
+		{"REAPER_LOGGING_LOGGERS", "io.cassandrareaper=DEBUG"},
+		{"REAPER_LOGGING_APPENDERS_CONSOLE_THRESHOLD", "FINE"},
+	}
+	for _, m := range malformed {
+		t.Run("malformed/"+m.name+"="+m.value, func(t *testing.T) {
+			_, _, err := Load(envOf(map[string]string{m.name: m.value}))
+			if err == nil || !strings.HasPrefix(err.Error(), m.name+": ") {
+				t.Errorf("err = %v, want one starting with %q", err, m.name+": ")
+			}
+		})
+	}
+}
+
+func TestLoad_firstErrorInTableOrder(t *testing.T) {
+	_, _, err := Load(envOf(map[string]string{
+		"REAPER_LOGGING_ROOT_LEVEL":     "nope",
+		"REAPER_SEGMENT_COUNT_PER_NODE": "nope",
+	}))
+	if err == nil || !strings.HasPrefix(err.Error(), "REAPER_SEGMENT_COUNT_PER_NODE: ") {
+		t.Errorf("err = %v, want the first variable of the table", err)
+	}
+}
+
+func TestLoad_emptyValues(t *testing.T) {
+	// Set to "" with a Java getter fallback, or a string kept as "".
+	fallbacks := []struct {
+		name   string
+		mutate func(*Config)
+	}{
+		{"REAPER_AUTO_SCHEDULING_ADAPTIVE", func(c *Config) { c.AutoScheduling.Adaptive = false }},
+		{"REAPER_AUTO_SCHEDULING_PERCENT_UNREPAIRED_THRESHOLD", func(c *Config) { c.AutoScheduling.PercentUnrepairedThreshold = -1 }},
+		{"REAPER_ENABLE_CROSS_ORIGIN", func(c *Config) { c.EnableCrossOrigin = false }},
+		{"REAPER_AUTO_SCHEDULING_EXCLUDED_KEYSPACES", func(*Config) {}},
+		{"REAPER_AUTO_SCHEDULING_EXCLUDED_CLUSTERS", func(*Config) {}},
+		{"REAPER_SEGMENT_COUNT_PER_NODE", func(*Config) {}},
+		{"REAPER_MAX_PENDING_COMPACTIONS", func(*Config) {}},
+		{"REAPER_SCHEDULE_DAYS_BETWEEN", func(*Config) {}},
+		{"REAPER_SUBRANGE_INCREMENTAL", func(*Config) {}},
+		{"REAPER_BLACKLIST_TWCS", func(*Config) {}},
+		{"REAPER_ENABLE_DYNAMIC_SEED_LIST", func(*Config) {}},
+		{"REAPER_REPAIR_MANAGER_SCHEDULING_INTERVAL_SECONDS", func(*Config) {}},
+		{"REAPER_USE_ADDRESS_TRANSLATOR", func(*Config) {}},
+		{"REAPER_MAX_PARALLEL_REPAIRS", func(*Config) {}},
+		{"REAPER_SCHEDULE_RETRY_ON_ERROR", func(*Config) {}},
+		{"REAPER_SCHEDULE_RETRY_DELAY", func(*Config) {}},
+		{"REAPER_PURGE_RECORDS_AFTER_IN_DAYS", func(*Config) {}},
+		{"REAPER_DATACENTER_AVAILABILITY", func(*Config) {}},
+		{"REAPER_MEMORY_STORAGE_DIRECTORY", func(c *Config) { c.PersistenceStoragePath = "" }},
+		{"REAPER_AUTO_SCHEDULING_ENABLED", func(*Config) {}},
+		{"REAPER_AUTO_SCHEDULING_INCREMENTAL", func(*Config) {}},
+		{"REAPER_HTTP_MANAGEMENT_ENABLE", func(*Config) {}},
+		{"REAPER_HTTP_MANAGEMENT_PORT", func(*Config) {}},
+		{"REAPER_MGMT_API_METRICS_PORT", func(*Config) {}},
+		{"REAPER_MGMT_API_METRICS_TLS", func(*Config) {}},
+		{"REAPER_AUTH_ENABLED", func(*Config) {}},
+		{"JWT_SECRET", func(c *Config) { c.AccessControl.JWTSecret = "" }},
+		{"REAPER_SERVER_APP_BIND_HOST", func(c *Config) { c.Server.App.BindHost = "" }},
+		{"REAPER_SERVER_ADMIN_BIND_HOST", func(c *Config) { c.Server.Admin.BindHost = "" }},
+		{"REAPER_LOGGING_ROOT_LEVEL", func(*Config) {}},
+		{"REAPER_LOGGING_LOGGERS", func(*Config) {}},
+		{"REAPER_LOGGING_APPENDERS_CONSOLE_THRESHOLD", func(c *Config) { c.Logging.ConsoleThreshold = LevelAll }},
+	}
+	for _, f := range fallbacks {
+		t.Run(f.name, func(t *testing.T) {
+			c, _ := mustLoad(t, map[string]string{f.name: ""})
+			want := defaultConfig()
+			f.mutate(want)
+			if !reflect.DeepEqual(c, want) {
+				t.Errorf("got\n%+v\nwant\n%+v", c, want)
+			}
+		})
+	}
+
+	required := []string{
+		"REAPER_REPAIR_PARALELLISM", "REAPER_REPAIR_INTENSITY", "REAPER_REPAIR_RUN_THREADS",
+		"REAPER_HANGING_REPAIR_TIMEOUT_MINS", "REAPER_STORAGE_TYPE", "REAPER_INCREMENTAL_REPAIR",
+		"REAPER_AUTO_SCHEDULING_INITIAL_DELAY_PERIOD", "REAPER_AUTO_SCHEDULING_PERIOD_BETWEEN_POLLS",
+		"REAPER_AUTO_SCHEDULING_TIME_BEFORE_FIRST_SCHEDULE", "REAPER_AUTO_SCHEDULING_SCHEDULE_SPREAD_PERIOD",
+		"REAPER_SERVER_APP_PORT", "REAPER_SERVER_ADMIN_PORT",
+	}
+	for _, name := range required {
+		t.Run("required/"+name, func(t *testing.T) {
+			_, _, err := Load(envOf(map[string]string{name: ""}))
+			if err == nil || err.Error() != name+": must not be empty" {
+				t.Errorf("err = %v, want %q", err, name+": must not be empty")
+			}
+		})
+	}
+}
+
+func TestLoad_users(t *testing.T) {
+	operator := User{Username: "admin", Password: "apw", Roles: []string{"operator"}}
+	reader := User{Username: "ro", Password: "rpw", Roles: []string{"user"}}
+	cases := []struct {
+		name string
+		env  map[string]string
+		want []User
+	}{
+		{"both read vars", map[string]string{"REAPER_AUTH_USER": "admin", "REAPER_AUTH_PASSWORD": "apw", "REAPER_READ_USER": "ro", "REAPER_READ_USER_PASSWORD": "rpw"}, []User{operator, reader}},
+		{"read user only", map[string]string{"REAPER_AUTH_USER": "admin", "REAPER_AUTH_PASSWORD": "apw", "REAPER_READ_USER": "ro"}, []User{operator}},
+		{"read password only", map[string]string{"REAPER_AUTH_USER": "admin", "REAPER_AUTH_PASSWORD": "apw", "REAPER_READ_USER_PASSWORD": "rpw"}, []User{operator}},
+		{"neither", map[string]string{"REAPER_AUTH_USER": "admin", "REAPER_AUTH_PASSWORD": "apw"}, []User{operator}},
+		{"quoted values keep spaces", map[string]string{"REAPER_AUTH_USER": " a ", "REAPER_AUTH_PASSWORD": " p "}, []User{{Username: " a ", Password: " p ", Roles: []string{"operator"}}}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			cfg, _ := mustLoad(t, c.env)
+			if !reflect.DeepEqual(cfg.AccessControl.Users, c.want) {
+				t.Errorf("Users = %+v, want %+v", cfg.AccessControl.Users, c.want)
+			}
+			if cfg.AccessControl.SessionTimeout != 10*time.Minute {
+				t.Errorf("SessionTimeout = %v", cfg.AccessControl.SessionTimeout)
+			}
+		})
+	}
+}
+
+func TestLoad_serverTLS(t *testing.T) {
+	c, w := mustLoad(t, nil)
+	if c.Server.TLS != (ServerTLS{}) || len(w) != 0 {
+		t.Errorf("unset: TLS = %+v, warnings %v", c.Server.TLS, w)
+	}
+
+	full := map[string]string{
+		"REAPER_SERVER_TLS_ENABLE":          "true",
+		"REAPER_SERVER_TLS_KEYSTORE_PATH":   "/etc/encryption/server/keystore.jks",
+		"REAPER_SERVER_TLS_TRUSTSTORE_PATH": "/etc/encryption/server/truststore.jks",
+		"REAPER_SERVER_TLS_CLIENT_AUTH":     "true",
+		"REAPER_SERVER_TLS_DISABLE_SNI":     "TRUE",
+	}
+	c, w = mustLoad(t, full)
+	want := ServerTLS{
+		Enabled:        true,
+		KeystorePath:   "/etc/encryption/server/keystore.jks",
+		TruststorePath: "/etc/encryption/server/truststore.jks",
+		ClientAuth:     true,
+		DisableSNI:     true,
+	}
+	if c.Server.TLS != want || len(w) != 0 {
+		t.Errorf("true: TLS = %+v, warnings %v", c.Server.TLS, w)
+	}
+
+	c, w = mustLoad(t, map[string]string{"REAPER_SERVER_TLS_ENABLE": "false"})
+	if !c.Server.TLS.Enabled || c.Server.TLS.ClientAuth || c.Server.TLS.DisableSNI {
+		t.Errorf("false: TLS = %+v, want enabled (any non-empty value enables it)", c.Server.TLS)
+	}
+	if len(w) != 1 || w[0].Var != "REAPER_SERVER_TLS_ENABLE" {
+		t.Errorf("false: warnings = %v, want one on REAPER_SERVER_TLS_ENABLE", w)
+	}
+
+	c, w = mustLoad(t, map[string]string{"REAPER_SERVER_TLS_ENABLE": "", "REAPER_SERVER_TLS_CLIENT_AUTH": "garbage"})
+	if c.Server.TLS.Enabled || len(w) != 0 {
+		t.Errorf("empty: TLS = %+v, warnings %v; the https connector is not written", c.Server.TLS, w)
+	}
+
+	c, _ = mustLoad(t, map[string]string{"REAPER_SERVER_TLS_ENABLE": "true", "REAPER_SERVER_TLS_CLIENT_AUTH": "", "REAPER_SERVER_TLS_DISABLE_SNI": ""})
+	if c.Server.TLS.ClientAuth || c.Server.TLS.DisableSNI {
+		t.Errorf("empty flags: TLS = %+v, want false", c.Server.TLS)
+	}
+
+	for _, name := range []string{"REAPER_SERVER_TLS_CLIENT_AUTH", "REAPER_SERVER_TLS_DISABLE_SNI"} {
+		_, _, err := Load(envOf(map[string]string{"REAPER_SERVER_TLS_ENABLE": "true", name: "sometimes"}))
+		if err == nil || !strings.HasPrefix(err.Error(), name+": ") {
+			t.Errorf("%s malformed: err = %v", name, err)
+		}
+	}
+	if ServerTLSPassword != "changeit" {
+		t.Errorf("ServerTLSPassword = %q", ServerTLSPassword)
+	}
+}
+
+func TestLoad_loggers(t *testing.T) {
+	c, w := mustLoad(t, map[string]string{"REAPER_LOGGING_LOGGERS": "{io.cassandrareaper: DEBUG, org.eclipse: WARN}"})
+	wantEntries := []FlowEntry{{"io.cassandrareaper", "DEBUG"}, {"org.eclipse", "WARN"}}
+	if !reflect.DeepEqual(c.Logging.Loggers, wantEntries) {
+		t.Errorf("Loggers = %v, want %v", c.Logging.Loggers, wantEntries)
+	}
+	if len(w) != 2 {
+		t.Fatalf("warnings = %v, want 2", w)
+	}
+	for i, name := range []string{"io.cassandrareaper", "org.eclipse"} {
+		if w[i].Var != "REAPER_LOGGING_LOGGERS" || !strings.Contains(w[i].Message, name) {
+			t.Errorf("warning %d = %+v, want one naming %s", i, w[i], name)
+		}
+	}
+}
+
+// TestLoad_operatorEnvironment uses what k8ssandra-operator's pkg/reaper/deployment.go sets
+// for a local-storage, HTTP-management, auto-scheduling, server-TLS Reaper.
+func TestLoad_operatorEnvironment(t *testing.T) {
+	env := map[string]string{
+		"REAPER_STORAGE_TYPE":                                 "memory",
+		"REAPER_ENABLE_DYNAMIC_SEED_LIST":                     "false",
+		"REAPER_DATACENTER_AVAILABILITY":                      "ALL",
+		"REAPER_SKIP_SCHEMA_MIGRATION":                        "true",
+		"REAPER_HTTP_MANAGEMENT_ENABLE":                       "true",
+		"REAPER_HTTP_MANAGEMENT_PORT":                         "8080",
+		"REAPER_HTTP_MANAGEMENT_KEYSTORE_PATH":                "/etc/encryption/mgmt/keystore.jks",
+		"REAPER_HTTP_MANAGEMENT_TRUSTSTORE_PATH":              "/etc/encryption/mgmt/truststore.jks",
+		"REAPER_AUTO_SCHEDULING_ENABLED":                      "true",
+		"REAPER_AUTO_SCHEDULING_INITIAL_DELAY_PERIOD":         "PT15S",
+		"REAPER_AUTO_SCHEDULING_PERIOD_BETWEEN_POLLS":         "PT10M",
+		"REAPER_AUTO_SCHEDULING_TIME_BEFORE_FIRST_SCHEDULE":   "PT5M",
+		"REAPER_AUTO_SCHEDULING_SCHEDULE_SPREAD_PERIOD":       "PT6H",
+		"REAPER_AUTO_SCHEDULING_PERCENT_UNREPAIRED_THRESHOLD": "10",
+		"REAPER_AUTO_SCHEDULING_EXCLUDED_CLUSTERS":            "[a, b]",
+		"REAPER_AUTO_SCHEDULING_EXCLUDED_KEYSPACES":           "[a, b]",
+		"REAPER_AUTH_ENABLED":                                 "true",
+		"REAPER_AUTH_USER":                                    "reaper-ui",
+		"REAPER_AUTH_PASSWORD":                                "secret",
+		"REAPER_SERVER_TLS_ENABLE":                            "true",
+		"REAPER_SERVER_TLS_KEYSTORE_PATH":                     "/etc/encryption/server/keystore.jks",
+		"REAPER_SERVER_TLS_TRUSTSTORE_PATH":                   "/etc/encryption/server/truststore.jks",
+		"REAPER_SERVER_TLS_CLIENT_AUTH":                       "true",
+		"REAPER_SERVER_TLS_DISABLE_SNI":                       "true",
+		"JAVA_OPTS":                                           "-Xmx512m",
+		"REAPER_HEAP_SIZE":                                    "512M",
+	}
+	c, w := mustLoad(t, env)
+	if len(w) != 0 {
+		t.Errorf("warnings = %v, want none", w)
+	}
+	want := defaultConfig()
+	want.EnableDynamicSeedList = false
+	want.HTTPManagement.Enabled = true
+	want.HTTPManagement.Keystore = "/etc/encryption/mgmt/keystore.jks"
+	want.HTTPManagement.Truststore = "/etc/encryption/mgmt/truststore.jks"
+	want.AutoScheduling.Enabled = true
+	want.AutoScheduling.ExcludedClusters = []string{"a", "b"}
+	want.AutoScheduling.ExcludedKeyspaces = []string{"a", "b"}
+	want.AccessControl.Users = []User{{Username: "reaper-ui", Password: "secret", Roles: []string{"operator"}}}
+	want.Server.TLS = ServerTLS{
+		Enabled:        true,
+		KeystorePath:   "/etc/encryption/server/keystore.jks",
+		TruststorePath: "/etc/encryption/server/truststore.jks",
+		ClientAuth:     true,
+		DisableSNI:     true,
+	}
+	if !reflect.DeepEqual(c, want) {
+		t.Errorf("got\n%+v\nwant\n%+v", c, want)
+	}
+}
