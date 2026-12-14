@@ -2,6 +2,8 @@ VERSION ?= dev
 # Newest honnef.co/go/tools release supporting the go.mod Go version; run via
 # `go run` so it never enters go.mod.
 STATICCHECK_VERSION ?= v0.8.2
+# Floor for coverage of hand-written code; generated code is reported, not gated.
+COVER_MIN ?= 80
 
 .PHONY: build test lint ui image mgmtapi mgmtapi-check
 
@@ -10,7 +12,7 @@ build:
 
 test:
 	go test -race -coverprofile=coverage.out ./...
-	@go tool cover -func=coverage.out | tail -1
+	@go run ./internal/tools/covergate -profile coverage.out -owned coverage.owned.out -min $(COVER_MIN)
 
 lint:
 	go vet ./...

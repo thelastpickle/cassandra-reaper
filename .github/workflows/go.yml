@@ -57,6 +57,6 @@ jobs:
           {
             echo '### Go test coverage'
             echo '```'
-            go tool cover -func=coverage.out | tail -1
+            go run ./internal/tools/covergate -profile coverage.out -min 0
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"

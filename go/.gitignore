@@ -1,2 +1,3 @@
 bin/
 coverage.out
+coverage.owned.out
