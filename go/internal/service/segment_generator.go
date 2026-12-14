@@ -1,0 +1,241 @@
+package service
+
+// Java member                                  | Go member                              | Notes
+// SegmentGenerator(String partitioner)         | NewSegmentGenerator                    | Same suffix checks in the same order; same "Unsupported partitioner" message.
+// SegmentGenerator(BigInteger, BigInteger)     | NewSegmentGeneratorForRange            | partitioner = "(min,max)".
+// partitioner, rangeMin, rangeMax, rangeSize   | unexported fields                      | *big.Int, never written after construction.
+// COALESCING_DISABLED (system property)        | SegmentGenerator.CoalescingDisabled    | Deviation: a field instead of -Dio.cassandrareaper.service.SegmentGenerator.disable.tokenrange.coalescing. Default false, as in Java. Wiring to config is out of scope.
+// LOG                                          | SegmentGenerator.Logger                | log/slog; nil means slog.Default(). Messages render the same text as Java's SLF4J output.
+// max, min, lowerThan, lowerThanOrEqual,       | bigMax, bigMin, lowerThan,             | Unexported package helpers.
+//   greaterThan                                |   lowerThanOrEqual, greaterThan        |
+// greaterThanOrEqual                           | (dropped)                              | Only Java's RingRange used it; core.RingRange uses Cmp (RGO-05).
+// generateSegments                             | GenerateSegments                       | Deviation: totalSegmentCount <= 0 returns an error; Java threw ArithmeticException (division by zero).
+// Map<List<String>, List<RingRange>>           | []ReplicaRanges                        | Deviation: ordered slice. Java's output follows the map's iteration order; the caller owns that order here.
+// coalesceTokenRanges                          | coalesceTokenRanges                    | Same flush rule; tokenCount is not reset at the end of a replica group, as in Java.
+// allTokensHaveBeenCoalesced                   | allTokensHaveBeenCoalesced             | Preconditions.checkState (IllegalStateException) becomes a *core.ReaperError with the same message.
+// getTargetSegmentSize                         | getTargetSegmentSize                   | (rangeMax - rangeMin) / count, not rangeSize, as in Java.
+// inRange, supportsSegmentCoalescing           | inRange, supportsSegmentCoalescing     |
+// ReaperException                              | *core.ReaperError                      | Byte-identical messages.
+
+import (
+	"fmt"
+	"log/slog"
+	"math/big"
+	"strings"
+
+	"github.com/thelastpickle/cassandra-reaper/go/internal/core"
+)
+
+// ReplicaRanges is one entry of Java's replicasToRange map: the sorted replica set and the
+// token ranges it owns, in iteration order.
+type ReplicaRanges struct {
+	Replicas []string
+	Ranges   []core.RingRange
+}
+
+// SegmentGenerator splits a cluster's token ring into repair segments.
+type SegmentGenerator struct {
+	// CoalescingDisabled turns token-range coalescing off (Java system property
+	// io.cassandrareaper.service.SegmentGenerator.disable.tokenrange.coalescing).
+	CoalescingDisabled bool
+	// Logger receives the generator's log messages. Nil means slog.Default().
+	Logger *slog.Logger
+
+	partitioner string
+	rangeMin    *big.Int
+	rangeMax    *big.Int
+	rangeSize   *big.Int
+}
+
+// NewSegmentGenerator returns a generator for the ring of the given partitioner class.
+//
+// Java: SegmentGenerator(String partitioner)
+func NewSegmentGenerator(partitioner string) (*SegmentGenerator, error) {
+	two := big.NewInt(2)
+	one := big.NewInt(1)
+	var rangeMin, rangeMax *big.Int
+	if strings.HasSuffix(partitioner, "RandomPartitioner") {
+		rangeMin = big.NewInt(0)
+		rangeMax = new(big.Int).Sub(new(big.Int).Exp(two, big.NewInt(127), nil), one)
+	} else if strings.HasSuffix(partitioner, "Murmur3Partitioner") {
+		rangeMin = new(big.Int).Neg(new(big.Int).Exp(two, big.NewInt(63), nil))
+		rangeMax = new(big.Int).Sub(new(big.Int).Exp(two, big.NewInt(63), nil), one)
+	} else {
+		return nil, core.NewReaperError("Unsupported partitioner " + partitioner)
+	}
+	g := newGenerator(rangeMin, rangeMax)
+	g.partitioner = partitioner
+	return g, nil
+}
+
+// NewSegmentGeneratorForRange returns a generator for an arbitrary ring [rangeMin, rangeMax].
+//
+// Java: SegmentGenerator(BigInteger rangeMin, BigInteger rangeMax)
+func NewSegmentGeneratorForRange(rangeMin, rangeMax *big.Int) *SegmentGenerator {
+	g := newGenerator(new(big.Int).Set(rangeMin), new(big.Int).Set(rangeMax))
+	g.partitioner = "(" + rangeMin.String() + "," + rangeMax.String() + ")"
+	return g
+}
+
+func newGenerator(rangeMin, rangeMax *big.Int) *SegmentGenerator {
+	size := new(big.Int).Sub(rangeMax, rangeMin)
+	size.Add(size, big.NewInt(1))
+	return &SegmentGenerator{rangeMin: rangeMin, rangeMax: rangeMax, rangeSize: size}
+}
+
+func (g *SegmentGenerator) log() *slog.Logger {
+	if g.Logger != nil {
+		return g.Logger
+	}
+	return slog.Default()
+}
+
+// Java: SegmentGenerator.max
+func bigMax(a, b *big.Int) *big.Int {
+	if greaterThan(a, b) {
+		return a
+	}
+	return b
+}
+
+// Java: SegmentGenerator.min
+func bigMin(a, b *big.Int) *big.Int {
+	if lowerThan(a, b) {
+		return a
+	}
+	return b
+}
+
+// Java: SegmentGenerator.lowerThan
+func lowerThan(a, b *big.Int) bool { return a.Cmp(b) < 0 }
+
+// Java: SegmentGenerator.lowerThanOrEqual
+func lowerThanOrEqual(a, b *big.Int) bool { return a.Cmp(b) <= 0 }
+
+// Java: SegmentGenerator.greaterThan
+func greaterThan(a, b *big.Int) bool { return a.Cmp(b) > 0 }
+
+// GenerateSegments computes at least totalSegmentCount repair segments from ringTokens, which
+// must be in ring order. When there are at least as many token ranges as requested segments and
+// the Cassandra version supports it, ranges are coalesced by replica set instead.
+//
+// Java: SegmentGenerator.generateSegments
+func (g *SegmentGenerator) GenerateSegments(
+	totalSegmentCount int,
+	ringTokens []*big.Int,
+	incrementalRepair bool,
+	replicasToRange []ReplicaRanges,
+	cassandraVersion string,
+) ([]core.Segment, error) {
+	if totalSegmentCount <= 0 {
+		// deviation: Java fails with ArithmeticException (division by zero).
+		return nil, core.NewReaperError(fmt.Sprintf("totalSegmentCount must be positive, got %d", totalSegmentCount))
+	}
+
+	var repairSegments []core.Segment
+	tokenRangeCount := len(ringTokens)
+
+	if tokenRangeCount < totalSegmentCount || !g.supportsSegmentCoalescing(cassandraVersion) {
+		// We want more segments than there are token ranges.
+		// Token ranges will be subdivided to match the requirements.
+		total := big.NewInt(int64(totalSegmentCount))
+		for i := 0; i < tokenRangeCount; i++ {
+			start := ringTokens[i]
+			stop := ringTokens[(i+1)%tokenRangeCount]
+
+			if !g.inRange(start) || !g.inRange(stop) {
+				return nil, core.NewReaperError(
+					fmt.Sprintf("Tokens (%s,%s) not in range of %s", start, stop, g.partitioner))
+			}
+			if start.Cmp(stop) == 0 && tokenRangeCount != 1 {
+				return nil, core.NewReaperError(
+					fmt.Sprintf("Tokens (%s,%s): two nodes have the same token", start, stop))
+			}
+
+			rs := new(big.Int).Sub(stop, start)
+			if lowerThanOrEqual(rs, big.NewInt(0)) {
+				// wrap around case
+				rs.Add(rs, g.rangeSize)
+			}
+
+			// segmentCount = ceiling((rs / rangeSize) * totalSegmentCount)
+			q, r := new(big.Int).QuoRem(new(big.Int).Mul(rs, total), g.rangeSize, new(big.Int))
+			segmentCount := int(q.Int64())
+			if r.Sign() != 0 {
+				segmentCount++
+			}
+
+			g.log().Info(fmt.Sprintf("Dividing token range [%s,%s) into %d segments", start, stop, segmentCount))
+
+			// All the endpoints for the repair segments, including both start and stop.
+			endpointTokens := make([]*big.Int, 0, segmentCount+1)
+			count := big.NewInt(int64(segmentCount))
+			for j := 0; j <= segmentCount; j++ {
+				offset := new(big.Int).Mul(rs, big.NewInt(int64(j)))
+				offset.Quo(offset, count)
+				reaperToken := offset.Add(start, offset)
+				if greaterThan(reaperToken, g.rangeMax) {
+					reaperToken.Sub(reaperToken, g.rangeSize)
+				}
+				endpointTokens = append(endpointTokens, reaperToken)
+			}
+
+			// Append the segments between the endpoints.
+			for j := 0; j < segmentCount; j++ {
+				seg, err := core.NewSegmentBuilder().
+					WithTokenRanges([]core.RingRange{core.NewRingRange(endpointTokens[j], endpointTokens[j+1])}).
+					Build()
+				if err != nil {
+					return nil, err
+				}
+				repairSegments = append(repairSegments, seg)
+				g.log().Debug(fmt.Sprintf("Segment #%d: [%s,%s)", j+1, endpointTokens[j], endpointTokens[j+1]))
+			}
+		}
+
+		// verify that the whole range is repaired
+		covered := new(big.Int)
+		for _, segment := range repairSegments {
+			for _, rng := range segment.TokenRanges {
+				covered.Add(covered, rng.Span(g.rangeSize))
+			}
+		}
+		if covered.Cmp(g.rangeSize) != 0 && !incrementalRepair {
+			return nil, core.NewReaperError("Not entire ring would get repaired")
+		}
+	} else {
+		// We want less segments than there are token ranges.
+		// Token ranges will be grouped to match the requirements.
+		g.log().Info("Less segments required than there are vnode. Coalescing eligible token ranges...")
+		return g.coalesceTokenRanges(g.getTargetSegmentSize(totalSegmentCount), replicasToRange)
+	}
+
+	return repairSegments, nil
+}
+
+// Java: SegmentGenerator.coalesceTokenRanges
+func (g *SegmentGenerator) coalesceTokenRanges(targetSegmentSize *big.Int, replicasToRange []ReplicaRanges) ([]core.Segment, error) {
+	return nil, nil // implemented in Task 2
+}
+
+// Java: SegmentGenerator.getTargetSegmentSize
+func (g *SegmentGenerator) getTargetSegmentSize(segmentCount int) *big.Int {
+	d := new(big.Int).Sub(g.rangeMax, g.rangeMin)
+	return d.Quo(d, big.NewInt(int64(segmentCount)))
+}
+
+// Java: SegmentGenerator.inRange
+func (g *SegmentGenerator) inRange(token *big.Int) bool {
+	return !(lowerThan(token, g.rangeMin) || greaterThan(token, g.rangeMax))
+}
+
+// Java: SegmentGenerator.supportsSegmentCoalescing
+func (g *SegmentGenerator) supportsSegmentCoalescing(cassandraVersion string) bool {
+	if g.CoalescingDisabled {
+		g.log().Info("Token range coalescing is disabled")
+	}
+	return !g.CoalescingDisabled &&
+		!strings.HasPrefix(cassandraVersion, "1.") &&
+		!strings.HasPrefix(cassandraVersion, "2.0") &&
+		!strings.HasPrefix(cassandraVersion, "2.1")
+}
