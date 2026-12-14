@@ -10,6 +10,7 @@ package storage
 // MemoryRepairUnitDao.getRepairUnitsForCluster  | SQLRepairUnitDAO.GetRepairUnitsForCluster   |
 // MemoryRepairUnitDao.deleteRepairUnit          | SQLRepairUnitDAO.DeleteRepairUnit           |
 // MemoryRepairUnitDao.insertRepairUnit          | insertRepairUnit                            | Unlocked helper; callers hold db.mu.
+// (reentrant getRepairUnit under a lock)        | getRepairUnit                               | Unlocked body of GetRepairUnit, for the run DAO's GetClusterRunStatuses, which holds db.mu.
 // MemoryRepairUnitDao.mapRowToRepairUnit        | scanRepairUnitRow, repairUnitRow.build      | NULL repair_thread_count/timeout read as 0 (JDBC getInt).
 
 import (
@@ -95,6 +96,13 @@ func (d *SQLRepairUnitDAO) UpdateRepairUnit(ctx context.Context, u core.RepairUn
 func (d *SQLRepairUnitDAO) GetRepairUnit(ctx context.Context, id core.UUID) (core.RepairUnit, error) {
 	d.db.mu.Lock()
 	defer d.db.mu.Unlock()
+	return d.getRepairUnit(ctx, id)
+}
+
+// getRepairUnit reads the unit with id, or returns a NotFoundError. The caller holds db.mu.
+//
+// Java: MemoryRepairUnitDao.getRepairUnit(UUID)
+func (d *SQLRepairUnitDAO) getRepairUnit(ctx context.Context, id core.UUID) (core.RepairUnit, error) {
 	rows, err := d.db.SQL.QueryContext(ctx, getRepairUnitByIDSQL, uuidToBlob(id))
 	if err != nil {
 		return core.RepairUnit{}, sqlError("Failed to get repair unit", err)
