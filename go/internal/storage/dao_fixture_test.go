@@ -78,6 +78,12 @@ func (c rawCol) sqlValue(t *testing.T) any {
 			t.Fatal(err)
 		}
 		return n
+	case "real":
+		var f float64
+		if err := json.Unmarshal(c.Value, &f); err != nil {
+			t.Fatal(err)
+		}
+		return f
 	case "blob":
 		var s string
 		if err := json.Unmarshal(c.Value, &s); err != nil {

@@ -1,0 +1,899 @@
+{
+  "runs" : {
+    "r0" : "fbfe0500-f7a1-11f1-b9d9-4d8fc4ed02ba",
+    "r1" : "fbfe5320-f7a1-11f1-b9d9-4d8fc4ed02ba",
+    "r2" : "fbfe7a30-f7a1-11f1-b9d9-4d8fc4ed02ba",
+    "r3" : "fbfea140-f7a1-11f1-b9d9-4d8fc4ed02ba",
+    "r4" : "fbfeef60-f7a1-11f1-b9d9-4d8fc4ed02ba",
+    "r5" : "fbff1670-f7a1-11f1-b9d9-4d8fc4ed02ba",
+    "r6" : "fbff3d80-f7a1-11f1-b9d9-4d8fc4ed02ba",
+    "r7" : "fbff6490-f7a1-11f1-b9d9-4d8fc4ed02ba"
+  },
+  "schedules" : {
+    "s0" : "fc0000d0-f7a1-11f1-b9d9-4d8fc4ed02ba",
+    "s1" : "fc00eb33-f7a1-11f1-b9d9-4d8fc4ed02ba",
+    "s2" : "fc013950-f7a1-11f1-b9d9-4d8fc4ed02ba",
+    "s3" : "fc016063-f7a1-11f1-b9d9-4d8fc4ed02ba"
+  },
+  "orders" : {
+    "runs_for_cluster" : [ "fbfe5320-f7a1-11f1-b9d9-4d8fc4ed02ba", "fbfea140-f7a1-11f1-b9d9-4d8fc4ed02ba", "fbff3d80-f7a1-11f1-b9d9-4d8fc4ed02ba", "fbfeef60-f7a1-11f1-b9d9-4d8fc4ed02ba", "fbfe0500-f7a1-11f1-b9d9-4d8fc4ed02ba", "fbfe7a30-f7a1-11f1-b9d9-4d8fc4ed02ba", "fbff1670-f7a1-11f1-b9d9-4d8fc4ed02ba", "fbff6490-f7a1-11f1-b9d9-4d8fc4ed02ba" ],
+    "runs_for_cluster_limit_4" : [ "fbfe5320-f7a1-11f1-b9d9-4d8fc4ed02ba", "fbfea140-f7a1-11f1-b9d9-4d8fc4ed02ba", "fbff3d80-f7a1-11f1-b9d9-4d8fc4ed02ba", "fbfeef60-f7a1-11f1-b9d9-4d8fc4ed02ba" ],
+    "prioritise_running" : [ "fbfe0500-f7a1-11f1-b9d9-4d8fc4ed02ba", "fbfe7a30-f7a1-11f1-b9d9-4d8fc4ed02ba", "fbff6490-f7a1-11f1-b9d9-4d8fc4ed02ba", "fbfe5320-f7a1-11f1-b9d9-4d8fc4ed02ba", "fbfea140-f7a1-11f1-b9d9-4d8fc4ed02ba", "fbfeef60-f7a1-11f1-b9d9-4d8fc4ed02ba", "fbff3d80-f7a1-11f1-b9d9-4d8fc4ed02ba", "fbff1670-f7a1-11f1-b9d9-4d8fc4ed02ba" ],
+    "prioritise_running_limit_4" : [ "fbfe0500-f7a1-11f1-b9d9-4d8fc4ed02ba", "fbfe7a30-f7a1-11f1-b9d9-4d8fc4ed02ba", "fbff6490-f7a1-11f1-b9d9-4d8fc4ed02ba", "fbfe5320-f7a1-11f1-b9d9-4d8fc4ed02ba" ],
+    "cluster_run_statuses_limit_5" : [ "fbfe5320-f7a1-11f1-b9d9-4d8fc4ed02ba", "fbfea140-f7a1-11f1-b9d9-4d8fc4ed02ba", "fbff3d80-f7a1-11f1-b9d9-4d8fc4ed02ba", "fbfeef60-f7a1-11f1-b9d9-4d8fc4ed02ba", "fbfe0500-f7a1-11f1-b9d9-4d8fc4ed02ba" ],
+    "runs_with_state_running" : [ "fbfe0500-f7a1-11f1-b9d9-4d8fc4ed02ba", "fbfe7a30-f7a1-11f1-b9d9-4d8fc4ed02ba", "fbff6490-f7a1-11f1-b9d9-4d8fc4ed02ba" ],
+    "runs_for_unit1" : [ "fbfe0500-f7a1-11f1-b9d9-4d8fc4ed02ba", "fbfe7a30-f7a1-11f1-b9d9-4d8fc4ed02ba", "fbfea140-f7a1-11f1-b9d9-4d8fc4ed02ba", "fbff1670-f7a1-11f1-b9d9-4d8fc4ed02ba", "fbff6490-f7a1-11f1-b9d9-4d8fc4ed02ba" ],
+    "all_schedules" : [ "fc0000d0-f7a1-11f1-b9d9-4d8fc4ed02ba", "fc00eb33-f7a1-11f1-b9d9-4d8fc4ed02ba", "fc013950-f7a1-11f1-b9d9-4d8fc4ed02ba", "fc016063-f7a1-11f1-b9d9-4d8fc4ed02ba" ],
+    "schedules_for_cluster" : [ "fc0000d0-f7a1-11f1-b9d9-4d8fc4ed02ba", "fc013950-f7a1-11f1-b9d9-4d8fc4ed02ba", "fc00eb33-f7a1-11f1-b9d9-4d8fc4ed02ba", "fc016063-f7a1-11f1-b9d9-4d8fc4ed02ba" ],
+    "schedules_for_cluster_full" : [ "fc00eb33-f7a1-11f1-b9d9-4d8fc4ed02ba", "fc016063-f7a1-11f1-b9d9-4d8fc4ed02ba" ],
+    "schedules_for_keyspace_alpha" : [ "fc0000d0-f7a1-11f1-b9d9-4d8fc4ed02ba", "fc013950-f7a1-11f1-b9d9-4d8fc4ed02ba" ],
+    "schedules_for_cluster_and_keyspace_zeta" : [ "fc00eb33-f7a1-11f1-b9d9-4d8fc4ed02ba", "fc016063-f7a1-11f1-b9d9-4d8fc4ed02ba" ]
+  },
+  "repair_unit_rows" : [ [ {
+    "name" : "id",
+    "type" : "blob",
+    "value" : "fbb90cc0f7a111f1b9d94d8fc4ed02ba"
+  }, {
+    "name" : "cluster_name",
+    "type" : "text",
+    "value" : "orders"
+  }, {
+    "name" : "keyspace_name",
+    "type" : "text",
+    "value" : "zeta"
+  }, {
+    "name" : "column_families",
+    "type" : "text",
+    "value" : "[\"t1\",\"t2\"]"
+  }, {
+    "name" : "incremental_repair",
+    "type" : "integer",
+    "value" : 0
+  }, {
+    "name" : "subrange_incremental",
+    "type" : "integer",
+    "value" : 0
+  }, {
+    "name" : "nodes",
+    "type" : "text",
+    "value" : "[]"
+  }, {
+    "name" : "datacenters",
+    "type" : "text",
+    "value" : "[]"
+  }, {
+    "name" : "blacklisted_tables",
+    "type" : "text",
+    "value" : "[]"
+  }, {
+    "name" : "repair_thread_count",
+    "type" : "integer",
+    "value" : 1
+  }, {
+    "name" : "timeout",
+    "type" : "integer",
+    "value" : 30
+  } ], [ {
+    "name" : "id",
+    "type" : "blob",
+    "value" : "fbfc0930f7a111f1b9d94d8fc4ed02ba"
+  }, {
+    "name" : "cluster_name",
+    "type" : "text",
+    "value" : "orders"
+  }, {
+    "name" : "keyspace_name",
+    "type" : "text",
+    "value" : "alpha"
+  }, {
+    "name" : "column_families",
+    "type" : "text",
+    "value" : "[\"t1\",\"t2\"]"
+  }, {
+    "name" : "incremental_repair",
+    "type" : "integer",
+    "value" : 1
+  }, {
+    "name" : "subrange_incremental",
+    "type" : "integer",
+    "value" : 0
+  }, {
+    "name" : "nodes",
+    "type" : "text",
+    "value" : "[]"
+  }, {
+    "name" : "datacenters",
+    "type" : "text",
+    "value" : "[]"
+  }, {
+    "name" : "blacklisted_tables",
+    "type" : "text",
+    "value" : "[]"
+  }, {
+    "name" : "repair_thread_count",
+    "type" : "integer",
+    "value" : 1
+  }, {
+    "name" : "timeout",
+    "type" : "integer",
+    "value" : 30
+  } ] ],
+  "repair_run_rows" : [ [ {
+    "name" : "id",
+    "type" : "blob",
+    "value" : "fbfe0500f7a111f1b9d94d8fc4ed02ba"
+  }, {
+    "name" : "cluster_name",
+    "type" : "text",
+    "value" : "orders"
+  }, {
+    "name" : "repair_unit_id",
+    "type" : "blob",
+    "value" : "fbb90cc0f7a111f1b9d94d8fc4ed02ba"
+  }, {
+    "name" : "cause",
+    "type" : "text",
+    "value" : "r0"
+  }, {
+    "name" : "owner",
+    "type" : "text",
+    "value" : "owner"
+  }, {
+    "name" : "state",
+    "type" : "text",
+    "value" : "RUNNING"
+  }, {
+    "name" : "creation_time",
+    "type" : "integer",
+    "value" : 1796889600000
+  }, {
+    "name" : "start_time",
+    "type" : "integer",
+    "value" : 1796889660000
+  }, {
+    "name" : "end_time",
+    "type" : "null",
+    "value" : null
+  }, {
+    "name" : "pause_time",
+    "type" : "null",
+    "value" : null
+  }, {
+    "name" : "intensity",
+    "type" : "real",
+    "value" : 0.75
+  }, {
+    "name" : "last_event",
+    "type" : "text",
+    "value" : "event r0"
+  }, {
+    "name" : "segment_count",
+    "type" : "integer",
+    "value" : 16
+  }, {
+    "name" : "repair_parallelism",
+    "type" : "text",
+    "value" : "DATACENTER_AWARE"
+  }, {
+    "name" : "tables",
+    "type" : "text",
+    "value" : "[\"t2\",\"t1\"]"
+  }, {
+    "name" : "adaptive_schedule",
+    "type" : "integer",
+    "value" : 0
+  } ], [ {
+    "name" : "id",
+    "type" : "blob",
+    "value" : "fbfe5320f7a111f1b9d94d8fc4ed02ba"
+  }, {
+    "name" : "cluster_name",
+    "type" : "text",
+    "value" : "orders"
+  }, {
+    "name" : "repair_unit_id",
+    "type" : "blob",
+    "value" : "fbfc0930f7a111f1b9d94d8fc4ed02ba"
+  }, {
+    "name" : "cause",
+    "type" : "text",
+    "value" : "r1"
+  }, {
+    "name" : "owner",
+    "type" : "text",
+    "value" : "owner"
+  }, {
+    "name" : "state",
+    "type" : "text",
+    "value" : "PAUSED"
+  }, {
+    "name" : "creation_time",
+    "type" : "integer",
+    "value" : 1797062400000
+  }, {
+    "name" : "start_time",
+    "type" : "integer",
+    "value" : 1797062460000
+  }, {
+    "name" : "end_time",
+    "type" : "null",
+    "value" : null
+  }, {
+    "name" : "pause_time",
+    "type" : "integer",
+    "value" : 1797062520000
+  }, {
+    "name" : "intensity",
+    "type" : "real",
+    "value" : 0.75
+  }, {
+    "name" : "last_event",
+    "type" : "text",
+    "value" : "event r1"
+  }, {
+    "name" : "segment_count",
+    "type" : "integer",
+    "value" : 16
+  }, {
+    "name" : "repair_parallelism",
+    "type" : "text",
+    "value" : "DATACENTER_AWARE"
+  }, {
+    "name" : "tables",
+    "type" : "text",
+    "value" : "[\"t2\",\"t1\"]"
+  }, {
+    "name" : "adaptive_schedule",
+    "type" : "integer",
+    "value" : 0
+  } ], [ {
+    "name" : "id",
+    "type" : "blob",
+    "value" : "fbfe7a30f7a111f1b9d94d8fc4ed02ba"
+  }, {
+    "name" : "cluster_name",
+    "type" : "text",
+    "value" : "orders"
+  }, {
+    "name" : "repair_unit_id",
+    "type" : "blob",
+    "value" : "fbb90cc0f7a111f1b9d94d8fc4ed02ba"
+  }, {
+    "name" : "cause",
+    "type" : "text",
+    "value" : "r2"
+  }, {
+    "name" : "owner",
+    "type" : "text",
+    "value" : "owner"
+  }, {
+    "name" : "state",
+    "type" : "text",
+    "value" : "RUNNING"
+  }, {
+    "name" : "creation_time",
+    "type" : "integer",
+    "value" : 1796889600000
+  }, {
+    "name" : "start_time",
+    "type" : "integer",
+    "value" : 1796889660000
+  }, {
+    "name" : "end_time",
+    "type" : "null",
+    "value" : null
+  }, {
+    "name" : "pause_time",
+    "type" : "null",
+    "value" : null
+  }, {
+    "name" : "intensity",
+    "type" : "real",
+    "value" : 0.75
+  }, {
+    "name" : "last_event",
+    "type" : "text",
+    "value" : "event r2"
+  }, {
+    "name" : "segment_count",
+    "type" : "integer",
+    "value" : 16
+  }, {
+    "name" : "repair_parallelism",
+    "type" : "text",
+    "value" : "DATACENTER_AWARE"
+  }, {
+    "name" : "tables",
+    "type" : "text",
+    "value" : "[\"t2\",\"t1\"]"
+  }, {
+    "name" : "adaptive_schedule",
+    "type" : "integer",
+    "value" : 0
+  } ], [ {
+    "name" : "id",
+    "type" : "blob",
+    "value" : "fbfea140f7a111f1b9d94d8fc4ed02ba"
+  }, {
+    "name" : "cluster_name",
+    "type" : "text",
+    "value" : "orders"
+  }, {
+    "name" : "repair_unit_id",
+    "type" : "blob",
+    "value" : "fbb90cc0f7a111f1b9d94d8fc4ed02ba"
+  }, {
+    "name" : "cause",
+    "type" : "text",
+    "value" : "r3"
+  }, {
+    "name" : "owner",
+    "type" : "text",
+    "value" : "owner"
+  }, {
+    "name" : "state",
+    "type" : "text",
+    "value" : "PAUSED"
+  }, {
+    "name" : "creation_time",
+    "type" : "integer",
+    "value" : 1797062400000
+  }, {
+    "name" : "start_time",
+    "type" : "integer",
+    "value" : 1797062460000
+  }, {
+    "name" : "end_time",
+    "type" : "null",
+    "value" : null
+  }, {
+    "name" : "pause_time",
+    "type" : "integer",
+    "value" : 1797062520000
+  }, {
+    "name" : "intensity",
+    "type" : "real",
+    "value" : 0.75
+  }, {
+    "name" : "last_event",
+    "type" : "text",
+    "value" : "event r3"
+  }, {
+    "name" : "segment_count",
+    "type" : "integer",
+    "value" : 16
+  }, {
+    "name" : "repair_parallelism",
+    "type" : "text",
+    "value" : "DATACENTER_AWARE"
+  }, {
+    "name" : "tables",
+    "type" : "text",
+    "value" : "[\"t2\",\"t1\"]"
+  }, {
+    "name" : "adaptive_schedule",
+    "type" : "integer",
+    "value" : 0
+  } ], [ {
+    "name" : "id",
+    "type" : "blob",
+    "value" : "fbfeef60f7a111f1b9d94d8fc4ed02ba"
+  }, {
+    "name" : "cluster_name",
+    "type" : "text",
+    "value" : "orders"
+  }, {
+    "name" : "repair_unit_id",
+    "type" : "blob",
+    "value" : "fbfc0930f7a111f1b9d94d8fc4ed02ba"
+  }, {
+    "name" : "cause",
+    "type" : "text",
+    "value" : "r4"
+  }, {
+    "name" : "owner",
+    "type" : "text",
+    "value" : "owner"
+  }, {
+    "name" : "state",
+    "type" : "text",
+    "value" : "NOT_STARTED"
+  }, {
+    "name" : "creation_time",
+    "type" : "integer",
+    "value" : 1796976000000
+  }, {
+    "name" : "start_time",
+    "type" : "null",
+    "value" : null
+  }, {
+    "name" : "end_time",
+    "type" : "null",
+    "value" : null
+  }, {
+    "name" : "pause_time",
+    "type" : "null",
+    "value" : null
+  }, {
+    "name" : "intensity",
+    "type" : "real",
+    "value" : 0.75
+  }, {
+    "name" : "last_event",
+    "type" : "text",
+    "value" : "event r4"
+  }, {
+    "name" : "segment_count",
+    "type" : "integer",
+    "value" : 16
+  }, {
+    "name" : "repair_parallelism",
+    "type" : "text",
+    "value" : "DATACENTER_AWARE"
+  }, {
+    "name" : "tables",
+    "type" : "text",
+    "value" : "[\"t2\",\"t1\"]"
+  }, {
+    "name" : "adaptive_schedule",
+    "type" : "integer",
+    "value" : 0
+  } ], [ {
+    "name" : "id",
+    "type" : "blob",
+    "value" : "fbff1670f7a111f1b9d94d8fc4ed02ba"
+  }, {
+    "name" : "cluster_name",
+    "type" : "text",
+    "value" : "orders"
+  }, {
+    "name" : "repair_unit_id",
+    "type" : "blob",
+    "value" : "fbb90cc0f7a111f1b9d94d8fc4ed02ba"
+  }, {
+    "name" : "cause",
+    "type" : "text",
+    "value" : "r5"
+  }, {
+    "name" : "owner",
+    "type" : "text",
+    "value" : "owner"
+  }, {
+    "name" : "state",
+    "type" : "text",
+    "value" : "DONE"
+  }, {
+    "name" : "creation_time",
+    "type" : "integer",
+    "value" : 1796889600000
+  }, {
+    "name" : "start_time",
+    "type" : "integer",
+    "value" : 1796889660000
+  }, {
+    "name" : "end_time",
+    "type" : "integer",
+    "value" : 1796889780000
+  }, {
+    "name" : "pause_time",
+    "type" : "null",
+    "value" : null
+  }, {
+    "name" : "intensity",
+    "type" : "real",
+    "value" : 0.75
+  }, {
+    "name" : "last_event",
+    "type" : "text",
+    "value" : "event r5"
+  }, {
+    "name" : "segment_count",
+    "type" : "integer",
+    "value" : 16
+  }, {
+    "name" : "repair_parallelism",
+    "type" : "text",
+    "value" : "DATACENTER_AWARE"
+  }, {
+    "name" : "tables",
+    "type" : "text",
+    "value" : "[\"t2\",\"t1\"]"
+  }, {
+    "name" : "adaptive_schedule",
+    "type" : "integer",
+    "value" : 1
+  } ], [ {
+    "name" : "id",
+    "type" : "blob",
+    "value" : "fbff3d80f7a111f1b9d94d8fc4ed02ba"
+  }, {
+    "name" : "cluster_name",
+    "type" : "text",
+    "value" : "orders"
+  }, {
+    "name" : "repair_unit_id",
+    "type" : "blob",
+    "value" : "fbfc0930f7a111f1b9d94d8fc4ed02ba"
+  }, {
+    "name" : "cause",
+    "type" : "text",
+    "value" : "r6"
+  }, {
+    "name" : "owner",
+    "type" : "text",
+    "value" : "owner"
+  }, {
+    "name" : "state",
+    "type" : "text",
+    "value" : "DONE"
+  }, {
+    "name" : "creation_time",
+    "type" : "integer",
+    "value" : 1797062400000
+  }, {
+    "name" : "start_time",
+    "type" : "integer",
+    "value" : 1797062460000
+  }, {
+    "name" : "end_time",
+    "type" : "integer",
+    "value" : 1797062580000
+  }, {
+    "name" : "pause_time",
+    "type" : "null",
+    "value" : null
+  }, {
+    "name" : "intensity",
+    "type" : "real",
+    "value" : 0.75
+  }, {
+    "name" : "last_event",
+    "type" : "text",
+    "value" : "event r6"
+  }, {
+    "name" : "segment_count",
+    "type" : "integer",
+    "value" : 16
+  }, {
+    "name" : "repair_parallelism",
+    "type" : "text",
+    "value" : "DATACENTER_AWARE"
+  }, {
+    "name" : "tables",
+    "type" : "text",
+    "value" : "[\"t2\",\"t1\"]"
+  }, {
+    "name" : "adaptive_schedule",
+    "type" : "integer",
+    "value" : 1
+  } ], [ {
+    "name" : "id",
+    "type" : "blob",
+    "value" : "fbff6490f7a111f1b9d94d8fc4ed02ba"
+  }, {
+    "name" : "cluster_name",
+    "type" : "text",
+    "value" : "orders"
+  }, {
+    "name" : "repair_unit_id",
+    "type" : "blob",
+    "value" : "fbb90cc0f7a111f1b9d94d8fc4ed02ba"
+  }, {
+    "name" : "cause",
+    "type" : "text",
+    "value" : "r7"
+  }, {
+    "name" : "owner",
+    "type" : "text",
+    "value" : "owner"
+  }, {
+    "name" : "state",
+    "type" : "text",
+    "value" : "RUNNING"
+  }, {
+    "name" : "creation_time",
+    "type" : "integer",
+    "value" : 1796803200000
+  }, {
+    "name" : "start_time",
+    "type" : "integer",
+    "value" : 1796803260000
+  }, {
+    "name" : "end_time",
+    "type" : "null",
+    "value" : null
+  }, {
+    "name" : "pause_time",
+    "type" : "null",
+    "value" : null
+  }, {
+    "name" : "intensity",
+    "type" : "real",
+    "value" : 0.75
+  }, {
+    "name" : "last_event",
+    "type" : "text",
+    "value" : "event r7"
+  }, {
+    "name" : "segment_count",
+    "type" : "integer",
+    "value" : 16
+  }, {
+    "name" : "repair_parallelism",
+    "type" : "text",
+    "value" : "DATACENTER_AWARE"
+  }, {
+    "name" : "tables",
+    "type" : "text",
+    "value" : "[\"t2\",\"t1\"]"
+  }, {
+    "name" : "adaptive_schedule",
+    "type" : "integer",
+    "value" : 0
+  } ] ],
+  "repair_schedule_rows" : [ [ {
+    "name" : "id",
+    "type" : "blob",
+    "value" : "fc0000d0f7a111f1b9d94d8fc4ed02ba"
+  }, {
+    "name" : "repair_unit_id",
+    "type" : "blob",
+    "value" : "fbfc0930f7a111f1b9d94d8fc4ed02ba"
+  }, {
+    "name" : "owner",
+    "type" : "text",
+    "value" : "owner s0"
+  }, {
+    "name" : "state",
+    "type" : "text",
+    "value" : "ACTIVE"
+  }, {
+    "name" : "days_between",
+    "type" : "integer",
+    "value" : 1
+  }, {
+    "name" : "next_activation",
+    "type" : "integer",
+    "value" : 1796976000000
+  }, {
+    "name" : "creation_time",
+    "type" : "integer",
+    "value" : 1796889600000
+  }, {
+    "name" : "pause_time",
+    "type" : "null",
+    "value" : null
+  }, {
+    "name" : "intensity",
+    "type" : "real",
+    "value" : 0.5
+  }, {
+    "name" : "segment_count",
+    "type" : "null",
+    "value" : null
+  }, {
+    "name" : "segment_count_per_node",
+    "type" : "integer",
+    "value" : 8
+  }, {
+    "name" : "repair_parallelism",
+    "type" : "text",
+    "value" : "PARALLEL"
+  }, {
+    "name" : "adaptive",
+    "type" : "integer",
+    "value" : 0
+  }, {
+    "name" : "percent_unrepaired_threshold",
+    "type" : "null",
+    "value" : null
+  }, {
+    "name" : "run_history",
+    "type" : "text",
+    "value" : "[]"
+  }, {
+    "name" : "last_run",
+    "type" : "null",
+    "value" : null
+  } ], [ {
+    "name" : "id",
+    "type" : "blob",
+    "value" : "fc00eb33f7a111f1b9d94d8fc4ed02ba"
+  }, {
+    "name" : "repair_unit_id",
+    "type" : "blob",
+    "value" : "fbb90cc0f7a111f1b9d94d8fc4ed02ba"
+  }, {
+    "name" : "owner",
+    "type" : "text",
+    "value" : "owner s1"
+  }, {
+    "name" : "state",
+    "type" : "text",
+    "value" : "PAUSED"
+  }, {
+    "name" : "days_between",
+    "type" : "integer",
+    "value" : 2
+  }, {
+    "name" : "next_activation",
+    "type" : "integer",
+    "value" : 1797062400000
+  }, {
+    "name" : "creation_time",
+    "type" : "integer",
+    "value" : 1796976000000
+  }, {
+    "name" : "pause_time",
+    "type" : "integer",
+    "value" : 1796896800000
+  }, {
+    "name" : "intensity",
+    "type" : "real",
+    "value" : 0.5
+  }, {
+    "name" : "segment_count",
+    "type" : "null",
+    "value" : null
+  }, {
+    "name" : "segment_count_per_node",
+    "type" : "integer",
+    "value" : 16
+  }, {
+    "name" : "repair_parallelism",
+    "type" : "text",
+    "value" : "PARALLEL"
+  }, {
+    "name" : "adaptive",
+    "type" : "integer",
+    "value" : 1
+  }, {
+    "name" : "percent_unrepaired_threshold",
+    "type" : "integer",
+    "value" : 20
+  }, {
+    "name" : "run_history",
+    "type" : "text",
+    "value" : "[\"fc00eb30-f7a1-11f1-b9d9-4d8fc4ed02ba\",\"fc00eb31-f7a1-11f1-b9d9-4d8fc4ed02ba\"]"
+  }, {
+    "name" : "last_run",
+    "type" : "blob",
+    "value" : "fc00eb32f7a111f1b9d94d8fc4ed02ba"
+  } ], [ {
+    "name" : "id",
+    "type" : "blob",
+    "value" : "fc013950f7a111f1b9d94d8fc4ed02ba"
+  }, {
+    "name" : "repair_unit_id",
+    "type" : "blob",
+    "value" : "fbfc0930f7a111f1b9d94d8fc4ed02ba"
+  }, {
+    "name" : "owner",
+    "type" : "text",
+    "value" : "owner s2"
+  }, {
+    "name" : "state",
+    "type" : "text",
+    "value" : "ACTIVE"
+  }, {
+    "name" : "days_between",
+    "type" : "integer",
+    "value" : 3
+  }, {
+    "name" : "next_activation",
+    "type" : "integer",
+    "value" : 1797148800000
+  }, {
+    "name" : "creation_time",
+    "type" : "integer",
+    "value" : 1797062400000
+  }, {
+    "name" : "pause_time",
+    "type" : "null",
+    "value" : null
+  }, {
+    "name" : "intensity",
+    "type" : "real",
+    "value" : 0.5
+  }, {
+    "name" : "segment_count",
+    "type" : "null",
+    "value" : null
+  }, {
+    "name" : "segment_count_per_node",
+    "type" : "integer",
+    "value" : 24
+  }, {
+    "name" : "repair_parallelism",
+    "type" : "text",
+    "value" : "PARALLEL"
+  }, {
+    "name" : "adaptive",
+    "type" : "integer",
+    "value" : 0
+  }, {
+    "name" : "percent_unrepaired_threshold",
+    "type" : "null",
+    "value" : null
+  }, {
+    "name" : "run_history",
+    "type" : "text",
+    "value" : "[]"
+  }, {
+    "name" : "last_run",
+    "type" : "null",
+    "value" : null
+  } ], [ {
+    "name" : "id",
+    "type" : "blob",
+    "value" : "fc016063f7a111f1b9d94d8fc4ed02ba"
+  }, {
+    "name" : "repair_unit_id",
+    "type" : "blob",
+    "value" : "fbb90cc0f7a111f1b9d94d8fc4ed02ba"
+  }, {
+    "name" : "owner",
+    "type" : "text",
+    "value" : "owner s3"
+  }, {
+    "name" : "state",
+    "type" : "text",
+    "value" : "PAUSED"
+  }, {
+    "name" : "days_between",
+    "type" : "integer",
+    "value" : 4
+  }, {
+    "name" : "next_activation",
+    "type" : "integer",
+    "value" : 1797235200000
+  }, {
+    "name" : "creation_time",
+    "type" : "integer",
+    "value" : 1797148800000
+  }, {
+    "name" : "pause_time",
+    "type" : "integer",
+    "value" : 1796904000000
+  }, {
+    "name" : "intensity",
+    "type" : "real",
+    "value" : 0.5
+  }, {
+    "name" : "segment_count",
+    "type" : "null",
+    "value" : null
+  }, {
+    "name" : "segment_count_per_node",
+    "type" : "integer",
+    "value" : 32
+  }, {
+    "name" : "repair_parallelism",
+    "type" : "text",
+    "value" : "PARALLEL"
+  }, {
+    "name" : "adaptive",
+    "type" : "integer",
+    "value" : 1
+  }, {
+    "name" : "percent_unrepaired_threshold",
+    "type" : "integer",
+    "value" : 40
+  }, {
+    "name" : "run_history",
+    "type" : "text",
+    "value" : "[\"fc016060-f7a1-11f1-b9d9-4d8fc4ed02ba\",\"fc016061-f7a1-11f1-b9d9-4d8fc4ed02ba\"]"
+  }, {
+    "name" : "last_run",
+    "type" : "blob",
+    "value" : "fc016062f7a111f1b9d94d8fc4ed02ba"
+  } ] ],
+  "paused_delete" : {
+    "present" : true,
+    "state" : "DELETED",
+    "pause_time_null" : true,
+    "start_time_kept" : true,
+    "end_time_null" : false,
+    "row_left" : false
+  }
+}
