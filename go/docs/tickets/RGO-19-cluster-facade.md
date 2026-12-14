@@ -51,3 +51,11 @@ in the Management API's response order, instead of Java's `Map<List<String>, Lis
 slice sorted by name instead of a `Set`. Any caller whose output depends on iteration order
 (`tokenRangeToEndpoint`, `getRangesForLocalEndpoint`, `getTokensByNode`, ...) must say how it
 orders.
+
+## Note from RGO-17
+`collectPercentRepairedMetrics(node, keyspace)` connects to the node, then calls
+`CollectPercentRepairedMetrics(ctx, keyspace)` on that host's `management.MetricsProxy`
+(`httpproxy.NewMetricsProxy(host, node, cfg)`, from the RGO-18 factory). It returns one
+`management.GenericMetric` (an alias of `core.GenericMetric`) per table of the keyspace, with the
+table name in `MetricScope` (`""` when the label is missing; Java's builder writes `" "`) and the
+percent in `Value`. Errors come back unwrapped, as Java's `IOException`.

@@ -39,3 +39,9 @@ Single instance with SQLite storage, so only the non-distributed path stays:
 ## Acceptance criteria
 - Ported cases pass.
 - With an incremental schedule and a fake metrics proxy, a beat stores the expected percent-repaired metric.
+
+## Note from RGO-17
+`HttpMetricsProxy.collectGenericMetrics` is not ported: Java's HTTP proxy returns an empty list,
+and Heart's percent-repaired path doesn't call it. If a ported Heart method needs it, return an
+empty slice. Percent repaired comes from `management.MetricsProxy.CollectPercentRepairedMetrics`
+(see RGO-19's note).

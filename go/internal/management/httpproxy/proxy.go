@@ -1,8 +1,8 @@
 package httpproxy
 
 // Proxy is HttpCassandraManagementProxy. This file holds the topology and schema reads; repair.go
-// holds repair triggering, the job poller and notifications. The metrics proxy is RGO-17, reached
-// through management.MetricsSource.
+// holds repair triggering, the job poller and notifications. The metrics proxy is metrics.go
+// (MetricsProxy), reached through management.MetricsSource.
 //
 // Deviations from Java, each where Java lets an unchecked exception escape:
 //   - A malformed token (new BigInteger throws NumberFormatException) makes GetTokens log at
@@ -53,7 +53,7 @@ type Proxy struct {
 var _ management.CassandraManagementProxy = (*Proxy)(nil)
 
 // New returns a proxy for the node at host (Java's endpoint.getHostString()) reached through
-// client. metrics serves GetPendingCompactions. New starts nothing: the caller starts the job
+// client. metrics serves GetPendingCompactions (NewMetricsProxy for the same host). New starts nothing: the caller starts the job
 // poller with StartJobPoller.
 func New(host string, client *mgmtapi.APIClient, metrics management.MetricsSource) *Proxy {
 	return &Proxy{

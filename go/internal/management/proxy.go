@@ -75,17 +75,31 @@ type RangeEndpoints struct {
 // not that order; callers whose output depends on iteration order must say how they order.
 type RangeToEndpoints []RangeEndpoints
 
-// GenericMetric is the part of Java's core.GenericMetric that GetPendingCompactions reads.
-// RGO-17 (HTTP metrics proxy) fills it, and may move it.
-type GenericMetric struct {
-	MetricName  string
-	MetricScope string
-	Value       float64
-}
+// GenericMetric is Java's core.GenericMetric, which the core package already ports with every
+// field. A missing scope is "" (Java's builder writes null as " ").
+type GenericMetric = core.GenericMetric
 
 // MetricsSource is what the proxy needs from the metrics proxy (Java HttpMetricsProxy).
 type MetricsSource interface {
 	CollectTpPendingTasks(ctx context.Context) ([]GenericMetric, error)
+}
+
+// MetricsProxy is Java's MetricsProxy as served over HTTP (HttpMetricsProxy), limited to what
+// kept code calls: pending compactions (CassandraManagementProxy.GetPendingCompactions) and
+// percent repaired (Heart, through ClusterFacade).
+//
+// Dropped members, and why:
+//   - collectTpStats, collectDroppedMessages, collectLatencyMetrics: only the dropped
+//     /node/{tpstats,dropped,clientRequestLatencies} endpoints call them.
+//   - collectGenericMetrics: Java's HTTP proxy returns an empty list; it only feeds dropped
+//     generic-metric storage.
+//   - updateGenericMetricAttribute, convertToGenericMetrics: helpers of the dropped JMX metrics
+//     and of the endpoints above.
+type MetricsProxy interface {
+	MetricsSource
+	// CollectPercentRepairedMetrics returns one metric per table of keyspaceName, scoped by table
+	// name, valued in percent.
+	CollectPercentRepairedMetrics(ctx context.Context, keyspaceName string) ([]GenericMetric, error)
 }
 
 // versionPattern is the DataStax Java driver 4's Version.VERSION_REGEXP:

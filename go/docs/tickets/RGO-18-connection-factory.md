@@ -40,3 +40,14 @@ Mirror `IManagementConnectionFactory` as a Go interface so the test harness (RGO
 - `sem` is one `make(chan struct{}, 2)` shared by every proxy the factory creates: Java's
   `JobStatusPoller` pool (`ReaperApplication`, 2 threads).
 - `ctx` is cancelled on factory shutdown; that stops every poller. Java never stops them.
+
+## Note from RGO-17
+
+- Build one `httpproxy.MetricsConfig` from config: `Port` = `MgmtAPIMetricsPort`
+  (`REAPER_MGMT_API_METRICS_PORT`, default 9000), `TLSEnabled` = `MetricsTLSEnabled`
+  (`REAPER_MGMT_API_METRICS_TLS`), `Client` = an `*http.Client` carrying the Management API TLS
+  config (Java's `metricsClientBuilder`). `Client` nil means `http.DefaultClient`.
+- For each proxy, pass `httpproxy.NewMetricsProxy(host, node, cfg)` as `httpproxy.New`'s
+  `MetricsSource`, as Java's proxy constructor calls `HttpMetricsProxy.create(this, node)`.
+  `host` is the proxy's `GetHost()`. The same value is a `management.MetricsProxy`; keep it
+  reachable per host for RGO-19.
