@@ -103,6 +103,20 @@ func TestKnownVars_imageDefaults(t *testing.T) {
 			}
 		}
 	}
+	for name, img := range env {
+		isPrefixed := slices.ContainsFunc(IgnoredVars, func(v VarSpec) bool { return v.Prefix && strings.HasPrefix(name, v.Name) })
+		if !isPrefixed {
+			continue
+		}
+		if def, ok := IgnoredPrefixDefaults[name]; !ok || def != img {
+			t.Errorf("%s: IgnoredPrefixDefaults %q (listed %v), Dockerfile %q", name, def, ok, img)
+		}
+	}
+	for name := range IgnoredPrefixDefaults {
+		if _, ok := env[name]; !ok {
+			t.Errorf("%s: in IgnoredPrefixDefaults but not in the Dockerfile ENV block", name)
+		}
+	}
 }
 
 func TestKnownVars_noOverlap(t *testing.T) {

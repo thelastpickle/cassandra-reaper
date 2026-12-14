@@ -160,7 +160,8 @@ func Load(env func(string) (string, bool)) (*Config, []Warning, error) {
 	c.PurgeRecordsAfterInDays = l.int(envPurgeRecordsAfterInDays, 30)
 	c.DatacenterAvailability = l.datacenterAvailability()
 	// configure-persistence.sh writes persistenceStoragePath only for storage type "memory".
-	if path := l.string(envMemoryStorageDirectory); c.StorageType == "memory" {
+	// "sqlite" (any case) is the Go-only alias from RGO-03 and gets the directory too.
+	if path := l.string(envMemoryStorageDirectory); c.StorageType == "memory" || strings.EqualFold(c.StorageType, "sqlite") {
 		c.PersistenceStoragePath = path
 	}
 

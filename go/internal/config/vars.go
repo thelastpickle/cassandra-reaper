@@ -169,10 +169,55 @@ func IsKnownVar(name string) bool {
 }
 
 func ignoredVar(name string) bool {
+	_, ok := ignoredSpec(name)
+	return ok
+}
+
+// ignoredSpec returns the IgnoredVars entry matching name.
+func ignoredSpec(name string) (VarSpec, bool) {
 	for _, v := range IgnoredVars {
 		if v.Name == name || (v.Prefix && strings.HasPrefix(name, v.Name)) {
-			return true
+			return v, true
 		}
 	}
-	return false
+	return VarSpec{}, false
+}
+
+// IgnoredPrefixDefaults holds the Dockerfile ENV value of every variable under an ignored
+// prefix. Names the Dockerfile does not set have no entry and default to "".
+var IgnoredPrefixDefaults = map[string]string{
+	"REAPER_JMX_CONNECTION_TIMEOUT_IN_SECONDS":           "20",
+	"REAPER_JMX_PORTS":                                   "{}",
+	"REAPER_JMX_AUTH_USERNAME":                           "",
+	"REAPER_JMX_AUTH_PASSWORD":                           "",
+	"REAPER_JMX_CREDENTIALS":                             "",
+	"REAPER_CASS_ACTIVATE_QUERY_LOGGER":                  "false",
+	"REAPER_CASS_CLUSTER_NAME":                           "clustername",
+	"REAPER_CASS_CONTACT_POINTS":                         "",
+	"REAPER_CASS_KEYSPACE":                               "reaper_db",
+	"REAPER_CASS_LOCAL_DC":                               "",
+	"REAPER_CASS_AUTH_ENABLED":                           "false",
+	"REAPER_CASS_AUTH_USERNAME":                          "cassandra",
+	"REAPER_CASS_AUTH_PASSWORD":                          "cassandra",
+	"REAPER_CASS_NATIVE_PROTOCOL_SSL_ENCRYPTION_ENABLED": "false",
+	"REAPER_CASS_SCHEMA_AGREEMENT_INTERVAL":              "2000",
+	"REAPER_CASS_SCHEMA_AGREEMENT_TIMEOUT":               "10",
+	"REAPER_CASS_REQUEST_TIMEOUT":                        "10s",
+	"REAPER_DB_URL":                                      "",
+	"REAPER_DB_USERNAME":                                 "",
+	"REAPER_DB_PASSWORD":                                 "",
+	"REAPER_METRICS_ENABLED":                             "false",
+	"REAPER_METRICS_FREQUENCY":                           "1 minute",
+	"REAPER_METRICS_REPORTERS":                           "[]",
+}
+
+// ImageDefault returns the image default of an ignored variable: the exact entry's Default in
+// IgnoredVars, else IgnoredPrefixDefaults, else "".
+func ImageDefault(name string) string {
+	for _, v := range IgnoredVars {
+		if !v.Prefix && v.Name == name {
+			return v.Default
+		}
+	}
+	return IgnoredPrefixDefaults[name]
 }

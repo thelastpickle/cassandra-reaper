@@ -1,0 +1,139 @@
+package config
+
+import (
+	"fmt"
+	"os"
+	"sort"
+	"strings"
+)
+
+// StartupError is a configuration Go Reaper refuses to start on. Message is one paragraph:
+// what is wrong, then what to do.
+type StartupError struct{ Var, Message string }
+
+func (e *StartupError) Error() string { return e.Var + ": " + e.Message }
+
+// dbFileName is the SQLite file storage.Open keeps in the storage directory (RGO-07).
+const dbFileName = "reaper.db"
+
+// eclipseStorePrefix marks EclipseStore data (EclipseStoreToSqliteMigration.hasEclipseStoreData).
+const eclipseStorePrefix = "channel_"
+
+// Validate refuses configurations Go Reaper cannot serve faithfully. The first failing check
+// wins; the error is a *StartupError. It reads the storage directory but never writes to it.
+func Validate(cfg *Config) error {
+	if !isSQLiteStorage(cfg.StorageType) {
+		return &StartupError{envStorageType, fmt.Sprintf("storage type %q is not supported: Go Reaper supports only local SQLite storage. "+
+			"Set REAPER_STORAGE_TYPE=memory (or sqlite) and point REAPER_MEMORY_STORAGE_DIRECTORY at a persistent volume.", cfg.StorageType)}
+	}
+	if !cfg.HTTPManagement.Enabled {
+		return &StartupError{envHTTPManagementEnable, "JMX is not supported by Go Reaper. Enable the Management API with " +
+			"REAPER_HTTP_MANAGEMENT_ENABLE=true (k8ssandra-operator: set spec.reaper.httpManagement.enabled)."}
+	}
+	switch dc := cfg.DatacenterAvailability; dc {
+	case DatacenterAvailabilityEach, DatacenterAvailabilitySidecar:
+		return &StartupError{envDatacenterAvailability, fmt.Sprintf("datacenter availability %s needs several Reaper instances, "+
+			"which Go Reaper does not support. Use ALL or LOCAL.", dc)}
+	}
+	// Java parity: InitializeStorage refuses memory storage without persistenceStoragePath.
+	dir := cfg.PersistenceStoragePath
+	if dir == "" {
+		return &StartupError{envMemoryStorageDirectory, `no storage directory is configured; Java refuses this too ` +
+			`("persistenceStoragePath is required for memory storage type"). Set REAPER_STORAGE_TYPE=memory ` +
+			`(lower case: the image writes the directory only then) and REAPER_MEMORY_STORAGE_DIRECTORY to a persistent directory.`}
+	}
+	if hasEclipseStoreOnly(dir) {
+		return &StartupError{envMemoryStorageDirectory, dir + " holds EclipseStore data and no reaper.db. Go Reaper cannot read " +
+			"EclipseStore. Start Java Reaper 4.2.0 or later once on this volume: it converts the data to SQLite (reaper.db). " +
+			"Then switch to Go Reaper."}
+	}
+	// Java parity: ReaperApplication.checkConfiguration.
+	if td := cfg.HTTPManagement.TruststoresDir; td != "" {
+		if _, err := os.Stat(td); err != nil {
+			return &StartupError{envHTTPManagementTruststoresDir,
+				"HttpManagement truststores directory is configured as " + td + " but it does not exist"}
+		}
+	}
+	return nil
+}
+
+func isSQLiteStorage(storageType string) bool {
+	return strings.EqualFold(storageType, "memory") || strings.EqualFold(storageType, "sqlite")
+}
+
+// hasEclipseStoreOnly reports whether dir holds a channel_* entry and no reaper.db. A directory
+// that can't be listed (missing, not a directory, unreadable) reports false: a missing one is a
+// fresh install, and storage.Open reports the others.
+func hasEclipseStoreOnly(dir string) bool {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return false
+	}
+	eclipse := false
+	for _, e := range entries {
+		if e.Name() == dbFileName {
+			return false
+		}
+		if strings.HasPrefix(e.Name(), eclipseStorePrefix) {
+			eclipse = true
+		}
+	}
+	return eclipse
+}
+
+// ignoredReasons gives, per IgnoredVars entry name, why Go Reaper ignores it.
+var ignoredReasons = map[string]string{
+	"REAPER_CASS_":         "Cassandra storage is not supported",
+	"REAPER_JMX_":          "JMX is not supported",
+	"REAPER_DB_":           "external database storage is not supported",
+	"REAPER_METRICS_":      "Dropwizard metrics reporters are not supported; use the Prometheus endpoint",
+	"REAPER_HEAP_SIZE":     "there is no JVM",
+	"JAVA_OPTS":            "there is no JVM",
+	"REAPER_TMP_DIRECTORY": "there is no JVM",
+	"REAPER_LOGGING_APPENDERS_CONSOLE_LOG_FORMAT": "log lines use Go's text format",
+	"REAPER_SKIP_SCHEMA_MIGRATION":                "schema migrations always run on SQLite",
+}
+
+// IgnoredVarWarnings returns one Warning, in name order, for each variable in environ
+// ("NAME=value" entries) that Go Reaper ignores and that differs from its image default.
+// REAPER_CASS_* is skipped when cfg's storage is not SQLite, since Validate refuses that.
+// Values never appear in the messages: they may hold passwords.
+func IgnoredVarWarnings(environ []string, cfg *Config) []Warning {
+	env := environMap(environ)
+	names := make([]string, 0, len(env))
+	for n := range env {
+		names = append(names, n)
+	}
+	sort.Strings(names)
+	var out []Warning
+	for _, name := range names {
+		spec, ok := ignoredSpec(name)
+		if !ok {
+			continue
+		}
+		if spec.Name == "REAPER_CASS_" && !isSQLiteStorage(cfg.StorageType) {
+			continue
+		}
+		if env[name] == ImageDefault(name) {
+			continue
+		}
+		out = append(out, Warning{Var: name, Message: fmt.Sprintf("%s is set but ignored by Go Reaper (%s)", name, ignoredReasons[spec.Name])})
+	}
+	return out
+}
+
+// environMap turns "NAME=value" entries into a map. Entries without "=" are skipped; for a
+// repeated name the first entry wins, as in os.Getenv.
+func environMap(environ []string) map[string]string {
+	m := make(map[string]string, len(environ))
+	for _, kv := range environ {
+		name, value, ok := strings.Cut(kv, "=")
+		if !ok {
+			continue
+		}
+		if _, seen := m[name]; !seen {
+			m[name] = value
+		}
+	}
+	return m
+}
