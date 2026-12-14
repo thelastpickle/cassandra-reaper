@@ -1,0 +1,10 @@
+deleteRepairsV2
+getCompactions
+getEndpointStates
+getJobStatus
+getRangeToEndpointMapV2
+getReleaseVersion
+listKeyspaces
+listTables
+listTablesV1
+putRepairV2

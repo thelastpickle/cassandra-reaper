@@ -1,0 +1,4 @@
+clearSnapshots     # snapshots are a dropped feature
+compact            # forced compaction trigger is a dropped feature
+getSnapshotDetails # snapshots are a dropped feature
+takeSnapshot       # snapshots are a dropped feature
