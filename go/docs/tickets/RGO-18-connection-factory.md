@@ -31,3 +31,12 @@ Mirror `IManagementConnectionFactory` as a Go interface so the test harness (RGO
 ## Acceptance criteria
 - Connection selection matches Java for the same counter state.
 - Metric names are registered as listed.
+
+## Note from RGO-16
+
+- `httpproxy.New` starts nothing. Right after creating each proxy, call
+  `proxy.StartJobPoller(ctx, httpproxy.DefaultPollInterval, sem)` (5 s, Java's
+  `DEFAULT_POLL_INTERVAL_IN_MILLISECONDS`): first pass after 10 s, then 5 s after each pass ends.
+- `sem` is one `make(chan struct{}, 2)` shared by every proxy the factory creates: Java's
+  `JobStatusPoller` pool (`ReaperApplication`, 2 threads).
+- `ctx` is cancelled on factory shutdown; that stops every poller. Java never stops them.

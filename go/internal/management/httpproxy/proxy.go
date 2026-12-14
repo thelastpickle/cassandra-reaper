@@ -1,8 +1,8 @@
 package httpproxy
 
-// Proxy is HttpCassandraManagementProxy's topology and schema reads. Repair triggering, the job
-// poller and notifications are RGO-16; the metrics proxy is RGO-17, reached through
-// management.MetricsSource.
+// Proxy is HttpCassandraManagementProxy. This file holds the topology and schema reads; repair.go
+// holds repair triggering, the job poller and notifications. The metrics proxy is RGO-17, reached
+// through management.MetricsSource.
 //
 // Deviations from Java, each where Java lets an unchecked exception escape:
 //   - A malformed token (new BigInteger throws NumberFormatException) makes GetTokens log at
@@ -28,6 +28,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 
 	"github.com/thelastpickle/cassandra-reaper/go/internal/api/view"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/core"
@@ -40,14 +41,29 @@ type Proxy struct {
 	host    string
 	client  *mgmtapi.APIClient
 	metrics management.MetricsSource
+
+	// mu guards the three maps below, Java's ConcurrentMaps: each access is its own locked
+	// section, as each Java map call is atomic on its own.
+	mu                    sync.Mutex
+	repairStatusHandlers  map[int]management.RepairStatusHandler
+	jobTracker            map[string]*jobStatusTracker
+	repairStatusExecutors map[int]*serialExecutor
 }
 
 var _ management.CassandraManagementProxy = (*Proxy)(nil)
 
 // New returns a proxy for the node at host (Java's endpoint.getHostString()) reached through
-// client. metrics serves GetPendingCompactions.
+// client. metrics serves GetPendingCompactions. New starts nothing: the caller starts the job
+// poller with StartJobPoller.
 func New(host string, client *mgmtapi.APIClient, metrics management.MetricsSource) *Proxy {
-	return &Proxy{host: host, client: client, metrics: metrics}
+	return &Proxy{
+		host:                  host,
+		client:                client,
+		metrics:               metrics,
+		repairStatusHandlers:  map[int]management.RepairStatusHandler{},
+		jobTracker:            map[string]*jobStatusTracker{},
+		repairStatusExecutors: map[int]*serialExecutor{},
+	}
 }
 
 func (p *Proxy) api() mgmtapi.DefaultAPI { return p.client.DefaultAPI }

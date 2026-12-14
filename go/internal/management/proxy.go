@@ -11,8 +11,6 @@ package management
 //     GIB_FACTOR: only snapshot sizes use them.
 //   - DEFAULT_JMX_CONNECTION_TIMEOUT: JMX is dropped.
 //
-// Not yet here: triggerRepair and removeRepairStatusHandler are added by RGO-16.
-//
 // Error shape follows Java's signatures: a Java method that catches the API failure and returns
 // an empty value or null has no error here (it logs and returns the zero value); a Java method
 // that throws returns an error. Java null is "" for strings and nil for maps.
@@ -56,6 +54,14 @@ type CassandraManagementProxy interface {
 	// IsRepairRunning always returns true, nil, as Java's HTTP proxy does.
 	IsRepairRunning(ctx context.Context) (bool, error)
 	CancelAllRepairs(ctx context.Context)
+	// TriggerRepair starts a repair and returns its number. handler receives the repair's status
+	// changes until RemoveRepairStatusHandler(repairNo). columnFamilies is sent in the given order;
+	// datacenters is accepted and not sent, as in Java; associatedTokens is sent only when
+	// repairType.IsSubrange().
+	TriggerRepair(ctx context.Context, keyspace string, repairParallelism core.RepairParallelism,
+		columnFamilies []string, repairType core.RepairType, datacenters []string,
+		handler RepairStatusHandler, associatedTokens []core.RingRange, repairThreadCount int) (int, error)
+	RemoveRepairStatusHandler(repairNo int)
 }
 
 // RangeEndpoints is one entry of Java's Map<List<String>, List<String>>: a token range (its
