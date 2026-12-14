@@ -15,6 +15,7 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"io"
 	"os"
 	"slices"
 	"strings"
@@ -26,19 +27,30 @@ const schemaRefPrefix = "#/components/schemas/"
 var httpMethods = []string{"get", "put", "post", "delete", "options", "head", "patch", "trace"}
 
 func main() {
-	in := flag.String("in", "", "input OpenAPI JSON")
-	opsFile := flag.String("ops", "", "file with one operationId per line")
-	overrides := flag.String("overrides", "", "optional JSON file of property schema overrides")
-	out := flag.String("out", "", "output file")
-	flag.Parse()
+	os.Exit(runMain(os.Args[1:], os.Stderr))
+}
+
+// runMain parses the flags, trims the spec and returns the exit code: 2 for bad or missing
+// flags, 1 when a file cannot be read, parsed or written, 0 on success.
+func runMain(args []string, stderr io.Writer) int {
+	fs := flag.NewFlagSet("trim", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	in := fs.String("in", "", "input OpenAPI JSON")
+	opsFile := fs.String("ops", "", "file with one operationId per line")
+	overrides := fs.String("overrides", "", "optional JSON file of property schema overrides")
+	out := fs.String("out", "", "output file")
+	if err := fs.Parse(args); err != nil {
+		return 2 // the flag package already printed the error and usage
+	}
 	if *in == "" || *opsFile == "" || *out == "" {
-		flag.Usage()
-		os.Exit(2)
+		fs.Usage()
+		return 2
 	}
 	if err := runFiles(*in, *opsFile, *overrides, *out); err != nil {
-		fmt.Fprintln(os.Stderr, "trim:", err)
-		os.Exit(1)
+		fmt.Fprintln(stderr, "trim:", err)
+		return 1
 	}
+	return 0
 }
 
 func runFiles(in, opsFile, overridesFile, out string) error {
