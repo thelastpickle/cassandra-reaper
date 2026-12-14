@@ -3,7 +3,7 @@ VERSION ?= dev
 # `go run` so it never enters go.mod.
 STATICCHECK_VERSION ?= v0.8.2
 
-.PHONY: build test lint ui image
+.PHONY: build test lint ui image mgmtapi mgmtapi-check
 
 build:
 	go build -ldflags "-X main.version=$(VERSION)" -o bin/reaper ./cmd/reaper
@@ -16,6 +16,15 @@ lint:
 	go vet ./...
 	@test -z "$$(gofmt -l .)" || (echo "gofmt needed on:"; gofmt -l .; exit 1)
 	go run honnef.co/go/tools/cmd/staticcheck@$(STATICCHECK_VERSION) ./...
+
+# Regenerate the Management API client (needs java, curl and go; not run in CI).
+mgmtapi:
+	internal/management/mgmtapi/gen/generate.sh
+
+# Regenerate and fail if the committed client differs, including new untracked files.
+mgmtapi-check: mgmtapi
+	git diff --exit-code -- internal/management/mgmtapi
+	@test -z "$$(git ls-files --others --exclude-standard -- internal/management/mgmtapi)" || (echo "untracked generated files:"; git ls-files --others --exclude-standard -- internal/management/mgmtapi; exit 1)
 
 ui:
 	@echo "ui: not implemented yet (RGO-42)"; exit 1
