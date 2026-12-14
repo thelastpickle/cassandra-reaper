@@ -1,6 +1,8 @@
 package enginetest
 
 import (
+	"time"
+
 	"github.com/thelastpickle/cassandra-reaper/go/internal/config"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/core"
 )
@@ -27,3 +29,6 @@ func TestConfig() *config.Config {
 	c.DatacenterAvailability = config.DatacenterAvailabilityAll
 	return c
 }
+
+// FixedNow is where the engine test context's fake clock starts.
+var FixedNow = time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)

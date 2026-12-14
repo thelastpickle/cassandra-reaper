@@ -142,6 +142,17 @@ func (f *ClusterFacade) ClearCaches() {
 	f.snitch.clear()
 }
 
+// SetAsync replaces the runner of cluster state updates (markClusterActive and
+// markClusterUnreachable), by default a background serial worker. It is for tests, which pass
+// func(fn func()) { fn() } to assert on cluster state without waiting; nil restores a new
+// worker. Call it before the facade is used. Not in Java.
+func (f *ClusterFacade) SetAsync(run func(fn func())) {
+	if run == nil {
+		run = (&serialWorker{}).submit
+	}
+	f.async = run
+}
+
 // SnitchInfo returns the facade's datacenter cache, Java's static EndpointSnitchInfoProxy cache.
 func (f *ClusterFacade) SnitchInfo() *EndpointSnitchInfo {
 	return f.snitch

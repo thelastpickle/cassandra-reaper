@@ -924,3 +924,32 @@ func TestClusterFacade_CollectPercentRepairedMetricsUnknownProxy(t *testing.T) {
 		t.Fatalf("err = %v", err)
 	}
 }
+
+func TestClusterFacade_SetAsyncRunsUpdatesWithTheGivenRunner(t *testing.T) {
+	dao := &recordingClusterDAO{}
+	f := NewClusterFacade(ClusterFacadeConfig{DatacenterAvailability: config.DatacenterAvailabilityAll},
+		&fakeFactory{proxy: &scriptedProxy{}}, dao, testutil.NewFakeClock(localNoon))
+	f.SetAsync(func(fn func()) { fn() })
+	c := testCluster()
+	c.LastContact = utcDate(2026, 12, 1)
+	_, _ = f.Connect(context.Background(), c)
+	if got := dao.recorded(); len(got) != 1 {
+		t.Fatalf("updates right after Connect = %v; want one (synchronous)", got)
+	}
+}
+
+func TestClusterFacade_SetAsyncNilRestoresTheWorker(t *testing.T) {
+	dao := &recordingClusterDAO{done: make(chan struct{}, 1)}
+	f := NewClusterFacade(ClusterFacadeConfig{DatacenterAvailability: config.DatacenterAvailabilityAll},
+		&fakeFactory{proxy: &scriptedProxy{}}, dao, testutil.NewFakeClock(localNoon))
+	f.SetAsync(func(func()) { t.Error("replaced runner was used") })
+	f.SetAsync(nil)
+	c := testCluster()
+	c.LastContact = utcDate(2026, 12, 1)
+	_, _ = f.Connect(context.Background(), c)
+	select {
+	case <-dao.done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("worker did not run the update")
+	}
+}
