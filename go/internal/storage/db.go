@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"sync"
 
 	_ "modernc.org/sqlite" // registers the "sqlite" driver
 )
@@ -19,6 +20,10 @@ const memoryDSN = "file::memory:?cache=private&_pragma=foreign_keys(1)"
 type DB struct {
 	SQL  *sql.DB // single connection, foreign_keys on
 	Path string  // absolute path of reaper.db; "" when in-memory
+
+	// mu is Java's synchronized (connection). The single connection already serializes
+	// statements; mu keeps Java's atomicity across the statements of one DAO method.
+	mu sync.Mutex
 }
 
 // Open opens dir/reaper.db, creating dir and the file if missing, or a private in-memory
