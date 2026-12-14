@@ -24,11 +24,7 @@ import "time"
 // GenericMetric.toString                   | (dropped)                         | Only used for logging.
 // GenericMetric.Builder                    | (struct literal)                  | Builder validates nothing.
 //
-// CompactionStats.pendingCompactions       | CompactionStats.PendingCompactions | *int; nil stands for an empty Optional<Integer>.
-// CompactionStats.activeCompactions        | (dropped)                         | The engine never reads it.
-// CompactionStats.Builder                  | (struct literal)                  | Builder validates nothing.
-//
-// Compaction (id, type, keyspace, table, progress, total, unit, Builder) | (dropped) | Only reachable through CompactionStats.activeCompactions, which is not ported.
+// CompactionStats and Compaction: see compaction.go.
 
 // PercentRepairedMetric is the percent repaired of one table on one node.
 type PercentRepairedMetric struct {
@@ -61,9 +57,4 @@ func (m GenericMetric) MetricFullID() string {
 		scope = " "
 	}
 	return m.MetricDomain + ":type=" + m.MetricType + ",scope=" + scope + ",name=" + m.MetricName
-}
-
-// CompactionStats holds the compaction figures the engine reads.
-type CompactionStats struct {
-	PendingCompactions *int
 }
