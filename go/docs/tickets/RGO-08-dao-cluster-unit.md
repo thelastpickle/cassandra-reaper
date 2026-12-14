@@ -30,3 +30,9 @@ Add unit DAO tests covering `getRepairUnit(builder)` matching rules, with sets i
 ## Acceptance criteria
 - Ported tests pass against an in-memory DB and against a file DB.
 - A row written by Java (fixture from RGO-12, or a hand-built row using Java's encoding) reads back with every field equal.
+
+## Implementation notes (done)
+- Enums are stored with `String()` and parsed with `Parse*`. That includes `RepairParallelism`:
+  its `Name()` is Cassandra's wire value, not the Java name.
+- The fixture generators need the 5.2.0-SNAPSHOT jar:
+  `mvn -pl src/server package -DskipTests -Denforcer.skip=true`.

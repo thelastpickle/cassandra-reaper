@@ -32,3 +32,11 @@ Port `resources/RepairRunResourceTest.java`.
 ## Acceptance criteria
 - Ported tests pass.
 - Every row in the table has a Go test for its success code and at least one error code.
+
+## Notes from the storage tickets (RGO-09)
+- `RepairRunDAO.GetRepairRunsForClusterPrioritiseRunning` maps `limit <= 0` to 1000. Java's
+  `GET /repair_run/cluster/{name}?limit=0` returns `[]`, because `subList(0, 0)` is empty, and a
+  negative limit throws. Handle an explicit 0 or a negative value in the handler, before the DAO
+  call, so the response matches Java.
+- `GetClusterRunStatuses` passes `limit` straight to SQL: 0 gives `LIMIT 0`, and a negative value
+  gives no limit.

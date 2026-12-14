@@ -33,3 +33,11 @@ connection factory.
 ## Acceptance criteria
 - Ported tests pass.
 - Status codes and bodies match the table and Java for every error path in the test file.
+
+## Notes from the storage tickets (RGO-08, RGO-11)
+- `ClusterDAO.GetClusters` and `GetRepairUnitsForCluster` return a nil slice when nothing is
+  found. Write `[]` in JSON where Java does.
+- `GetCluster` returns `storage.NotFoundError` (`errors.Is(err, storage.ErrNotFound)`). Java's
+  DAO returned `null`.
+- A cluster whose `last_contact` is `LocalDate.MIN` is stored as Java's overflowed long and
+  reads back as a date in year 169108099, the same as in Java. Render it as Java does.
