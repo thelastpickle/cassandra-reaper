@@ -1,0 +1,5281 @@
+[ {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MULTI_RANGE_READ",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MULTI_RANGE_READ",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MULTI_RANGE_READ",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MULTI_RANGE_READ",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MULTI_RANGE_READ",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MULTI_RANGE_READ",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MULTI_RANGE_READ",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MULTI_RANGE_READ",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MULTI_RANGE_READ",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MULTI_RANGE_READ",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MULTI_RANGE_READ",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MULTI_RANGE_READ",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MULTI_RANGE_READ",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MULTI_RANGE_READ",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MULTI_RANGE_READ",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MULTI_RANGE_READ",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MULTI_RANGE_READ",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MULTI_RANGE_READ",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MULTI_RANGE_READ",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MULTI_RANGE_READ",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MULTI_RANGE_READ",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MULTI_RANGE_READ",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MULTI_RANGE_READ",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MULTI_RANGE_READ",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MULTI_RANGE_READ",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MULTI_RANGE_READ",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MULTI_RANGE_READ",
+  "metricName" : "CrossNodeDroppedLatencyCount",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "OTHER",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "OTHER",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "OTHER",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "OTHER",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "OTHER",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "OTHER",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "OTHER",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "OTHER",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "OTHER",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "OTHER",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "OTHER",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "OTHER",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "OTHER",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "OTHER",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "OTHER",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "OTHER",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "OTHER",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "OTHER",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "OTHER",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "OTHER",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "OTHER",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "OTHER",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "OTHER",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "OTHER",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "OTHER",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "OTHER",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "OTHER",
+  "metricName" : "CrossNodeDroppedLatencyCount",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SNAPSHOT",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SNAPSHOT",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SNAPSHOT",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SNAPSHOT",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SNAPSHOT",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SNAPSHOT",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SNAPSHOT",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SNAPSHOT",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SNAPSHOT",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SNAPSHOT",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SNAPSHOT",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SNAPSHOT",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SNAPSHOT",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SNAPSHOT",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SNAPSHOT",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SNAPSHOT",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SNAPSHOT",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SNAPSHOT",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SNAPSHOT",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SNAPSHOT",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SNAPSHOT",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SNAPSHOT",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SNAPSHOT",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SNAPSHOT",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SNAPSHOT",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SNAPSHOT",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SNAPSHOT",
+  "metricName" : "CrossNodeDroppedLatencyCount",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "VIEW_MUTATION",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "VIEW_MUTATION",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "VIEW_MUTATION",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "VIEW_MUTATION",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "VIEW_MUTATION",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "VIEW_MUTATION",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "VIEW_MUTATION",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "VIEW_MUTATION",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "VIEW_MUTATION",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "VIEW_MUTATION",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "VIEW_MUTATION",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "VIEW_MUTATION",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "VIEW_MUTATION",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "VIEW_MUTATION",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "VIEW_MUTATION",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "VIEW_MUTATION",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "VIEW_MUTATION",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "VIEW_MUTATION",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "VIEW_MUTATION",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "VIEW_MUTATION",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "VIEW_MUTATION",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "VIEW_MUTATION",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "VIEW_MUTATION",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "VIEW_MUTATION",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "VIEW_MUTATION",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "VIEW_MUTATION",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "VIEW_MUTATION",
+  "metricName" : "CrossNodeDroppedLatencyCount",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ_REPAIR",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ_REPAIR",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ_REPAIR",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ_REPAIR",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ_REPAIR",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ_REPAIR",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ_REPAIR",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ_REPAIR",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ_REPAIR",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ_REPAIR",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ_REPAIR",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ_REPAIR",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ_REPAIR",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ_REPAIR",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ_REPAIR",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ_REPAIR",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ_REPAIR",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ_REPAIR",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ_REPAIR",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ_REPAIR",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ_REPAIR",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ_REPAIR",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ_REPAIR",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ_REPAIR",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ_REPAIR",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ_REPAIR",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ_REPAIR",
+  "metricName" : "CrossNodeDroppedLatencyCount",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "HINT",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "HINT",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "HINT",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "HINT",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "HINT",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "HINT",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "HINT",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "HINT",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "HINT",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "HINT",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "HINT",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "HINT",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "HINT",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "HINT",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "HINT",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "HINT",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "HINT",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "HINT",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "HINT",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "HINT",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "HINT",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "HINT",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "HINT",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "HINT",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "HINT",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "HINT",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "HINT",
+  "metricName" : "CrossNodeDroppedLatencyCount",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ",
+  "metricName" : "CrossNodeDroppedLatencyCount",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "LWT",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "LWT",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "LWT",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "LWT",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "LWT",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "LWT",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "LWT",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "LWT",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "LWT",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "LWT",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "LWT",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "LWT",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "LWT",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "LWT",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "LWT",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "LWT",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "LWT",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "LWT",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "LWT",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "LWT",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "LWT",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "LWT",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "LWT",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "LWT",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "LWT",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "LWT",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "LWT",
+  "metricName" : "CrossNodeDroppedLatencyCount",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SCHEMA",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SCHEMA",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SCHEMA",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SCHEMA",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SCHEMA",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SCHEMA",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SCHEMA",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SCHEMA",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SCHEMA",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SCHEMA",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SCHEMA",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SCHEMA",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SCHEMA",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SCHEMA",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SCHEMA",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SCHEMA",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SCHEMA",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SCHEMA",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SCHEMA",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SCHEMA",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SCHEMA",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SCHEMA",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SCHEMA",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SCHEMA",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SCHEMA",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SCHEMA",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SCHEMA",
+  "metricName" : "CrossNodeDroppedLatencyCount",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "COUNTER_MUTATION",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "COUNTER_MUTATION",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "COUNTER_MUTATION",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "COUNTER_MUTATION",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "COUNTER_MUTATION",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "COUNTER_MUTATION",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "COUNTER_MUTATION",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "COUNTER_MUTATION",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "COUNTER_MUTATION",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "COUNTER_MUTATION",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "COUNTER_MUTATION",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "COUNTER_MUTATION",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "COUNTER_MUTATION",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "COUNTER_MUTATION",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "COUNTER_MUTATION",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "COUNTER_MUTATION",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "COUNTER_MUTATION",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "COUNTER_MUTATION",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "COUNTER_MUTATION",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "COUNTER_MUTATION",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "COUNTER_MUTATION",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "COUNTER_MUTATION",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "COUNTER_MUTATION",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "COUNTER_MUTATION",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "COUNTER_MUTATION",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "COUNTER_MUTATION",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "COUNTER_MUTATION",
+  "metricName" : "CrossNodeDroppedLatencyCount",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MUTATION",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MUTATION",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MUTATION",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MUTATION",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MUTATION",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MUTATION",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MUTATION",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MUTATION",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MUTATION",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MUTATION",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MUTATION",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MUTATION",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MUTATION",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MUTATION",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MUTATION",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MUTATION",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MUTATION",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MUTATION",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MUTATION",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MUTATION",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MUTATION",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MUTATION",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MUTATION",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MUTATION",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MUTATION",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MUTATION",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MUTATION",
+  "metricName" : "CrossNodeDroppedLatencyCount",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "BATCH_STORE",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "BATCH_STORE",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "BATCH_STORE",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "BATCH_STORE",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "BATCH_STORE",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "BATCH_STORE",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "BATCH_STORE",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "BATCH_STORE",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "BATCH_STORE",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "BATCH_STORE",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "BATCH_STORE",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "BATCH_STORE",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "BATCH_STORE",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "BATCH_STORE",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "BATCH_STORE",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "BATCH_STORE",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "BATCH_STORE",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "BATCH_STORE",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "BATCH_STORE",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "BATCH_STORE",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "BATCH_STORE",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "BATCH_STORE",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "BATCH_STORE",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "BATCH_STORE",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "BATCH_STORE",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "BATCH_STORE",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "BATCH_STORE",
+  "metricName" : "CrossNodeDroppedLatencyCount",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "RANGE_SLICE",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "RANGE_SLICE",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "RANGE_SLICE",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "RANGE_SLICE",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "RANGE_SLICE",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "RANGE_SLICE",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "RANGE_SLICE",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "RANGE_SLICE",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "RANGE_SLICE",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "RANGE_SLICE",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "RANGE_SLICE",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "RANGE_SLICE",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "RANGE_SLICE",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "RANGE_SLICE",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "RANGE_SLICE",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "RANGE_SLICE",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "RANGE_SLICE",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "RANGE_SLICE",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "RANGE_SLICE",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "RANGE_SLICE",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "RANGE_SLICE",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "RANGE_SLICE",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "RANGE_SLICE",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "RANGE_SLICE",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "RANGE_SLICE",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "RANGE_SLICE",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "RANGE_SLICE",
+  "metricName" : "CrossNodeDroppedLatencyCount",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "REPAIR",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "REPAIR",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "REPAIR",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "REPAIR",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "REPAIR",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "REPAIR",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "REPAIR",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "REPAIR",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "REPAIR",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "REPAIR",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "REPAIR",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "REPAIR",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "REPAIR",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "REPAIR",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "REPAIR",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "REPAIR",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "REPAIR",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "REPAIR",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "REPAIR",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "REPAIR",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "REPAIR",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "REPAIR",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "REPAIR",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "REPAIR",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "REPAIR",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "REPAIR",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "REPAIR",
+  "metricName" : "CrossNodeDroppedLatencyCount",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "TRUNCATE",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "TRUNCATE",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "TRUNCATE",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "TRUNCATE",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "TRUNCATE",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "TRUNCATE",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "TRUNCATE",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "TRUNCATE",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "TRUNCATE",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "TRUNCATE",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "TRUNCATE",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "TRUNCATE",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "TRUNCATE",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "TRUNCATE",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "TRUNCATE",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "TRUNCATE",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "TRUNCATE",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "TRUNCATE",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "TRUNCATE",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "TRUNCATE",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "TRUNCATE",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "TRUNCATE",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "TRUNCATE",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "TRUNCATE",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "TRUNCATE",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "TRUNCATE",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "TRUNCATE",
+  "metricName" : "CrossNodeDroppedLatencyCount",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "NODESYNC",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "NODESYNC",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "NODESYNC",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "NODESYNC",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "NODESYNC",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "NODESYNC",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "NODESYNC",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "NODESYNC",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "NODESYNC",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "NODESYNC",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "NODESYNC",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "NODESYNC",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "NODESYNC",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "NODESYNC",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "NODESYNC",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "NODESYNC",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "NODESYNC",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "NODESYNC",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "NODESYNC",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "NODESYNC",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "NODESYNC",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "NODESYNC",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "NODESYNC",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "NODESYNC",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "NODESYNC",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "NODESYNC",
+  "metricName" : "CrossNodeDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "NODESYNC",
+  "metricName" : "CrossNodeDroppedLatencyCount",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SNAPSHOT",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SNAPSHOT",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SNAPSHOT",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SNAPSHOT",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SNAPSHOT",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SNAPSHOT",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SNAPSHOT",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SNAPSHOT",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SNAPSHOT",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SNAPSHOT",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SNAPSHOT",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SNAPSHOT",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SNAPSHOT",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SNAPSHOT",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SNAPSHOT",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SNAPSHOT",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SNAPSHOT",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SNAPSHOT",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SNAPSHOT",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SNAPSHOT",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SNAPSHOT",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SNAPSHOT",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SNAPSHOT",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SNAPSHOT",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SNAPSHOT",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SNAPSHOT",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SNAPSHOT",
+  "metricName" : "InternalDroppedLatencyCount",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "RANGE_SLICE",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "RANGE_SLICE",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "RANGE_SLICE",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "RANGE_SLICE",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "RANGE_SLICE",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "RANGE_SLICE",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "RANGE_SLICE",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "RANGE_SLICE",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "RANGE_SLICE",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "RANGE_SLICE",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "RANGE_SLICE",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "RANGE_SLICE",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "RANGE_SLICE",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "RANGE_SLICE",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "RANGE_SLICE",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "RANGE_SLICE",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "RANGE_SLICE",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "RANGE_SLICE",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "RANGE_SLICE",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "RANGE_SLICE",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "RANGE_SLICE",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "RANGE_SLICE",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "RANGE_SLICE",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "RANGE_SLICE",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "RANGE_SLICE",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "RANGE_SLICE",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "RANGE_SLICE",
+  "metricName" : "InternalDroppedLatencyCount",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "BATCH_STORE",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "BATCH_STORE",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "BATCH_STORE",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "BATCH_STORE",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "BATCH_STORE",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "BATCH_STORE",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "BATCH_STORE",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "BATCH_STORE",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "BATCH_STORE",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "BATCH_STORE",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "BATCH_STORE",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "BATCH_STORE",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "BATCH_STORE",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "BATCH_STORE",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "BATCH_STORE",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "BATCH_STORE",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "BATCH_STORE",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "BATCH_STORE",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "BATCH_STORE",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "BATCH_STORE",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "BATCH_STORE",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "BATCH_STORE",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "BATCH_STORE",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "BATCH_STORE",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "BATCH_STORE",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "BATCH_STORE",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "BATCH_STORE",
+  "metricName" : "InternalDroppedLatencyCount",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MULTI_RANGE_READ",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MULTI_RANGE_READ",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MULTI_RANGE_READ",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MULTI_RANGE_READ",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MULTI_RANGE_READ",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MULTI_RANGE_READ",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MULTI_RANGE_READ",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MULTI_RANGE_READ",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MULTI_RANGE_READ",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MULTI_RANGE_READ",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MULTI_RANGE_READ",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MULTI_RANGE_READ",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MULTI_RANGE_READ",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MULTI_RANGE_READ",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MULTI_RANGE_READ",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MULTI_RANGE_READ",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MULTI_RANGE_READ",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MULTI_RANGE_READ",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MULTI_RANGE_READ",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MULTI_RANGE_READ",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MULTI_RANGE_READ",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MULTI_RANGE_READ",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MULTI_RANGE_READ",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MULTI_RANGE_READ",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MULTI_RANGE_READ",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MULTI_RANGE_READ",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MULTI_RANGE_READ",
+  "metricName" : "InternalDroppedLatencyCount",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "VIEW_MUTATION",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "VIEW_MUTATION",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "VIEW_MUTATION",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "VIEW_MUTATION",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "VIEW_MUTATION",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "VIEW_MUTATION",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "VIEW_MUTATION",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "VIEW_MUTATION",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "VIEW_MUTATION",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "VIEW_MUTATION",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "VIEW_MUTATION",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "VIEW_MUTATION",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "VIEW_MUTATION",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "VIEW_MUTATION",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "VIEW_MUTATION",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "VIEW_MUTATION",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "VIEW_MUTATION",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "VIEW_MUTATION",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "VIEW_MUTATION",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "VIEW_MUTATION",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "VIEW_MUTATION",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "VIEW_MUTATION",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "VIEW_MUTATION",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "VIEW_MUTATION",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "VIEW_MUTATION",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "VIEW_MUTATION",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "VIEW_MUTATION",
+  "metricName" : "InternalDroppedLatencyCount",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "HINT",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "HINT",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "HINT",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "HINT",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "HINT",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "HINT",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "HINT",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "HINT",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "HINT",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "HINT",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "HINT",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "HINT",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "HINT",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "HINT",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "HINT",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "HINT",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "HINT",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "HINT",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "HINT",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "HINT",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "HINT",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "HINT",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "HINT",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "HINT",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "HINT",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "HINT",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "HINT",
+  "metricName" : "InternalDroppedLatencyCount",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ",
+  "metricName" : "InternalDroppedLatencyCount",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "LWT",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "LWT",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "LWT",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "LWT",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "LWT",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "LWT",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "LWT",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "LWT",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "LWT",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "LWT",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "LWT",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "LWT",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "LWT",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "LWT",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "LWT",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "LWT",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "LWT",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "LWT",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "LWT",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "LWT",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "LWT",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "LWT",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "LWT",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "LWT",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "LWT",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "LWT",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "LWT",
+  "metricName" : "InternalDroppedLatencyCount",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "REPAIR",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "REPAIR",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "REPAIR",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "REPAIR",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "REPAIR",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "REPAIR",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "REPAIR",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "REPAIR",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "REPAIR",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "REPAIR",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "REPAIR",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "REPAIR",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "REPAIR",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "REPAIR",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "REPAIR",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "REPAIR",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "REPAIR",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "REPAIR",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "REPAIR",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "REPAIR",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "REPAIR",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "REPAIR",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "REPAIR",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "REPAIR",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "REPAIR",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "REPAIR",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "REPAIR",
+  "metricName" : "InternalDroppedLatencyCount",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "TRUNCATE",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "TRUNCATE",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "TRUNCATE",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "TRUNCATE",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "TRUNCATE",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "TRUNCATE",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "TRUNCATE",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "TRUNCATE",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "TRUNCATE",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "TRUNCATE",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "TRUNCATE",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "TRUNCATE",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "TRUNCATE",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "TRUNCATE",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "TRUNCATE",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "TRUNCATE",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "TRUNCATE",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "TRUNCATE",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "TRUNCATE",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "TRUNCATE",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "TRUNCATE",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "TRUNCATE",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "TRUNCATE",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "TRUNCATE",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "TRUNCATE",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "TRUNCATE",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "TRUNCATE",
+  "metricName" : "InternalDroppedLatencyCount",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "NODESYNC",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "NODESYNC",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "NODESYNC",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "NODESYNC",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "NODESYNC",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "NODESYNC",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "NODESYNC",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "NODESYNC",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "NODESYNC",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "NODESYNC",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "NODESYNC",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "NODESYNC",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "NODESYNC",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "NODESYNC",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "NODESYNC",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "NODESYNC",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "NODESYNC",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "NODESYNC",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "NODESYNC",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "NODESYNC",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "NODESYNC",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "NODESYNC",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "NODESYNC",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "NODESYNC",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "NODESYNC",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "NODESYNC",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "NODESYNC",
+  "metricName" : "InternalDroppedLatencyCount",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SCHEMA",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SCHEMA",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SCHEMA",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SCHEMA",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SCHEMA",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SCHEMA",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SCHEMA",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SCHEMA",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SCHEMA",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SCHEMA",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SCHEMA",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SCHEMA",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SCHEMA",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SCHEMA",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SCHEMA",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SCHEMA",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SCHEMA",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SCHEMA",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SCHEMA",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SCHEMA",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SCHEMA",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SCHEMA",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SCHEMA",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SCHEMA",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SCHEMA",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SCHEMA",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SCHEMA",
+  "metricName" : "InternalDroppedLatencyCount",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "OTHER",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "OTHER",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "OTHER",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "OTHER",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "OTHER",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "OTHER",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "OTHER",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "OTHER",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "OTHER",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "OTHER",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "OTHER",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "OTHER",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "OTHER",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "OTHER",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "OTHER",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "OTHER",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "OTHER",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "OTHER",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "OTHER",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "OTHER",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "OTHER",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "OTHER",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "OTHER",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "OTHER",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "OTHER",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "OTHER",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "OTHER",
+  "metricName" : "InternalDroppedLatencyCount",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "COUNTER_MUTATION",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "COUNTER_MUTATION",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "COUNTER_MUTATION",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "COUNTER_MUTATION",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "COUNTER_MUTATION",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "COUNTER_MUTATION",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "COUNTER_MUTATION",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "COUNTER_MUTATION",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "COUNTER_MUTATION",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "COUNTER_MUTATION",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "COUNTER_MUTATION",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "COUNTER_MUTATION",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "COUNTER_MUTATION",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "COUNTER_MUTATION",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "COUNTER_MUTATION",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "COUNTER_MUTATION",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "COUNTER_MUTATION",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "COUNTER_MUTATION",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "COUNTER_MUTATION",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "COUNTER_MUTATION",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "COUNTER_MUTATION",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "COUNTER_MUTATION",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "COUNTER_MUTATION",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "COUNTER_MUTATION",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "COUNTER_MUTATION",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "COUNTER_MUTATION",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "COUNTER_MUTATION",
+  "metricName" : "InternalDroppedLatencyCount",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MUTATION",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MUTATION",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MUTATION",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MUTATION",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MUTATION",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MUTATION",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MUTATION",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MUTATION",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MUTATION",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MUTATION",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MUTATION",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MUTATION",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MUTATION",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MUTATION",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MUTATION",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MUTATION",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MUTATION",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MUTATION",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MUTATION",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MUTATION",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MUTATION",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MUTATION",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MUTATION",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MUTATION",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MUTATION",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MUTATION",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MUTATION",
+  "metricName" : "InternalDroppedLatencyCount",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ_REPAIR",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ_REPAIR",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ_REPAIR",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ_REPAIR",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ_REPAIR",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ_REPAIR",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ_REPAIR",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ_REPAIR",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ_REPAIR",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ_REPAIR",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ_REPAIR",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ_REPAIR",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ_REPAIR",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ_REPAIR",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ_REPAIR",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ_REPAIR",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ_REPAIR",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ_REPAIR",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ_REPAIR",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ_REPAIR",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ_REPAIR",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ_REPAIR",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ_REPAIR",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ_REPAIR",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ_REPAIR",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ_REPAIR",
+  "metricName" : "InternalDroppedLatencyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ_REPAIR",
+  "metricName" : "InternalDroppedLatencyCount",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "LWT",
+  "metricName" : "DroppedTotal",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "BATCH_STORE",
+  "metricName" : "DroppedTotal",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "NODESYNC",
+  "metricName" : "DroppedTotal",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "OTHER",
+  "metricName" : "DroppedTotal",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "RANGE_SLICE",
+  "metricName" : "DroppedTotal",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MUTATION",
+  "metricName" : "DroppedTotal",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SCHEMA",
+  "metricName" : "DroppedTotal",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "TRUNCATE",
+  "metricName" : "DroppedTotal",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "MULTI_RANGE_READ",
+  "metricName" : "DroppedTotal",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "HINT",
+  "metricName" : "DroppedTotal",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "VIEW_MUTATION",
+  "metricName" : "DroppedTotal",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "SNAPSHOT",
+  "metricName" : "DroppedTotal",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "REPAIR",
+  "metricName" : "DroppedTotal",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "COUNTER_MUTATION",
+  "metricName" : "DroppedTotal",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ_REPAIR",
+  "metricName" : "DroppedTotal",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "DroppedMessage",
+  "metricScope" : "READ",
+  "metricName" : "DroppedTotal",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+} ]

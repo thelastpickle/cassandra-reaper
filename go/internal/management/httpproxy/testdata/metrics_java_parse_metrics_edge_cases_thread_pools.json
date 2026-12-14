@@ -1,0 +1,73 @@
+[ {
+  "metricType" : "ThreadPools",
+  "metricScope" : "TPC",
+  "metricName" : "PendingTasks",
+  "metricAttribute" : "Count",
+  "value" : 1.0
+}, {
+  "metricType" : "ThreadPools",
+  "metricScope" : "a b {c} =d",
+  "metricName" : "ActiveTasks",
+  "metricAttribute" : "Count",
+  "value" : 2.0
+}, {
+  "metricType" : "ThreadPools",
+  "metricScope" : "second",
+  "metricName" : "CompletedTasks",
+  "metricAttribute" : "Count",
+  "value" : 3.0
+}, {
+  "metricType" : "ThreadPools",
+  "metricScope" : "esc\\",
+  "metricName" : "BlockedTasks",
+  "metricAttribute" : "Count",
+  "value" : 4.0
+}, {
+  "metricType" : "ThreadPools",
+  "metricScope" : "sci",
+  "metricName" : "PendingTasks",
+  "metricAttribute" : "Count",
+  "value" : 1.0
+}, {
+  "metricType" : "ThreadPools",
+  "metricScope" : "crlf",
+  "metricName" : "TotalBlockedTasks",
+  "metricAttribute" : "Count",
+  "value" : 5.0
+}, {
+  "metricType" : "ThreadPools",
+  "metricScope" : "vt",
+  "metricName" : "MaxPoolSize",
+  "metricAttribute" : "Count",
+  "value" : 6.0
+}, {
+  "metricType" : "ThreadPools",
+  "metricScope" : " ",
+  "metricName" : "MaxTasksQueued",
+  "metricAttribute" : "Count",
+  "value" : 7.0
+}, {
+  "metricType" : "ThreadPools",
+  "metricScope" : "2",
+  "metricName" : "Greedy",
+  "metricAttribute" : "Count",
+  "value" : 10.0
+}, {
+  "metricType" : "ThreadPools",
+  "metricScope" : "Up",
+  "metricName" : "PendingTasks2",
+  "metricAttribute" : "Count",
+  "value" : 11.25
+}, {
+  "metricType" : "ThreadPools",
+  "metricScope" : "big",
+  "metricName" : "Big",
+  "metricAttribute" : "Count",
+  "value" : 1.2345678901234567E19
+}, {
+  "metricType" : "ThreadPools",
+  "metricScope" : "tab",
+  "metricName" : "Tab",
+  "metricAttribute" : "Count",
+  "value" : 13.0
+} ]

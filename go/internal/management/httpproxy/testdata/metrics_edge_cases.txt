@@ -1,0 +1,24 @@
+# HELP org_apache_cassandra_metrics_thread_pools_pending_tasks edge cases for RGO-17, parsed by Java in metrics_java_parse_edge_cases_*.json
+# TYPE org_apache_cassandra_metrics_thread_pools_pending_tasks gauge
+org_apache_cassandra_metrics_thread_pools_pending_tasks{pool_name="TPC",} 1.0
+org_apache_cassandra_metrics_thread_pools_active_tasks{pool_name="a b {c} =d"} 2.0
+org_apache_cassandra_metrics_thread_pools_completed_tasks{pool_name="first",pool_name="second"} 3.0
+org_apache_cassandra_metrics_thread_pools_blocked_tasks{pool_name="esc\"aped",x="y"} 4.0
+org_apache_cassandra_metrics_thread_pools_pending_tasks{pool_name="nan"} NaN
+org_apache_cassandra_metrics_thread_pools_pending_tasks{pool_name="inf"} +Inf
+org_apache_cassandra_metrics_thread_pools_pending_tasks{pool_name="exp"} 1e+06
+org_apache_cassandra_metrics_thread_pools_pending_tasks{pool_name="int"} 0
+org_apache_cassandra_metrics_thread_pools_pending_tasks{pool_name="sci"} 1.0E7
+org_apache_cassandra_metrics_thread_pools_pending_tasks{pool_name="neg"} -1.5
+org_apache_cassandra_metrics_thread_pools_total_blocked_tasks{pool_name="crlf"} 5.0
+org_apache_cassandra_metrics_thread_pools_max_pool_size{pool_name="vt"}6.0
+org_apache_cassandra_metrics_thread_pools_max_tasks_queued 7.0
+org_apache_cassandra_metrics_thread_pools_nel{pool_name="nl"} 8.0
+org_apache_cassandra_metrics_thread_pools_greedy{a="1"} 9.0 {pool_name="2"} 10.0
+org_apache_cassandra_metrics_thread_pools_Pending_TASKS2{pool_name="Up"} 11.25
+org_apache_cassandra_metrics_thread_pools_big{pool_name="big"} 12345678901234567890.123456789
+org_apache_cassandra_metrics_thread_pools_tab{pool_name="tab"}	13.0
+org_apache_cassandra_metrics_table_percent_repaired{keyspace="ks",table="t1",} 50.5
+org_apache_cassandra_metrics_table_percent_repaired{keyspace="other",table="t2",} 60.5
+org_apache_cassandra_metrics_table_percent_repaired{keyspace="ks",} 70.5
+xorg_apache_cassandra_metrics_table_percent_repaired_extra{keyspace="ks",table="t3",} 1.5

@@ -22,3 +22,25 @@ java -cp ../../../../../../src/server/target/cassandra-reaper-5.2.0-SNAPSHOT.jar
 | `token_overflow` | PARALLEL | `[t1]` | SUBRANGE_FULL | `(2^63 + 5, 2^64 - 1]` | 1 (pins `BigInteger.longValue()` truncation) |
 
 Keyspace is `ks` in every case.
+
+## Metrics parse captures (RGO-17)
+
+`CaptureMetricsParse.java` builds Java's real `HttpMetricsProxy` (node `127.0.0.1`, cluster `test`)
+and writes what `parsePrometheusMetrics` returns as
+`../metrics_java_parse_<input>_<prefix>.json`: an array of `{metricType, metricScope, metricName,
+metricAttribute, value}` in result order. Java's builder writes a missing scope as `" "`.
+`metrics_test.go`'s `TestParsePrometheusMetrics_javaGolden` checks that Go parses each input the
+same way.
+
+| Input | Prefixes (keyspace) |
+|---|---|
+| `../metrics_pending_tasks.txt` | `thread_pools_pending_tasks`, `thread_pools` |
+| `../metrics_percent_repaired.txt` | `table_percent_repaired` (`reaper_test`) |
+| `src/server/src/test/resources/metric-samples/prom-metrics.txt` | `thread_pools`, `thread_pools_pending_tasks`, `dropped_message`, `client_request_latency` |
+| `../metrics_edge_cases.txt` | `thread_pools`, `table_percent_repaired` (`ks`) |
+
+Captured on 2026-12-14 with the same jar and JDK. To re-capture, from this directory:
+
+```
+java -cp ../../../../../../src/server/target/cassandra-reaper-5.2.0-SNAPSHOT.jar CaptureMetricsParse.java .. ../../../../../../src/server/src/test/resources/metric-samples/prom-metrics.txt
+```

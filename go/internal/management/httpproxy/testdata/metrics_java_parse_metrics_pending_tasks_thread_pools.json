@@ -1,0 +1,109 @@
+[ {
+  "metricType" : "ThreadPools",
+  "metricScope" : "CacheCleanupExecutor",
+  "metricName" : "PendingTasks",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ThreadPools",
+  "metricScope" : "CompactionExecutor",
+  "metricName" : "PendingTasks",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ThreadPools",
+  "metricScope" : "GossipStage",
+  "metricName" : "PendingTasks",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ThreadPools",
+  "metricScope" : "HintsDispatcher",
+  "metricName" : "PendingTasks",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ThreadPools",
+  "metricScope" : "MemtableFlushWriter",
+  "metricName" : "PendingTasks",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ThreadPools",
+  "metricScope" : "MemtablePostFlush",
+  "metricName" : "PendingTasks",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ThreadPools",
+  "metricScope" : "MemtableReclaimMemory",
+  "metricName" : "PendingTasks",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ThreadPools",
+  "metricScope" : "MigrationStage",
+  "metricName" : "PendingTasks",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ThreadPools",
+  "metricScope" : "PendingRangeCalculator",
+  "metricName" : "PendingTasks",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ThreadPools",
+  "metricScope" : "PerDiskMemtableFlushWriter_0",
+  "metricName" : "PendingTasks",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ThreadPools",
+  "metricScope" : "Sampler",
+  "metricName" : "PendingTasks",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ThreadPools",
+  "metricScope" : "SecondaryIndexManagement",
+  "metricName" : "PendingTasks",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ThreadPools",
+  "metricScope" : "ValidationExecutor",
+  "metricName" : "PendingTasks",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ThreadPools",
+  "metricScope" : "ViewBuildExecutor",
+  "metricName" : "PendingTasks",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ThreadPools",
+  "metricScope" : "MutationStage",
+  "metricName" : "PendingTasks",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ThreadPools",
+  "metricScope" : "ReadStage",
+  "metricName" : "PendingTasks",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ThreadPools",
+  "metricScope" : "Native-Transport-Auth-Requests",
+  "metricName" : "PendingTasks",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ThreadPools",
+  "metricScope" : "Native-Transport-Requests",
+  "metricName" : "PendingTasks",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+} ]

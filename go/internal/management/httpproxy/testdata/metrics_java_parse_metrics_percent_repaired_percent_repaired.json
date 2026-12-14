@@ -1,0 +1,13 @@
+[ {
+  "metricType" : "ColumnFamily",
+  "metricScope" : "t_stcs",
+  "metricName" : "PercentRepaired",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ColumnFamily",
+  "metricScope" : "t_twcs",
+  "metricName" : "PercentRepaired",
+  "metricAttribute" : "Count",
+  "value" : 100.0
+} ]

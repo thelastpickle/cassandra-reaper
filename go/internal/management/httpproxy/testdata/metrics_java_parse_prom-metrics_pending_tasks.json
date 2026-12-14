@@ -1,0 +1,7 @@
+[ {
+  "metricType" : "ThreadPools",
+  "metricScope" : "CompactionExecutor",
+  "metricName" : "PendingTasks",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+} ]

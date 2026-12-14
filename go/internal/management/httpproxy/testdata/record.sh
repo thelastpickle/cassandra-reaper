@@ -6,7 +6,9 @@ set -euo pipefail
 IMAGE="k8ssandra/cass-management-api:4.1.12@sha256:30d9e7a47526d8951b50747ea7ad04126bbd5f98852ed4c81d70a1812a95fabf"
 NAME="reaper-rgo15-record"
 PORT="${PORT:-8080}"
+METRICS_PORT="${METRICS_PORT:-9000}"
 BASE="http://127.0.0.1:${PORT}"
+METRICS="http://127.0.0.1:${METRICS_PORT}"
 OUT="$(cd "$(dirname "$0")" && pwd)"
 
 cleanup() { docker rm -f "$NAME" >/dev/null 2>&1 || true; }
@@ -14,7 +16,7 @@ trap cleanup EXIT
 cleanup
 
 docker run -d --name "$NAME" -e USE_MGMT_API=true -e MAX_HEAP_SIZE=500M -e HEAP_NEWSIZE=100M \
-  -p "${PORT}:8080" "$IMAGE" >/dev/null
+  -p "${PORT}:8080" -p "${METRICS_PORT}:9000" "$IMAGE" >/dev/null
 
 # The Management API starts Cassandra itself; wait up to 5 minutes for readiness.
 deadline=$((SECONDS + 300))
@@ -72,6 +74,25 @@ while :; do
   sleep 2
 done
 echo "recorded job_status_repair.json (GET /api/v0/ops/executor/job?job_id=${JOB_ID})"
+
+# Metrics (RGO-17): write a few rows to t_stcs and flush them, so t_stcs has an unrepaired SSTable
+# (percent_repaired 0.0) while the empty t_twcs reports 100.0. A repair can't change that here: with
+# RF 1 nodetool repair answers "No repair is needed". Then record the two metric families Reaper
+# reads from the metrics port.
+for i in 1 2 3; do
+  cqlsh_exec "INSERT INTO reaper_test.t_stcs (id, v) VALUES ($i, 'v$i');"
+done
+docker exec "$NAME" nodetool flush reaper_test
+record_metrics() { # file name-prefix
+  local deadline=$((SECONDS + 300))
+  until curl -sf "$METRICS/metrics?name=$2" -o "$OUT/$1" && grep -q "^$2" "$OUT/$1"; do
+    if [ $SECONDS -ge $deadline ]; then echo "metrics port not answering for $2" >&2; exit 1; fi
+    sleep 5
+  done
+  echo "recorded $1 (:9000/metrics?name=$2)"
+}
+record_metrics metrics_pending_tasks.txt org_apache_cassandra_metrics_thread_pools_pending_tasks
+record_metrics metrics_percent_repaired.txt org_apache_cassandra_metrics_table_percent_repaired
 
 # The Management API server version the image ships, for RECORDING.md.
 docker exec "$NAME" sh -c 'ls /opt/management-api/ 2>/dev/null; ls /opt/mgmtapi 2>/dev/null' || true

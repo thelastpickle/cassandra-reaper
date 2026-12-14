@@ -1,0 +1,4579 @@
+[ {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteSerialBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteSerialBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteSerialBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteSerialBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteSerialBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteSerialBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteSerialBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteSerialBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteSerialBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteSerialBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteSerialBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteSerialBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteSerialBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteSerialBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteSerialBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteSerialBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteSerialBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteSerialBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteSerialBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteSerialBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteSerialBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteSerialBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteSerialBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteSerialBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteSerialBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteSerialBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteSerialCount",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteThreeBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteThreeBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteThreeBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteThreeBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteThreeBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteThreeBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteThreeBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteThreeBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteThreeBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteThreeBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteThreeBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteThreeBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteThreeBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteThreeBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteThreeBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteThreeBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteThreeBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteThreeBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteThreeBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteThreeBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteThreeBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteThreeBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteThreeBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteThreeBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteThreeBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteThreeBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteThreeCount",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteEachQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteEachQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteEachQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteEachQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteEachQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteEachQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteEachQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteEachQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteEachQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteEachQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteEachQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteEachQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteEachQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteEachQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteEachQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteEachQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteEachQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteEachQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteEachQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteEachQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteEachQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteEachQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteEachQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteEachQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteEachQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteEachQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteEachQuorumCount",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteLocalSerialBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteLocalSerialBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteLocalSerialBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteLocalSerialBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteLocalSerialBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteLocalSerialBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteLocalSerialBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteLocalSerialBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteLocalSerialBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteLocalSerialBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteLocalSerialBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteLocalSerialBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteLocalSerialBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteLocalSerialBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteLocalSerialBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteLocalSerialBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteLocalSerialBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteLocalSerialBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteLocalSerialBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteLocalSerialBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteLocalSerialBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteLocalSerialBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteLocalSerialBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteLocalSerialBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteLocalSerialBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteLocalSerialBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteLocalSerialCount",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadLocalOneBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadLocalOneBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadLocalOneBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadLocalOneBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadLocalOneBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadLocalOneBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadLocalOneBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadLocalOneBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadLocalOneBucket",
+  "metricAttribute" : "Count",
+  "value" : 1.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadLocalOneBucket",
+  "metricAttribute" : "Count",
+  "value" : 3.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadLocalOneBucket",
+  "metricAttribute" : "Count",
+  "value" : 5.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadLocalOneBucket",
+  "metricAttribute" : "Count",
+  "value" : 8.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadLocalOneBucket",
+  "metricAttribute" : "Count",
+  "value" : 14.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadLocalOneBucket",
+  "metricAttribute" : "Count",
+  "value" : 17.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadLocalOneBucket",
+  "metricAttribute" : "Count",
+  "value" : 18.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadLocalOneBucket",
+  "metricAttribute" : "Count",
+  "value" : 19.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadLocalOneBucket",
+  "metricAttribute" : "Count",
+  "value" : 19.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadLocalOneBucket",
+  "metricAttribute" : "Count",
+  "value" : 19.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadLocalOneBucket",
+  "metricAttribute" : "Count",
+  "value" : 19.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadLocalOneBucket",
+  "metricAttribute" : "Count",
+  "value" : 19.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadLocalOneBucket",
+  "metricAttribute" : "Count",
+  "value" : 19.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadLocalOneBucket",
+  "metricAttribute" : "Count",
+  "value" : 19.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadLocalOneBucket",
+  "metricAttribute" : "Count",
+  "value" : 19.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadLocalOneBucket",
+  "metricAttribute" : "Count",
+  "value" : 19.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadLocalOneBucket",
+  "metricAttribute" : "Count",
+  "value" : 19.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadLocalOneBucket",
+  "metricAttribute" : "Count",
+  "value" : 19.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadLocalOneSum",
+  "metricAttribute" : "Count",
+  "value" : 1.41950976
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadLocalOneCount",
+  "metricAttribute" : "Count",
+  "value" : 19.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteAllBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteAllBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteAllBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteAllBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteAllBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteAllBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteAllBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteAllBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteAllBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteAllBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteAllBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteAllBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteAllBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteAllBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteAllBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteAllBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteAllBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteAllBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteAllBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteAllBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteAllBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteAllBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteAllBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteAllBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteAllBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteAllBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteAllCount",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteLocalQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteLocalQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteLocalQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteLocalQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteLocalQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteLocalQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteLocalQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteLocalQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteLocalQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteLocalQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteLocalQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteLocalQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteLocalQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteLocalQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteLocalQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteLocalQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteLocalQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteLocalQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteLocalQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteLocalQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteLocalQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteLocalQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteLocalQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteLocalQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteLocalQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteLocalQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteLocalQuorumCount",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteAnyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteAnyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteAnyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteAnyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteAnyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteAnyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteAnyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteAnyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteAnyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteAnyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteAnyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteAnyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteAnyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteAnyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteAnyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteAnyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteAnyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteAnyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteAnyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteAnyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteAnyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteAnyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteAnyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteAnyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteAnyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteAnyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteAnyCount",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 1.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 1.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 1.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 1.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 1.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 1.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 1.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 1.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 1.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 1.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 1.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteQuorumCount",
+  "metricAttribute" : "Count",
+  "value" : 1.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteOneBucket",
+  "metricAttribute" : "Count",
+  "value" : 34.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteOneBucket",
+  "metricAttribute" : "Count",
+  "value" : 36.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteOneBucket",
+  "metricAttribute" : "Count",
+  "value" : 49.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteOneBucket",
+  "metricAttribute" : "Count",
+  "value" : 109.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteOneBucket",
+  "metricAttribute" : "Count",
+  "value" : 263.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteOneBucket",
+  "metricAttribute" : "Count",
+  "value" : 809.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteOneBucket",
+  "metricAttribute" : "Count",
+  "value" : 1194.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteOneBucket",
+  "metricAttribute" : "Count",
+  "value" : 1540.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteOneBucket",
+  "metricAttribute" : "Count",
+  "value" : 1805.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteOneBucket",
+  "metricAttribute" : "Count",
+  "value" : 2051.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteOneBucket",
+  "metricAttribute" : "Count",
+  "value" : 2219.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteOneBucket",
+  "metricAttribute" : "Count",
+  "value" : 2346.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteOneBucket",
+  "metricAttribute" : "Count",
+  "value" : 2422.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteOneBucket",
+  "metricAttribute" : "Count",
+  "value" : 2459.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteOneBucket",
+  "metricAttribute" : "Count",
+  "value" : 2469.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteOneBucket",
+  "metricAttribute" : "Count",
+  "value" : 2474.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteOneBucket",
+  "metricAttribute" : "Count",
+  "value" : 2476.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteOneBucket",
+  "metricAttribute" : "Count",
+  "value" : 2476.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteOneBucket",
+  "metricAttribute" : "Count",
+  "value" : 2476.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteOneBucket",
+  "metricAttribute" : "Count",
+  "value" : 2476.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteOneBucket",
+  "metricAttribute" : "Count",
+  "value" : 2476.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteOneBucket",
+  "metricAttribute" : "Count",
+  "value" : 2476.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteOneBucket",
+  "metricAttribute" : "Count",
+  "value" : 2476.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteOneBucket",
+  "metricAttribute" : "Count",
+  "value" : 2476.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteOneBucket",
+  "metricAttribute" : "Count",
+  "value" : 2476.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteOneBucket",
+  "metricAttribute" : "Count",
+  "value" : 2476.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteOneSum",
+  "metricAttribute" : "Count",
+  "value" : 5.237663822051973
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteOneCount",
+  "metricAttribute" : "Count",
+  "value" : 2476.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadAllBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadAllBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadAllBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadAllBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadAllBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadAllBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadAllBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadAllBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadAllBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadAllBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadAllBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadAllBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadAllBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadAllBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadAllBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadAllBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadAllBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadAllBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadAllBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadAllBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadAllBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadAllBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadAllBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadAllBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadAllBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadAllBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadAllCount",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadAnyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadAnyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadAnyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadAnyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadAnyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadAnyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadAnyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadAnyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadAnyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadAnyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadAnyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadAnyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadAnyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadAnyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadAnyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadAnyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadAnyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadAnyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadAnyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadAnyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadAnyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadAnyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadAnyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadAnyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadAnyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadAnyBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadAnyCount",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadTwoBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadTwoBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadTwoBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadTwoBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadTwoBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadTwoBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadTwoBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadTwoBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadTwoBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadTwoBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadTwoBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadTwoBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadTwoBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadTwoBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadTwoBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadTwoBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadTwoBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadTwoBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadTwoBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadTwoBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadTwoBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadTwoBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadTwoBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadTwoBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadTwoBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadTwoBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadTwoCount",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadLocalSerialBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadLocalSerialBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadLocalSerialBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadLocalSerialBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadLocalSerialBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadLocalSerialBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadLocalSerialBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadLocalSerialBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadLocalSerialBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadLocalSerialBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadLocalSerialBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadLocalSerialBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadLocalSerialBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadLocalSerialBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadLocalSerialBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadLocalSerialBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadLocalSerialBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadLocalSerialBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadLocalSerialBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadLocalSerialBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadLocalSerialBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadLocalSerialBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadLocalSerialBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadLocalSerialBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadLocalSerialBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadLocalSerialBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadLocalSerialCount",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 1.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 2.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 2.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 2.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 2.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 2.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 2.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 2.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 2.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 2.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 2.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 2.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 2.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 2.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 2.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadQuorumCount",
+  "metricAttribute" : "Count",
+  "value" : 2.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteLocalOneBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteLocalOneBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteLocalOneBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteLocalOneBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteLocalOneBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteLocalOneBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteLocalOneBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteLocalOneBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteLocalOneBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteLocalOneBucket",
+  "metricAttribute" : "Count",
+  "value" : 1.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteLocalOneBucket",
+  "metricAttribute" : "Count",
+  "value" : 1.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteLocalOneBucket",
+  "metricAttribute" : "Count",
+  "value" : 1.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteLocalOneBucket",
+  "metricAttribute" : "Count",
+  "value" : 1.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteLocalOneBucket",
+  "metricAttribute" : "Count",
+  "value" : 1.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteLocalOneBucket",
+  "metricAttribute" : "Count",
+  "value" : 1.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteLocalOneBucket",
+  "metricAttribute" : "Count",
+  "value" : 3.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteLocalOneBucket",
+  "metricAttribute" : "Count",
+  "value" : 3.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteLocalOneBucket",
+  "metricAttribute" : "Count",
+  "value" : 5.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteLocalOneBucket",
+  "metricAttribute" : "Count",
+  "value" : 5.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteLocalOneBucket",
+  "metricAttribute" : "Count",
+  "value" : 5.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteLocalOneBucket",
+  "metricAttribute" : "Count",
+  "value" : 5.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteLocalOneBucket",
+  "metricAttribute" : "Count",
+  "value" : 5.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteLocalOneBucket",
+  "metricAttribute" : "Count",
+  "value" : 5.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteLocalOneBucket",
+  "metricAttribute" : "Count",
+  "value" : 5.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteLocalOneBucket",
+  "metricAttribute" : "Count",
+  "value" : 5.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteLocalOneBucket",
+  "metricAttribute" : "Count",
+  "value" : 5.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteLocalOneSum",
+  "metricAttribute" : "Count",
+  "value" : 1.048576
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteLocalOneCount",
+  "metricAttribute" : "Count",
+  "value" : 5.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadThreeBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadThreeBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadThreeBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadThreeBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadThreeBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadThreeBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadThreeBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadThreeBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadThreeBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadThreeBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadThreeBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadThreeBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadThreeBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadThreeBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadThreeBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadThreeBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadThreeBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadThreeBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadThreeBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadThreeBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadThreeBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadThreeBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadThreeBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadThreeBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadThreeBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadThreeBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadThreeCount",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "CASWrite",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "CASWrite",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "CASWrite",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "CASWrite",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "CASWrite",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "CASWrite",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "CASWrite",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "CASWrite",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "CASWrite",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "CASWrite",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "CASWrite",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "CASWrite",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "CASWrite",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "CASWrite",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "CASWrite",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "CASWrite",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "CASWrite",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "CASWrite",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "CASWrite",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "CASWrite",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "CASWrite",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "CASWrite",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "CASWrite",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "CASWrite",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "CASWrite",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "CASWrite",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "CASWrite",
+  "metricName" : "Count",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "CASRead",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "CASRead",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "CASRead",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "CASRead",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "CASRead",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "CASRead",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "CASRead",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "CASRead",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "CASRead",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "CASRead",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "CASRead",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "CASRead",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "CASRead",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "CASRead",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "CASRead",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "CASRead",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "CASRead",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "CASRead",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "CASRead",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "CASRead",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "CASRead",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "CASRead",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "CASRead",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "CASRead",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "CASRead",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "CASRead",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "CASRead",
+  "metricName" : "Count",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "RangeSlice",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "RangeSlice",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "RangeSlice",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "RangeSlice",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "RangeSlice",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "RangeSlice",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 1.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "RangeSlice",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 1.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "RangeSlice",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 9.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "RangeSlice",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 38.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "RangeSlice",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 91.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "RangeSlice",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 142.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "RangeSlice",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 220.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "RangeSlice",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 296.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "RangeSlice",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 402.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "RangeSlice",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 444.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "RangeSlice",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 470.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "RangeSlice",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 493.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "RangeSlice",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 502.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "RangeSlice",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 502.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "RangeSlice",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 505.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "RangeSlice",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 506.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "RangeSlice",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 506.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "RangeSlice",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 506.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "RangeSlice",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 506.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "RangeSlice",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 506.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "RangeSlice",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 506.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "RangeSlice",
+  "metricName" : "Sum",
+  "metricAttribute" : "Count",
+  "value" : 2.0748800585142857
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "RangeSlice",
+  "metricName" : "Count",
+  "metricAttribute" : "Count",
+  "value" : 506.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "Read",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 3.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "Read",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 3.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "Read",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 5.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "Read",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 7.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "Read",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 12.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "Read",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 33.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "Read",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 83.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "Read",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 297.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "Read",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 900.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "Read",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 1591.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "Read",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 2110.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "Read",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 2575.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "Read",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 2962.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "Read",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 3339.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "Read",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 3469.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "Read",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 3525.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "Read",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 3567.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "Read",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 3574.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "Read",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 3583.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "Read",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 3592.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "Read",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 3592.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "Read",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 3592.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "Read",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 3592.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "Read",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 3592.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "Read",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 3592.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "Read",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 3592.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "Read",
+  "metricName" : "Sum",
+  "metricAttribute" : "Count",
+  "value" : 3.733151986058288
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "Read",
+  "metricName" : "Count",
+  "metricAttribute" : "Count",
+  "value" : 3592.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "ViewWrite",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "ViewWrite",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "ViewWrite",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "ViewWrite",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "ViewWrite",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "ViewWrite",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "ViewWrite",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "ViewWrite",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "ViewWrite",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "ViewWrite",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "ViewWrite",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "ViewWrite",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "ViewWrite",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "ViewWrite",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "ViewWrite",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "ViewWrite",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "ViewWrite",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "ViewWrite",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "ViewWrite",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "ViewWrite",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "ViewWrite",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "ViewWrite",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "ViewWrite",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "ViewWrite",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "ViewWrite",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "ViewWrite",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "ViewWrite",
+  "metricName" : "Count",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "Write",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 34.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "Write",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 36.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "Write",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 49.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "Write",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 109.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "Write",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 263.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "Write",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 809.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "Write",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 1194.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "Write",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 1540.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "Write",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 1805.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "Write",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 2052.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "Write",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 2220.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "Write",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 2347.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "Write",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 2423.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "Write",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 2460.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "Write",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 2470.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "Write",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 2478.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "Write",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 2480.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "Write",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 2482.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "Write",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 2482.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "Write",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 2482.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "Write",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 2482.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "Write",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 2482.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "Write",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 2482.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "Write",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 2482.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "Write",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 2482.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "Write",
+  "metricName" : "Bucket",
+  "metricAttribute" : "Count",
+  "value" : 2482.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "Write",
+  "metricName" : "Sum",
+  "metricAttribute" : "Count",
+  "value" : 5.460489318620557
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : "Write",
+  "metricName" : "Count",
+  "metricAttribute" : "Count",
+  "value" : 2482.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteTwoBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteTwoBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteTwoBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteTwoBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteTwoBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteTwoBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteTwoBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteTwoBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteTwoBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteTwoBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteTwoBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteTwoBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteTwoBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteTwoBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteTwoBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteTwoBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteTwoBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteTwoBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteTwoBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteTwoBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteTwoBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteTwoBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteTwoBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteTwoBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteTwoBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteTwoBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "WriteTwoCount",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadEachQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadEachQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadEachQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadEachQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadEachQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadEachQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadEachQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadEachQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadEachQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadEachQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadEachQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadEachQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadEachQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadEachQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadEachQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadEachQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadEachQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadEachQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadEachQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadEachQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadEachQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadEachQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadEachQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadEachQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadEachQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadEachQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadEachQuorumCount",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadOneBucket",
+  "metricAttribute" : "Count",
+  "value" : 3.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadOneBucket",
+  "metricAttribute" : "Count",
+  "value" : 3.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadOneBucket",
+  "metricAttribute" : "Count",
+  "value" : 5.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadOneBucket",
+  "metricAttribute" : "Count",
+  "value" : 7.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadOneBucket",
+  "metricAttribute" : "Count",
+  "value" : 12.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadOneBucket",
+  "metricAttribute" : "Count",
+  "value" : 33.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadOneBucket",
+  "metricAttribute" : "Count",
+  "value" : 83.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadOneBucket",
+  "metricAttribute" : "Count",
+  "value" : 297.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadOneBucket",
+  "metricAttribute" : "Count",
+  "value" : 899.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadOneBucket",
+  "metricAttribute" : "Count",
+  "value" : 1588.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadOneBucket",
+  "metricAttribute" : "Count",
+  "value" : 2105.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadOneBucket",
+  "metricAttribute" : "Count",
+  "value" : 2566.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadOneBucket",
+  "metricAttribute" : "Count",
+  "value" : 2946.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadOneBucket",
+  "metricAttribute" : "Count",
+  "value" : 3320.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadOneBucket",
+  "metricAttribute" : "Count",
+  "value" : 3449.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadOneBucket",
+  "metricAttribute" : "Count",
+  "value" : 3504.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadOneBucket",
+  "metricAttribute" : "Count",
+  "value" : 3546.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadOneBucket",
+  "metricAttribute" : "Count",
+  "value" : 3553.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadOneBucket",
+  "metricAttribute" : "Count",
+  "value" : 3562.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadOneBucket",
+  "metricAttribute" : "Count",
+  "value" : 3571.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadOneBucket",
+  "metricAttribute" : "Count",
+  "value" : 3571.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadOneBucket",
+  "metricAttribute" : "Count",
+  "value" : 3571.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadOneBucket",
+  "metricAttribute" : "Count",
+  "value" : 3571.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadOneBucket",
+  "metricAttribute" : "Count",
+  "value" : 3571.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadOneBucket",
+  "metricAttribute" : "Count",
+  "value" : 3571.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadOneBucket",
+  "metricAttribute" : "Count",
+  "value" : 3571.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadOneSum",
+  "metricAttribute" : "Count",
+  "value" : 3.714185383532694
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadOneCount",
+  "metricAttribute" : "Count",
+  "value" : 3571.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadSerialBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadSerialBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadSerialBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadSerialBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadSerialBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadSerialBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadSerialBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadSerialBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadSerialBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadSerialBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadSerialBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadSerialBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadSerialBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadSerialBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadSerialBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadSerialBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadSerialBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadSerialBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadSerialBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadSerialBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadSerialBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadSerialBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadSerialBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadSerialBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadSerialBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadSerialBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadSerialCount",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadLocalQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadLocalQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadLocalQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadLocalQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadLocalQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadLocalQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadLocalQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadLocalQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadLocalQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadLocalQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadLocalQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadLocalQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadLocalQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadLocalQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadLocalQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadLocalQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadLocalQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadLocalQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadLocalQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadLocalQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadLocalQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadLocalQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadLocalQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadLocalQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadLocalQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadLocalQuorumBucket",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+}, {
+  "metricType" : "ClientRequest",
+  "metricScope" : " ",
+  "metricName" : "ReadLocalQuorumCount",
+  "metricAttribute" : "Count",
+  "value" : 0.0
+} ]
