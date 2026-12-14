@@ -48,3 +48,13 @@ jobs:
 
       - name: Lint, test and build
         run: make lint test build
+
+      - name: Coverage summary
+        if: always() && hashFiles('go/coverage.out') != ''
+        run: |
+          {
+            echo '### Go test coverage'
+            echo '```'
+            go tool cover -func=coverage.out | tail -1
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
