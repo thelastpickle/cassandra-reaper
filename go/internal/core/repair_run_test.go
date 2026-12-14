@@ -353,3 +353,14 @@ func TestRepairRunBuilder_WithTruncatesStructTimes(t *testing.T) {
 		}
 	}
 }
+
+// Java's testAbortedWithNoEndTime and testDoneWithNoEndTime also set a pause time, so they fail on
+// the pausedTime rule first and never reach the "endTime must be set" check. This test does.
+func TestRepairRunBuilder_TerminatedWithoutEndTime(t *testing.T) {
+	for _, s := range []RunState{RunStateDone, RunStateError, RunStateAborted, RunStateDeleted} {
+		err := repairRunBuildErr(repairRunBaseBuilder().WithRunState(s).WithStartTime(time.Now()))
+		if err == nil || !strings.HasPrefix(err.Error(), "endTime must be set when runState is terminated. ") {
+			t.Errorf("%v: err = %v", s, err)
+		}
+	}
+}
