@@ -344,8 +344,10 @@ type rangeEndpoints struct {
 	endpoints  []string
 }
 
-// buildReplicasToRange mirrors RepairRunService.buildReplicasToRangeMap: endpoints are sorted and
-// ranges grouped by the sorted list, groups in first-seen order, ranges in input order.
+// buildReplicasToRange groups ranges like RepairRunService.buildReplicasToRangeMap (endpoints sorted,
+// ranges grouped by the sorted list) but in first-seen order. Java's ConcurrentHashMap iterates in
+// hash-bucket order instead, and coalescing depends on that order: this helper is a test convenience,
+// not a model for RGO-22.
 func buildReplicasToRange(t *testing.T, entries []rangeEndpoints) []ReplicaRanges {
 	t.Helper()
 	var out []ReplicaRanges

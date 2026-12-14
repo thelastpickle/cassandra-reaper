@@ -9,7 +9,7 @@ package service
 // max, min, lowerThan, lowerThanOrEqual,       | bigMax, bigMin, lowerThan,             | Unexported package helpers.
 //   greaterThan                                |   lowerThanOrEqual, greaterThan        |
 // greaterThanOrEqual                           | (dropped)                              | Only Java's RingRange used it; core.RingRange uses Cmp (RGO-05).
-// generateSegments                             | GenerateSegments                       | Deviation: totalSegmentCount <= 0 returns an error; Java threw ArithmeticException (division by zero).
+// generateSegments                             | GenerateSegments                       | Deviation: totalSegmentCount <= 0 returns an error. Java threw ArithmeticException on 0 and silently made one segment per range on a negative count; neither is reachable from Java's API.
 // Map<List<String>, List<RingRange>>           | []ReplicaRanges                        | Deviation: ordered slice. Java's output follows the map's iteration order; the caller owns that order here.
 // coalesceTokenRanges                          | coalesceTokenRanges                    | Same flush rule; tokenCount is not reset at the end of a replica group, as in Java.
 // allTokensHaveBeenCoalesced                   | allTokensHaveBeenCoalesced             | Preconditions.checkState (IllegalStateException) becomes a *core.ReaperError with the same message.
@@ -128,7 +128,7 @@ func (g *SegmentGenerator) GenerateSegments(
 	cassandraVersion string,
 ) ([]core.Segment, error) {
 	if totalSegmentCount <= 0 {
-		// deviation: Java fails with ArithmeticException (division by zero).
+		// deviation: Java threw ArithmeticException on 0 and made one segment per range on a negative count.
 		return nil, core.NewReaperError(fmt.Sprintf("totalSegmentCount must be positive, got %d", totalSegmentCount))
 	}
 

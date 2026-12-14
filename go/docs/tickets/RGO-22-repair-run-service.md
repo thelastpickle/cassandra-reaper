@@ -8,7 +8,13 @@
   creates a run with its segments in one storage call.
 - `generateSegments`, which calls SegmentGenerator (RGO-06), and
   `computeGlobalSegmentCount` with its subdivision rules (single token vs 256 vnodes).
-- `buildEndpointToRangeMap`, `buildReplicasToRangeMap`, `filterSegmentsByNodes`
+- `buildEndpointToRangeMap`, `buildReplicasToRangeMap`, `filterSegmentsByNodes`.
+  **Order matters:** `SegmentGenerator.GenerateSegments` (RGO-06) takes `[]ReplicaRanges` and coalesces
+  in slice order. Java's order comes from two hash maps: the `HashMap` in
+  `HttpCassandraManagementProxy.getRangeToEndpointMap` sets range order within a replica group, and the
+  `ConcurrentHashMap` in `buildReplicasToRangeMap` sets group order. Decide here whether to reproduce
+  that iteration order or choose a deterministic one (and list it as a deviation); the acceptance
+  criterion below fails otherwise.
 - `createRepairSegmentsForIncrementalRepair`: one segment per node; host IDs from
   `getEndpointToHostId`.
 - `getDCsByNodeForRepairSegment`, `getClusterNodes`
