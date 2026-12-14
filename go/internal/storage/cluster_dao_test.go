@@ -500,3 +500,54 @@ func TestClusterDAO_deleteClusterRunLeftBehind(t *testing.T) {
 		}
 	})
 }
+
+// The real run and schedule DAOs satisfy the interfaces DeleteCluster uses, and deleting a
+// cluster removes its schedules, runs (with their segments), units and the cluster row.
+func TestClusterDAO_realRunAndScheduleStores(t *testing.T) {
+	forEachStore(t, func(t *testing.T, db *DB) {
+		ctx := context.Background()
+		units := NewRepairUnitDAO(db)
+		runs := NewRepairRunDAO(db, units, &fakeSegments{db: db})
+		schedules := NewRepairScheduleDAO(db, units)
+		d := NewClusterDAO(db, units, schedules, runs)
+		for _, name := range []string{"Gone", "kept"} {
+			mustAddCluster(t, d, activeCluster(t, name, "10.0.0.1"))
+			u := mustAddUnit(t, units, unitBuilder().WithClusterName(core.ToSymbolicName(name)))
+			if _, err := schedules.AddRepairSchedule(ctx, javaSchedule(u.ID, "o")); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := runs.AddRepairRun(ctx, core.NewRepairRunBuilder(core.ToSymbolicName(name), u.ID).
+				WithIntensity(0.5).WithSegmentCount(1).WithRepairParallelism(core.RepairParallelismParallel).
+				WithTables(nil), []core.RepairSegmentBuilder{segmentBuilder(t, u.ID, core.SegmentStateDone)}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if _, err := d.DeleteCluster(ctx, "Gone"); err != nil {
+			t.Fatal(err)
+		}
+		for table, q := range map[string]string{
+			"repair_schedule": "SELECT COUNT(*) FROM repair_schedule s JOIN repair_unit u ON s.repair_unit_id = u.id WHERE u.cluster_name = ?",
+			"repair_run":      "SELECT COUNT(*) FROM repair_run WHERE cluster_name = ?",
+			"repair_unit":     "SELECT COUNT(*) FROM repair_unit WHERE cluster_name = ?",
+			"cluster":         "SELECT COUNT(*) FROM cluster WHERE name = ?",
+		} {
+			if n := countRows(t, db, q, "gone"); n != 0 {
+				t.Errorf("%s: %d rows left for the deleted cluster", table, n)
+			}
+			if n := countRows(t, db, q, "kept"); n != 1 {
+				t.Errorf("%s: %d rows for the other cluster, want 1", table, n)
+			}
+		}
+		if n := countRows(t, db, "SELECT COUNT(*) FROM repair_schedule"); n != 1 {
+			t.Errorf("repair_schedule: %d rows, want 1", n)
+		}
+		if n := countRows(t, db, "SELECT COUNT(*) FROM repair_segment"); n != 1 {
+			t.Errorf("repair_segment: %d rows, want 1", n)
+		}
+	})
+}
+
+var (
+	_ clusterRunStore      = (*SQLRepairRunDAO)(nil)
+	_ clusterScheduleStore = (*SQLRepairScheduleDAO)(nil)
+)
