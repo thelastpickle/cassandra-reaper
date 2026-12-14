@@ -1,0 +1,226 @@
+{
+  "foreign_keys" : {
+    "fresh_connection" : 0,
+    "after_initialize" : 1
+  },
+  "schema" : [ {
+    "type" : "index",
+    "name" : "idx_diag_event_subscription_cluster",
+    "tbl_name" : "diag_event_subscription",
+    "sql" : "CREATE INDEX idx_diag_event_subscription_cluster ON diag_event_subscription(cluster)"
+  }, {
+    "type" : "index",
+    "name" : "idx_repair_run_cluster",
+    "tbl_name" : "repair_run",
+    "sql" : "CREATE INDEX idx_repair_run_cluster ON repair_run(cluster_name)"
+  }, {
+    "type" : "index",
+    "name" : "idx_repair_run_end_time",
+    "tbl_name" : "repair_run",
+    "sql" : "CREATE INDEX idx_repair_run_end_time ON repair_run(end_time)"
+  }, {
+    "type" : "index",
+    "name" : "idx_repair_run_state",
+    "tbl_name" : "repair_run",
+    "sql" : "CREATE INDEX idx_repair_run_state ON repair_run(state)"
+  }, {
+    "type" : "index",
+    "name" : "idx_repair_run_unit",
+    "tbl_name" : "repair_run",
+    "sql" : "CREATE INDEX idx_repair_run_unit ON repair_run(repair_unit_id)"
+  }, {
+    "type" : "index",
+    "name" : "idx_repair_schedule_next_activation",
+    "tbl_name" : "repair_schedule",
+    "sql" : "CREATE INDEX idx_repair_schedule_next_activation ON repair_schedule(next_activation)"
+  }, {
+    "type" : "index",
+    "name" : "idx_repair_schedule_state",
+    "tbl_name" : "repair_schedule",
+    "sql" : "CREATE INDEX idx_repair_schedule_state ON repair_schedule(state)"
+  }, {
+    "type" : "index",
+    "name" : "idx_repair_schedule_unit",
+    "tbl_name" : "repair_schedule",
+    "sql" : "CREATE INDEX idx_repair_schedule_unit ON repair_schedule(repair_unit_id)"
+  }, {
+    "type" : "index",
+    "name" : "idx_repair_segment_run",
+    "tbl_name" : "repair_segment",
+    "sql" : "CREATE INDEX idx_repair_segment_run ON repair_segment(run_id)"
+  }, {
+    "type" : "index",
+    "name" : "idx_repair_segment_state",
+    "tbl_name" : "repair_segment",
+    "sql" : "CREATE INDEX idx_repair_segment_state ON repair_segment(state)"
+  }, {
+    "type" : "index",
+    "name" : "idx_repair_segment_unit",
+    "tbl_name" : "repair_segment",
+    "sql" : "CREATE INDEX idx_repair_segment_unit ON repair_segment(repair_unit_id)"
+  }, {
+    "type" : "index",
+    "name" : "idx_repair_unit_cluster_keyspace",
+    "tbl_name" : "repair_unit",
+    "sql" : "CREATE INDEX idx_repair_unit_cluster_keyspace ON repair_unit(cluster_name, keyspace_name)"
+  }, {
+    "type" : "table",
+    "name" : "cluster",
+    "tbl_name" : "cluster",
+    "sql" : "CREATE TABLE cluster (\n    name TEXT PRIMARY KEY,\n    partitioner TEXT,\n    seed_hosts TEXT, -- JSON array\n    properties TEXT, -- JSON object\n    state TEXT,\n    last_contact INTEGER, -- timestamp millis\n    namespace TEXT,\n    jmx_username TEXT,\n    jmx_password TEXT\n)"
+  }, {
+    "type" : "table",
+    "name" : "diag_event_subscription",
+    "tbl_name" : "diag_event_subscription",
+    "sql" : "CREATE TABLE diag_event_subscription (\n    id BLOB PRIMARY KEY, -- UUID as bytes\n    cluster TEXT NOT NULL,\n    description TEXT,\n    nodes TEXT, -- JSON array (set<text>)\n    events TEXT, -- JSON array (set<text>)\n    export_sse INTEGER, -- boolean (0/1)\n    export_file_logger TEXT,\n    export_http_endpoint TEXT\n)"
+  }, {
+    "type" : "table",
+    "name" : "repair_run",
+    "tbl_name" : "repair_run",
+    "sql" : "CREATE TABLE repair_run (\n    id BLOB PRIMARY KEY, -- UUID as bytes\n    cluster_name TEXT NOT NULL,\n    repair_unit_id BLOB NOT NULL,\n    cause TEXT,\n    owner TEXT,\n    state TEXT NOT NULL,\n    creation_time INTEGER, -- timestamp millis\n    start_time INTEGER, -- timestamp millis\n    end_time INTEGER, -- timestamp millis\n    pause_time INTEGER, -- timestamp millis\n    intensity REAL NOT NULL,\n    last_event TEXT,\n    segment_count INTEGER NOT NULL,\n    repair_parallelism TEXT NOT NULL,\n    tables TEXT, -- JSON array (set<text>)\n    adaptive_schedule INTEGER NOT NULL, -- boolean (0/1)\n    FOREIGN KEY (repair_unit_id) REFERENCES repair_unit(id)\n)"
+  }, {
+    "type" : "table",
+    "name" : "repair_schedule",
+    "tbl_name" : "repair_schedule",
+    "sql" : "CREATE TABLE repair_schedule (\n    id BLOB PRIMARY KEY, -- UUID as bytes\n    repair_unit_id BLOB NOT NULL,\n    owner TEXT,\n    state TEXT NOT NULL,\n    days_between INTEGER,\n    next_activation INTEGER, -- timestamp millis\n    creation_time INTEGER, -- timestamp millis\n    pause_time INTEGER, -- timestamp millis\n    intensity REAL NOT NULL,\n    segment_count INTEGER,\n    segment_count_per_node INTEGER,\n    repair_parallelism TEXT NOT NULL,\n    adaptive INTEGER NOT NULL, -- boolean (0/1)\n    percent_unrepaired_threshold INTEGER,\n    run_history TEXT, -- JSON array of UUIDs\n    last_run BLOB, -- UUID as bytes\n    FOREIGN KEY (repair_unit_id) REFERENCES repair_unit(id)\n)"
+  }, {
+    "type" : "table",
+    "name" : "repair_segment",
+    "tbl_name" : "repair_segment",
+    "sql" : "CREATE TABLE repair_segment (\n    id BLOB PRIMARY KEY, -- UUID as bytes\n    run_id BLOB NOT NULL,\n    repair_unit_id BLOB NOT NULL,\n    start_token TEXT, -- BigInteger as string\n    end_token TEXT, -- BigInteger as string\n    token_ranges TEXT, -- JSON array of token range objects\n    state TEXT NOT NULL,\n    coordinator_host TEXT,\n    start_time INTEGER, -- timestamp millis\n    end_time INTEGER, -- timestamp millis\n    fail_count INTEGER NOT NULL DEFAULT 0,\n    replicas TEXT, -- JSON object (map<text, text>)\n    host_id BLOB, -- UUID as bytes\n    FOREIGN KEY (run_id) REFERENCES repair_run(id) ON DELETE CASCADE,\n    FOREIGN KEY (repair_unit_id) REFERENCES repair_unit(id)\n)"
+  }, {
+    "type" : "table",
+    "name" : "repair_unit",
+    "tbl_name" : "repair_unit",
+    "sql" : "CREATE TABLE repair_unit (\n    id BLOB PRIMARY KEY, -- UUID as bytes\n    cluster_name TEXT NOT NULL,\n    keyspace_name TEXT NOT NULL,\n    column_families TEXT, -- JSON array (set<text>)\n    incremental_repair INTEGER NOT NULL, -- boolean (0/1)\n    subrange_incremental INTEGER NOT NULL, -- boolean (0/1)\n    nodes TEXT, -- JSON array (set<text>)\n    datacenters TEXT, -- JSON array (set<text>)\n    blacklisted_tables TEXT, -- JSON array (set<text>)\n    repair_thread_count INTEGER,\n    timeout INTEGER\n)"
+  }, {
+    "type" : "table",
+    "name" : "schema_version",
+    "tbl_name" : "schema_version",
+    "sql" : "CREATE TABLE schema_version (\n    version INTEGER PRIMARY KEY,\n    applied_at INTEGER NOT NULL\n)"
+  } ],
+  "uuids" : [ {
+    "uuid" : "00000000-0000-0000-0000-000000000001",
+    "hex" : "00000000000000000000000000000001"
+  }, {
+    "uuid" : "ffffffff-ffff-ffff-ffff-ffffffffffff",
+    "hex" : "ffffffffffffffffffffffffffffffff"
+  }, {
+    "uuid" : "80000000-0000-0000-8000-000000000000",
+    "hex" : "80000000000000008000000000000000"
+  }, {
+    "uuid" : "8f6d7af2-ec88-41a6-8961-1bf68e4f0784",
+    "hex" : "8f6d7af2ec8841a689611bf68e4f0784"
+  }, {
+    "uuid" : "00febb7e-0779-4e7b-8ff1-95c475d29f56",
+    "hex" : "00febb7e07794e7b8ff195c475d29f56"
+  }, {
+    "uuid" : "660e7a49-ba64-4f32-b168-063a1d081184",
+    "hex" : "660e7a49ba644f32b168063a1d081184"
+  }, {
+    "uuid" : "0c43722f-343e-4a82-8887-7b7ef3166bd4",
+    "hex" : "0c43722f343e4a8288877b7ef3166bd4"
+  }, {
+    "uuid" : "378503eb-70e6-423a-94a3-a942fb47ec1e",
+    "hex" : "378503eb70e6423a94a3a942fb47ec1e"
+  }, {
+    "uuid" : "ef26eae0-f79c-11f1-bd12-7beeb5d10e4f",
+    "hex" : "ef26eae0f79c11f1bd127beeb5d10e4f"
+  }, {
+    "uuid" : "ef26eae1-f79c-11f1-bd12-7beeb5d10e4f",
+    "hex" : "ef26eae1f79c11f1bd127beeb5d10e4f"
+  }, {
+    "uuid" : "ef26eae2-f79c-11f1-bd12-7beeb5d10e4f",
+    "hex" : "ef26eae2f79c11f1bd127beeb5d10e4f"
+  } ],
+  "json_string_sets" : [ {
+    "items" : [ ],
+    "json" : "[]"
+  }, {
+    "items" : [ "a" ],
+    "json" : "[\"a\"]"
+  }, {
+    "items" : [ "a", "b", "c" ],
+    "json" : "[\"a\",\"b\",\"c\"]"
+  }, {
+    "items" : [ "back\\slash", "quote\"", "slash/" ],
+    "json" : "[\"back\\\\slash\",\"quote\\\"\",\"slash/\"]"
+  }, {
+    "items" : [ "ctl\b\f\n\r\t", "del", "nul\u0000", "us\u001F" ],
+    "json" : "[\"ctl\\b\\f\\n\\r\\t\",\"del\",\"nul\\u0000\",\"us\\u001F\"]"
+  }, {
+    "items" : [ "<>&", "line sep", "para " ],
+    "json" : "[\"<>&\",\"line sep\",\"para \"]"
+  }, {
+    "items" : [ "emoji\uD83D\uDE00", "é", "日本" ],
+    "json" : "[\"emoji\uD83D\uDE00\",\"é\",\"日本\"]"
+  } ],
+  "json_string_maps" : [ {
+    "entries" : [ ],
+    "json" : "{}"
+  }, {
+    "entries" : [ [ "127.0.0.1", "dc1" ] ],
+    "json" : "{\"127.0.0.1\":\"dc1\"}"
+  }, {
+    "entries" : [ [ "a", "1" ], [ "b", "2" ] ],
+    "json" : "{\"a\":\"1\",\"b\":\"2\"}"
+  }, {
+    "entries" : [ [ "<>&", "line sep" ], [ "ctl\b\f\n\r\t", "nul\u0000" ], [ "emoji\uD83D\uDE00", "del" ], [ "quote\"", "back\\slash" ], [ "slash/", "" ], [ "us\u001F", "para " ], [ "é", "日本" ] ],
+    "json" : "{\"<>&\":\"line sep\",\"ctl\\b\\f\\n\\r\\t\":\"nul\\u0000\",\"emoji\uD83D\uDE00\":\"del\",\"quote\\\"\":\"back\\\\slash\",\"slash/\":\"\",\"us\\u001F\":\"para \",\"é\":\"日本\"}"
+  } ],
+  "json_uuid_lists" : [ {
+    "items" : [ ],
+    "json" : "[]"
+  }, {
+    "items" : [ "5f2a7b1e-0c3d-11ee-be56-0242ac120002" ],
+    "json" : "[\"5f2a7b1e-0c3d-11ee-be56-0242ac120002\"]"
+  }, {
+    "items" : [ "c0000000-0000-4000-8000-000000000003", "00000000-0000-4000-8000-000000000001", "a0000000-0000-4000-8000-000000000002" ],
+    "json" : "[\"c0000000-0000-4000-8000-000000000003\",\"00000000-0000-4000-8000-000000000001\",\"a0000000-0000-4000-8000-000000000002\"]"
+  } ],
+  "timestamps_read" : [ {
+    "millis" : -1,
+    "present" : false
+  }, {
+    "millis" : 0,
+    "present" : false
+  }, {
+    "millis" : 1,
+    "present" : true
+  }, {
+    "millis" : 1700000000000,
+    "present" : true
+  } ],
+  "local_dates_write" : [ {
+    "date" : "MIN",
+    "millis" : 5336474011822303232
+  }, {
+    "date" : "1970-01-01",
+    "millis" : 0
+  }, {
+    "date" : "1970-01-02",
+    "millis" : 86400000
+  }, {
+    "date" : "2026-12-14",
+    "millis" : 1797206400000
+  } ],
+  "local_dates_read" : [ {
+    "millis" : -1,
+    "date" : "MIN"
+  }, {
+    "millis" : 0,
+    "date" : "MIN"
+  }, {
+    "millis" : 1,
+    "date" : "1970-01-01"
+  }, {
+    "millis" : 86399999,
+    "date" : "1970-01-01"
+  }, {
+    "millis" : 86400000,
+    "date" : "1970-01-02"
+  }, {
+    "millis" : 1765670400000,
+    "date" : "2025-12-14"
+  } ]
+}
