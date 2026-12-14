@@ -53,6 +53,9 @@ record tables_v0_reaper_test.json "/api/v0/ops/tables?keyspaceName=reaper_test"
 record tables_v1_reaper_test.json "/api/v1/ops/tables?keyspaceName=reaper_test"
 record release_version.txt "/api/v0/metadata/versions/release" "text/plain"
 record compactions.json "/api/v1/ops/tables/compactions"
+# CancelAllRepairs: status line, headers and body of DELETE /api/v2/repairs with no repair running.
+curl -si -X DELETE -H "Accept: application/json" "$BASE/api/v2/repairs" | tr -d '\r' > "$OUT/delete_repairs_v2.http"
+echo "recorded delete_repairs_v2.http (DELETE /api/v2/repairs)"
 
 # The Management API server version the image ships, for RECORDING.md.
 docker exec "$NAME" sh -c 'ls /opt/management-api/ 2>/dev/null; ls /opt/mgmtapi 2>/dev/null' || true

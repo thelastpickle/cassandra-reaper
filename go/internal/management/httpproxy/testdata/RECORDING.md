@@ -6,7 +6,7 @@ server sends.
 
 | | |
 |---|---|
-| Recorded on | 2026-12-14 |
+| Recorded on | 2026-12-14 (re-recorded the same day when `delete_repairs_v2.http` was added) |
 | Image | `k8ssandra/cass-management-api:4.1.12` |
 | Digest | `sha256:30d9e7a47526d8951b50747ea7ad04126bbd5f98852ed4c81d70a1812a95fabf` |
 | Cassandra | 4.1.12 (`release_version.txt`) |
@@ -46,9 +46,12 @@ and removes the container on exit, success or failure.
 | `tables_v1_reaper_test.json` | `GET /api/v1/ops/tables?keyspaceName=reaper_test` |
 | `release_version.txt` | `GET /api/v0/metadata/versions/release` (`Accept: text/plain`) |
 | `compactions.json` | `GET /api/v1/ops/tables/compactions` |
+| `delete_repairs_v2.http` | `DELETE /api/v2/repairs` (status line and headers too, `curl -si`) |
 
-Each file is the response body byte for byte (`curl -s`). `compactions.json` is `[]`: the idle
-node had no compaction running. Non-empty compactions, several nodes, Stargate entries and
-removed nodes come from the Java tests' inline payloads, ported as Go literals.
+Each other file is the response body byte for byte (`curl -s`). `DELETE /api/v2/repairs`
+answers 202 with an empty body, which the generated client decodes to a nil
+`RepairRequestResponse`. `compactions.json` is `[]`: the idle node had no compaction running.
+Non-empty compactions, several nodes, Stargate entries and removed nodes come from the Java
+tests' inline payloads, ported as Go literals.
 
 To re-record: `./record.sh` (needs docker and curl; `PORT=` overrides the host port 8080).

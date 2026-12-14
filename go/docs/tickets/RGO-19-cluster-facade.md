@@ -43,3 +43,11 @@ The generated Management API client (`internal/management/mgmtapi`) keeps `getCo
 although RGO-13's ticket listed it as droppable: `RepairRunner.getNodeMetrics` needs
 `listActiveCompactions` (→ `listCompactionStatsDirect` → `CompactionProxy.listActiveCompactions`
 → `proxy.getCompactions()`). Keep that path when porting.
+
+## Note from RGO-15
+`CassandraManagementProxy.GetRangeToEndpointMap` returns `management.RangeToEndpoints`, a slice
+in the Management API's response order, instead of Java's `Map<List<String>, List<String>>`
+(a `HashMap`, whose iteration order is not the response order). `GetTablesForKeyspace` returns a
+slice sorted by name instead of a `Set`. Any caller whose output depends on iteration order
+(`tokenRangeToEndpoint`, `getRangesForLocalEndpoint`, `getTokensByNode`, ...) must say how it
+orders.
