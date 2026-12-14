@@ -19,12 +19,12 @@ var _ MappedNullable = &Job{}
 
 // Job struct for Job
 type Job struct {
-	EndTime       *int64         `json:"end_time,omitempty"`
+	EndTime       *string        `json:"end_time,omitempty"`
 	Error         *string        `json:"error,omitempty"`
 	Id            *string        `json:"id,omitempty"`
 	Status        *string        `json:"status,omitempty"`
 	StatusChanges []StatusChange `json:"status_changes,omitempty"`
-	SubmitTime    *int64         `json:"submit_time,omitempty"`
+	SubmitTime    *string        `json:"submit_time,omitempty"`
 	Type          *string        `json:"type,omitempty"`
 }
 
@@ -46,9 +46,9 @@ func NewJobWithDefaults() *Job {
 }
 
 // GetEndTime returns the EndTime field value if set, zero value otherwise.
-func (o *Job) GetEndTime() int64 {
+func (o *Job) GetEndTime() string {
 	if o == nil || IsNil(o.EndTime) {
-		var ret int64
+		var ret string
 		return ret
 	}
 	return *o.EndTime
@@ -56,7 +56,7 @@ func (o *Job) GetEndTime() int64 {
 
 // GetEndTimeOk returns a tuple with the EndTime field value if set, nil otherwise
 // and a boolean to check if the value has been set.
-func (o *Job) GetEndTimeOk() (*int64, bool) {
+func (o *Job) GetEndTimeOk() (*string, bool) {
 	if o == nil || IsNil(o.EndTime) {
 		return nil, false
 	}
@@ -72,8 +72,8 @@ func (o *Job) HasEndTime() bool {
 	return false
 }
 
-// SetEndTime gets a reference to the given int64 and assigns it to the EndTime field.
-func (o *Job) SetEndTime(v int64) {
+// SetEndTime gets a reference to the given string and assigns it to the EndTime field.
+func (o *Job) SetEndTime(v string) {
 	o.EndTime = &v
 }
 
@@ -206,9 +206,9 @@ func (o *Job) SetStatusChanges(v []StatusChange) {
 }
 
 // GetSubmitTime returns the SubmitTime field value if set, zero value otherwise.
-func (o *Job) GetSubmitTime() int64 {
+func (o *Job) GetSubmitTime() string {
 	if o == nil || IsNil(o.SubmitTime) {
-		var ret int64
+		var ret string
 		return ret
 	}
 	return *o.SubmitTime
@@ -216,7 +216,7 @@ func (o *Job) GetSubmitTime() int64 {
 
 // GetSubmitTimeOk returns a tuple with the SubmitTime field value if set, nil otherwise
 // and a boolean to check if the value has been set.
-func (o *Job) GetSubmitTimeOk() (*int64, bool) {
+func (o *Job) GetSubmitTimeOk() (*string, bool) {
 	if o == nil || IsNil(o.SubmitTime) {
 		return nil, false
 	}
@@ -232,8 +232,8 @@ func (o *Job) HasSubmitTime() bool {
 	return false
 }
 
-// SetSubmitTime gets a reference to the given int64 and assigns it to the SubmitTime field.
-func (o *Job) SetSubmitTime(v int64) {
+// SetSubmitTime gets a reference to the given string and assigns it to the SubmitTime field.
+func (o *Job) SetSubmitTime(v string) {
 	o.SubmitTime = &v
 }
 

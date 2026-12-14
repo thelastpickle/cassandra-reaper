@@ -68,7 +68,7 @@ older operation.
 
 ## Wire-type overrides
 
-The spec disagrees with what the server sends in two places. Java's Gson-based client coerces
+The spec disagrees with what the server sends in three places. Java's Gson-based client coerces
 both; Go's `encoding/json` rejects them, so `gen/overrides.json` corrects the property types in
 the trimmed spec (each with its reason; `trim` fails if a target no longer exists):
 
@@ -76,8 +76,9 @@ the trimmed spec (each with its reason; `trim` fails if a target no longer exist
 |---|---|---|---|
 | `MediaType.wildcardType`, `.wildcardSubtype` | string | boolean | `getEndpointStates` returns a JAX-RS `Entity` serialized by Jackson (`isWildcardType()`) |
 | `StatusChange.change_time` | int64 | string | `Job.StatusChange.changeTime` uses Jackson's `ToStringSerializer` |
+| `Job.submit_time`, `.end_time` | int64 | string | Same serializer; found when RGO-16 recorded a real job (`httpproxy/testdata/job_status_repair.json`) |
 
-So `StatusChange.ChangeTime` is a `*string` in Go; callers parse it with `strconv.ParseInt`.
+So `StatusChange.ChangeTime`, `Job.SubmitTime` and `Job.EndTime` are `*string` in Go; callers parse it with `strconv.ParseInt`.
 Checked against the server sources at the same tag (`EndpointStates`, `BaseResources`, `Job`,
 `Compaction`, `Table`, the v2 repair and token models); the other kept models have no custom
 serializers.

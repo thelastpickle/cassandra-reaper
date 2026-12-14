@@ -216,17 +216,18 @@ func TestClient_wireShapes(t *testing.T) {
 	t.Run("GetJobStatus", func(t *testing.T) {
 		s := &wireServer{method: "GET", path: "/api/v0/ops/executor/job",
 			query: map[string]string{"job_id": "repair-1234"}, contentType: "application/json",
-			response: `{"id":"repair-1234","type":"repair","status":"COMPLETED","submit_time":1700000000000,"end_time":1700000005000,` +
+			response: `{"id":"repair-1234","type":"repair","status":"COMPLETED","submit_time":"1700000000000","end_time":"1700000005000",` +
 				`"error":null,"status_changes":[{"status":"COMPLETE","change_time":"1700000005000","message":"done"}]}`}
 		got, _, err := newWireClient(t, s).DefaultAPI.GetJobStatus(ctx).JobId("repair-1234").Execute()
 		if err != nil {
 			t.Fatal(err)
 		}
 		if got.GetId() != "repair-1234" || got.GetStatus() != "COMPLETED" || got.GetType() != "repair" ||
-			got.GetSubmitTime() != 1700000000000 || got.GetEndTime() != 1700000005000 {
+			got.GetSubmitTime() != "1700000000000" || got.GetEndTime() != "1700000005000" {
 			t.Errorf("job = %+v", got)
 		}
-		// The server writes change_time as a JSON string (Jackson ToStringSerializer).
+		// The server writes submit_time, end_time and change_time as JSON strings (Jackson
+		// ToStringSerializer); see httpproxy/testdata/job_status_repair.json.
 		if len(got.StatusChanges) != 1 || got.StatusChanges[0].GetChangeTime() != "1700000005000" ||
 			got.StatusChanges[0].GetStatus() != "COMPLETE" || got.StatusChanges[0].GetMessage() != "done" {
 			t.Errorf("status_changes = %+v", got.StatusChanges)

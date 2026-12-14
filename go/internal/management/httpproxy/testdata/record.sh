@@ -57,5 +57,21 @@ record compactions.json "/api/v1/ops/tables/compactions"
 curl -si -X DELETE -H "Accept: application/json" "$BASE/api/v2/repairs" | tr -d '\r' > "$OUT/delete_repairs_v2.http"
 echo "recorded delete_repairs_v2.http (DELETE /api/v2/repairs)"
 
+# Repair: trigger one full repair of reaper_test.t_stcs, then poll its job until it is no longer
+# RUNNING (at most 2 minutes).
+curl -sf -X PUT -H "Content-Type: application/json" -H "Accept: application/json" \
+  -d '{"keyspace":"reaper_test","tables":["t_stcs"],"full_repair":true,"repair_parallelism":"parallel","repair_thread_count":1,"associated_tokens":[]}' \
+  "$BASE/api/v2/repairs" -o "$OUT/put_repair_v2_response.json"
+echo "recorded put_repair_v2_response.json (PUT /api/v2/repairs)"
+JOB_ID="$(sed -E 's/.*"repair_id" *: *"([^"]+)".*/\1/' "$OUT/put_repair_v2_response.json")"
+deadline=$((SECONDS + 120))
+while :; do
+  curl -sf -H "Accept: application/json" "$BASE/api/v0/ops/executor/job?job_id=${JOB_ID}" -o "$OUT/job_status_repair.json"
+  if ! grep -q '"status" *: *"RUNNING"' "$OUT/job_status_repair.json"; then break; fi
+  if [ $SECONDS -ge $deadline ]; then echo "job ${JOB_ID} still RUNNING after 2 minutes" >&2; exit 1; fi
+  sleep 2
+done
+echo "recorded job_status_repair.json (GET /api/v0/ops/executor/job?job_id=${JOB_ID})"
+
 # The Management API server version the image ships, for RECORDING.md.
 docker exec "$NAME" sh -c 'ls /opt/management-api/ 2>/dev/null; ls /opt/mgmtapi 2>/dev/null' || true

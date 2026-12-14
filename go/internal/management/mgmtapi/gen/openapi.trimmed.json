@@ -85,8 +85,7 @@
       "Job": {
         "properties": {
           "end_time": {
-            "format": "int64",
-            "type": "integer"
+            "type": "string"
           },
           "error": {
             "type": "string"
@@ -109,8 +108,7 @@
             "type": "array"
           },
           "submit_time": {
-            "format": "int64",
-            "type": "integer"
+            "type": "string"
           },
           "type": {
             "type": "string"

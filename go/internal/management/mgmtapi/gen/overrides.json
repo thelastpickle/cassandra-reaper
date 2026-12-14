@@ -6,6 +6,13 @@
       "wildcardType": {"type": "boolean"}
     }
   },
+  "Job": {
+    "reason": "Job.submitTime and Job.endTime are written with Jackson's ToStringSerializer, so submit_time and end_time arrive as JSON strings, not int64 (recorded in httpproxy/testdata/job_status_repair.json, RGO-16). Java's Gson client parses them; Go's decoder does not. Reaper reads neither field.",
+    "properties": {
+      "end_time": {"type": "string"},
+      "submit_time": {"type": "string"}
+    }
+  },
   "StatusChange": {
     "reason": "Job.StatusChange.changeTime is written with Jackson's ToStringSerializer, so change_time arrives as a JSON string, not an int64. Java's Gson client parses it; Go's decoder does not. Callers parse it with strconv.ParseInt.",
     "properties": {

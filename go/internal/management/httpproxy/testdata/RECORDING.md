@@ -6,15 +6,16 @@ server sends.
 
 | | |
 |---|---|
-| Recorded on | 2026-12-14 (re-recorded the same day when `delete_repairs_v2.http` was added) |
+| Recorded on | 2026-12-14 (re-recorded the same day when `delete_repairs_v2.http` was added, and again for RGO-16's repair job) |
 | Image | `k8ssandra/cass-management-api:4.1.12` |
 | Digest | `sha256:30d9e7a47526d8951b50747ea7ad04126bbd5f98852ed4c81d70a1812a95fabf` |
 | Cassandra | 4.1.12 (`release_version.txt`) |
 | Management API server | 0.1.131 (`/opt/management-api/datastax-mgmtapi-server-0.1.131.jar` in the image) |
 | Management API client spec | 0.1.104 (`mgmtapi/SOURCE.md`, the version Java's client uses) |
 
-The server is newer than the client spec. Every recorded file still decodes through the
-generated client without an override.
+The server is newer than the client spec. Every recorded file decodes through the generated
+client; `job_status_repair.json` needs the `Job` override in `mgmtapi/gen/overrides.json`
+(`submit_time` and `end_time` arrive as strings).
 
 ## Setup
 
@@ -47,11 +48,25 @@ and removes the container on exit, success or failure.
 | `release_version.txt` | `GET /api/v0/metadata/versions/release` (`Accept: text/plain`) |
 | `compactions.json` | `GET /api/v1/ops/tables/compactions` |
 | `delete_repairs_v2.http` | `DELETE /api/v2/repairs` (status line and headers too, `curl -si`) |
+| `put_repair_v2_response.json` | `PUT /api/v2/repairs` with `{"keyspace":"reaper_test","tables":["t_stcs"],"full_repair":true,"repair_parallelism":"parallel","repair_thread_count":1,"associated_tokens":[]}` |
+| `job_status_repair.json` | `GET /api/v0/ops/executor/job?job_id=<repair_id>`, polled until `status` is no longer `RUNNING` (at most 2 minutes) |
 
 Each other file is the response body byte for byte (`curl -s`). `DELETE /api/v2/repairs`
 answers 202 with an empty body, which the generated client decodes to a nil
 `RepairRequestResponse`. `compactions.json` is `[]`: the idle node had no compaction running.
 Non-empty compactions, several nodes, Stargate entries and removed nodes come from the Java
-tests' inline payloads, ported as Go literals.
+tests' inline payloads, ported as Go literals. On one node with RF 1 the repair has nothing to
+stream, so the job completes at once with a single `COMPLETE` status change; richer sequences
+(START, PROGRESS, ERROR) come from the Java tests' inline jobs.
+
+Re-recording changes the host id, schema id and tokens in `endpoints.json` and
+`rangetoendpoint_reaper_test.json`; the tests derive their expectations from the files.
 
 To re-record: `./record.sh` (needs docker and curl; `PORT=` overrides the host port 8080).
+
+## Java captures (not server recordings)
+
+`put_repair_v2_{subrange_full,incremental,subrange_incremental,no_tables,token_overflow}.json`
+are the request bodies Java's `HttpCassandraManagementProxy.triggerRepair` sends, captured by
+`java/CaptureRepairRequests.java` (see `java/README.md`). They are what Go must send, not what a
+server answers.

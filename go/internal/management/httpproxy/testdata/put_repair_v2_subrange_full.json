@@ -1,0 +1,1 @@
+{"associated_tokens":[{"end":10,"start":-10},{"end":200,"start":100}],"full_repair":true,"keyspace":"ks","repair_parallelism":"parallel","repair_thread_count":1,"tables":["t1","t2"]}
