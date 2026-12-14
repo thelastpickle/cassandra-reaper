@@ -9,6 +9,16 @@ Port `src/server/src/test/java/io/cassandrareaper/service/RepairRunnerSegmentSpl
 `testBatchCreateReplacementSegments_AllNew`, `testCreateReplacementSegments_SomeAlreadyExist`)
 may already be done in RGO-10. Don't duplicate them; link to them.
 
+**Done in RGO-10.** These eight cases are ported in `go/internal/storage/repair_segment_split_test.go`
+as `TestRepairRunnerSegmentSplitting_<javaName>`: `testDaoFindsByTokenRange`,
+`testDaoReturnsEmptyForNonExistentSegment`, `testDaoConditionalUpdateSucceedsWhenStateMatches`,
+`testDaoConditionalUpdateFailsWhenStateDoesNotMatch`, `testAddRepairSegments_IsAppendOnly`,
+`testBatchSegmentCreation`, `testConditionalUpdateToDone_Success` and
+`testConditionalUpdateToDone_FailsWhenStateChanged`. Skip them here with
+`t.Skip("ported in RGO-10: internal/storage/repair_segment_split_test.go")`.
+`testBatchCreateReplacementSegments_AllNew` and `testCreateReplacementSegments_SomeAlreadyExist`
+go through `RepairRunner` and are left to this ticket.
+
 The remaining split and coverage cases: `testSimpleSegmentSplit`, `testNoSplitRequired`,
 `testSingleBoundarySplit`, `testMultipleBoundariesSplit`, `testMissingRangeDetected`,
 `testOverlappingRangesDetected`, `testEmptyReplacementSet`, `testWrongStartToken`,
