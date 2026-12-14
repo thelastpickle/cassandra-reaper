@@ -1,0 +1,312 @@
+{
+  "clusters" : [ {
+    "name" : "plain",
+    "partitioner" : "org.apache.cassandra.dht.Murmur3Partitioner",
+    "seed_hosts" : [ "10.0.0.2", "10.0.0.1" ],
+    "state" : "ACTIVE",
+    "last_contact" : "2026-12-14",
+    "jmx_port" : 7199,
+    "jmx_username" : null,
+    "jmx_password" : null
+  }, {
+    "name" : "nopartitioner",
+    "partitioner" : null,
+    "seed_hosts" : [ "10.0.1.1" ],
+    "state" : "UNREACHABLE",
+    "last_contact" : "MIN",
+    "jmx_port" : 7199,
+    "jmx_username" : null,
+    "jmx_password" : null
+  }, {
+    "name" : "jmx",
+    "partitioner" : "org.apache.cassandra.dht.Murmur3Partitioner",
+    "seed_hosts" : [ "10.0.2.1" ],
+    "state" : "ACTIVE",
+    "last_contact" : "2026-12-14",
+    "jmx_port" : 7100,
+    "jmx_username" : "u",
+    "jmx_password" : "p"
+  } ],
+  "repair_units" : [ {
+    "case" : "unsorted",
+    "id" : "b35d4150-f79f-11f1-80da-cfb27bcb2973",
+    "cluster_name" : "plain",
+    "keyspace_name" : "ks",
+    "column_families" : [ "tb", "ta" ],
+    "incremental_repair" : false,
+    "subrange_incremental" : false,
+    "nodes" : [ "n2", "n1" ],
+    "datacenters" : [ "dc2", "dc1" ],
+    "blacklisted_tables" : [ "bt2", "bt1" ],
+    "repair_thread_count" : 2,
+    "timeout" : 30
+  }, {
+    "case" : "empty",
+    "id" : "b3a790c0-f79f-11f1-80da-cfb27bcb2973",
+    "cluster_name" : "plain",
+    "keyspace_name" : "ks_empty",
+    "column_families" : [ ],
+    "incremental_repair" : false,
+    "subrange_incremental" : false,
+    "nodes" : [ ],
+    "datacenters" : [ ],
+    "blacklisted_tables" : [ ],
+    "repair_thread_count" : 1,
+    "timeout" : 60
+  }, {
+    "case" : "incremental",
+    "id" : "b3a7b7d0-f79f-11f1-80da-cfb27bcb2973",
+    "cluster_name" : "jmx",
+    "keyspace_name" : "ks_inc",
+    "column_families" : [ "t1" ],
+    "incremental_repair" : true,
+    "subrange_incremental" : true,
+    "nodes" : [ ],
+    "datacenters" : [ "dc1" ],
+    "blacklisted_tables" : [ ],
+    "repair_thread_count" : 4,
+    "timeout" : 90
+  } ],
+  "cluster_rows" : [ [ {
+    "name" : "name",
+    "type" : "text",
+    "value" : "plain"
+  }, {
+    "name" : "partitioner",
+    "type" : "text",
+    "value" : "org.apache.cassandra.dht.Murmur3Partitioner"
+  }, {
+    "name" : "seed_hosts",
+    "type" : "text",
+    "value" : "[\"10.0.0.2\",\"10.0.0.1\"]"
+  }, {
+    "name" : "properties",
+    "type" : "text",
+    "value" : "{\"jmxPort\":7199,\"jmxCredentials\":null}"
+  }, {
+    "name" : "state",
+    "type" : "text",
+    "value" : "ACTIVE"
+  }, {
+    "name" : "last_contact",
+    "type" : "integer",
+    "value" : 1797206400000
+  }, {
+    "name" : "namespace",
+    "type" : "null",
+    "value" : null
+  }, {
+    "name" : "jmx_username",
+    "type" : "null",
+    "value" : null
+  }, {
+    "name" : "jmx_password",
+    "type" : "null",
+    "value" : null
+  } ], [ {
+    "name" : "name",
+    "type" : "text",
+    "value" : "nopartitioner"
+  }, {
+    "name" : "partitioner",
+    "type" : "null",
+    "value" : null
+  }, {
+    "name" : "seed_hosts",
+    "type" : "text",
+    "value" : "[\"10.0.1.1\"]"
+  }, {
+    "name" : "properties",
+    "type" : "text",
+    "value" : "{\"jmxPort\":7199,\"jmxCredentials\":null}"
+  }, {
+    "name" : "state",
+    "type" : "text",
+    "value" : "UNREACHABLE"
+  }, {
+    "name" : "last_contact",
+    "type" : "integer",
+    "value" : 5336474011822303232
+  }, {
+    "name" : "namespace",
+    "type" : "null",
+    "value" : null
+  }, {
+    "name" : "jmx_username",
+    "type" : "null",
+    "value" : null
+  }, {
+    "name" : "jmx_password",
+    "type" : "null",
+    "value" : null
+  } ], [ {
+    "name" : "name",
+    "type" : "text",
+    "value" : "jmx"
+  }, {
+    "name" : "partitioner",
+    "type" : "text",
+    "value" : "org.apache.cassandra.dht.Murmur3Partitioner"
+  }, {
+    "name" : "seed_hosts",
+    "type" : "text",
+    "value" : "[\"10.0.2.1\"]"
+  }, {
+    "name" : "properties",
+    "type" : "text",
+    "value" : "{\"jmxPort\":7100,\"jmxCredentials\":{\"username\":\"u\",\"password\":\"p\"}}"
+  }, {
+    "name" : "state",
+    "type" : "text",
+    "value" : "ACTIVE"
+  }, {
+    "name" : "last_contact",
+    "type" : "integer",
+    "value" : 1797206400000
+  }, {
+    "name" : "namespace",
+    "type" : "null",
+    "value" : null
+  }, {
+    "name" : "jmx_username",
+    "type" : "text",
+    "value" : "u"
+  }, {
+    "name" : "jmx_password",
+    "type" : "text",
+    "value" : "p"
+  } ] ],
+  "repair_unit_rows" : [ [ {
+    "name" : "id",
+    "type" : "blob",
+    "value" : "b35d4150f79f11f180dacfb27bcb2973"
+  }, {
+    "name" : "cluster_name",
+    "type" : "text",
+    "value" : "plain"
+  }, {
+    "name" : "keyspace_name",
+    "type" : "text",
+    "value" : "ks"
+  }, {
+    "name" : "column_families",
+    "type" : "text",
+    "value" : "[\"tb\",\"ta\"]"
+  }, {
+    "name" : "incremental_repair",
+    "type" : "integer",
+    "value" : 0
+  }, {
+    "name" : "subrange_incremental",
+    "type" : "integer",
+    "value" : 0
+  }, {
+    "name" : "nodes",
+    "type" : "text",
+    "value" : "[\"n2\",\"n1\"]"
+  }, {
+    "name" : "datacenters",
+    "type" : "text",
+    "value" : "[\"dc2\",\"dc1\"]"
+  }, {
+    "name" : "blacklisted_tables",
+    "type" : "text",
+    "value" : "[\"bt2\",\"bt1\"]"
+  }, {
+    "name" : "repair_thread_count",
+    "type" : "integer",
+    "value" : 2
+  }, {
+    "name" : "timeout",
+    "type" : "integer",
+    "value" : 30
+  } ], [ {
+    "name" : "id",
+    "type" : "blob",
+    "value" : "b3a790c0f79f11f180dacfb27bcb2973"
+  }, {
+    "name" : "cluster_name",
+    "type" : "text",
+    "value" : "plain"
+  }, {
+    "name" : "keyspace_name",
+    "type" : "text",
+    "value" : "ks_empty"
+  }, {
+    "name" : "column_families",
+    "type" : "text",
+    "value" : "[]"
+  }, {
+    "name" : "incremental_repair",
+    "type" : "integer",
+    "value" : 0
+  }, {
+    "name" : "subrange_incremental",
+    "type" : "integer",
+    "value" : 0
+  }, {
+    "name" : "nodes",
+    "type" : "text",
+    "value" : "[]"
+  }, {
+    "name" : "datacenters",
+    "type" : "text",
+    "value" : "[]"
+  }, {
+    "name" : "blacklisted_tables",
+    "type" : "text",
+    "value" : "[]"
+  }, {
+    "name" : "repair_thread_count",
+    "type" : "integer",
+    "value" : 1
+  }, {
+    "name" : "timeout",
+    "type" : "integer",
+    "value" : 60
+  } ], [ {
+    "name" : "id",
+    "type" : "blob",
+    "value" : "b3a7b7d0f79f11f180dacfb27bcb2973"
+  }, {
+    "name" : "cluster_name",
+    "type" : "text",
+    "value" : "jmx"
+  }, {
+    "name" : "keyspace_name",
+    "type" : "text",
+    "value" : "ks_inc"
+  }, {
+    "name" : "column_families",
+    "type" : "text",
+    "value" : "[\"t1\"]"
+  }, {
+    "name" : "incremental_repair",
+    "type" : "integer",
+    "value" : 1
+  }, {
+    "name" : "subrange_incremental",
+    "type" : "integer",
+    "value" : 1
+  }, {
+    "name" : "nodes",
+    "type" : "text",
+    "value" : "[]"
+  }, {
+    "name" : "datacenters",
+    "type" : "text",
+    "value" : "[\"dc1\"]"
+  }, {
+    "name" : "blacklisted_tables",
+    "type" : "text",
+    "value" : "[]"
+  }, {
+    "name" : "repair_thread_count",
+    "type" : "integer",
+    "value" : 4
+  }, {
+    "name" : "timeout",
+    "type" : "integer",
+    "value" : 90
+  } ] ]
+}
