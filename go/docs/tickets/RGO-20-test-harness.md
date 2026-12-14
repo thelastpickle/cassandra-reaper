@@ -35,3 +35,13 @@ Some Java tests spy or mock DAOs to inject failures, e.g. the "LostRetireLwt" ca
 - One Java test (`RepairRunnerTest.testGetRunningRepairRunIds`, the smallest) is rewritten with
   the harness as a worked example. It compiles now, against a stub, and runs once RGO-25 lands.
 - The harness has its own unit tests.
+
+## Note from RGO-18
+
+- The fake factory implements `management.ConnectionFactory` (`ConnectAny`,
+  `GetAccessibleDatacenters`, `GetHostConnectionCounters`); build its counters with
+  `management.NewHostConnectionCounters(nil)` (nil registry: no metric) or `metrics.NewNoop()`.
+- Fake proxies implement `management.MetricsProxyProvider` when a test needs metrics (Heart,
+  percent repaired); `ClusterFacade` type-asserts to it as Java checks `instanceof`.
+- `httpproxy.Factory` keeps `shuffle` and `connect` as unexported fields for its own tests; the
+  harness should not need them.

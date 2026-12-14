@@ -59,3 +59,18 @@ orders.
 `management.GenericMetric` (an alias of `core.GenericMetric`) per table of the keyspace, with the
 table name in `MetricScope` (`""` when the label is missing; Java's builder writes `" "`) and the
 percent in `Value`. Errors come back unwrapped, as Java's `IOException`.
+
+## Note from RGO-18
+
+- `ClusterFacade` takes a `management.ConnectionFactory` (`internal/management/factory.go`; Java
+  `IManagementConnectionFactory`): `ConnectAny(ctx, nodes)`, `GetAccessibleDatacenters()` (a
+  sorted copy, not Java's live set) and `GetHostConnectionCounters()`. The production value is
+  `httpproxy.NewFactory(ctx, cfg.HTTPManagement, reg)`.
+- `collectPercentRepairedMetrics`: Java's `MetricsProxy.create(proxy, node)` is a type assertion
+  of the connected proxy to `management.MetricsProxyProvider`, then
+  `.MetricsProxy(node).CollectPercentRepairedMetrics(ctx, keyspace)`. `*httpproxy.Proxy`
+  implements it with the factory's metrics config (port, TLS, client).
+- `ConnectAny` errors: `no hosts provided to connectAny` (empty input), `no host could be
+  reached through HTTP`, or `ctx.Err()` when the context ends.
+- Counters only go below 0 when a proxy cannot be built (TLS store errors): a host whose proxy
+  builds but does not answer counts +1 then -1 per attempt, exactly as in Java.

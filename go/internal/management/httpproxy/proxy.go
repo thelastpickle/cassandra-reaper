@@ -41,6 +41,9 @@ type Proxy struct {
 	host    string
 	client  *mgmtapi.APIClient
 	metrics management.MetricsSource
+	// metricsCfg is how MetricsProxy reaches this node's metrics endpoint; zero for a proxy built
+	// with New alone (http.DefaultClient).
+	metricsCfg MetricsConfig
 
 	// mu guards the three maps below, Java's ConcurrentMaps: each access is its own locked
 	// section, as each Java map call is atomic on its own.
@@ -67,6 +70,15 @@ func New(host string, client *mgmtapi.APIClient, metrics management.MetricsSourc
 }
 
 func (p *Proxy) api() mgmtapi.DefaultAPI { return p.client.DefaultAPI }
+
+var _ management.MetricsProxyProvider = (*Proxy)(nil)
+
+// MetricsProxy returns a metrics proxy for this proxy's host, attributing metrics to node.
+//
+// Java: MetricsProxy.create(proxy, node) (HttpMetricsProxy.create)
+func (p *Proxy) MetricsProxy(node core.Node) management.MetricsProxy {
+	return NewMetricsProxy(p.GetHost(), node, p.metricsCfg)
+}
 
 // endpointStates returns the node's endpoint states. They are nil, with no error, when the server
 // sends an empty body (Java's client returns null): getLocalEndpoint, getClusterName and
