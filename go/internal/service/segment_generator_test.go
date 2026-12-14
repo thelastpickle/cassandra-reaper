@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log/slog"
 	"math/big"
+	"slices"
 	"strings"
 	"testing"
 
@@ -335,5 +336,155 @@ func TestGenerateSegments_LogsSegmentCounts(t *testing.T) {
 		if !strings.Contains(buf.String(), want) {
 			t.Errorf("log missing %q:\n%s", want, buf.String())
 		}
+	}
+}
+
+type rangeEndpoints struct {
+	start, end string
+	endpoints  []string
+}
+
+// buildReplicasToRange mirrors RepairRunService.buildReplicasToRangeMap: endpoints are sorted and
+// ranges grouped by the sorted list, groups in first-seen order, ranges in input order.
+func buildReplicasToRange(t *testing.T, entries []rangeEndpoints) []ReplicaRanges {
+	t.Helper()
+	var out []ReplicaRanges
+	index := map[string]int{}
+	for _, e := range entries {
+		r, err := core.ParseRingRange(e.start, e.end)
+		if err != nil {
+			t.Fatal(err)
+		}
+		replicas := slices.Sorted(slices.Values(e.endpoints))
+		key := strings.Join(replicas, ",")
+		i, ok := index[key]
+		if !ok {
+			i = len(out)
+			index[key] = i
+			out = append(out, ReplicaRanges{Replicas: replicas})
+		}
+		out[i].Ranges = append(out[i].Ranges, r)
+	}
+	return out
+}
+
+func forRange(t *testing.T, min, max int64) *SegmentGenerator {
+	t.Helper()
+	g := NewSegmentGeneratorForRange(big.NewInt(min), big.NewInt(max))
+	g.Logger = slog.New(slog.DiscardHandler)
+	return g
+}
+
+func TestSegmentGenerator_coalesceTokenRangesTests(t *testing.T) {
+	g := forRange(t, 1, 1600)
+	n123, n1, n12 := []string{"node1", "node2", "node3"}, []string{"node1"}, []string{"node1", "node2"}
+	rtr := buildReplicasToRange(t, []rangeEndpoints{
+		{"1", "200", n123}, {"200", "400", n123}, {"400", "600", n1},
+		{"600", "800", n12}, {"800", "1000", n12}, {"1100", "1200", []string{"node2", "node3", "node1"}},
+	})
+	segs, err := g.coalesceTokenRanges(big.NewInt(1200), rtr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(segs) != 3 {
+		t.Errorf("len = %d, want 3", len(segs))
+	}
+}
+
+func TestSegmentGenerator_coalesceTokenRangesTooFewTokensPerSegmentTests(t *testing.T) {
+	g := forRange(t, 1, 1600)
+	a, b := []string{"node1", "node2", "node3"}, []string{"node2", "node3", "node1"}
+	rtr := buildReplicasToRange(t, []rangeEndpoints{
+		{"1", "200", a}, {"200", "400", a}, {"400", "600", a}, {"600", "800", a}, {"800", "1000", a},
+		{"1100", "1200", b}, {"1200", "1300", b}, {"1300", "1400", b}, {"1400", "1500", b},
+	})
+	segs, err := g.coalesceTokenRanges(big.NewInt(1), rtr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(segs) != 9 {
+		t.Errorf("len = %d, want 9", len(segs))
+	}
+}
+
+func TestSegmentGenerator_coalesceTokenRangesBy200TokensPerSegmentTests(t *testing.T) {
+	g := forRange(t, 1, 1500)
+	a := []string{"node1", "node2", "node3"}
+	rtr := buildReplicasToRange(t, []rangeEndpoints{
+		{"1", "200", a}, {"200", "400", a}, {"400", "600", a}, {"600", "800", a}, {"800", "1000", a},
+		{"1100", "1200", a}, {"1200", "1300", a}, {"1300", "1400", a}, {"1400", "1500", a},
+	})
+	segs, err := g.coalesceTokenRanges(big.NewInt(200), rtr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(segs) != 7 {
+		t.Errorf("len = %d, want 7", len(segs))
+	}
+}
+
+func TestCoalesceTokenRanges_PreservesInputOrder(t *testing.T) {
+	g := forRange(t, 1, 1000)
+	groupA := ReplicaRanges{Replicas: []string{"a"}, Ranges: []core.RingRange{
+		core.NewRingRange(big.NewInt(0), big.NewInt(10)), core.NewRingRange(big.NewInt(10), big.NewInt(20))}}
+	groupB := ReplicaRanges{Replicas: []string{"b"}, Ranges: []core.RingRange{
+		core.NewRingRange(big.NewInt(20), big.NewInt(30))}}
+	for range 20 {
+		segs, err := g.coalesceTokenRanges(big.NewInt(100), []ReplicaRanges{groupA, groupB})
+		if err != nil {
+			t.Fatal(err)
+		}
+		assertSegments(t, segs, "(0,10] (10,20]", "(20,30]")
+		segs, err = g.coalesceTokenRanges(big.NewInt(100), []ReplicaRanges{groupB, groupA})
+		if err != nil {
+			t.Fatal(err)
+		}
+		assertSegments(t, segs, "(20,30]", "(0,10] (10,20]")
+	}
+}
+
+func TestCoalesceTokenRanges_TokenCountCarriesAcrossGroups(t *testing.T) {
+	g := forRange(t, 1, 1000)
+	rtr := []ReplicaRanges{
+		{Replicas: []string{"a"}, Ranges: []core.RingRange{core.NewRingRange(big.NewInt(0), big.NewInt(60))}},
+		{Replicas: []string{"b"}, Ranges: []core.RingRange{
+			core.NewRingRange(big.NewInt(60), big.NewInt(100)), core.NewRingRange(big.NewInt(100), big.NewInt(140))}},
+	}
+	segs, err := g.coalesceTokenRanges(big.NewInt(100), rtr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Java does not reset tokenCount at the end of a replica group.
+	assertSegments(t, segs, "(0,60]", "(60,100]", "(100,140]")
+}
+
+func TestGenerateSegments_Coalesces(t *testing.T) {
+	g := quietGenerator(t, murmur3)
+	if got := g.getTargetSegmentSize(2).String(); got != "9223372036854775807" {
+		t.Errorf("getTargetSegmentSize(2) = %s", got)
+	}
+	tok := []string{"-6000000000000000000", "-1000000000000000000", "2000000000000000000", "7000000000000000000"}
+	rtr := buildReplicasToRange(t, []rangeEndpoints{
+		{tok[0], tok[1], []string{"n2", "n1"}}, {tok[1], tok[2], []string{"n3", "n2"}},
+		{tok[2], tok[3], []string{"n1", "n2"}}, {tok[3], tok[0], []string{"n2", "n3"}},
+	})
+	segs, err := g.GenerateSegments(2, bigs(t, tok...), false, rtr, "4.0.11")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, err := g.coalesceTokenRanges(g.getTargetSegmentSize(2), rtr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(segs) == 0 {
+		t.Fatal("no segments")
+	}
+	assertSegments(t, segs, segmentStrings(want)...)
+}
+
+func TestCoalesceTokenRanges_Empty(t *testing.T) {
+	segs, err := forRange(t, 1, 1000).coalesceTokenRanges(big.NewInt(100), nil)
+	if segs != nil || err != nil {
+		t.Errorf("got (%v, %v), want (nil, nil)", segs, err)
 	}
 }

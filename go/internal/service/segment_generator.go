@@ -215,7 +215,79 @@ func (g *SegmentGenerator) GenerateSegments(
 
 // Java: SegmentGenerator.coalesceTokenRanges
 func (g *SegmentGenerator) coalesceTokenRanges(targetSegmentSize *big.Int, replicasToRange []ReplicaRanges) ([]core.Segment, error) {
-	return nil, nil // implemented in Task 2
+	var coalescedRepairSegments []core.Segment
+	var tokenRangesForCurrentSegment []core.RingRange
+	tokenCount := new(big.Int)
+
+	flush := func() error {
+		seg, err := core.NewSegmentBuilder().WithTokenRanges(tokenRangesForCurrentSegment).Build()
+		if err != nil {
+			return err
+		}
+		coalescedRepairSegments = append(coalescedRepairSegments, seg)
+		tokenRangesForCurrentSegment = nil
+		return nil
+	}
+
+	for _, tokenRangesByReplica := range replicasToRange {
+		g.log().Info(fmt.Sprintf("Coalescing segments for nodes %s", javaList(tokenRangesByReplica.Replicas)))
+		for _, tokenRange := range tokenRangesByReplica.Ranges {
+			span := tokenRange.Span(g.rangeSize)
+			if new(big.Int).Add(span, tokenCount).Cmp(targetSegmentSize) > 0 &&
+				len(tokenRangesForCurrentSegment) > 0 {
+				// enough tokens in that segment
+				g.log().Info(fmt.Sprintf("Got enough tokens for one segment (%s) : %s",
+					tokenCount, javaList(tokenRangesForCurrentSegment)))
+				if err := flush(); err != nil {
+					return nil, err
+				}
+				tokenCount = new(big.Int)
+			}
+
+			tokenCount = new(big.Int).Add(tokenCount, span)
+			tokenRangesForCurrentSegment = append(tokenRangesForCurrentSegment, tokenRange)
+		}
+
+		// As in Java, tokenCount is not reset here.
+		if len(tokenRangesForCurrentSegment) > 0 {
+			if err := flush(); err != nil {
+				return nil, err
+			}
+		}
+	}
+
+	// Check that we haven't left any token range outside of the resulting segments.
+	if !g.allTokensHaveBeenCoalesced(coalescedRepairSegments, replicasToRange) {
+		return nil, core.NewReaperError("Number of coalesced tokens doesn't match with the total number of tokens")
+	}
+
+	return coalescedRepairSegments, nil
+}
+
+// Java: SegmentGenerator.allTokensHaveBeenCoalesced
+func (g *SegmentGenerator) allTokensHaveBeenCoalesced(coalescedRepairSegments []core.Segment, replicasToRange []ReplicaRanges) bool {
+	coalescedRanges := 0
+	for _, segment := range coalescedRepairSegments {
+		coalescedRanges += len(segment.TokenRanges)
+	}
+	totalRanges := 0
+	for _, rr := range replicasToRange {
+		totalRanges += len(rr.Ranges)
+	}
+
+	g.log().Debug(fmt.Sprintf("Coalesced ranges : %d", coalescedRanges))
+	g.log().Debug(fmt.Sprintf("Total number of ranges : %d", totalRanges))
+
+	return coalescedRanges == totalRanges
+}
+
+// javaList renders a slice the way Java's List.toString does: "[a, b]".
+func javaList[T any](items []T) string {
+	parts := make([]string, len(items))
+	for i, it := range items {
+		parts[i] = fmt.Sprint(it)
+	}
+	return "[" + strings.Join(parts, ", ") + "]"
 }
 
 // Java: SegmentGenerator.getTargetSegmentSize
