@@ -34,12 +34,35 @@ before it.
 
 - **Batch 1 (storage, critical path):** RGO-07 → 08 → 09 → 10 → 11
 - **Batch 2:** RGO-02 → 03 → 13 → 14 → 15
+- **Batch 3 (Management API to engine harness, critical path):** RGO-16 → 17 → 18 → 19 → 20
+- **Batch 4 (engine start):** RGO-12 → 21 → 22 → 23 → 24
 
 *Order is my call:* storage first because it leads to RGO-19/20 and the engine, the longest pole.
 Batch 2's tickets depend only on work that is already done or in batch 1.
 
-At the end of batch 1 the orchestrator reports and stops. The user starts batch 2 in a fresh
-session (`/clear`) with the same instructions.
+Batches 3 and 4 follow the critical path: 16 → 17 → 18 → 19 → 20 unlocks the engine, and
+the engine carries the anti-goals about repair behavior, so its risk should show up first. The
+user picked this over widening batch 4 to the HTTP track (RGO-35, 36, 37), which follows later.
+In batch 4, RGO-12 (Java-written `reaper.db` compatibility) runs first because every engine test
+runs on the real SQLite store. The batch ends with SegmentRunner complete (RGO-23, 24).
+
+At the end of each batch the orchestrator reports and stops. The user starts the next batch in a
+fresh session (`/clear`) with the same instructions.
+
+### Lessons from batch 2 (apply from batch 3)
+
+- **Plan ahead while an agent runs.** The orchestrator researches the next ticket and drafts its
+  plan in the scratchpad while the current agent works, and commits the plan on the new branch
+  once the previous ticket is green. It touches nothing in the working tree meanwhile.
+- **Check the plan against what merged.** Before committing a drafted plan, read the merged
+  API the plan relies on (names, signatures, follow-ups in the previous report) and correct the
+  draft.
+- **Docker and Java.** Docker Desktop may need starting (`open -a Docker`) for tickets that
+  record Management API payloads (RGO-16 probably will). Pull the pinned image during
+  pre-flight or while planning. Java 17 runs the generator and the Java-written fixtures
+  (RGO-12).
+- **Forward notes.** Findings that change a later ticket go into that ticket as a
+  "Note from RGO-NN" section, in the same commit as the work.
 
 ## Roles
 
@@ -107,4 +130,4 @@ notification, and reports what happened and what's needed.
   README to describe the practice actually used. Each ticket branch is fast-forward merged
   locally and pushed, and there's no per-ticket PR.
 - Approving this design covers pushing `go-rewrite` to `fork` after each green ticket during
-  these two batches. Nothing is pushed to `origin` or `master`.
+  batches 1 to 4. Nothing is pushed to `origin` or `master`.
