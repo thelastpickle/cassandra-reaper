@@ -1,0 +1,81 @@
+package enginetest
+
+import (
+	"slices"
+	"testing"
+
+	"github.com/thelastpickle/cassandra-reaper/go/internal/metrics"
+)
+
+var _ metrics.Registry = (*MetricsRegistry)(nil)
+
+func TestMetricsRegistry_counters(t *testing.T) {
+	r := NewMetricsRegistry()
+	c := r.Counter("a.b")
+	c.Inc()
+	c.Inc()
+	c.Dec()
+	r.Counter("a.b").Inc() // same counter on second lookup
+	if got := r.CounterValue("a.b"); got != 2 {
+		t.Fatalf("CounterValue(a.b) = %d, want 2", got)
+	}
+	if got := r.CounterValue("missing"); got != 0 {
+		t.Fatalf("CounterValue(missing) = %d, want 0", got)
+	}
+}
+
+func TestMetricsRegistry_gauges(t *testing.T) {
+	r := NewMetricsRegistry()
+	v := 1.5
+	if err := r.Gauge("g", func() float64 { return v }); err != nil {
+		t.Fatal(err)
+	}
+	v = 2.5 // read at GaugeValue time, not registration time
+	if got, ok := r.GaugeValue("g"); !ok || got != 2.5 {
+		t.Fatalf("GaugeValue(g) = %v, %v; want 2.5, true", got, ok)
+	}
+	if _, ok := r.GaugeValue("missing"); ok {
+		t.Fatal("GaugeValue(missing) found a gauge")
+	}
+	if err := r.Gauge("g", func() float64 { return 0 }); err == nil {
+		t.Fatal("registering g twice did not fail")
+	}
+}
+
+func TestMetricsRegistry_gaugeNameTakenByCounter(t *testing.T) {
+	r := NewMetricsRegistry()
+	r.Counter("x")
+	if err := r.Gauge("x", func() float64 { return 0 }); err == nil {
+		t.Fatal("Gauge on a counter's name did not fail")
+	}
+}
+
+func TestMetricsRegistry_names(t *testing.T) {
+	r := NewMetricsRegistry()
+	r.Counter("z")
+	_ = r.Gauge("a", func() float64 { return 0 })
+	r.Counter("m")
+	if got, want := r.Names(), []string{"a", "m", "z"}; !slices.Equal(got, want) {
+		t.Fatalf("Names() = %v, want %v", got, want)
+	}
+}
+
+func TestMetricsRegistry_concurrentUse(t *testing.T) {
+	r := NewMetricsRegistry()
+	done := make(chan struct{})
+	for range 8 {
+		go func() {
+			defer func() { done <- struct{}{} }()
+			for range 100 {
+				r.Counter("c").Inc()
+				_ = r.Names()
+			}
+		}()
+	}
+	for range 8 {
+		<-done
+	}
+	if got := r.CounterValue("c"); got != 800 {
+		t.Fatalf("CounterValue(c) = %d, want 800", got)
+	}
+}
