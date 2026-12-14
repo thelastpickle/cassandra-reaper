@@ -37,3 +37,9 @@ cases that cover dropped features, with `t.Skip("dropped: ...")`.
 ## Acceptance criteria
 - Ported cases pass.
 - The PR lists every public Java method with "ported", or "dropped (reason)".
+
+## Note from RGO-13
+The generated Management API client (`internal/management/mgmtapi`) keeps `getCompactions`,
+although RGO-13's ticket listed it as droppable: `RepairRunner.getNodeMetrics` needs
+`listActiveCompactions` (→ `listCompactionStatsDirect` → `CompactionProxy.listActiveCompactions`
+→ `proxy.getCompactions()`). Keep that path when porting.

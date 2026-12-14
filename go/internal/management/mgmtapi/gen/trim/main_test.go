@@ -27,7 +27,7 @@ const testSpec = `{
       "B": {"type": "string"},
       "C": {"type": "object"},
       "D": {"allOf": [{"$ref": "#/components/schemas/E"}]},
-      "E": {"type": "object", "additionalProperties": {"type": "integer"}}
+      "E": {"type": "object", "properties": {"n": {"type": "integer", "format": "int64"}}, "additionalProperties": {"type": "integer"}}
     }
   }
 }`
@@ -94,7 +94,7 @@ func TestTrim_danglingRef(t *testing.T) {
 func TestRun_deterministic(t *testing.T) {
 	var outs [2][]byte
 	for i := range outs {
-		b, err := run([]byte(testSpec), []string{"getA", "putD"})
+		b, err := run([]byte(testSpec), []string{"getA", "putD"}, []byte(testOverrides))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -112,5 +112,40 @@ func TestParseOps(t *testing.T) {
 	got := parseOps([]byte("b\n\n# comment\na  # trailing\n"))
 	if !slices.Equal(got, []string{"b", "a"}) {
 		t.Errorf("parseOps = %v", got)
+	}
+}
+
+const testOverrides = `{
+  "E": {"reason": "server sends a string", "properties": {"n": {"type": "string"}}}
+}`
+
+func TestApplyOverrides(t *testing.T) {
+	out, err := trim(parse(t), []string{"putD"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := applyOverrides(out, []byte(testOverrides)); err != nil {
+		t.Fatal(err)
+	}
+	e := out["components"].(map[string]any)["schemas"].(map[string]any)["E"].(map[string]any)
+	n := e["properties"].(map[string]any)["n"].(map[string]any)
+	if len(n) != 1 || n["type"] != "string" {
+		t.Errorf("E.n = %v, want {type: string} replacing the whole property", n)
+	}
+}
+
+func TestApplyOverrides_unknownTargets(t *testing.T) {
+	for name, ov := range map[string]string{
+		"schema not kept":  `{"C": {"reason": "r", "properties": {"x": {"type": "string"}}}}`,
+		"no such property": `{"A": {"reason": "r", "properties": {"nope": {"type": "string"}}}}`,
+		"no reason":        `{"A": {"properties": {"bs": {"type": "string"}}}}`,
+	} {
+		out, err := trim(parse(t), []string{"getA"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := applyOverrides(out, []byte(ov)); err == nil {
+			t.Errorf("%s: want error", name)
+		}
 	}
 }

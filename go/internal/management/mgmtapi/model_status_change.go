@@ -19,7 +19,7 @@ var _ MappedNullable = &StatusChange{}
 
 // StatusChange struct for StatusChange
 type StatusChange struct {
-	ChangeTime *int64  `json:"change_time,omitempty"`
+	ChangeTime *string `json:"change_time,omitempty"`
 	Message    *string `json:"message,omitempty"`
 	Status     *string `json:"status,omitempty"`
 }
@@ -42,9 +42,9 @@ func NewStatusChangeWithDefaults() *StatusChange {
 }
 
 // GetChangeTime returns the ChangeTime field value if set, zero value otherwise.
-func (o *StatusChange) GetChangeTime() int64 {
+func (o *StatusChange) GetChangeTime() string {
 	if o == nil || IsNil(o.ChangeTime) {
-		var ret int64
+		var ret string
 		return ret
 	}
 	return *o.ChangeTime
@@ -52,7 +52,7 @@ func (o *StatusChange) GetChangeTime() int64 {
 
 // GetChangeTimeOk returns a tuple with the ChangeTime field value if set, nil otherwise
 // and a boolean to check if the value has been set.
-func (o *StatusChange) GetChangeTimeOk() (*int64, bool) {
+func (o *StatusChange) GetChangeTimeOk() (*string, bool) {
 	if o == nil || IsNil(o.ChangeTime) {
 		return nil, false
 	}
@@ -68,8 +68,8 @@ func (o *StatusChange) HasChangeTime() bool {
 	return false
 }
 
-// SetChangeTime gets a reference to the given int64 and assigns it to the ChangeTime field.
-func (o *StatusChange) SetChangeTime(v int64) {
+// SetChangeTime gets a reference to the given string and assigns it to the ChangeTime field.
+func (o *StatusChange) SetChangeTime(v string) {
 	o.ChangeTime = &v
 }
 

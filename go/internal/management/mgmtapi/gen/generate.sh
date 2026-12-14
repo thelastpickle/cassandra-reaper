@@ -22,9 +22,10 @@ sha256() {
 	fi
 }
 
-# 1. Trim the spec to the listed operations.
+# 1. Trim the spec to the listed operations and apply the wire-type overrides.
 (cd "$MODULE_DIR" && go run ./internal/management/mgmtapi/gen/trim \
-	-in "$PKG_DIR/openapi.json" -ops "$GEN_DIR/operations.txt" -out "$GEN_DIR/openapi.trimmed.json")
+	-in "$PKG_DIR/openapi.json" -ops "$GEN_DIR/operations.txt" \
+	-overrides "$GEN_DIR/overrides.json" -out "$GEN_DIR/openapi.trimmed.json")
 
 # 2. Fetch the pinned generator jar once, and check it every time.
 if [[ ! -f "$JAR" ]]; then

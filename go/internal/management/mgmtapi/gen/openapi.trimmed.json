@@ -133,10 +133,10 @@
             "type": "string"
           },
           "wildcardSubtype": {
-            "type": "string"
+            "type": "boolean"
           },
           "wildcardType": {
-            "type": "string"
+            "type": "boolean"
           }
         },
         "type": "object"
@@ -216,8 +216,7 @@
       "StatusChange": {
         "properties": {
           "change_time": {
-            "format": "int64",
-            "type": "integer"
+            "type": "string"
           },
           "message": {
             "type": "string"

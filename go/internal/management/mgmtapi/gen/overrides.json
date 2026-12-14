@@ -1,0 +1,15 @@
+{
+  "MediaType": {
+    "reason": "getEndpointStates wraps its rows in a JAX-RS Entity that Jackson serializes; MediaType.isWildcardType/isWildcardSubtype arrive as JSON booleans, not strings. Java's Gson client coerces them; Go's decoder does not.",
+    "properties": {
+      "wildcardSubtype": {"type": "boolean"},
+      "wildcardType": {"type": "boolean"}
+    }
+  },
+  "StatusChange": {
+    "reason": "Job.StatusChange.changeTime is written with Jackson's ToStringSerializer, so change_time arrives as a JSON string, not an int64. Java's Gson client parses it; Go's decoder does not. Callers parse it with strconv.ParseInt.",
+    "properties": {
+      "change_time": {"type": "string"}
+    }
+  }
+}

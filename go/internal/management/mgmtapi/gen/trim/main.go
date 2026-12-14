@@ -1,7 +1,11 @@
 // Command trim reduces the Management API OpenAPI document to the listed operations and the
 // component schemas they reference, so that the generated client holds only what Reaper calls.
 //
-//	go run ./internal/management/mgmtapi/gen/trim -in openapi.json -ops operations.txt -out openapi.trimmed.json
+//	go run ./internal/management/mgmtapi/gen/trim -in openapi.json -ops operations.txt \
+//		-overrides overrides.json -out openapi.trimmed.json
+//
+// The optional overrides file corrects property schemas that disagree with what the server
+// actually sends (see applyOverrides).
 //
 // The output has sorted keys and a trailing newline, so repeated runs are byte-identical.
 package main
@@ -24,19 +28,20 @@ var httpMethods = []string{"get", "put", "post", "delete", "options", "head", "p
 func main() {
 	in := flag.String("in", "", "input OpenAPI JSON")
 	opsFile := flag.String("ops", "", "file with one operationId per line")
+	overrides := flag.String("overrides", "", "optional JSON file of property schema overrides")
 	out := flag.String("out", "", "output file")
 	flag.Parse()
 	if *in == "" || *opsFile == "" || *out == "" {
 		flag.Usage()
 		os.Exit(2)
 	}
-	if err := runFiles(*in, *opsFile, *out); err != nil {
+	if err := runFiles(*in, *opsFile, *overrides, *out); err != nil {
 		fmt.Fprintln(os.Stderr, "trim:", err)
 		os.Exit(1)
 	}
 }
 
-func runFiles(in, opsFile, out string) error {
+func runFiles(in, opsFile, overridesFile, out string) error {
 	src, err := os.ReadFile(in)
 	if err != nil {
 		return err
@@ -45,7 +50,13 @@ func runFiles(in, opsFile, out string) error {
 	if err != nil {
 		return err
 	}
-	b, err := run(src, parseOps(opsData))
+	var overrides []byte
+	if overridesFile != "" {
+		if overrides, err = os.ReadFile(overridesFile); err != nil {
+			return err
+		}
+	}
+	b, err := run(src, parseOps(opsData), overrides)
 	if err != nil {
 		return err
 	}
@@ -66,8 +77,9 @@ func parseOps(data []byte) []string {
 	return ops
 }
 
-// run trims the JSON document src and returns it indented with sorted keys.
-func run(src []byte, ops []string) ([]byte, error) {
+// run trims the JSON document src, applies overrides (may be nil) and returns the result
+// indented with sorted keys.
+func run(src []byte, ops []string, overrides []byte) ([]byte, error) {
 	dec := json.NewDecoder(bytes.NewReader(src))
 	dec.UseNumber() // keep numbers exactly as written
 	var spec map[string]any
@@ -77,6 +89,11 @@ func run(src []byte, ops []string) ([]byte, error) {
 	trimmed, err := trim(spec, ops)
 	if err != nil {
 		return nil, err
+	}
+	if overrides != nil {
+		if err := applyOverrides(trimmed, overrides); err != nil {
+			return nil, err
+		}
 	}
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)
@@ -199,4 +216,48 @@ func collectRefs(v any, refs []string) []string {
 		}
 	}
 	return refs
+}
+
+// override replaces whole property schemas of one component schema.
+type override struct {
+	Reason     string                     `json:"reason"`
+	Properties map[string]json.RawMessage `json:"properties"`
+}
+
+// applyOverrides replaces property schemas in the trimmed spec. data maps a schema name to
+// {"reason": "...", "properties": {"prop": <schema>}}; each listed property schema is replaced
+// as a whole. Every override needs a reason, and its schema and properties must exist in the
+// trimmed spec, so that a spec upgrade that fixes or renames them fails loudly.
+func applyOverrides(spec map[string]any, data []byte) error {
+	var ovs map[string]override
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&ovs); err != nil {
+		return fmt.Errorf("parse overrides: %w", err)
+	}
+	components, _ := spec["components"].(map[string]any)
+	schemas, _ := components["schemas"].(map[string]any)
+	for name, ov := range ovs {
+		if strings.TrimSpace(ov.Reason) == "" {
+			return fmt.Errorf("override %s: missing reason", name)
+		}
+		schema, ok := schemas[name].(map[string]any)
+		if !ok {
+			return fmt.Errorf("override %s: no such schema in the trimmed spec", name)
+		}
+		props, _ := schema["properties"].(map[string]any)
+		for prop, raw := range ov.Properties {
+			if _, ok := props[prop]; !ok {
+				return fmt.Errorf("override %s.%s: no such property", name, prop)
+			}
+			pd := json.NewDecoder(bytes.NewReader(raw))
+			pd.UseNumber()
+			var v any
+			if err := pd.Decode(&v); err != nil {
+				return fmt.Errorf("override %s.%s: %w", name, prop, err)
+			}
+			props[prop] = v
+		}
+	}
+	return nil
 }

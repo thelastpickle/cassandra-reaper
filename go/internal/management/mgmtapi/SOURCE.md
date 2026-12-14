@@ -66,6 +66,30 @@ older operation.
 | `getJobStatus` | throws `RuntimeException` |
 | `getCompactions` | logs, returns empty list |
 
+## Wire-type overrides
+
+The spec disagrees with what the server sends in two places. Java's Gson-based client coerces
+both; Go's `encoding/json` rejects them, so `gen/overrides.json` corrects the property types in
+the trimmed spec (each with its reason; `trim` fails if a target no longer exists):
+
+| Schema.property | Spec | Server sends | Why |
+|---|---|---|---|
+| `MediaType.wildcardType`, `.wildcardSubtype` | string | boolean | `getEndpointStates` returns a JAX-RS `Entity` serialized by Jackson (`isWildcardType()`) |
+| `StatusChange.change_time` | int64 | string | `Job.StatusChange.changeTime` uses Jackson's `ToStringSerializer` |
+
+So `StatusChange.ChangeTime` is a `*string` in Go; callers parse it with `strconv.ParseInt`.
+Checked against the server sources at the same tag (`EndpointStates`, `BaseResources`, `Job`,
+`Compaction`, `Table`, the v2 repair and token models); the other kept models have no custom
+serializers.
+
+## Client construction
+
+`NewClient(baseURL, hc)` sets the single server URL to `scheme://host:port` (Java's
+`HttpManagementConnectionFactory` uses the same base path with `rootPath` `""`), sends every
+request through the caller's `*http.Client` (TLS from RGO-14, timeouts from the connection
+factory) and sets the user agent to `cassandra-reaper-go`. Java sends the generated Java
+client's default user agent; the Management API does not look at it.
+
 ## Generator
 
 OpenAPI Generator CLI **7.28.0**, `go` generator:
@@ -95,8 +119,9 @@ make mgmtapi-check  # regenerate and fail if anything under internal/management/
 
 `gen/generate.sh` needs `java` (17+) and `curl`. It:
 
-1. runs `gen/trim` on `openapi.json` with `gen/operations.txt`, writing
-   `gen/openapi.trimmed.json` (listed operations and the schemas they reference, keys sorted);
+1. runs `gen/trim` on `openapi.json` with `gen/operations.txt` and `gen/overrides.json`,
+   writing `gen/openapi.trimmed.json` (listed operations and the schemas they reference, with
+   the overrides applied, keys sorted);
 2. downloads the jar once to
    `${XDG_CACHE_HOME:-$HOME/.cache}/reaper-go/openapi-generator-cli-7.28.0.jar` and checks its
    sha256;

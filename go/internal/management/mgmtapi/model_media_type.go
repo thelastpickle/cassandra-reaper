@@ -22,8 +22,8 @@ type MediaType struct {
 	Parameters      *map[string]string `json:"parameters,omitempty"`
 	Subtype         *string            `json:"subtype,omitempty"`
 	Type            *string            `json:"type,omitempty"`
-	WildcardSubtype *string            `json:"wildcardSubtype,omitempty"`
-	WildcardType    *string            `json:"wildcardType,omitempty"`
+	WildcardSubtype *bool              `json:"wildcardSubtype,omitempty"`
+	WildcardType    *bool              `json:"wildcardType,omitempty"`
 }
 
 // NewMediaType instantiates a new MediaType object
@@ -140,9 +140,9 @@ func (o *MediaType) SetType(v string) {
 }
 
 // GetWildcardSubtype returns the WildcardSubtype field value if set, zero value otherwise.
-func (o *MediaType) GetWildcardSubtype() string {
+func (o *MediaType) GetWildcardSubtype() bool {
 	if o == nil || IsNil(o.WildcardSubtype) {
-		var ret string
+		var ret bool
 		return ret
 	}
 	return *o.WildcardSubtype
@@ -150,7 +150,7 @@ func (o *MediaType) GetWildcardSubtype() string {
 
 // GetWildcardSubtypeOk returns a tuple with the WildcardSubtype field value if set, nil otherwise
 // and a boolean to check if the value has been set.
-func (o *MediaType) GetWildcardSubtypeOk() (*string, bool) {
+func (o *MediaType) GetWildcardSubtypeOk() (*bool, bool) {
 	if o == nil || IsNil(o.WildcardSubtype) {
 		return nil, false
 	}
@@ -166,15 +166,15 @@ func (o *MediaType) HasWildcardSubtype() bool {
 	return false
 }
 
-// SetWildcardSubtype gets a reference to the given string and assigns it to the WildcardSubtype field.
-func (o *MediaType) SetWildcardSubtype(v string) {
+// SetWildcardSubtype gets a reference to the given bool and assigns it to the WildcardSubtype field.
+func (o *MediaType) SetWildcardSubtype(v bool) {
 	o.WildcardSubtype = &v
 }
 
 // GetWildcardType returns the WildcardType field value if set, zero value otherwise.
-func (o *MediaType) GetWildcardType() string {
+func (o *MediaType) GetWildcardType() bool {
 	if o == nil || IsNil(o.WildcardType) {
-		var ret string
+		var ret bool
 		return ret
 	}
 	return *o.WildcardType
@@ -182,7 +182,7 @@ func (o *MediaType) GetWildcardType() string {
 
 // GetWildcardTypeOk returns a tuple with the WildcardType field value if set, nil otherwise
 // and a boolean to check if the value has been set.
-func (o *MediaType) GetWildcardTypeOk() (*string, bool) {
+func (o *MediaType) GetWildcardTypeOk() (*bool, bool) {
 	if o == nil || IsNil(o.WildcardType) {
 		return nil, false
 	}
@@ -198,8 +198,8 @@ func (o *MediaType) HasWildcardType() bool {
 	return false
 }
 
-// SetWildcardType gets a reference to the given string and assigns it to the WildcardType field.
-func (o *MediaType) SetWildcardType(v string) {
+// SetWildcardType gets a reference to the given bool and assigns it to the WildcardType field.
+func (o *MediaType) SetWildcardType(v bool) {
 	o.WildcardType = &v
 }
 
