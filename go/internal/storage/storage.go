@@ -22,7 +22,7 @@ package storage
 // MemoryStorageFacade.getRepairSegmentDao           | Storage.RepairSegmentDao                   |
 // MemoryStorageFacade.getRepairUnitDao              | Storage.RepairUnitDao                      |
 // MemoryStorageFacade.getRepairScheduleDao          | Storage.RepairScheduleDao                  |
-// MemoryStorageFacade.getClusterDao                 | Storage.ClusterDao                         |
+// MemoryStorageFacade.getClusterDao                 | Storage.ClusterDao                         | All five DAO accessors return the WithFaults wrapper when one is set (tests only).
 // MemoryStorageFacade.lockRunningRepairsForNodes    | Storage.LockRunningRepairsForNodes         |
 // MemoryStorageFacade.renewRunningRepairsForNodes   | Storage.RenewRunningRepairsForNodes        |
 // MemoryStorageFacade.releaseRunningRepairsForNodes | Storage.ReleaseRunningRepairsForNodes      | Logs Java's Info line first.
@@ -67,6 +67,7 @@ type Storage struct {
 	runs      *SQLRepairRunDAO
 	schedules *SQLRepairScheduleDAO
 	clusters  *SQLClusterDAO
+	faults    atomic.Pointer[Faults] // WithFaults; nil when none
 
 	connected   atomic.Bool
 	closeMu     sync.Mutex
@@ -126,27 +127,52 @@ func (s *Storage) cleanupLoop(ctx context.Context) {
 // ClusterDao returns the cluster DAO.
 //
 // Java: MemoryStorageFacade.getClusterDao
-func (s *Storage) ClusterDao() ClusterDAO { return s.clusters }
+func (s *Storage) ClusterDao() ClusterDAO {
+	if f := s.faults.Load(); f != nil && f.ClusterDao != nil {
+		return f.ClusterDao(s.clusters)
+	}
+	return s.clusters
+}
 
 // RepairUnitDao returns the repair unit DAO.
 //
 // Java: MemoryStorageFacade.getRepairUnitDao
-func (s *Storage) RepairUnitDao() RepairUnitDAO { return s.units }
+func (s *Storage) RepairUnitDao() RepairUnitDAO {
+	if f := s.faults.Load(); f != nil && f.RepairUnitDao != nil {
+		return f.RepairUnitDao(s.units)
+	}
+	return s.units
+}
 
 // RepairRunDao returns the repair run DAO.
 //
 // Java: MemoryStorageFacade.getRepairRunDao
-func (s *Storage) RepairRunDao() RepairRunDAO { return s.runs }
+func (s *Storage) RepairRunDao() RepairRunDAO {
+	if f := s.faults.Load(); f != nil && f.RepairRunDao != nil {
+		return f.RepairRunDao(s.runs)
+	}
+	return s.runs
+}
 
 // RepairScheduleDao returns the repair schedule DAO.
 //
 // Java: MemoryStorageFacade.getRepairScheduleDao
-func (s *Storage) RepairScheduleDao() RepairScheduleDAO { return s.schedules }
+func (s *Storage) RepairScheduleDao() RepairScheduleDAO {
+	if f := s.faults.Load(); f != nil && f.RepairScheduleDao != nil {
+		return f.RepairScheduleDao(s.schedules)
+	}
+	return s.schedules
+}
 
 // RepairSegmentDao returns the repair segment DAO.
 //
 // Java: MemoryStorageFacade.getRepairSegmentDao
-func (s *Storage) RepairSegmentDao() RepairSegmentDAO { return s.segments }
+func (s *Storage) RepairSegmentDao() RepairSegmentDAO {
+	if f := s.faults.Load(); f != nil && f.RepairSegmentDao != nil {
+		return f.RepairSegmentDao(s.segments)
+	}
+	return s.segments
+}
 
 // LockRunningRepairsForNodes locks replicas for segmentID of runID; false if any of them is
 // already locked, unexpired, for runID.
