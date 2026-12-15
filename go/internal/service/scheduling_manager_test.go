@@ -217,7 +217,9 @@ func TestSchedulingManager_lastRepairRunIsOldEnoughGoExtra(t *testing.T) {
 		want bool
 	}{
 		{"no threshold", func(b core.RepairScheduleBuilder) core.RepairScheduleBuilder { return b.WithLastRun(run.ID) }, true},
-		{"no last run", func(b core.RepairScheduleBuilder) core.RepairScheduleBuilder { return b.WithPercentUnrepairedThreshold(5) }, true},
+		{"no last run", func(b core.RepairScheduleBuilder) core.RepairScheduleBuilder {
+			return b.WithPercentUnrepairedThreshold(5)
+		}, true},
 		{"unknown last run", func(b core.RepairScheduleBuilder) core.RepairScheduleBuilder {
 			return b.WithPercentUnrepairedThreshold(5).WithLastRun(core.NewTimeUUID())
 		}, true},
@@ -267,7 +269,9 @@ func TestSchedulingManager_cleanupMetricsRegistryTest(t *testing.T) {
 		t.Fatal(err)
 	}
 	slices.Sort(names)
-	want := slices.DeleteFunc(slices.Clone(names), func(n string) bool { return n == metrics.Name(MillisSinceLastRepairMetricName, "test", "test", schedules[0].ID.String()) })
+	want := slices.DeleteFunc(slices.Clone(names), func(n string) bool {
+		return n == metrics.Name(MillisSinceLastRepairMetricName, "test", "test", schedules[0].ID.String())
+	})
 	if got := reg.Names(); !slices.Equal(got, want) {
 		t.Fatalf("Names() = %v, want %v", got, want)
 	}
