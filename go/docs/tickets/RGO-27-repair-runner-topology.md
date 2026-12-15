@@ -42,3 +42,25 @@ Failure-path tests are RGO-28, splitting tests RGO-29.
 - `killAndCleanupRunner` removes the runner from the RepairManager and cancels the context of
   the current `Run` (Java's thread interrupt). Storage writes that Java makes after an
   interrupt need `context.WithoutCancel(ctx)`.
+
+## Note from RGO-26
+
+- `detectAndHandleTopologyChange(ctx, segmentID, segmentTokenRange) bool` in
+  `internal/service/repair_runner.go` is a stub answering false (`// TODO(RGO-27)`); replace it.
+  Java catches every RuntimeException inside it, so it returns no error: log and return false.
+- `failRepairDueToOutdatedSegment` is already ported and calls it **holding `r.mu`** (Java
+  `synchronized`). Code reached from `detectAndHandleTopologyChange` must not lock `r.mu`, call
+  `UpdateLastEvent` or call `endRepairRun` (all take `r.mu`; Go's mutex is not reentrant). The
+  `ctx` it gets is the current `Run`'s, not yet cancelled.
+- Both call sites (`startNextSegment` with no replicas, `repairSegment` with no coordinators) are
+  in place. In `startNextSegment` Java goes on after the call, with no `return`; kept.
+- The segment text in log and lastEvent is `segmentString(segment)` (token ranges, e.g.
+  `[(0,100]]`); Java prints `Segment@<identity hash>`.
+- Tests: `RepairManager.submitSegmentHook` replaces segment submission (Java's mocked
+  `repairManager.submitSegment`); `newRepairRunnerWithService` takes any
+  `repairRunServiceForRunner` (Java's mocked `RepairRunService`). Helpers in
+  `repair_runner_test.go`: `segmentsStubRing`, `segmentsRepairs`, `segmentsBusyCluster`,
+  `segmentsNoIncrementalSleep`, `segmentsSubmitRecorder`.
+- Unowned Java tests: `RepairRunnerTest.testDontFailRepairAfterTopologyChange` and
+  `RepairRunnerHangingTest.testDontFailRepairAfterTopologyChangeIncrementalRepair` exercise
+  topology recovery through the runner; no ticket names them. Port them here (or in RGO-28).

@@ -36,3 +36,21 @@ The remaining split and coverage cases: `testSimpleSegmentSplit`, `testNoSplitRe
 ## Acceptance criteria
 - All cases pass, or are linked to the RGO-10 port.
 - `testLongMaxToMinBoundaryOrdering` passes. It is the most likely place for a `big.Int` sign bug.
+
+## Note from RGO-26
+
+- `RepairManager.submitSegmentHook func(*SegmentRunner) (<-chan struct{}, error)`: set it to
+  record SegmentRunners instead of running them (Java's mocked `repairManager.submitSegment`
+  returning a `SettableFuture`); return a channel that never closes, the manager's `Close` ends
+  the callback goroutine. `segmentsSubmitRecorder` in `repair_runner_test.go` does this.
+- `newRepairRunnerWithService` takes a `repairRunServiceForRunner`, so a test can stand in for
+  Java's mocked `RepairRunService` (see `segmentsReplicaService`).
+- End-to-end runs (`TestRepairRunner_testResumeRepair` and others): `segmentsStubRing(t, ctx,
+  pending, nodes...)` stubs replicas, datacenters (dc1), pending compactions and live nodes;
+  `segmentsRepairs(t, ctx, gap, check, nodes...)` answers `TriggerRepair` and notifies START,
+  SUCCESS, COMPLETE from a goroutine by calling the **captured handler** directly:
+  `FakeProxy.Notify` finds no handler until `TriggerRepairFn` has returned. Use
+  `newRepairManagerForTest(t, ctx, time.Millisecond)`, `resetSegmentRunners(t)` and
+  `shortSleeps(t)`, and wait with `testutil.Eventually`.
+- `incrementalCoordinatorSleep` (package variable) is the incremental branch's random sleep in
+  `repairSegment`; `segmentsNoIncrementalSleep(t)` zeroes it.

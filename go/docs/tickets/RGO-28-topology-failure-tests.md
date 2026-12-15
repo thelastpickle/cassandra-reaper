@@ -31,3 +31,21 @@ calls the unexported methods directly. Exception injection uses the storage faul
 ## Acceptance criteria
 - 35/35 pass, or are skipped with a reason the reviewer accepted.
 - Any bug found in RGO-27 is fixed there, and the fix is mentioned in this PR.
+
+## Note from RGO-26
+
+- `RepairManager.submitSegmentHook func(*SegmentRunner) (<-chan struct{}, error)`: set it to
+  record SegmentRunners instead of running them (Java's mocked `repairManager.submitSegment`
+  returning a `SettableFuture`); return a channel that never closes, the manager's `Close` ends
+  the callback goroutine. `segmentsSubmitRecorder` in `repair_runner_test.go` does this.
+- `newRepairRunnerWithService` takes a `repairRunServiceForRunner`, so a test can stand in for
+  Java's mocked `RepairRunService` (see `segmentsReplicaService`).
+- End-to-end runs (`TestRepairRunner_testResumeRepair` and others): `segmentsStubRing(t, ctx,
+  pending, nodes...)` stubs replicas, datacenters (dc1), pending compactions and live nodes;
+  `segmentsRepairs(t, ctx, gap, check, nodes...)` answers `TriggerRepair` and notifies START,
+  SUCCESS, COMPLETE from a goroutine by calling the **captured handler** directly:
+  `FakeProxy.Notify` finds no handler until `TriggerRepairFn` has returned. Use
+  `newRepairManagerForTest(t, ctx, time.Millisecond)`, `resetSegmentRunners(t)` and
+  `shortSleeps(t)`, and wait with `testutil.Eventually`.
+- `incrementalCoordinatorSleep` (package variable) is the incremental branch's random sleep in
+  `repairSegment`; `segmentsNoIncrementalSleep(t)` zeroes it.

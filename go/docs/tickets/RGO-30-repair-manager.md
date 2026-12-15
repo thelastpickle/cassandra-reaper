@@ -61,3 +61,26 @@ them, drop the pool-only ones; note which in RGO-41.
 - Goroutines run under the manager's own context; `Close` cancels it, drops armed retries and
   waits. `AppContext.RepairManager` is the field the engine reads.
 - `pendingRetries()` reports the armed retry timers, for tests.
+
+## Note from RGO-26
+
+- Already ported in `internal/service/repair_manager.go` (the RepairRunner tests drive them):
+  `ResumeRunningRepairRuns(ctx)` with `abortAllRunningSegmentsWithNoLeader`,
+  `resumeUnknownRunningRepairRuns`, `abortAllRunningSegmentsInKnownPausedRepairRuns`,
+  `resumeUnknownPausedRepairRuns`, `abortSegmentsWithNoLeader[Incremental|NonIncremental]`,
+  `repairUnitIsNonSubrangeIncremental`, `abortSegments`; `StartRepairRun(ctx, run)` and
+  `startRepairRunLocked`; `startRunner(ctx, run)` and `startRunnerLocked`; `PauseRepairRun`;
+  `AbortRepairRun`; `updateRepairRun` (false → `failed updating repair run <id>`). Also
+  `onSegmentDone` (Java's `addCallback` → `handleResult`) and the test-only `submitSegmentHook`.
+- Remaining scope: `abortSegment(runId, segmentId)`, `updateRepairRunIntensity`,
+  `countRepairRunnersForCluster`, the config change for `REAPER_REPAIR_RUN_THREADS`, the
+  `RepairManagerTest` ports and the file-DB restart test. `create`'s constructors and `close` as
+  scoped above; `Close` already cancels, drops armed retries and waits (no timeout yet).
+- Locks: `startRunnerLocked` takes `m.mu` while holding `repairRunnersMu`. Keep that order:
+  never take `repairRunnersMu` while holding `m.mu`.
+- Java's lock is reentrant, Go's is not: from a section holding `repairRunnersMu`, call the
+  `...Locked` variants.
+- Known race kept from Java: `RepairRunner.UpdateLastEvent` reads the run and writes it back,
+  so a `PauseRepairRun` landing between the two is overwritten (run back to RUNNING). It did
+  not show in 200 `-race` runs of `testTooManyPendingCompactions`; a fix would change storage
+  semantics and belongs to a decision, not a port.
