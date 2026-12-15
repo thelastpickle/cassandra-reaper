@@ -17,6 +17,9 @@ package service
 // createRepairUnit                              | createRepairUnit                          | checkArgument → *IllegalArgumentError, turned into (zero, false, nil) by GetOrCreateRepairUnit as Java's catch.
 // unitConflicts (@VisibleForTesting)            | UnitConflicts                             | Exported for RGO-31 and the API. checkState → *IllegalStateError{""}.
 // conflictingUnits                              | ConflictingUnits                          | Exported for the API.
+// identicalUnits                                | IdenticalUnits                            | Exported for the API. Objects.equals on sets → slices.Equal on sorted, de-duplicated slices. Deviation: a nil builder IncrementalRepair/SubrangeIncrementalRepair counts as false (Java NPEs).
+// getRepairUnitNodes                            | getRepairUnitNodes                        | Facade error logged, empty set.
+// getRepairUnitDatacenters                      | getRepairUnitDatacenters                  | clusterFacade.getDatacenter(Node) → GetDatacenterForNode(core.Node{Hostname}). The first error stops the loop (Java's try wraps it); nodes are visited in sorted order, Java's HashSet order is unspecified.
 // ReaperException                               | error                                     | Facade errors propagate unchanged.
 
 import (
@@ -201,6 +204,89 @@ func (s *RepairUnitService) ConflictingUnits(ctx context.Context, cluster core.C
 		}
 	}
 	return false, nil
+}
+
+// IdenticalUnits reports whether unit and builder repair the same tables, nodes and
+// datacenters with the same incremental settings.
+//
+// Java: RepairUnitService.identicalUnits
+func (s *RepairUnitService) IdenticalUnits(ctx context.Context, cluster core.Cluster, unit core.RepairUnit, builder core.RepairUnitBuilder) (bool, error) {
+	// if the Builders are equal, everything is the same
+	if unit.With().Equal(builder) {
+		return true, nil
+	}
+
+	// if incremental repair is not the same, the units are not identical
+	if unit.IncrementalRepair != (builder.IncrementalRepair != nil && *builder.IncrementalRepair) {
+		// incremental repair is not the same
+		return false, nil
+	}
+
+	if unit.SubrangeIncrementalRepair != (builder.SubrangeIncrementalRepair != nil && *builder.SubrangeIncrementalRepair) {
+		// subrange incremental repair is not the same
+		return false, nil
+	}
+
+	// check the set of tables to be repaired
+	if unit.KeyspaceName != builder.KeyspaceName {
+		return false, &IllegalStateError{}
+	}
+	tables := s.keyspaceTablesIfNeeded(ctx, cluster, unit, builder)
+
+	// if the set of tables to repair is not the same, the units are not identical
+	if !slices.Equal(listRepairTables(unit.With(), tables), listRepairTables(builder, tables)) {
+		// repair tables not the same
+		return false, nil
+	}
+
+	// if the set of nodes isn't the same, the units are not identical
+	unitNodes := s.getRepairUnitNodes(ctx, cluster, unit.With())
+	builderNodes := s.getRepairUnitNodes(ctx, cluster, builder)
+	if !slices.Equal(unitNodes, builderNodes) {
+		// repair unit nodes not the same
+		return false, nil
+	}
+
+	// if the set of datacenetrrs isn't the same, the units are not identical
+	unitDatacenters := s.getRepairUnitDatacenters(ctx, cluster, unit.With(), unitNodes)
+	builderDatacenters := s.getRepairUnitDatacenters(ctx, cluster, builder, builderNodes)
+	if !slices.Equal(unitDatacenters, builderDatacenters) {
+		// repair datacenters not the same
+		return false, nil
+	}
+
+	// units are effectively identical
+	return true, nil
+}
+
+// Java: RepairUnitService.getRepairUnitNodes
+func (s *RepairUnitService) getRepairUnitNodes(ctx context.Context, cluster core.Cluster, builder core.RepairUnitBuilder) []string {
+	if len(builder.Nodes) != 0 {
+		return sortedSet(builder.Nodes)
+	}
+	nodes, err := s.clusterFacade.GetLiveNodes(ctx, cluster)
+	if err != nil {
+		slog.Default().Warn(fmt.Sprintf("Unable to get list of live nodes for cluster %s", cluster.Name))
+		return []string{}
+	}
+	return sortedSet(nodes)
+}
+
+// Java: RepairUnitService.getRepairUnitDatacenters
+func (s *RepairUnitService) getRepairUnitDatacenters(ctx context.Context, cluster core.Cluster, builder core.RepairUnitBuilder, nodes []string) []string {
+	if len(builder.Datacenters) != 0 {
+		return sortedSet(builder.Datacenters)
+	}
+	var datacenters []string
+	for _, node := range nodes {
+		dc, err := s.clusterFacade.GetDatacenterForNode(ctx, core.Node{Hostname: node})
+		if err != nil {
+			slog.Default().Warn(fmt.Sprintf("Unable to get the list of datacenters for cluster %s", cluster.Name), "error", err)
+			break
+		}
+		datacenters = append(datacenters, dc)
+	}
+	return sortedSet(datacenters)
 }
 
 // keyspaceTablesIfNeeded is Java's shared expression in conflictingUnits and identicalUnits:

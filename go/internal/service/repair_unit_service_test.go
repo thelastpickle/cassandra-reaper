@@ -430,3 +430,208 @@ func TestRepairUnitService_forceCreatesConflictingUnitGoExtra(t *testing.T) {
 		t.Fatalf("forced = %+v, %v, %v; want the new unit", u, ok, err)
 	}
 }
+
+func TestRepairUnitService_unknownTablesTest(t *testing.T) {
+	ctx, f := newUnitServiceTest(t)
+	f.GetCassandraVersionFn = func(context.Context, core.Cluster) (string, error) { return "3.11.4", nil }
+	f.GetTablesForKeyspaceFn = func(context.Context, core.Cluster, string) ([]core.Table, error) {
+		return nil, &core.ReaperError{Message: "Fake failure"}
+	}
+	stubLiveNodes(f, "node1", "node2")
+	service := NewRepairUnitService(ctx)
+	cluster := unitTestCluster(t)
+	unit := buildUnit(t, full(unitBuilder(cluster, "test", 4)))
+	builder := full(unitBuilder(cluster, "test", 3))
+
+	got, err := service.IdenticalUnits(context.Background(), cluster, unit, builder)
+	assertBool(t, got, err, true, "Units are not identical")
+}
+
+func TestRepairUnitService_conflictingRepairUnitsTest(t *testing.T) {
+	ctx, f := newUnitServiceTest(t)
+	stubProxy(f, "3.11.4", tables(stcs, "table1", "table2", "table3", "table4")...)
+	service := NewRepairUnitService(ctx)
+	cluster := unitTestCluster(t)
+	unit := buildUnit(t, full(unitBuilder(cluster, "test", 4)).
+		WithColumnFamilies([]string{"table1", "table2", "table3"}).
+		WithBlacklistedTables([]string{"table1", "table2", "table3"}))
+	builder := full(unitBuilder(cluster, "test", 4)).
+		WithColumnFamilies([]string{"table1", "table2", "table3"}).
+		WithBlacklistedTables([]string{"table1", "table2", "table3"})
+
+	got, err := service.IdenticalUnits(context.Background(), cluster, unit, builder)
+	assertBool(t, got, err, true, "Units are not conflicting")
+}
+
+func TestRepairUnitService_identicalRepairUnitsIncrFullTest(t *testing.T) {
+	ctx, f := newUnitServiceTest(t)
+	stubProxy(f, "3.11.4", tables(stcs, "table1", "table2", "table3", "table4")...)
+	service := NewRepairUnitService(ctx)
+	cluster := unitTestCluster(t)
+	unit := buildUnit(t, unitBuilder(cluster, "test", 4).
+		WithColumnFamilies([]string{"table1", "table2", "table3"}).
+		WithBlacklistedTables([]string{"table1", "table2", "table3"}).
+		WithIncrementalRepair(true).WithSubrangeIncrementalRepair(false))
+	builder := full(unitBuilder(cluster, "test", 4)).
+		WithColumnFamilies([]string{"table1", "table2", "table3"}).
+		WithBlacklistedTables([]string{"table1", "table2", "table3"})
+
+	got, err := service.IdenticalUnits(context.Background(), cluster, unit, builder)
+	assertBool(t, got, err, false, "Units are identical")
+}
+
+func TestRepairUnitService_identicalRepairUnitsDiffTablesTest(t *testing.T) {
+	ctx, f := newUnitServiceTest(t)
+	stubProxy(f, "3.11.4", tables(stcs, "table1", "table2", "table3", "table4")...)
+	service := NewRepairUnitService(ctx)
+	cluster := unitTestCluster(t)
+	unit := buildUnit(t, full(unitBuilder(cluster, "test", 4)).
+		WithColumnFamilies([]string{"table1", "table2", "table3"}).
+		WithBlacklistedTables([]string{"table1", "table2", "table3"}))
+	builder := full(unitBuilder(cluster, "test", 4)).
+		WithColumnFamilies([]string{"table1", "table2", "table4"}).
+		WithBlacklistedTables([]string{"table1", "table2", "table3"})
+
+	got, err := service.ConflictingUnits(context.Background(), cluster, unit, builder)
+	assertBool(t, got, err, false, "Units are identical")
+
+	builder2 := full(unitBuilder(cluster, "test", 4)).
+		WithBlacklistedTables([]string{"table1", "table2", "table3"})
+	got, err = service.IdenticalUnits(context.Background(), cluster, unit, builder2)
+	assertBool(t, got, err, false, "Units are identical")
+}
+
+func TestRepairUnitService_identicalRepairUnitsDiffNodesTest(t *testing.T) {
+	ctx, f := newUnitServiceTest(t)
+	stubProxy(f, "3.11.4", tables(stcs, "table1", "table2", "table3", "table4")...)
+	stubLiveNodes(f, "node1", "node2")
+	service := NewRepairUnitService(ctx)
+	cluster := unitTestCluster(t)
+	unit := buildUnit(t, full(unitBuilder(cluster, "test", 4)).
+		WithColumnFamilies([]string{"table1", "table2", "table3"}).
+		WithBlacklistedTables([]string{"table1", "table2", "table3"}).
+		WithNodes([]string{"node1"}))
+	builder := full(unitBuilder(cluster, "test", 4)).
+		WithColumnFamilies([]string{"table1", "table2", "table3"}).
+		WithBlacklistedTables([]string{"table1", "table2", "table3"}).
+		WithNodes([]string{"node2"})
+
+	got, err := service.IdenticalUnits(context.Background(), cluster, unit, builder)
+	assertBool(t, got, err, false, "Units are identical")
+}
+
+func TestRepairUnitService_conflictingRepairUnitsSameDcsTest(t *testing.T) {
+	// Java: a mock(ClusterFacade.class) whose getDatacenter(any()) returns dc1.
+	ctx, f := newUnitServiceTest(t)
+	f.GetCassandraVersionFn = func(context.Context, core.Cluster) (string, error) { return "3.11.4", nil }
+	f.GetDatacenterForNodeFn = func(context.Context, core.Node) (string, error) { return "dc1", nil }
+	repairUnitService := NewRepairUnitService(ctx)
+	cluster := unitTestCluster(t)
+	unit := buildUnit(t, full(unitBuilder(cluster, "test", 4)).
+		WithColumnFamilies([]string{"table1", "table2", "table3"}).
+		WithBlacklistedTables([]string{"table1", "table2", "table3"}).
+		WithDatacenters([]string{"dc1"}).WithNodes([]string{"node1"}))
+	builder := full(unitBuilder(cluster, "test", 4)).
+		WithColumnFamilies([]string{"table1", "table2", "table3"}).
+		WithBlacklistedTables([]string{"table1", "table2", "table3"}).
+		WithNodes([]string{"node1"})
+
+	got, err := repairUnitService.IdenticalUnits(context.Background(), cluster, unit, builder)
+	assertBool(t, got, err, true, "Units are not identical")
+}
+
+func TestRepairUnitService_identicalRepairUnitsDifferentDcsTest(t *testing.T) {
+	ctx, f := newUnitServiceTest(t)
+	stubProxy(f, "3.11.4", tables(stcs, "table1", "table2", "table3", "table4")...)
+	stubLiveNodes(f, "node1", "node2")
+	service := NewRepairUnitService(ctx)
+	cluster := unitTestCluster(t)
+	unit := buildUnit(t, full(unitBuilder(cluster, "test", 4)).
+		WithColumnFamilies([]string{"table1", "table2", "table3"}).
+		WithBlacklistedTables([]string{"table1", "table2", "table3"}).
+		WithDatacenters([]string{"dc1"}).WithNodes([]string{"node1"}))
+	builder := full(unitBuilder(cluster, "test", 4)).
+		WithColumnFamilies([]string{"table1", "table2", "table3"}).
+		WithBlacklistedTables([]string{"table1", "table2", "table3"}).
+		WithDatacenters([]string{"dc2"}).WithNodes([]string{"node1"})
+
+	got, err := service.IdenticalUnits(context.Background(), cluster, unit, builder)
+	assertBool(t, got, err, false, "Units are identical")
+}
+
+func TestRepairUnitService_identicalRepairUnitsNonExistentNodesTest(t *testing.T) {
+	// Java: a mock(ClusterFacade.class); getDatacenter fails, getLiveNodes returns node1, node2.
+	ctx, f := newUnitServiceTest(t)
+	f.GetDatacenterForNodeFn = func(context.Context, core.Node) (string, error) {
+		return "", &core.ReaperError{Message: "fake exception"}
+	}
+	stubLiveNodes(f, "node1", "node2")
+	repairUnitService := NewRepairUnitService(ctx)
+	cluster := unitTestCluster(t)
+	unit := buildUnit(t, full(unitBuilder(cluster, "test", 4)).
+		WithColumnFamilies([]string{"table1", "table2", "table3"}).
+		WithBlacklistedTables([]string{"table1", "table2", "table3"}))
+	builder := full(unitBuilder(cluster, "test", 3)).
+		WithColumnFamilies([]string{"table1", "table2", "table3"}).
+		WithBlacklistedTables([]string{"table1", "table2", "table3"})
+
+	got, err := repairUnitService.IdenticalUnits(context.Background(), cluster, unit, builder)
+	assertBool(t, got, err, true, "Units are not identical")
+}
+
+func TestRepairUnitService_identicalRepairUnitsFailGetDcsTest(t *testing.T) {
+	ctx, f := newUnitServiceTest(t)
+	stubProxy(f, "3.11.4", tables(stcs, "table1", "table2", "table3", "table4")...)
+	stubLiveNodes(f, "node1", "node2")
+	service := NewRepairUnitService(ctx)
+	cluster := unitTestCluster(t)
+	unit := buildUnit(t, full(unitBuilder(cluster, "test", 4)).
+		WithColumnFamilies([]string{"table1", "table2", "table3"}).
+		WithBlacklistedTables([]string{"table1", "table2", "table3"}).
+		WithNodes([]string{"node1"}))
+	builder := full(unitBuilder(cluster, "test", 4)).
+		WithColumnFamilies([]string{"table1", "table2", "table3"}).
+		WithBlacklistedTables([]string{"table1", "table2", "table3"}).
+		WithNodes([]string{"node3"})
+
+	got, err := service.IdenticalUnits(context.Background(), cluster, unit, builder)
+	assertBool(t, got, err, false, "Units are identical")
+}
+
+func TestRepairUnitService_missingLiveNodesTest(t *testing.T) {
+	// Java: a mock(ClusterFacade.class); getDatacenter and getLiveNodes both fail.
+	ctx, f := newUnitServiceTest(t)
+	f.GetDatacenterForNodeFn = func(context.Context, core.Node) (string, error) {
+		return "", &core.ReaperError{Message: "fake exception"}
+	}
+	f.GetLiveNodesFn = func(context.Context, core.Cluster) ([]string, error) {
+		return nil, &core.ReaperError{Message: "ouch"}
+	}
+	repairUnitService := NewRepairUnitService(ctx)
+	cluster := unitTestCluster(t)
+	unit := buildUnit(t, full(unitBuilder(cluster, "test", 4)).
+		WithColumnFamilies([]string{"table1", "table2", "table3"}).
+		WithBlacklistedTables([]string{"table1", "table2", "table3"}))
+	builder := full(unitBuilder(cluster, "test", 3)).
+		WithColumnFamilies([]string{"table1", "table2", "table3"}).
+		WithBlacklistedTables([]string{"table1", "table2", "table3"})
+
+	got, err := repairUnitService.IdenticalUnits(context.Background(), cluster, unit, builder)
+	assertBool(t, got, err, true, "Units are not identical")
+}
+
+// Review focus 3: builder sets set directly (unsorted, with duplicates) compare as sets.
+func TestRepairUnitService_identicalUnitsIgnoresOrderGoExtra(t *testing.T) {
+	ctx, f := newUnitServiceTest(t)
+	f.GetDatacenterForNodeFn = func(context.Context, core.Node) (string, error) { return "dc1", nil }
+	service := NewRepairUnitService(ctx)
+	cluster := unitTestCluster(t)
+	unit := buildUnit(t, full(unitBuilder(cluster, "test", 4)).
+		WithColumnFamilies([]string{"a", "b"}).WithNodes([]string{"n1", "n2"}))
+	builder := full(unitBuilder(cluster, "test", 3))
+	builder.ColumnFamilies = []string{"b", "a", "a"}
+	builder.Nodes = []string{"n2", "n1", "n1"}
+
+	got, err := service.IdenticalUnits(context.Background(), cluster, unit, builder)
+	assertBool(t, got, err, true, "{b,a,a} is not identical to {a,b}")
+}
