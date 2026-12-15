@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"math/big"
 	"strings"
 	"sync"
@@ -256,6 +257,61 @@ func TestSegmentRunner_nothingToRepairTest(t *testing.T) {
 
 	f.assertState(t, core.SegmentStateDone, 0)
 	f.assertLocksReleased(t)
+}
+
+func TestSegmentRunner_clearSnapshotTest(t *testing.T) {
+	resetSegmentRunners(t)
+	f := newSegmentRunnerFixture(t)
+	f.proxy.ClearSnapshotFn = func(context.Context, string, ...string) error {
+		return errors.New("failure") // doThrow(new IOException("failure"))
+	}
+	sr := f.newRunner(t, 5000*time.Millisecond, 0.5)
+	repairID := core.NewTimeUUID().String()
+
+	if err := sr.tryClearSnapshots(context.Background(), repairID); err != nil {
+		t.Fatalf("tryClearSnapshots = %v", err)
+	}
+
+	calls := f.proxy.Calls("ClearSnapshot")
+	if len(calls) != 1 {
+		t.Fatalf("ClearSnapshot calls = %d, want 1", len(calls))
+	}
+	if name, ks := calls[0].Args[0], calls[0].Args[1].([]string); name != repairID || len(ks) != 1 || ks[0] != "reaper" {
+		t.Errorf("ClearSnapshot(%v, %v), want (%s, [reaper])", name, ks, repairID)
+	}
+}
+
+func TestSegmentRunner_clearSnapshotFailTest(t *testing.T) {
+	resetSegmentRunners(t)
+	f := newSegmentRunnerFixture(t)
+	testFacade(t, f.ctx).ConnectEndpointsFn = func(context.Context, core.Cluster, []string) (management.CassandraManagementProxy, error) {
+		return nil, &core.ReaperError{Message: "failure"}
+	}
+	f.proxy.ClearSnapshotFn = func(context.Context, string, ...string) error { return errors.New("failure") }
+	sr := f.newRunner(t, 5000*time.Millisecond, 0.5)
+
+	if err := sr.tryClearSnapshots(context.Background(), core.NewTimeUUID().String()); err != nil {
+		t.Fatalf("tryClearSnapshots = %v", err)
+	}
+
+	if got := f.proxy.CallCount("ClearSnapshot"); got != 0 {
+		t.Errorf("ClearSnapshot calls = %d, want 0", got)
+	}
+}
+
+// clearSnapshot (Java SnapshotProxy.clearSnapshot) refuses an empty repair id, which would clear
+// every snapshot on the host, and swallows the proxy's error.
+func TestClearSnapshot_GoExtra(t *testing.T) {
+	proxy := enginetest.NewFakeProxy("127.0.0.1")
+	assertIllegalArgumentMsg(t, clearSnapshot(context.Background(), proxy, "", "ks"),
+		"repairId cannot be null or empty string")
+	proxy.ClearSnapshotFn = func(context.Context, string, ...string) error { return errors.New("failure") }
+	if err := clearSnapshot(context.Background(), proxy, "id", "ks"); err != nil {
+		t.Fatalf("clearSnapshot = %v, want nil", err)
+	}
+	if got := proxy.CallCount("ClearSnapshot"); got != 1 {
+		t.Errorf("ClearSnapshot calls = %d, want 1", got)
+	}
 }
 
 // Review Focus 1: COMPLETE before SUCCESS wakes the wait only once both arrived.

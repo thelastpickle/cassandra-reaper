@@ -36,7 +36,8 @@ package service
 // handle                               | Handle, handleLocked              | Java's checkArgument/checkState throw into the notifying thread; Go logs them at Error and returns (no caller to return to). handleLocked is the synchronized block.
 // (repairRunner…getRepairSegment.get()) | getSegment, getRepairSegment     | A missing segment is a *core.ReaperError "No value present" (Java's NoSuchElementException).
 // handleJmxNotificationForCassandra22  | handleJmxNotificationForCassandra22 | AssertionError catches dropped: distributed-only.
-// tryClearSnapshots                    | tryClearSnapshots                 | RGO-24 ports it; a no-op until then.
+// tryClearSnapshots                    | tryClearSnapshots                 | Returns the storage error Java throws as RuntimeException.
+// (SnapshotProxy.clearSnapshot(String, String)) | clearSnapshot            | The rest of SnapshotProxy is dropped (snapshots).
 // intensityBasedDelayMillis            | intensityBasedDelayMillis         | Adds an error return for the storage read (Java's RuntimeException).
 // takeLead, renewLead, releaseLead     | same                              | IDistributedStorage branches dropped: distributed-only.
 // countRunningReapers                  | (none)                            | Private and never called in Java; on single-instance storage it is always 1.
@@ -676,8 +677,8 @@ func (r *SegmentRunner) Handle(repairNo int, progress *management.ProgressEventT
 			// exception
 			if err := r.postponeCurrentSegment(ctx); err != nil {
 				log.Error(fmt.Sprintf("Failed to postpone segment %s", r.segmentID), "error", err)
-			} else {
-				r.tryClearSnapshots(ctx, message)
+			} else if err := r.tryClearSnapshots(ctx, message); err != nil {
+				log.Error(fmt.Sprintf("Failed to clear snapshots for segment %s", r.segmentID), "error", err)
 			}
 			r.releaseLead(segment)
 		}
@@ -704,7 +705,10 @@ func (r *SegmentRunner) handleLocked(ctx context.Context, progress *management.P
 }
 
 // handleJmxNotificationForCassandra22 applies one progress notification. Called with
-// r.condition held. RGO-24 reviews which notifications the Management API can deliver here.
+// r.condition held. Only the progress path is reachable through the Management API: the HTTP
+// proxy (httpproxy/repair.go, the only production caller of Handle) always passes a non-nil
+// progress, so the empty-status case never gets here. The Cassandra-2.2 (JMX) naming is kept so
+// the outOfOrder*Cass22 tests port 1:1.
 //
 // Java: SegmentRunner.handleJmxNotificationForCassandra22
 func (r *SegmentRunner) handleJmxNotificationForCassandra22(ctx context.Context, progress *management.ProgressEventType,
@@ -820,12 +824,49 @@ func (r *SegmentRunner) handleJmxNotificationForCassandra22(ctx context.Context,
 }
 
 // tryClearSnapshots attempts to clear snapshots that are possibly left behind after failed
-// repair sessions.
-//
-// RGO-24: tryClearSnapshots. Until then it does nothing.
+// repair sessions. A coordinator it cannot connect to is logged and skipped (Java catches
+// ReaperException); a storage error stops it and is returned (Java's RuntimeException escapes).
 //
 // Java: SegmentRunner.tryClearSnapshots
-func (r *SegmentRunner) tryClearSnapshots(context.Context, string) {}
+func (r *SegmentRunner) tryClearSnapshots(ctx context.Context, message string) error {
+	keyspace := r.unit.KeyspaceName
+	repairID := parseRepairID(message)
+	if repairID != "" {
+		for _, involvedNode := range r.potentialCoordinators {
+			cluster, err := r.appCtx.Storage.ClusterDao().GetCluster(ctx, r.clusterName)
+			if err != nil {
+				return err
+			}
+			proxy, err := r.clusterFacade.ConnectEndpoints(ctx, cluster, []string{involvedNode})
+			if err != nil {
+				slog.Default().Warn(fmt.Sprintf("Failed to clear snapshot after failed session for host %s, keyspace %s: %s",
+					involvedNode, keyspace, err.Error()), "error", err)
+				continue
+			}
+			// there is no way of telling if the snapshot was cleared or not :(
+			if err := clearSnapshot(ctx, proxy, repairID, keyspace); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// clearSnapshot clears the snapshot named repairID in keyspaceName. An empty repairID is an
+// *IllegalArgumentError, since it would clear every snapshot on the host; the proxy's error is
+// logged and swallowed. The rest of SnapshotProxy is dropped with the snapshot feature.
+//
+// Java: SnapshotProxy.clearSnapshot(String, String)
+func clearSnapshot(ctx context.Context, proxy management.CassandraManagementProxy, repairID, keyspaceName string) error {
+	if repairID == "" {
+		// Passing in null or empty string will clear all snapshots on the host
+		return &IllegalArgumentError{Message: "repairId cannot be null or empty string"}
+	}
+	if err := proxy.ClearSnapshot(ctx, repairID, keyspaceName); err != nil {
+		slog.Default().Error("failed to clear snapshot "+repairID+" in keyspace "+keyspaceName, "error", err)
+	}
+	return nil
+}
 
 // intensityBasedDelayMillis calculates the delay, in milliseconds, that should be used before
 // starting the next repair segment.
