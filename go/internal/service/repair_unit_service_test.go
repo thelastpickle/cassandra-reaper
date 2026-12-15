@@ -252,3 +252,181 @@ func TestRepairUnitService_twcsFullyQualifiedNameGoExtra(t *testing.T) {
 	got, err = service.GetTablesToRepair(context.Background(), cluster, buildUnit(t, full(unitBuilder(cluster, "test", 4))))
 	assertTables(t, got, err, "table1", "table2", "table3")
 }
+
+func assertIllegalArgument(t *testing.T, err error) *IllegalArgumentError {
+	t.Helper()
+	var iae *IllegalArgumentError
+	if !errors.As(err, &iae) {
+		t.Fatalf("err = %v (%T), want *IllegalArgumentError", err, err)
+	}
+	return iae
+}
+
+func TestRepairUnitService_conflictingRepairUnitsDiffKSTest(t *testing.T) {
+	ctx, f := newUnitServiceTest(t)
+	stubProxy(f, "3.11.4", tables(stcs, "table1", "table2", "table3", "table4")...)
+	service := NewRepairUnitService(ctx)
+	cluster := unitTestCluster(t)
+	unit := buildUnit(t, full(unitBuilder(cluster, "test", 4)).
+		WithColumnFamilies([]string{"table1", "table2", "table3"}).
+		WithBlacklistedTables([]string{"table1", "table2", "table3"}))
+	builder := unitBuilder(cluster, "test2", 4).
+		WithColumnFamilies([]string{"table1", "table2", "table3"}).
+		WithBlacklistedTables([]string{"table1", "table2", "table3"}).
+		WithIncrementalRepair(false)
+
+	_, err := service.ConflictingUnits(context.Background(), cluster, unit, builder)
+	assertIllegalState(t, err)
+}
+
+func TestRepairUnitService_conflictingRepairUnitsNoTablesTest(t *testing.T) {
+	ctx, f := newUnitServiceTest(t)
+	stubProxy(f, "3.11.4", tables(stcs, "table1", "table2", "table3", "table4")...)
+	service := NewRepairUnitService(ctx)
+	cluster := unitTestCluster(t)
+	unit := buildUnit(t, full(unitBuilder(cluster, "test", 4)))
+	builder := unitBuilder(cluster, "test", 3).WithIncrementalRepair(false)
+
+	got, err := service.ConflictingUnits(context.Background(), cluster, unit, builder)
+	assertBool(t, got, err, true, "Units are not conflicting")
+}
+
+func TestRepairUnitService_notConflictingRepairUnitsTest(t *testing.T) {
+	ctx, f := newUnitServiceTest(t)
+	stubProxy(f, "3.11.4", tables(stcs, "table1", "table2", "table3", "table4")...)
+	service := NewRepairUnitService(ctx)
+	cluster := unitTestCluster(t)
+	unit := buildUnit(t, full(unitBuilder(cluster, "test", 4)))
+	builder := unitBuilder(cluster, "test", 4).WithIncrementalRepair(false)
+
+	got, err := service.ConflictingUnits(context.Background(), cluster, unit, builder)
+	assertBool(t, got, err, true, "Units are not conflicting")
+}
+
+func TestRepairUnitService_createRepairUnitIncrPrior21Test(t *testing.T) {
+	ctx, f := newUnitServiceTest(t)
+	f.GetCassandraVersionFn = func(context.Context, core.Cluster) (string, error) { return "2.0", nil }
+	service := NewRepairUnitService(ctx)
+	cluster := unitTestCluster(t)
+	builder := unitBuilder(cluster, "test", 4).
+		WithColumnFamilies([]string{"table1", "table2", "table3"}).
+		WithBlacklistedTables([]string{"table1", "table2", "table3"}).
+		WithIncrementalRepair(true)
+
+	_, _, err := service.GetOrCreateRepairUnit(context.Background(), cluster, builder, false)
+	iae := assertIllegalArgument(t, err)
+	if want := "Incremental repair does not work with Cassandra versions before 2.1"; iae.Message != want {
+		t.Fatalf("message = %q, want %q", iae.Message, want)
+	}
+}
+
+func TestRepairUnitService_createRepairUnitIncrUnknownVersionTest(t *testing.T) {
+	ctx, f := newUnitServiceTest(t)
+	f.GetCassandraVersionFn = func(context.Context, core.Cluster) (string, error) {
+		return "", &core.ReaperError{Message: "ouch"}
+	}
+	service := NewRepairUnitService(ctx)
+	cluster := unitTestCluster(t)
+	builder := unitBuilder(cluster, "test", 4).
+		WithColumnFamilies([]string{"table1", "table2", "table3"}).
+		WithBlacklistedTables([]string{"table1", "table2", "table3"}).
+		WithIncrementalRepair(true).WithSubrangeIncrementalRepair(false)
+
+	unit, ok, err := service.GetOrCreateRepairUnit(context.Background(), cluster, builder, false)
+	if err != nil || !ok {
+		t.Fatalf("GetOrCreateRepairUnit = %v, %v, %v; want a unit", unit, ok, err)
+	}
+	stored, err := ctx.Storage.RepairUnitDao().GetRepairUnit(context.Background(), unit.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !stored.With().Equal(builder) {
+		t.Fatalf("stored unit %+v does not match the builder", stored)
+	}
+}
+
+func TestRepairUnitService_unitScheduleConflictsTest(t *testing.T) {
+	ctx, f := newUnitServiceTest(t)
+	f.GetCassandraVersionFn = func(context.Context, core.Cluster) (string, error) {
+		return "", &core.ReaperError{Message: "ouch"}
+	}
+	cluster := unitTestCluster(t)
+	builder := unitBuilder(cluster, "test", 4).
+		WithColumnFamilies([]string{"table1", "table2", "table3"}).
+		WithBlacklistedTables([]string{"table1", "table2", "table3"}).
+		WithIncrementalRepair(true).WithSubrangeIncrementalRepair(false)
+	addSchedule(t, ctx, builder)
+	service := NewRepairUnitService(ctx)
+
+	got, err := service.UnitConflicts(context.Background(), cluster, builder)
+	assertBool(t, got, err, true, "Unit is not conflicting with existing schedules")
+}
+
+// addSchedule stores the unit built from b and a daily schedule on it.
+func addSchedule(t *testing.T, ctx *AppContext, b core.RepairUnitBuilder) core.RepairUnit {
+	t.Helper()
+	unit, err := ctx.Storage.RepairUnitDao().AddRepairUnit(context.Background(), b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sb := core.NewRepairScheduleBuilder(unit.ID).WithDaysBetween(1).WithNextActivation(ctx.Clock.Now()).
+		WithRepairParallelism(core.RepairParallelismParallel).WithIntensity(1).WithSegmentCountPerNode(10)
+	if _, err := ctx.Storage.RepairScheduleDao().AddRepairSchedule(context.Background(), sb); err != nil {
+		t.Fatal(err)
+	}
+	return unit
+}
+
+// Review focus 1: the version strings Cassandra reports go through the gates.
+func TestRepairUnitService_incrementalVersionGateGoExtra(t *testing.T) {
+	cases := []struct {
+		version  string
+		subrange bool
+		refused  string
+	}{
+		{"2.0.17", false, "Incremental repair does not work with Cassandra versions before 2.1"},
+		{"2.1.0", false, ""},
+		{"4.0-beta1", false, ""},
+		{"3.11.4", true, "Subrange incremental repair does not work with Cassandra versions before 4.0.0"},
+		{"4.0.0", true, ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.version, func(t *testing.T) {
+			ctx, f := newUnitServiceTest(t)
+			f.GetCassandraVersionFn = func(context.Context, core.Cluster) (string, error) { return tc.version, nil }
+			service := NewRepairUnitService(ctx)
+			cluster := unitTestCluster(t)
+			builder := unitBuilder(cluster, "test", 4).WithColumnFamilies([]string{"table1"}).
+				WithIncrementalRepair(!tc.subrange).WithSubrangeIncrementalRepair(tc.subrange)
+
+			unit, ok, err := service.GetOrCreateRepairUnit(context.Background(), cluster, builder, false)
+			if tc.refused != "" {
+				if iae := assertIllegalArgument(t, err); iae.Message != tc.refused {
+					t.Fatalf("message = %q, want %q", iae.Message, tc.refused)
+				}
+				return
+			}
+			if err != nil || !ok || !unit.IncrementalRepair {
+				t.Fatalf("GetOrCreateRepairUnit = %+v, %v, %v; want an incremental unit", unit, ok, err)
+			}
+		})
+	}
+}
+
+// Review focus 5: a unit conflicting with a schedule is refused (Optional.empty), unless forced.
+func TestRepairUnitService_forceCreatesConflictingUnitGoExtra(t *testing.T) {
+	ctx, f := newUnitServiceTest(t)
+	stubProxy(f, "3.11.4", tables(stcs, "table1", "table2")...)
+	cluster := unitTestCluster(t)
+	addSchedule(t, ctx, full(unitBuilder(cluster, "test", 4)))
+	service := NewRepairUnitService(ctx)
+	builder := full(unitBuilder(cluster, "test", 4)).WithColumnFamilies([]string{"table1"})
+
+	if u, ok, err := service.GetOrCreateRepairUnit(context.Background(), cluster, builder, false); err != nil || ok {
+		t.Fatalf("unforced = %+v, %v, %v; want no unit and no error", u, ok, err)
+	}
+	u, ok, err := service.GetOrCreateRepairUnit(context.Background(), cluster, builder, true)
+	if err != nil || !ok || !slices.Equal(u.ColumnFamilies, []string{"table1"}) {
+		t.Fatalf("forced = %+v, %v, %v; want the new unit", u, ok, err)
+	}
+}
