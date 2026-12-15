@@ -674,6 +674,9 @@ func TestJavaDB_roundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if len(clusters) != len(newStates) {
+		t.Errorf("%d clusters, want %d", len(clusters), len(newStates))
+	}
 	for _, c := range clusters {
 		if c.State != newStates[c.Name] || !c.LastContact.Equal(lastContact) {
 			t.Errorf("cluster %s: state %s, last contact %s; want %s, %s", c.Name, c.State, c.LastContact, newStates[c.Name], lastContact)
