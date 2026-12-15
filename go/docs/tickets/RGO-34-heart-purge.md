@@ -53,3 +53,9 @@ The user removed the `REAPER_REPAIR_RUN_THREADS` pool (spec "Open question", REA
 decisions"). Replace "Keep its parallelism as a semaphore of the same size" in the scope: Heart's
 ForkJoinPool(64) is removed; collect per node in plain goroutines and wait for them. The dropped
 thread-pool gauges listed above stay dropped.
+
+## Note from RGO-32
+
+- `config.Config.PercentRepairedCheckIntervalMinutes` exists and is always 30 (no `REAPER_*`
+  variable maps to it in the Java image); Heart reads it for its percent-repaired interval.
+  `SchedulingManager` reads the metrics through `Storage.GetPercentRepairedMetrics`.

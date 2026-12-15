@@ -55,3 +55,12 @@
   `shutdownGracePeriod`), then logs at Warn and returns; it may be called twice.
 - `REAPER_REPAIR_RUN_THREADS` is in `config.IgnoredVars` (warns when not 15);
   `Config.RepairRunThreadCount` no longer exists.
+
+## Note from RGO-32
+
+- Build `sm := service.NewSchedulingManager(appCtx, appCtx.Storage.RepairRunDao())`, set
+  `appCtx.SchedulingManager = sm` (field type `RepairRunCompletionListener`), and call
+  `sm.Start(ctx)` where Java's `ReaperApplication.run` does: after the HTTP resources and a
+  `Thread.sleep(1000)`, before `AutoSchedulingManager.start` and before
+  `repairManager.resumeRunningRepairRuns()` (the RGO-32 plan said "after resume"; Java's order is
+  the reverse). Call `sm.Stop()` at shutdown, before closing storage.

@@ -47,3 +47,11 @@ in RGO-04), plus validator tests.
 - `DeleteRepairSchedule(ctx, id) error` unregisters the gauges then deletes; an unknown id is a
   no-op returning nil.
 - Build the service with `NewRepairScheduleService(ctx, appCtx, appCtx.Storage.RepairRunDao())`.
+
+## Note from RGO-32
+
+- `(*SchedulingManager).PauseRepairSchedule(ctx, schedule) (core.RepairSchedule, error)` stores
+  PAUSED with pause time `appCtx.Clock.Now()`; `ResumeRepairSchedule` stores ACTIVE with a zero
+  pause time. When the schedule is not stored (DAO answers false) both return
+  `*IllegalStateError` `failed updating repair schedule <id>` (Java's IllegalStateException);
+  DAO errors are returned as is.

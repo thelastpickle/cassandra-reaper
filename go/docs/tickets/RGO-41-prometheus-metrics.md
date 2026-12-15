@@ -125,3 +125,13 @@ kept) and Heart's thread-pool gauges (RGO-34).
   check uses `365 * 24 * 60 * 60 * 1000` as `int`, which overflows to 1471228928 ms (~17.03
   days). A last repair older than ~17 days falls through to the `nextActivation` check. Go keeps
   the overflowed value (`unfulfilledRecentRepairWindowMillis`); do not "fix" it in the exporter.
+
+## Note from RGO-32
+
+- `metrics.Registry` gained `Names() []string` (Java's `MetricRegistry.getMetrics().keySet()`);
+  the Prometheus registry must implement it with every registered name.
+- `SchedulingManager.cleanupMetricsRegistry` keeps a Java bug: it filters names starting with
+  `millisSinceLastRepairForSchedule` and compares the 4th dot-separated part with schedule ids,
+  but real gauges are named `io.cassandrareaper.service.RepairScheduleService.millisSince...`,
+  so in production it removes nothing. Deleted schedules' gauges are removed by
+  `RepairScheduleService.DeleteRepairSchedule` instead.

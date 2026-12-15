@@ -37,3 +37,17 @@ Port `ClusterRepairSchedulerTest` (8 cases) and `AutoSchedulingManagerTest` (2 c
 - `DeleteRepairSchedule(ctx, id) error` unregisters the gauges then deletes; an unknown id is a
   no-op returning nil.
 - Build the service with `NewRepairScheduleService(ctx, appCtx, appCtx.Storage.RepairRunDao())`.
+
+## Note from RGO-32
+
+- `NewSchedulingManager(appCtx, repairRunDao) *SchedulingManager` is Java's
+  `SchedulingManager.create(context, repairRunDao)`. `Start(ctx)` runs `Run(ctx)` after a random
+  1–2 s delay, then 60 s after each `Run` returns; `Stop()` cancels and waits (Go-only).
+- Tests drive `ManageSchedule(ctx, schedule) (started bool, err error)` and `Run(ctx)` directly.
+  The test seam for Java's mocked `RepairRunService` is the unexported `repairRunRegistrar`
+  interface (`RegisterRepairRun`, same signature as `*RepairRunService`) passed to
+  `newSchedulingManagerWith(appCtx, registrar, repairRunDao)`; `scheduling_manager_test.go` has
+  `schedulingRegistrar` and `newSchedulingFixture` (cluster "test", unit keyspace "test", a real
+  RepairManager with a busy cluster so a started runner only arms a retry).
+- The interface the engine holds in `AppContext.SchedulingManager` is now named
+  `RepairRunCompletionListener`; the concrete type is `*SchedulingManager`.
