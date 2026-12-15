@@ -9,9 +9,12 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/thelastpickle/cassandra-reaper/go/internal/core"
+	"github.com/thelastpickle/cassandra-reaper/go/internal/management"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/storage"
+	"github.com/thelastpickle/cassandra-reaper/go/internal/testutil"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/testutil/enginetest"
 )
 
@@ -722,4 +725,268 @@ func TestRepairRunnerTopology_detectBranchesGoExtra(t *testing.T) {
 			}
 		})
 	}
+}
+
+// topologyNodeMap is Java's nodeMap of RepairRunnerTopologyChangeTest.
+func topologyNodeMap() map[string]string {
+	return map[string]string{"127.0.0.1": "dc1", "127.0.0.2": "dc1", "127.0.0.3": "dc1"}
+}
+
+// topologyStubNodes makes nodes answer as Java's mocked JMX proxy and snitch: their own
+// address, datacenter dc1, endpointToHostId, and no pending compactions.
+func topologyStubNodes(t *testing.T, ctx *AppContext, nodes ...string) {
+	t.Helper()
+	hostIDs := map[string]string{}
+	for _, n := range []string{"127.0.0.1", "127.0.0.2", "127.0.0.3"} {
+		hostIDs[n] = core.NewTimeUUID().String()
+	}
+	facade := testFacade(t, ctx)
+	facade.ListActiveCompactionsFn = segmentsCompactions(0)
+	facade.GetLiveNodesFn = func(context.Context, core.Cluster) ([]string, error) { return nil, nil }
+	for _, n := range nodes {
+		p := testFactory(t, ctx).Proxy(n)
+		p.GetUntranslatedHostFn = func(context.Context) (string, error) { return n, nil }
+		p.GetDatacenterFn = func(context.Context, string) (string, error) { return "dc1", nil }
+		p.GetEndpointToHostIDFn = func(context.Context) map[string]string { return hostIDs }
+	}
+}
+
+// Java: RepairRunnerTopologyChangeTest.testFailRepairAfterAdditiveChangeInTopology
+//
+// The ring tokens stay {0, 100, 200} while the ring map becomes the four-node one: (0,100] has
+// no enclosing range, and splitting it along the ring tokens leaves it unchanged, so the run
+// fails and the schedule is brought forward by the retry delay.
+func TestRepairRunnerTopologyChange_testFailRepairAfterAdditiveChangeInTopology(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	resetSegmentRunners(t)
+	shortSleeps(t)
+	ctx := newTestContext(t)
+	ctx.Config.ScheduleRetryOnError = true
+	ctx.Config.ScheduleRetryDelay = time.Hour
+	bg := context.Background()
+	nodes := []string{"127.0.0.1", "127.0.0.2", "127.0.0.3"}
+	cluster := enginetest.AddCluster(t, ctx.Storage, "test_"+strings.ToLower(core.NewTimeUUID().String()[:12]))
+	const ksName = "reaper"
+	unit := enginetest.AddRepairUnit(t, ctx.Storage, cluster, ksName, enginetest.UnitTables("reaper"),
+		enginetest.UnitNodes(nodes...), enginetest.UnitRepairThreadCount(1), enginetest.UnitTimeout(30))
+	// Java reads DateTime.now(); the fake clock stands still unless advanced (see below).
+	initialActivationDate := ctx.Clock.Now()
+	nextActivationDate := initialActivationDate.Add(2 * time.Hour)
+	if _, err := ctx.Storage.RepairScheduleDao().AddRepairSchedule(bg, core.NewRepairScheduleBuilder(unit.ID).
+		WithDaysBetween(1).
+		WithIntensity(1).
+		WithSegmentCountPerNode(64).
+		WithNextActivation(nextActivationDate).
+		WithRepairParallelism(core.RepairParallelismDatacenterAware)); err != nil {
+		t.Fatal(err)
+	}
+	segs := make([]core.RepairSegmentBuilder, 0, 2)
+	for _, r := range []core.RingRange{topologyRange(0, 100), topologyRange(100, 200)} {
+		s, err := core.NewSegmentBuilder().WithTokenRange(r).WithReplicas(topologyNodeMap()).Build()
+		if err != nil {
+			t.Fatal(err)
+		}
+		segs = append(segs, core.NewRepairSegmentBuilder(s, unit.ID))
+	}
+	run, err := ctx.Storage.RepairRunDao().AddRepairRun(bg, core.NewRepairRunBuilder(cluster.Name, unit.ID).
+		WithIntensity(0.5).WithSegmentCount(64).WithRepairParallelism(core.RepairParallelismParallel).
+		WithTables([]string{"table1"}), segs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if run.SegmentCount != 64 {
+		t.Fatalf("segment count = %d, want 64", run.SegmentCount)
+	}
+	free, err := ctx.Storage.RepairSegmentDao().GetNextFreeSegments(bg, run.ID)
+	if err != nil || len(free) == 0 || free[0].State != core.SegmentStateNotStarted {
+		t.Fatalf("free segments = %v, %v", free, err)
+	}
+	topologyStubNodes(t, ctx, nodes...)
+	ring := enginetest.ThreeNodeClusterWithIps()
+	var ringMu sync.Mutex
+	for _, n := range nodes {
+		p := testFactory(t, ctx).Proxy(n)
+		p.GetClusterNameFn = func(context.Context) string { return cluster.Name }
+		p.GetTokensFn = func(context.Context) []*big.Int { return topologyTokens(0, 100, 200) }
+		p.GetRangeToEndpointMapFn = func(context.Context, string) (management.RangeToEndpoints, error) {
+			ringMu.Lock()
+			defer ringMu.Unlock()
+			return ring, nil
+		}
+	}
+	// Java's repairs notify START, SUCCESS and COMPLETE 100 ms apart; 10 ms here.
+	segmentsRepairs(t, ctx, 10*time.Millisecond, nil, nodes...)
+	m := newRepairManagerForTest(t, ctx, time.Millisecond)
+
+	if s := segmentsRunState(t, ctx, run.ID).RunState; s != core.RunStateNotStarted {
+		t.Fatalf("state = %s, want NOT_STARTED", s)
+	}
+	segmentsSetRunning(t, ctx, run)
+	ringMu.Lock()
+	ring = enginetest.FourNodeClusterAfterBootstrap()
+	ringMu.Unlock()
+	// Java's assertions rely on real time passing between the schedule's creation and the
+	// retry: the fake clock is advanced by one second instead.
+	testClock(t, ctx).Advance(time.Second)
+	if err := m.ResumeRunningRepairRuns(bg); err != nil {
+		t.Fatal(err)
+	}
+	// The repair run should fail due to the token ranges for each node becoming smaller,
+	// resulting in the new ranges not completely enclosing every previously calculated segment.
+	testutil.Eventually(t, func() bool { return segmentsRunState(t, ctx, run.ID).RunState == core.RunStateError },
+		20*time.Second, "Repair run %s did not reach ERROR state within timeout", run.ID)
+	schedules, err := ctx.Storage.RepairScheduleDao().GetRepairSchedulesForClusterAndKeyspace(bg, cluster.Name, ksName)
+	if err != nil || len(schedules) == 0 {
+		t.Fatalf("schedules = %v, %v", schedules, err)
+	}
+	// Ensure that repair schedule has been updated to activate again in one hour with a delta
+	// of a minute. One hour is the schedule retry delay.
+	next := schedules[0].NextActivation
+	if !next.After(initialActivationDate.Add(time.Hour)) || !next.Before(initialActivationDate.Add(time.Hour+time.Minute)) {
+		t.Errorf("next activation = %v, want in (%v, %v)", next, initialActivationDate.Add(time.Hour),
+			initialActivationDate.Add(time.Hour+time.Minute))
+	}
+}
+
+// Java: RepairRunnerTopologyChangeTest.testCoalescedSegmentBaseUnchangedSecondRangeSplit_topologyRecoveryRunsAndCoversAllRanges
+//
+// A coalesced segment {(100,200], (0,100]} whose base range is unchanged while the ring splits
+// (0,100] at 50: recovery replaces it with exactly (100,200], (0,50] and (50,100]. Java's
+// mocked facade (and the real one inside RepairRunService) are the FakeClusterFacade's Fns.
+func TestRepairRunnerTopologyChange_testCoalescedSegmentBaseUnchangedSecondRangeSplit_topologyRecoveryRunsAndCoversAllRanges(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	resetSegmentRunners(t)
+	shortSleeps(t)
+	ctx := newTestContext(t)
+	bg := context.Background()
+	const ksName = "topo_coalesced_fix_a"
+	nodes := []string{"127.0.0.1", "127.0.0.2", "127.0.0.3"}
+
+	// New ring: (100,200] intact, (0,100] split at 50 → tokens [0,50,100,200]
+	newTokens := topologyTokens(0, 50, 100, 200)
+	var newRingMap management.RangeToEndpoints
+	newRingMap = enginetest.AddRangeToMap(newRingMap, "0", "50", "127.0.0.1", "127.0.0.4", "127.0.0.2")
+	newRingMap = enginetest.AddRangeToMap(newRingMap, "50", "100", "127.0.0.4", "127.0.0.2", "127.0.0.3")
+	newRingMap = enginetest.AddRangeToMap(newRingMap, "100", "200", "127.0.0.2", "127.0.0.3", "127.0.0.1")
+	newRingMap = enginetest.AddRangeToMap(newRingMap, "200", "0", "127.0.0.3", "127.0.0.1", "127.0.0.4")
+
+	cluster := enginetest.AddCluster(t, ctx.Storage, "test_"+strings.ToLower(core.NewTimeUUID().String()[:12]))
+	unit := enginetest.AddRepairUnit(t, ctx.Storage, cluster, ksName, enginetest.UnitTables(ksName),
+		enginetest.UnitNodes(nodes...), enginetest.UnitRepairThreadCount(1), enginetest.UnitTimeout(30))
+
+	// Coalesced segment: base (100,200] unchanged, second (0,100] stale after topology change
+	coalescedSegment, err := core.NewSegmentBuilder().
+		WithTokenRanges([]core.RingRange{topologyRange(100, 200), topologyRange(0, 100)}).
+		WithReplicas(topologyNodeMap()).Build()
+	if err != nil {
+		t.Fatal(err)
+	}
+	run, err := ctx.Storage.RepairRunDao().AddRepairRun(bg, core.NewRepairRunBuilder(cluster.Name, unit.ID).
+		WithIntensity(0.5).WithSegmentCount(1).WithRepairParallelism(core.RepairParallelismParallel).
+		WithTables([]string{"table1"}), []core.RepairSegmentBuilder{core.NewRepairSegmentBuilder(coalescedSegment, unit.ID)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	free, err := ctx.Storage.RepairSegmentDao().GetNextFreeSegments(bg, run.ID)
+	if err != nil || len(free) != 1 {
+		t.Fatalf("free segments = %v, %v", free, err)
+	}
+	originalID := free[0].ID
+
+	// Verify the coalesced segment was stored with both token ranges
+	stored, ok, err := ctx.Storage.RepairSegmentDao().GetRepairSegment(bg, run.ID, originalID)
+	if err != nil || !ok || stored.State != core.SegmentStateNotStarted {
+		t.Fatalf("stored = %+v, %v, %v", stored, ok, err)
+	}
+	if n := len(stored.TokenRange.TokenRanges); n != 2 {
+		t.Fatalf("Coalesced segment must have 2 token ranges as stored: %d", n)
+	}
+
+	topologyStubNodes(t, ctx, append(slices.Clone(nodes), "127.0.0.4")...)
+	facade := testFacade(t, ctx)
+	facade.GetTokensFn = func(context.Context, core.Cluster) ([]*big.Int, error) { return newTokens, nil }
+	facade.GetRangeToEndpointMapFn = func(context.Context, core.Cluster, string) (management.RangeToEndpoints, error) {
+		return newRingMap, nil
+	}
+	// tokenRangeToEndpoint: empty for the 2-range coalesced segment, replicas for 1-range ones.
+	facade.TokenRangeToEndpointFn = func(_ context.Context, _ core.Cluster, _ string, seg core.Segment) []string {
+		if len(seg.TokenRanges) > 1 {
+			return nil // coalesced → trigger recovery
+		}
+		r := seg.TokenRanges[0]
+		for _, e := range newRingMap {
+			enclosing, err := core.ParseRingRange(e.Range[0], e.Range[1])
+			if err != nil {
+				t.Error(err)
+				return nil
+			}
+			if enclosing.Encloses(r) {
+				return slices.Clone(e.Endpoints)
+			}
+		}
+		return nil
+	}
+	// Java leaves triggerRepair unstubbed; the replacements may start repairing once the
+	// original is retired. Answer it so those repairs end cleanly.
+	segmentsRepairs(t, ctx, 0, nil, "127.0.0.1", "127.0.0.2", "127.0.0.3", "127.0.0.4")
+	m := newRepairManagerForTest(t, ctx, time.Millisecond)
+
+	segmentsSetRunning(t, ctx, run)
+	if err := m.ResumeRunningRepairRuns(bg); err != nil {
+		t.Fatal(err)
+	}
+
+	replacements := func() []core.RepairSegment {
+		segs, err := ctx.Storage.RepairSegmentDao().GetRepairSegmentsForRun(bg, run.ID)
+		if err != nil {
+			t.Error(err)
+			return nil
+		}
+		return slices.DeleteFunc(segs, func(s core.RepairSegment) bool { return s.ID == originalID })
+	}
+	// Wait until the original is DONE and 3 replacements exist
+	testutil.Eventually(t, func() bool {
+		s, ok, err := ctx.Storage.RepairSegmentDao().GetRepairSegment(bg, run.ID, originalID)
+		return err == nil && ok && s.State == core.SegmentStateDone && len(replacements()) == 3
+	}, 20*time.Second, "original coalesced segment DONE and exactly 3 replacement segments")
+
+	// Verify replacement ranges and single-range constraint
+	reps := replacements()
+	for _, rep := range reps {
+		if n := len(rep.TokenRange.TokenRanges); n != 1 {
+			t.Errorf("Each replacement must have exactly one token range: %d", n)
+		}
+	}
+	got := topologyKeys(reps)
+	slices.Sort(got)
+	want := []string{"0:50", "100:200", "50:100"}
+	if !slices.Equal(got, want) {
+		t.Errorf("Replacement segments must exactly cover all original ranges: %v, want %v", got, want)
+	}
+}
+
+func TestRepairRunnerTopologyChange_testAfterAdditiveChangeInTopologyNoErrorWhenRepairScheduleDoesNotExist(t *testing.T) {
+	t.Skip("@Ignore in Java: no reason given")
+}
+
+func TestRepairRunnerTopologyChange_testAfterAdditiveChangeInTopologyNoRescheduleWhenScheduleRetryOnErrorIsFalse(t *testing.T) {
+	t.Skip("@Ignore in Java: TODO: fix this test, it is very flaky and fails randomly")
+}
+
+func TestRepairRunnerTopologyChange_testAfterAdditiveChangeInTopologyNoRescheduleWhenScheduleRetryDelayIsLaterThanNextActivation(t *testing.T) {
+	t.Skip("@Ignore in Java: TODO: fix this test, it is very flaky and fails randomly")
+}
+
+func TestRepairRunnerTopologyChange_testSuccessAfterSubtractiveChangeInTopology(t *testing.T) {
+	t.Skip("@Ignore in Java: TODO: fix this test, it is very flaky and fails randomly")
+}
+
+// Java: RepairRunnerTest.testDontFailRepairAfterTopologyChange
+func TestRepairRunner_testDontFailRepairAfterTopologyChange(t *testing.T) {
+	t.Skip("@Ignore in Java: TODO: fix this test, it is very flaky and fails randomly")
+}
+
+// Java: RepairRunnerHangingTest.testDontFailRepairAfterTopologyChangeIncrementalRepair
+func TestRepairRunnerHanging_testDontFailRepairAfterTopologyChangeIncrementalRepair(t *testing.T) {
+	t.Skip("@Ignore in Java: TODO: This test is failing because the repair run is not being resumed.")
 }

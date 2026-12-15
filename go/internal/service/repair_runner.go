@@ -2,7 +2,8 @@ package service
 
 // RepairRunner, parts 1 (RGO-25: construction, metrics, run(), the parallel-repairs cap, start,
 // end state, retry on error, adaptive tuning, last event and cleanup) and 2 (RGO-26: segment
-// selection, node readiness, segment submission). Topology recovery is RGO-27.
+// selection, node readiness, segment submission). Part 3 (RGO-27, topology recovery) is in
+// repair_runner_topology.go, except failRepairDueToOutdatedSegment and updateRunSegmentCount.
 //
 // Java member                          | Go member                         | Notes
 // LOG                                  | slog.Default()                    | Same message texts; the exception goes in an "error" attribute.
@@ -28,7 +29,7 @@ package service
 // (Thread.currentThread().setName)     | (none)                            | Logs carry repairRun and cluster attributes instead.
 // startNextSegment, getNodeMetrics, nodesReadyForNewRepair, getNodesInvolvedInSegment, repairSegment | same | getNodeMetrics returns (node, func); its error is Java's absent result.
 // failRepairDueToOutdatedSegment, filterPotentialCoordinatorsByDatacenters, getNodeDatacenterPair, fixMissingRepairRunTables | same |
-// detectAndHandleTopologyChange        | same                              | Stub answering false until RGO-27.
+// detectAndHandleTopologyChange and the rest of part 3 | repair_runner_topology.go | Its own port table.
 // (Futures.addCallback → handleResult) | RepairManager.onSegmentDone       |
 // (ThreadLocalRandom sleep in repairSegment) | incrementalCoordinatorSleep  | Package variable so tests can zero it.
 // RepairRunService (field type)        | repairRunServiceForRunner         | Interface: Java's test constructor takes a mock.

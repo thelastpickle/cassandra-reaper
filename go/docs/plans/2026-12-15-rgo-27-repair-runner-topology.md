@@ -179,3 +179,34 @@ Merged Go code to read first: `internal/service/repair_runner.go` (RGO-25/26: `u
 - [ ] Add "Note from RGO-27" to RGO-28 and RGO-29: the Go names and signatures of the 14
   methods (plain functions vs methods), the test helpers to reuse, and how to inject faults
   (lost conditional update, missing-after-write). Commit `go/docs: forward notes from RGO-27 (RGO-27)`.
+
+---
+
+## Side-by-side review checklist (acceptance criterion)
+
+Java: `src/server/src/main/java/io/cassandrareaper/service/RepairRunner.java`. Go:
+`go/internal/service/repair_runner_topology.go` unless noted. Every Go member carries a
+`// Java: RepairRunner.<name>` marker.
+
+| # | Java member (lines) | Go | Branches match | Notes |
+|---|---|---|---|---|
+| 1 | `failRepairDueToOutdatedSegment` (931–991) | `(*RepairRunner).failRepairDueToOutdatedSegment` in `repair_runner.go` | yes | RGO-26's port, checked: no drift. Holds `r.mu` (Java `synchronized`). Java's `catch (RuntimeException)` around the detect call has no Go source: `detectAndHandleTopologyChange` returns only a bool. Java reads the run twice; Go once (same value under `r.mu`). |
+| 2 | `detectAndHandleTopologyChange` (992–1148) | `detectAndHandleTopologyChange` + `detectAndHandleTopologyChangeTry` | yes | The try block is its own func. An error of `getDCsByNodeForRepairSegment` (`replicaLookupError`) takes the `ReaperException` branch, every other error the `RuntimeException` branch; both log Java's text and return false. The "lost LWT" re-read is kept; on SQLite it follows `UpdateRepairSegmentStateConditional` returning false. |
+| 3 | `computeReplacementSegments` (1149–1198) | `computeReplacementSegments` | yes | A `GetTokens` error is the `ReaperException` catch. Java's `RuntimeException` catch has no Go error source (builder errors panic; unreachable for a stored segment). |
+| 4 | `splitTokenRange` (1199–1272) | `splitTokenRange` | yes | `distinct()` keeps the first occurrence (by `Cmp`); `List.sort` → `slices.SortStableFunc`. Builders through `mustBuildReplacement`. |
+| 5 | `rangesUnchanged` (1273–1293) | `rangesUnchanged` (plain function) | yes | Sets of `"start:end"` strings. |
+| 6 | `MURMUR3_MIN_TOKEN`, `MURMUR3_MAX_TOKEN` (1295–1296) | `murmur3MinToken`, `murmur3MaxToken` | n/a | Never written to; arithmetic goes into new `big.Int`s. |
+| 7 | `isTokenInRange` (1299–1307) | `isTokenInRange` (plain function) | yes | |
+| 8 | `ringDistanceFromStart` (1317–1328) | `ringDistanceFromStart` (plain function) | yes | Only `Sub`/`Add`/`Cmp`, as Java: no `mod`/`rem`. |
+| 9 | `createMissingReplacementSegments` (1347–1395) | `createMissingReplacementSegments` | yes | Returns `error`; Java's `IllegalStateException` is `*IllegalStateError` with Java's message. One builder per `AddRepairSegments` call. |
+| 10 | `findSegmentByRangeExcluding` (1402–1414) | `findSegmentByRangeExcluding` | yes | First match in `GetRepairSegmentsForRun` order (no `ORDER BY`; commented). |
+| 11 | `verifyCompleteCoverage` (1438–1499) | `verifyCompleteCoverage` (plain function) | yes | A zero id is Java's null id (skipped by the self-id check, printed `null`). |
+| 12 | `verifyRangeCoverage` (1509–1566) | `verifyRangeCoverage` (plain function) | yes | Stable sort of a copy by ring distance. |
+| 13 | `updateRunSegmentCount` (1575–1598) | `(*RepairRunner).updateRunSegmentCount` in `repair_runner.go` | yes | RGO-25's port, checked: no drift. Go's run DAO has one `UpdateRepairRun`; Java's `Optional.of(false)` is ignored by its Memory DAO too. |
+| 14 | `retireOriginalSegment` (1606–1635) | `retireOriginalSegment` | yes | A DAO error is the `RuntimeException` catch. |
+
+Tests: `repair_runner_topology_test.go`. Two active Java ports
+(`testFailRepairAfterAdditiveChangeInTopology`,
+`testCoalescedSegmentBaseUnchangedSecondRangeSplit_topologyRecoveryRunsAndCoversAllRanges`), six
+`t.Skip` ports of `@Ignore`d Java tests, and `GoExtra` tests for Review Focus 1–5 and every
+error branch.
