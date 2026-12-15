@@ -1,0 +1,412 @@
+package service
+
+import (
+	"context"
+	"errors"
+	"math"
+	"testing"
+	"time"
+
+	"github.com/thelastpickle/cassandra-reaper/go/internal/core"
+	"github.com/thelastpickle/cassandra-reaper/go/internal/testutil/enginetest"
+)
+
+const scheduleSvcDay = 24 * time.Hour
+
+// scheduleSvcFixture stores cluster test-cluster and a unit of keyspace test-keyspace on
+// {table1}.
+func scheduleSvcFixture(t *testing.T) (*AppContext, core.RepairUnit) {
+	t.Helper()
+	ctx := newTestContext(t)
+	cluster := enginetest.AddCluster(t, ctx.Storage, "test-cluster")
+	unit := enginetest.AddRepairUnit(t, ctx.Storage, cluster, "test-keyspace")
+	return ctx, unit
+}
+
+// scheduleSvcAddSchedule stores a schedule of unit built from Java's createScheduleBuilder(),
+// changed by edit.
+func scheduleSvcAddSchedule(t *testing.T, ctx *AppContext, unit core.RepairUnit,
+	edit func(core.RepairScheduleBuilder) core.RepairScheduleBuilder) core.RepairSchedule {
+	t.Helper()
+	b := core.NewRepairScheduleBuilder(unit.ID).
+		WithState(core.ScheduleStateActive).
+		WithDaysBetween(7).
+		WithNextActivation(ctx.Clock.Now().Add(scheduleSvcDay)).
+		WithRepairParallelism(core.RepairParallelismParallel).
+		WithIntensity(0.9).
+		WithSegmentCountPerNode(16).
+		WithOwner("test-owner").
+		WithAdaptive(false).
+		WithPercentUnrepairedThreshold(10)
+	if edit != nil {
+		b = edit(b)
+	}
+	s, err := ctx.Storage.RepairScheduleDao().AddRepairSchedule(context.Background(), b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+
+// scheduleSvcAddRun stores a run of unit built from Java's createRepairRunBuilder(), changed
+// by edit.
+func scheduleSvcAddRun(t *testing.T, ctx *AppContext, unit core.RepairUnit,
+	edit func(core.RepairRunBuilder) core.RepairRunBuilder) core.RepairRun {
+	t.Helper()
+	b := core.NewRepairRunBuilder("test-cluster", unit.ID).
+		WithIntensity(0.9).
+		WithSegmentCount(16).
+		WithRepairParallelism(core.RepairParallelismParallel).
+		WithTables([]string{"table1"})
+	if edit != nil {
+		b = edit(b)
+	}
+	r, err := ctx.Storage.RepairRunDao().AddRepairRun(context.Background(), b, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return r
+}
+
+func scheduleSvcNew(t *testing.T, ctx *AppContext) *RepairScheduleService {
+	t.Helper()
+	svc, err := NewRepairScheduleService(context.Background(), ctx, ctx.Storage.RepairRunDao())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return svc
+}
+
+// scheduleSvcUnfulfilled creates the service and reads getUnfulfilledRepairSchedule(id).
+func scheduleSvcUnfulfilled(t *testing.T, ctx *AppContext, id core.UUID) int {
+	t.Helper()
+	v, err := scheduleSvcNew(t, ctx).getUnfulfilledRepairSchedule(id)()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return v
+}
+
+func scheduleSvcAssert(t *testing.T, got, want int, msg string) {
+	t.Helper()
+	if got != want {
+		t.Errorf("%s: got %d, want %d", msg, got, want)
+	}
+}
+
+// scheduleSvcWithRun stores run (from edit) and a schedule of daysBetween whose lastRun is it.
+func scheduleSvcWithRun(t *testing.T, daysBetween int, nextActivation time.Duration,
+	edit func(core.RepairRunBuilder) core.RepairRunBuilder) (*AppContext, core.RepairSchedule) {
+	t.Helper()
+	ctx, unit := scheduleSvcFixture(t)
+	run := scheduleSvcAddRun(t, ctx, unit, edit)
+	now := ctx.Clock.Now()
+	s := scheduleSvcAddSchedule(t, ctx, unit, func(b core.RepairScheduleBuilder) core.RepairScheduleBuilder {
+		return b.WithState(core.ScheduleStateActive).WithDaysBetween(daysBetween).
+			WithNextActivation(now.Add(nextActivation)).WithLastRun(run.ID)
+	})
+	return ctx, s
+}
+
+// scheduleSvcNoRun stores a schedule without lastRun.
+func scheduleSvcNoRun(t *testing.T, state core.ScheduleState, daysBetween int,
+	nextActivation time.Duration) (*AppContext, core.RepairSchedule) {
+	t.Helper()
+	ctx, unit := scheduleSvcFixture(t)
+	now := ctx.Clock.Now()
+	s := scheduleSvcAddSchedule(t, ctx, unit, func(b core.RepairScheduleBuilder) core.RepairScheduleBuilder {
+		return b.WithState(state).WithDaysBetween(daysBetween).WithNextActivation(now.Add(nextActivation))
+	})
+	return ctx, s
+}
+
+func scheduleSvcDone(t *testing.T, ctx *AppContext, ago time.Duration) func(core.RepairRunBuilder) core.RepairRunBuilder {
+	t.Helper()
+	end := ctx.Clock.Now().Add(-ago)
+	return func(b core.RepairRunBuilder) core.RepairRunBuilder {
+		return b.WithRunState(core.RunStateDone).WithStartTime(end.Add(-2 * time.Hour)).WithEndTime(end)
+	}
+}
+
+// scheduleSvcDoneAgo is scheduleSvcWithRun with a DONE run that ended ago before now.
+func scheduleSvcDoneAgo(t *testing.T, daysBetween int, nextActivation, ago time.Duration) (*AppContext, core.RepairSchedule) {
+	t.Helper()
+	ctx, unit := scheduleSvcFixture(t)
+	run := scheduleSvcAddRun(t, ctx, unit, scheduleSvcDone(t, ctx, ago))
+	now := ctx.Clock.Now()
+	s := scheduleSvcAddSchedule(t, ctx, unit, func(b core.RepairScheduleBuilder) core.RepairScheduleBuilder {
+		return b.WithState(core.ScheduleStateActive).WithDaysBetween(daysBetween).
+			WithNextActivation(now.Add(nextActivation)).WithLastRun(run.ID)
+	})
+	return ctx, s
+}
+
+func scheduleSvcGaugeName(metric string, id core.UUID) string {
+	return "io.cassandrareaper.service.RepairScheduleService." + metric + ".test-cluster.test-keyspace." + id.String()
+}
+
+func TestRepairScheduleService_testGetUnfulfilledRepairSchedule_scheduleNotFound(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	ctx, _ := scheduleSvcFixture(t)
+	_, err := scheduleSvcNew(t, ctx).getUnfulfilledRepairSchedule(core.NewTimeUUID())()
+	var iae *IllegalArgumentError
+	if !errors.As(err, &iae) || iae.Message != "Repair schedule not found" {
+		t.Fatalf("err = %v, want IllegalArgumentError \"Repair schedule not found\"", err)
+	}
+}
+
+func TestRepairScheduleService_testGetUnfulfilledRepairSchedule_daysBetweenZero(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	ctx, s := scheduleSvcNoRun(t, core.ScheduleStateActive, 0, scheduleSvcDay)
+	scheduleSvcAssert(t, scheduleSvcUnfulfilled(t, ctx, s.ID), 0, "Schedule with daysBetween=0 should return 0")
+}
+
+func TestRepairScheduleService_testGetUnfulfilledRepairSchedule_pausedState(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	ctx, s := scheduleSvcNoRun(t, core.ScheduleStatePaused, 7, -10*scheduleSvcDay)
+	scheduleSvcAssert(t, scheduleSvcUnfulfilled(t, ctx, s.ID), 0, "Paused schedule should return 0")
+}
+
+func TestRepairScheduleService_testGetUnfulfilledRepairSchedule_deletedState(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	ctx, s := scheduleSvcNoRun(t, core.ScheduleStateDeleted, 7, -10*scheduleSvcDay)
+	scheduleSvcAssert(t, scheduleSvcUnfulfilled(t, ctx, s.ID), 0, "Deleted schedule should return 0")
+}
+
+func TestRepairScheduleService_testGetUnfulfilledRepairSchedule_pastActivationWithin10Percent(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	ninePercentOfCycle := time.Duration(float64(10*scheduleSvcDay) * 0.09)
+	ctx, s := scheduleSvcNoRun(t, core.ScheduleStateActive, 10, -ninePercentOfCycle)
+	scheduleSvcAssert(t, scheduleSvcUnfulfilled(t, ctx, s.ID), 0, "Within 10% threshold should return 0")
+}
+
+func TestRepairScheduleService_testGetUnfulfilledRepairSchedule_pastActivationMoreThan10Percent(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	tenPercentOfCycle := time.Duration(float64(10*scheduleSvcDay) * 0.1)
+	ctx, s := scheduleSvcNoRun(t, core.ScheduleStateActive, 10, -(tenPercentOfCycle + time.Second))
+	scheduleSvcAssert(t, scheduleSvcUnfulfilled(t, ctx, s.ID), 0,
+		"Past 10% threshold but within interval plus grace should return 0")
+}
+
+func TestRepairScheduleService_testGetUnfulfilledRepairSchedule_pastActivationBeyondIntervalAndGrace(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	interval := 10 * scheduleSvcDay
+	grace := interval / 10
+	ctx, s := scheduleSvcNoRun(t, core.ScheduleStateActive, 10, -(interval + grace + time.Second))
+	scheduleSvcAssert(t, scheduleSvcUnfulfilled(t, ctx, s.ID), 1, "Past interval plus grace threshold should return 1")
+}
+
+func TestRepairScheduleService_testGetUnfulfilledRepairSchedule_noLastRun(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	ctx, s := scheduleSvcNoRun(t, core.ScheduleStateActive, 7, scheduleSvcDay)
+	scheduleSvcAssert(t, scheduleSvcUnfulfilled(t, ctx, s.ID), 0, "No last run should return 0")
+}
+
+func TestRepairScheduleService_testGetUnfulfilledRepairSchedule_lastRunNotFoundInDatabase(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	ctx, unit := scheduleSvcFixture(t)
+	now := ctx.Clock.Now()
+	s := scheduleSvcAddSchedule(t, ctx, unit, func(b core.RepairScheduleBuilder) core.RepairScheduleBuilder {
+		return b.WithDaysBetween(7).WithNextActivation(now.Add(scheduleSvcDay)).WithLastRun(core.NewTimeUUID())
+	})
+	scheduleSvcAssert(t, scheduleSvcUnfulfilled(t, ctx, s.ID), 0, "Last run not found should return 0")
+}
+
+func TestRepairScheduleService_testGetUnfulfilledRepairSchedule_lastRunStillRunning(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	now := enginetest.FixedNow
+	ctx, s := scheduleSvcWithRun(t, 7, scheduleSvcDay, func(b core.RepairRunBuilder) core.RepairRunBuilder {
+		return b.WithRunState(core.RunStateRunning).WithStartTime(now.Add(-scheduleSvcDay))
+	})
+	scheduleSvcAssert(t, scheduleSvcUnfulfilled(t, ctx, s.ID), 0, "Running repair should return 0")
+}
+
+func TestRepairScheduleService_testGetUnfulfilledRepairSchedule_lastRunInError(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	now := enginetest.FixedNow
+	ctx, s := scheduleSvcWithRun(t, 7, scheduleSvcDay, func(b core.RepairRunBuilder) core.RepairRunBuilder {
+		return b.WithRunState(core.RunStateError).WithStartTime(now.Add(-10 * scheduleSvcDay)).
+			WithEndTime(now.Add(-10 * scheduleSvcDay))
+	})
+	scheduleSvcAssert(t, scheduleSvcUnfulfilled(t, ctx, s.ID), 1, "Error repair should return 1")
+}
+
+func TestRepairScheduleService_testGetUnfulfilledRepairSchedule_lastRunDoneButEndTimeNull(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	now := enginetest.FixedNow
+	ctx, s := scheduleSvcWithRun(t, 7, scheduleSvcDay, func(b core.RepairRunBuilder) core.RepairRunBuilder {
+		return b.WithRunState(core.RunStateRunning).WithStartTime(now.Add(-5 * scheduleSvcDay))
+	})
+	scheduleSvcAssert(t, scheduleSvcUnfulfilled(t, ctx, s.ID), 0, "Running repair should return 0")
+}
+
+func TestRepairScheduleService_testGetUnfulfilledRepairSchedule_lastRepairWithinInterval(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	ctx, s := scheduleSvcDoneAgo(t, 7, scheduleSvcDay, 3*scheduleSvcDay)
+	scheduleSvcAssert(t, scheduleSvcUnfulfilled(t, ctx, s.ID), 0, "Repair within interval should return 0")
+}
+
+func TestRepairScheduleService_testGetUnfulfilledRepairSchedule_lastRepairJustWithinInterval(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	ctx, s := scheduleSvcDoneAgo(t, 7, scheduleSvcDay, 7*scheduleSvcDay-5*time.Second)
+	scheduleSvcAssert(t, scheduleSvcUnfulfilled(t, ctx, s.ID), 0, "Repair just within interval should return 0")
+}
+
+func TestRepairScheduleService_testGetUnfulfilledRepairSchedule_lastRepairBeyondIntervalWithinGracePeriod(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	interval := 7 * scheduleSvcDay
+	grace := interval / 10
+	ctx, s := scheduleSvcDoneAgo(t, 7, scheduleSvcDay, interval+grace-time.Second)
+	scheduleSvcAssert(t, scheduleSvcUnfulfilled(t, ctx, s.ID), 0, "Repair within interval plus grace should return 0")
+}
+
+func TestRepairScheduleService_testGetUnfulfilledRepairSchedule_lastRepairBeyondIntervalAndGracePeriod(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	interval := 7 * scheduleSvcDay
+	grace := interval / 10
+	ctx, s := scheduleSvcDoneAgo(t, 7, scheduleSvcDay, interval+grace+time.Second)
+	scheduleSvcAssert(t, scheduleSvcUnfulfilled(t, ctx, s.ID), 1, "Repair beyond interval plus grace should return 1")
+}
+
+func TestRepairScheduleService_testGetUnfulfilledRepairSchedule_lastRepairSignificantlyBeyondInterval(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	ctx, s := scheduleSvcDoneAgo(t, 7, scheduleSvcDay, 14*scheduleSvcDay)
+	scheduleSvcAssert(t, scheduleSvcUnfulfilled(t, ctx, s.ID), 1, "Repair significantly beyond interval should return 1")
+}
+
+func TestRepairScheduleService_testGetUnfulfilledRepairSchedule_activeScheduleNextActivationInFuture(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	ctx, s := scheduleSvcNoRun(t, core.ScheduleStateActive, 7, 3*scheduleSvcDay)
+	scheduleSvcAssert(t, scheduleSvcUnfulfilled(t, ctx, s.ID), 0, "Active schedule with future activation should return 0")
+}
+
+func TestRepairScheduleService_testGetUnfulfilledRepairSchedule_lastRunPaused(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	now := enginetest.FixedNow
+	ctx, s := scheduleSvcWithRun(t, 7, scheduleSvcDay, func(b core.RepairRunBuilder) core.RepairRunBuilder {
+		return b.WithRunState(core.RunStatePaused).WithStartTime(now.Add(-10 * scheduleSvcDay)).
+			WithPauseTime(now.Add(-9 * scheduleSvcDay))
+	})
+	scheduleSvcAssert(t, scheduleSvcUnfulfilled(t, ctx, s.ID), 0, "Paused repair should return 0")
+}
+
+func TestRepairScheduleService_testGetUnfulfilledRepairSchedule_lastRunNotStarted(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	ctx, s := scheduleSvcWithRun(t, 7, scheduleSvcDay, func(b core.RepairRunBuilder) core.RepairRunBuilder {
+		return b.WithRunState(core.RunStateNotStarted)
+	})
+	scheduleSvcAssert(t, scheduleSvcUnfulfilled(t, ctx, s.ID), 0, "Not started repair should return 0")
+}
+
+func TestRepairScheduleService_testGetUnfulfilledRepairSchedule_lastRunAborted(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	now := enginetest.FixedNow
+	ctx, s := scheduleSvcWithRun(t, 7, scheduleSvcDay, func(b core.RepairRunBuilder) core.RepairRunBuilder {
+		return b.WithRunState(core.RunStateAborted).WithStartTime(now.Add(-10 * scheduleSvcDay)).
+			WithEndTime(now.Add(-10 * scheduleSvcDay))
+	})
+	scheduleSvcAssert(t, scheduleSvcUnfulfilled(t, ctx, s.ID), 1, "Aborted repair should return 1")
+}
+
+func TestRepairScheduleService_testGetUnfulfilledRepairSchedule_complexCasePastActivationButWithinThreshold(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	fivePercentOfCycle := time.Duration(float64(10*scheduleSvcDay) * 0.05)
+	ctx, s := scheduleSvcDoneAgo(t, 10, -fivePercentOfCycle, 15*scheduleSvcDay)
+	scheduleSvcAssert(t, scheduleSvcUnfulfilled(t, ctx, s.ID), 1,
+		"Old repair should return 1 even if activation time within threshold")
+}
+
+func TestRepairScheduleService_testGetUnfulfilledRepairSchedule_shortInterval(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	ctx, s := scheduleSvcDoneAgo(t, 1, 12*time.Hour, 2*scheduleSvcDay)
+	scheduleSvcAssert(t, scheduleSvcUnfulfilled(t, ctx, s.ID), 1, "Short interval with old repair should return 1")
+}
+
+func TestRepairScheduleService_testMetricInitialization_populatesLastRunFromHistory(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	ctx, unit := scheduleSvcFixture(t)
+	now := ctx.Clock.Now()
+	run := scheduleSvcAddRun(t, ctx, unit, scheduleSvcDone(t, ctx, 2*scheduleSvcDay))
+	s := scheduleSvcAddSchedule(t, ctx, unit, func(b core.RepairScheduleBuilder) core.RepairScheduleBuilder {
+		return b.WithDaysBetween(7).WithNextActivation(now.Add(5 * scheduleSvcDay))
+	})
+
+	scheduleSvcNew(t, ctx)
+
+	got, ok, err := ctx.Storage.RepairScheduleDao().GetRepairSchedule(context.Background(), s.ID)
+	if err != nil || !ok {
+		t.Fatalf("GetRepairSchedule = %v, %v", ok, err)
+	}
+	if got.LastRun != run.ID {
+		t.Errorf("LastRun = %s, want %s", got.LastRun, run.ID)
+	}
+	m := testMetrics(t, ctx)
+	millis, ok := m.GaugeValue(scheduleSvcGaugeName(MillisSinceLastRepairMetricName, s.ID))
+	if !ok || millis != float64((2*scheduleSvcDay).Milliseconds()) {
+		t.Errorf("millis gauge = %v, %v; want %d", millis, ok, (2 * scheduleSvcDay).Milliseconds())
+	}
+	if v, ok := m.GaugeValue(scheduleSvcGaugeName(UnfulfilledRepairScheduleMetricName, s.ID)); !ok || v != 0 {
+		t.Errorf("unfulfilled gauge = %v, %v; want 0", v, ok)
+	}
+}
+
+func TestRepairScheduleService_testMetricInitialization_doesNotOverwriteExistingLastRun(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	ctx, unit := scheduleSvcFixture(t)
+	now := ctx.Clock.Now()
+	existing := core.NewTimeUUID()
+	s := scheduleSvcAddSchedule(t, ctx, unit, func(b core.RepairScheduleBuilder) core.RepairScheduleBuilder {
+		return b.WithDaysBetween(7).WithNextActivation(now.Add(6 * scheduleSvcDay)).WithLastRun(existing)
+	})
+
+	scheduleSvcNew(t, ctx)
+
+	got, ok, err := ctx.Storage.RepairScheduleDao().GetRepairSchedule(context.Background(), s.ID)
+	if err != nil || !ok {
+		t.Fatalf("GetRepairSchedule = %v, %v", ok, err)
+	}
+	if got.LastRun != existing {
+		t.Errorf("LastRun = %s, want %s", got.LastRun, existing)
+	}
+}
+
+// Decision 5: Java's 365*24*60*60*1000 overflows int to 1471228928 ms (~17.03 days); a last
+// repair older than that falls through to the nextActivation branch.
+func TestRepairScheduleService_unfulfilledYearOverflowGoExtra(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	ctx, s := scheduleSvcDoneAgo(t, 10, scheduleSvcDay, 20*scheduleSvcDay)
+	scheduleSvcAssert(t, scheduleSvcUnfulfilled(t, ctx, s.ID), 0, "20 days ago is past the overflowed window")
+	ctx, s = scheduleSvcDoneAgo(t, 10, scheduleSvcDay, 16*scheduleSvcDay)
+	scheduleSvcAssert(t, scheduleSvcUnfulfilled(t, ctx, s.ID), 1, "16 days ago is within the overflowed window")
+}
+
+// Review Focus 4: a gauge of a schedule deleted behind the service's back reads NaN.
+func TestRepairScheduleService_gaugeMissingScheduleGoExtra(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	ctx, s := scheduleSvcNoRun(t, core.ScheduleStateActive, 7, scheduleSvcDay)
+	scheduleSvcNew(t, ctx)
+	if _, _, err := ctx.Storage.RepairScheduleDao().DeleteRepairSchedule(context.Background(), s.ID); err != nil {
+		t.Fatal(err)
+	}
+	m := testMetrics(t, ctx)
+	for _, metric := range []string{MillisSinceLastRepairMetricName, UnfulfilledRepairScheduleMetricName} {
+		v, ok := m.GaugeValue(scheduleSvcGaugeName(metric, s.ID))
+		if !ok || !math.IsNaN(v) {
+			t.Errorf("%s = %v, %v; want NaN", metric, v, ok)
+		}
+	}
+}
+
+// Review Focus 5: a second service does not fail on the gauges the first registered.
+func TestRepairScheduleService_createTwiceGoExtra(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	ctx, s := scheduleSvcNoRun(t, core.ScheduleStateActive, 7, scheduleSvcDay)
+	scheduleSvcNew(t, ctx)
+	scheduleSvcNew(t, ctx)
+	m := testMetrics(t, ctx)
+	for _, metric := range []string{MillisSinceLastRepairMetricName, UnfulfilledRepairScheduleMetricName} {
+		if _, ok := m.GaugeValue(scheduleSvcGaugeName(metric, s.ID)); !ok {
+			t.Errorf("%s not registered", metric)
+		}
+	}
+}
