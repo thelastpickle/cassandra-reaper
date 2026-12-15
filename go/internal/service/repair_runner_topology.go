@@ -364,6 +364,8 @@ func rangesUnchanged(originalRanges []core.RingRange, replacementSegments []core
 }
 
 // Murmur3Partitioner token bounds for ring distance calculations. Never written to.
+//
+// Java: RepairRunner.MURMUR3_MIN_TOKEN, RepairRunner.MURMUR3_MAX_TOKEN
 var (
 	murmur3MinToken = big.NewInt(math.MinInt64)
 	murmur3MaxToken = big.NewInt(math.MaxInt64)

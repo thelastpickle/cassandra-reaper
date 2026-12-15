@@ -835,13 +835,19 @@ func TestRepairRunnerTopologyChange_testFailRepairAfterAdditiveChangeInTopology(
 	// resulting in the new ranges not completely enclosing every previously calculated segment.
 	testutil.Eventually(t, func() bool { return segmentsRunState(t, ctx, run.ID).RunState == core.RunStateError },
 		20*time.Second, "Repair run %s did not reach ERROR state within timeout", run.ID)
-	schedules, err := ctx.Storage.RepairScheduleDao().GetRepairSchedulesForClusterAndKeyspace(bg, cluster.Name, ksName)
-	if err != nil || len(schedules) == 0 {
-		t.Fatalf("schedules = %v, %v", schedules, err)
-	}
+	// failRepairDueToOutdatedSegment stores ERROR before maybeScheduleRetryOnError moves the
+	// schedule: wait for the move too (Java reads the schedule right away and can race).
+	var next time.Time
+	testutil.Eventually(t, func() bool {
+		schedules, err := ctx.Storage.RepairScheduleDao().GetRepairSchedulesForClusterAndKeyspace(bg, cluster.Name, ksName)
+		if err != nil || len(schedules) == 0 {
+			t.Fatalf("schedules = %v, %v", schedules, err)
+		}
+		next = schedules[0].NextActivation
+		return !next.Equal(nextActivationDate)
+	}, 20*time.Second, "schedule's next activation moved")
 	// Ensure that repair schedule has been updated to activate again in one hour with a delta
 	// of a minute. One hour is the schedule retry delay.
-	next := schedules[0].NextActivation
 	if !next.After(initialActivationDate.Add(time.Hour)) || !next.Before(initialActivationDate.Add(time.Hour+time.Minute)) {
 		t.Errorf("next activation = %v, want in (%v, %v)", next, initialActivationDate.Add(time.Hour),
 			initialActivationDate.Add(time.Hour+time.Minute))
@@ -966,27 +972,33 @@ func TestRepairRunnerTopologyChange_testCoalescedSegmentBaseUnchangedSecondRange
 }
 
 func TestRepairRunnerTopologyChange_testAfterAdditiveChangeInTopologyNoErrorWhenRepairScheduleDoesNotExist(t *testing.T) {
+	checkNoGoroutineLeak(t)
 	t.Skip("@Ignore in Java: no reason given")
 }
 
 func TestRepairRunnerTopologyChange_testAfterAdditiveChangeInTopologyNoRescheduleWhenScheduleRetryOnErrorIsFalse(t *testing.T) {
+	checkNoGoroutineLeak(t)
 	t.Skip("@Ignore in Java: TODO: fix this test, it is very flaky and fails randomly")
 }
 
 func TestRepairRunnerTopologyChange_testAfterAdditiveChangeInTopologyNoRescheduleWhenScheduleRetryDelayIsLaterThanNextActivation(t *testing.T) {
+	checkNoGoroutineLeak(t)
 	t.Skip("@Ignore in Java: TODO: fix this test, it is very flaky and fails randomly")
 }
 
 func TestRepairRunnerTopologyChange_testSuccessAfterSubtractiveChangeInTopology(t *testing.T) {
+	checkNoGoroutineLeak(t)
 	t.Skip("@Ignore in Java: TODO: fix this test, it is very flaky and fails randomly")
 }
 
 // Java: RepairRunnerTest.testDontFailRepairAfterTopologyChange
 func TestRepairRunner_testDontFailRepairAfterTopologyChange(t *testing.T) {
+	checkNoGoroutineLeak(t)
 	t.Skip("@Ignore in Java: TODO: fix this test, it is very flaky and fails randomly")
 }
 
 // Java: RepairRunnerHangingTest.testDontFailRepairAfterTopologyChangeIncrementalRepair
 func TestRepairRunnerHanging_testDontFailRepairAfterTopologyChangeIncrementalRepair(t *testing.T) {
+	checkNoGoroutineLeak(t)
 	t.Skip("@Ignore in Java: TODO: This test is failing because the repair run is not being resumed.")
 }
