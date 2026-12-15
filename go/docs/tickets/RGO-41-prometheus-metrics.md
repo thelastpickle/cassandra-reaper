@@ -135,3 +135,10 @@ kept) and Heart's thread-pool gauges (RGO-34).
   but real gauges are named `io.cassandrareaper.service.RepairScheduleService.millisSince...`,
   so in production it removes nothing. Deleted schedules' gauges are removed by
   `RepairScheduleService.DeleteRepairSchedule` instead.
+
+## Note from RGO-34
+
+- Heart's ForkJoinPool gauges are intentionally removed (the pool is gone):
+  `io.cassandrareaper.service.Heart.runningThreadCount`, `activeThreadCount`,
+  `queuedTaskCount`, `queuedSubmissionCount`. The `io.cassandrareaper.service.Heart.updatingNodeMetrics`
+  timer is kept (registered through `appCtx.Metrics.Timer`).

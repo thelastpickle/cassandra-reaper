@@ -63,3 +63,9 @@ Port `resources/RepairRunResourceTest.java`.
   (it catches only `ReaperException` → 409 "Cannot abort segment ..."), so Java answers 500
   there. The resource checks the run first (404/409 as Java); map "No value present" to what
   Java's uncaught exception gives, not to 409.
+
+## Note from RGO-34
+
+- `POST /repair_run/purge` calls `service.NewPurgeService(appCtx, repairRunDao).PurgeDatabase(ctx)`
+  and answers with the returned count as Java does. The count includes runs deleted twice (by
+  date and again by depth), as in Java.

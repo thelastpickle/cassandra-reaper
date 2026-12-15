@@ -99,3 +99,9 @@ Keep all of them (see README "Open decisions"): `RepairRunThreads`, `MaxParallel
 
 ## Out of scope
 Refusing or warning about unsupported variables (RGO-03).
+
+## Note from RGO-34
+
+- `config.Config.NumberOfRunsToKeepPerUnit` (50) and `PercentRepairedCheckIntervalMinutes` (30)
+  are config fields with Java's defaults and no `REAPER_*` variable: the Java image's
+  `cassandra-reaper.yml` sets neither, so Java always uses the defaults.

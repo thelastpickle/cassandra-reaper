@@ -79,3 +79,14 @@
   closing storage.
 - A `GetClusters` failure ends the auto-scheduling loop for good (Java's Timer thread dies), so
   it only restarts with the process.
+
+## Note from RGO-34
+
+- Heart: `heart := service.NewHeart(appCtx)`; call `heart.Beat()` at a fixed rate of 10 s
+  starting at 0 (`ReaperApplication.scheduleHeartbeat`); call `heart.Close()` at shutdown (it
+  waits at most 10 s for a running beat, then cancels it), before closing storage. `Beat` after
+  `Close` does nothing.
+- Purge: `service.NewPurgeService(appCtx, storage.RepairRunDao()).PurgeDatabase(ctx)` at a fixed
+  delay of 1 h starting at 0, logging `Purged <n> repair runs from history` (Java:
+  `Purged {} repair runs from history`). It returns `(int, error)`; log the error and keep the
+  schedule going.
