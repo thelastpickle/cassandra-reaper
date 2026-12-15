@@ -12,8 +12,14 @@ package service
 // submitSegment                        | submitSegment                 | The channel closes when the runner returns (ListenableFuture). After Close: ErrRepairManagerClosed (RejectedExecutionException).
 // removeRunner, clearAllRepairRunners  | same                          |
 // close                                | Close                         | shutdownNow: cancel running work, drop armed retries; Go also waits for the goroutines.
-// (repairRunners.putIfAbsent in startRunner) | addRunner               | Registry put for tests and RGO-30's startRunner.
-// The rest of RepairManager            | (none yet)                    | RGO-30.
+// (repairRunners.putIfAbsent in startRunner) | addRunner               | Registry put for tests.
+// resumeRunningRepairRuns              | ResumeRunningRepairRuns       | Moved here from RGO-30: RepairRunner tests drive it. A runtime error is wrapped in *core.ReaperError, as Java.
+// abortAllRunningSegmentsWithNoLeader, resumeUnknownRunningRepairRuns, abortAllRunningSegmentsInKnownPausedRepairRuns, resumeUnknownPausedRepairRuns | same |
+// abortSegmentsWithNoLeader, repairUnitIsNonSubrangeIncremental, abortSegmentsWithNoLeaderIncremental, abortSegmentsWithNoLeaderNonIncremental, abortSegments | same | Leaders: dropped: distributed-only.
+// startRepairRun                       | StartRepairRun, startRepairRunLocked | Java's lock is reentrant, Go's is not: the Locked variants run with repairRunnersMu held.
+// startRunner                          | startRunner, startRunnerLocked | checkState → *IllegalStateError, returned. The runner runs in a tracked goroutine.
+// pauseRepairRun, abortRepairRun       | PauseRepairRun, AbortRepairRun |
+// The rest of RepairManager            | (none yet)                    | RGO-30: abortSegment, updateRepairRunIntensity, countRepairRunnersForCluster.
 
 import (
 	"context"
@@ -21,10 +27,12 @@ import (
 	"fmt"
 	"log/slog"
 	"maps"
+	"slices"
 	"sync"
 	"time"
 
 	"github.com/thelastpickle/cassandra-reaper/go/internal/core"
+	"github.com/thelastpickle/cassandra-reaper/go/internal/metrics"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/storage"
 )
 
@@ -198,6 +206,335 @@ func (m *RepairManager) addRunner(runner *RepairRunner) bool {
 	}
 	m.repairRunners[runner.GetRepairRunID()] = runner
 	return true
+}
+
+// ResumeRunningRepairRuns consults storage to see if any repairs are running, and resumes those
+// repair runs.
+//
+// Java: RepairManager.resumeRunningRepairRuns
+func (m *RepairManager) ResumeRunningRepairRuns(ctx context.Context) error {
+	err := func() error {
+		runningRepairRuns, err := m.repairRunDao.GetRepairRunsWithState(ctx, core.RunStateRunning)
+		if err != nil {
+			return err
+		}
+		pausedRepairRuns, err := m.repairRunDao.GetRepairRunsWithState(ctx, core.RunStatePaused)
+		if err != nil {
+			return err
+		}
+		if err := m.abortAllRunningSegmentsWithNoLeader(ctx, runningRepairRuns); err != nil {
+			return err
+		}
+		if err := m.abortAllRunningSegmentsInKnownPausedRepairRuns(ctx, pausedRepairRuns); err != nil {
+			return err
+		}
+		if err := m.resumeUnknownRunningRepairRuns(ctx, runningRepairRuns); err != nil {
+			return err
+		}
+		return m.resumeUnknownPausedRepairRuns(ctx, pausedRepairRuns)
+	}()
+	var reaperErr *core.ReaperError
+	if err != nil && !errors.As(err, &reaperErr) {
+		return core.WrapReaperError(err) // Java: catch (RuntimeException e) → ReaperException
+	}
+	return err
+}
+
+// runningAndStartedSegments returns the RUNNING then the STARTED segments of run.
+func (m *RepairManager) runningAndStartedSegments(ctx context.Context, runID core.UUID) (running, started []core.RepairSegment, err error) {
+	segmentDao := m.appCtx.Storage.RepairSegmentDao()
+	if running, err = segmentDao.GetSegmentsWithState(ctx, runID, core.SegmentStateRunning); err != nil {
+		return nil, nil, err
+	}
+	if started, err = segmentDao.GetSegmentsWithState(ctx, runID, core.SegmentStateStarted); err != nil {
+		return nil, nil, err
+	}
+	return running, started, nil
+}
+
+// Java: RepairManager.abortAllRunningSegmentsWithNoLeader
+func (m *RepairManager) abortAllRunningSegmentsWithNoLeader(ctx context.Context, runningRepairRuns []core.RepairRun) error {
+	for _, repairRun := range runningRepairRuns {
+		runningSegments, startedSegments, err := m.runningAndStartedSegments(ctx, repairRun.ID)
+		if err != nil {
+			return err
+		}
+		if err := m.abortSegmentsWithNoLeader(ctx, repairRun, runningSegments); err != nil {
+			return err
+		}
+		if err := m.abortSegmentsWithNoLeader(ctx, repairRun, startedSegments); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// Java: RepairManager.resumeUnknownRunningRepairRuns
+func (m *RepairManager) resumeUnknownRunningRepairRuns(ctx context.Context, runningRepairRuns []core.RepairRun) error {
+	m.repairRunnersMu.Lock()
+	defer m.repairRunnersMu.Unlock()
+	for _, repairRun := range runningRepairRuns {
+		if _, ok := m.repairRunners[repairRun.ID]; !ok {
+			slog.Default().Info(fmt.Sprintf("Restarting run id %s that has no runner", repairRun.ID))
+			// it may be that this repair is already "running" actively on other reaper instances
+			// nonetheless we need to make it actively running on this reaper instance as well
+			// so to help in running the queued segments
+			if _, err := m.startRepairRunLocked(ctx, repairRun); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// Java: RepairManager.abortAllRunningSegmentsInKnownPausedRepairRuns
+func (m *RepairManager) abortAllRunningSegmentsInKnownPausedRepairRuns(ctx context.Context, pausedRepairRuns []core.RepairRun) error {
+	m.repairRunnersMu.Lock()
+	defer m.repairRunnersMu.Unlock()
+	for _, pausedRepairRun := range pausedRepairRuns {
+		if _, ok := m.repairRunners[pausedRepairRun.ID]; !ok {
+			continue
+		}
+		// Abort all running and started segments for paused repair runs
+		runningSegments, startedSegments, err := m.runningAndStartedSegments(ctx, pausedRepairRun.ID)
+		if err != nil {
+			return err
+		}
+		if err := m.abortSegments(ctx, runningSegments, pausedRepairRun); err != nil {
+			return err
+		}
+		if err := m.abortSegments(ctx, startedSegments, pausedRepairRun); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// Java: RepairManager.resumeUnknownPausedRepairRuns
+func (m *RepairManager) resumeUnknownPausedRepairRuns(ctx context.Context, pausedRepairRuns []core.RepairRun) error {
+	m.repairRunnersMu.Lock()
+	defer m.repairRunnersMu.Unlock()
+	for _, pausedRepairRun := range pausedRepairRuns {
+		if _, ok := m.repairRunners[pausedRepairRun.ID]; ok {
+			continue
+		}
+		// add "paused" repair run to this reaper instance, so it can be visualized in UI
+		if err := m.startRunnerLocked(ctx, pausedRepairRun); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// Java: RepairManager.abortSegmentsWithNoLeader
+func (m *RepairManager) abortSegmentsWithNoLeader(ctx context.Context, repairRun core.RepairRun, runningSegments []core.RepairSegment) error {
+	repairUnit, err := m.appCtx.Storage.RepairUnitDao().GetRepairUnit(ctx, repairRun.RepairUnitID)
+	if err != nil {
+		return err
+	}
+	if repairUnitIsNonSubrangeIncremental(repairUnit) {
+		return m.abortSegmentsWithNoLeaderIncremental(ctx, repairRun, runningSegments)
+	}
+	return m.abortSegmentsWithNoLeaderNonIncremental(ctx, repairRun, runningSegments)
+}
+
+// Java: RepairManager.repairUnitIsNonSubrangeIncremental
+func repairUnitIsNonSubrangeIncremental(repairUnit core.RepairUnit) bool {
+	return repairUnit.IncrementalRepair && !repairUnit.SubrangeIncrementalRepair
+}
+
+func segmentIDs(segments []core.RepairSegment) []core.UUID {
+	ids := make([]core.UUID, len(segments))
+	for i, s := range segments {
+		ids[i] = s.ID
+	}
+	return ids
+}
+
+// Java: RepairManager.abortSegmentsWithNoLeaderIncremental
+func (m *RepairManager) abortSegmentsWithNoLeaderIncremental(ctx context.Context, repairRun core.RepairRun, runningSegments []core.RepairSegment) error {
+	log := slog.Default()
+	log.Debug(fmt.Sprintf("Checking leadership on the following segments : %s", javaList(segmentIDs(runningSegments))))
+	m.repairRunnersMu.Lock()
+	defer m.repairRunnersMu.Unlock()
+	// dropped: distributed-only (context.storage instanceof IDistributedStorage ||)
+	if _, ok := m.repairRunners[repairRun.ID]; ok {
+		return nil
+	}
+	// When multiple Reapers are in use, we can get stuck segments when one instance is rebooted
+	// Any segment in RUNNING or STARTED state but with no leader should be killed
+	// dropped: distributed-only (getLeaders): the leader list is empty, every segment is orphaned.
+	orphanedSegments := runningSegments
+	log.Debug(fmt.Sprintf("No leader on the following segments : %s", javaList(segmentIDs(orphanedSegments))))
+	return m.abortSegments(ctx, orphanedSegments, repairRun)
+}
+
+// Java: RepairManager.abortSegmentsWithNoLeaderNonIncremental
+func (m *RepairManager) abortSegmentsWithNoLeaderNonIncremental(ctx context.Context, repairRun core.RepairRun, runningSegments []core.RepairSegment) error {
+	log := slog.Default()
+	log.Debug(fmt.Sprintf("Checking leadership on the following segments : %s", javaList(segmentIDs(runningSegments))))
+	m.repairRunnersMu.Lock()
+	defer m.repairRunnersMu.Unlock()
+	// dropped: distributed-only (context.storage instanceof IDistributedStorage ||)
+	if _, ok := m.repairRunners[repairRun.ID]; ok {
+		return nil
+	}
+	// When multiple Reapers are in use, we can get stuck segments when one instance is rebooted
+	// Any segment in RUNNING or STARTED state but with no leader should be killed
+	leaders := m.appCtx.Storage.GetLockedSegmentsForRun(repairRun.ID)
+	var orphanedSegments []core.RepairSegment
+	for _, segment := range runningSegments {
+		if !slices.Contains(leaders, segment.ID) {
+			orphanedSegments = append(orphanedSegments, segment)
+		}
+	}
+	log.Debug(fmt.Sprintf("No leader on the following segments : %s", javaList(segmentIDs(orphanedSegments))))
+	return m.abortSegments(ctx, orphanedSegments, repairRun)
+}
+
+// abortSegments puts runningSegments back to NOT_STARTED.
+//
+// Java: RepairManager.abortSegments
+func (m *RepairManager) abortSegments(ctx context.Context, runningSegments []core.RepairSegment, repairRun core.RepairRun) error {
+	// Java reads the unit and does not use it; a missing unit is still an error there.
+	if _, err := m.appCtx.Storage.RepairUnitDao().GetRepairUnit(ctx, repairRun.RepairUnitID); err != nil {
+		return err
+	}
+	for _, segment := range runningSegments {
+		slog.Default().Debug(fmt.Sprintf("Trying to abort stuck segment %s in repair run %s", segment.ID, repairRun.ID))
+		if err := postponeSegment(ctx, m.appCtx, segment); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// StartRepairRun starts or resumes runToBeStarted according to its state and returns the run as
+// stored.
+//
+// Java: RepairManager.startRepairRun
+func (m *RepairManager) StartRepairRun(ctx context.Context, runToBeStarted core.RepairRun) (core.RepairRun, error) {
+	return m.startRepairRunWith(ctx, runToBeStarted, m.startRunner)
+}
+
+// startRepairRunLocked is StartRepairRun for callers holding repairRunnersMu.
+func (m *RepairManager) startRepairRunLocked(ctx context.Context, runToBeStarted core.RepairRun) (core.RepairRun, error) {
+	return m.startRepairRunWith(ctx, runToBeStarted, m.startRunnerLocked)
+}
+
+// updateRepairRun stores run; Java's false answer is a *core.ReaperError.
+func (m *RepairManager) updateRepairRun(ctx context.Context, run core.RepairRun) error {
+	ok, err := m.repairRunDao.UpdateRepairRun(ctx, run)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return &core.ReaperError{Message: fmt.Sprintf("failed updating repair run %s", run.ID)}
+	}
+	return nil
+}
+
+func (m *RepairManager) startRepairRunWith(ctx context.Context, runToBeStarted core.RepairRun,
+	startRunner func(context.Context, core.RepairRun) error) (core.RepairRun, error) {
+	// dropped: assert null != executor (no executor)
+	runID := runToBeStarted.ID
+	slog.Default().Info(fmt.Sprintf("Starting a run with id #%s with current state '%s'", runID, runToBeStarted.RunState))
+	var b core.RepairRunBuilder
+	switch runToBeStarted.RunState {
+	case core.RunStateNotStarted:
+		b = runToBeStarted.With().WithRunState(core.RunStateRunning).WithStartTime(m.appCtx.Clock.Now())
+	case core.RunStatePaused:
+		b = runToBeStarted.With().WithRunState(core.RunStateRunning).WithPauseTime(time.Time{})
+	case core.RunStateRunning:
+		slog.Default().Info(fmt.Sprintf("re-trigger a running run after restart, with id %s", runID))
+		return runToBeStarted, startRunner(ctx, runToBeStarted)
+	case core.RunStateError:
+		b = runToBeStarted.With().WithRunState(core.RunStateRunning).WithEndTime(time.Time{})
+	default:
+		return core.RepairRun{}, &core.ReaperError{Message: fmt.Sprintf("cannot start run with state: %s", runToBeStarted.RunState)}
+	}
+	updatedRun, err := b.Build(runID)
+	if err != nil {
+		return core.RepairRun{}, err
+	}
+	if err := m.updateRepairRun(ctx, updatedRun); err != nil {
+		return core.RepairRun{}, err
+	}
+	if runToBeStarted.RunState != core.RunStatePaused {
+		if err := startRunner(ctx, updatedRun); err != nil {
+			return core.RepairRun{}, err
+		}
+	}
+	return updatedRun, nil
+}
+
+// startRunner creates a RepairRunner for run, registers it and runs it.
+//
+// Java: RepairManager.startRunner
+func (m *RepairManager) startRunner(ctx context.Context, run core.RepairRun) error {
+	m.repairRunnersMu.Lock()
+	defer m.repairRunnersMu.Unlock()
+	return m.startRunnerLocked(ctx, run)
+}
+
+// startRunnerLocked is startRunner for callers holding repairRunnersMu. A second runner for the
+// same run is an *IllegalStateError (Java's Preconditions.checkState). A runner that can't be
+// created is logged at Warn and not registered. After Close the runner is registered but not run,
+// and ErrRepairManagerClosed is returned (Java: RejectedExecutionException from submit).
+func (m *RepairManager) startRunnerLocked(ctx context.Context, run core.RepairRun) error {
+	if _, ok := m.repairRunners[run.ID]; ok {
+		return &IllegalStateError{Message: fmt.Sprintf(
+			"there is already a repair runner for run with id %s. This should not happen.", run.ID)}
+	}
+	slog.Default().Debug(fmt.Sprintf("scheduling repair for repair run #%s", run.ID))
+	newRunner, err := NewRepairRunner(ctx, m.appCtx, run.ID, m.clusterFacade, m.repairRunDao)
+	if err != nil {
+		slog.Default().Warn(fmt.Sprintf("Failed to schedule repair for repair run #%s", run.ID), "error", err)
+		return nil
+	}
+	m.repairRunners[run.ID] = newRunner
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.closed {
+		return ErrRepairManagerClosed
+	}
+	m.startTrackedLocked(newRunner.Run)
+	return nil
+}
+
+// PauseRepairRun marks runToBePaused PAUSED.
+//
+// Java: RepairManager.pauseRepairRun
+func (m *RepairManager) PauseRepairRun(ctx context.Context, runToBePaused core.RepairRun) (core.RepairRun, error) {
+	updatedRun, err := runToBePaused.With().
+		WithRunState(core.RunStatePaused).
+		WithPauseTime(m.appCtx.Clock.Now()).
+		Build(runToBePaused.ID)
+	if err != nil {
+		return core.RepairRun{}, err
+	}
+	if err := m.updateRepairRun(ctx, updatedRun); err != nil {
+		return core.RepairRun{}, err
+	}
+	return updatedRun, nil
+}
+
+// AbortRepairRun marks runToBeAborted ABORTED and counts it.
+//
+// Java: RepairManager.abortRepairRun
+func (m *RepairManager) AbortRepairRun(ctx context.Context, runToBeAborted core.RepairRun) (core.RepairRun, error) {
+	updatedRun, err := runToBeAborted.With().
+		WithRunState(core.RunStateAborted).
+		WithEndTime(m.appCtx.Clock.Now()).
+		Build(runToBeAborted.ID)
+	if err != nil {
+		return core.RepairRun{}, err
+	}
+	if err := m.updateRepairRun(ctx, updatedRun); err != nil {
+		return core.RepairRun{}, err
+	}
+	m.appCtx.Metrics.Counter(metrics.Name(repairManagerClass, "repairDone", core.RunStateAborted.String())).Inc()
+	return updatedRun, nil
 }
 
 // Close cancels the running goroutines, drops the armed retries without running them, and
