@@ -107,3 +107,23 @@ The remaining split and coverage cases: `testSimpleSegmentSplit`, `testNoSplitRe
 - Java quirk kept: `splitTokenRange` on a range whose start equals its end (the whole ring) with
   other ring tokens drops the end token in `distinct()`, so the last piece is missing and coverage
   verification fails. Faithful to Java; don't "fix" it without a Java change.
+
+## Note from RGO-28
+
+- No production change: all 36 cases of `RepairRunnerTopologyChangeFailureTest` passed against the
+  RGO-27 port (`internal/service/repair_runner_topology_failure_test.go`).
+- **`storage.Faults` funcs run on every `RepairSegmentDao()` call**, so a wrapper built inside the
+  func starts fresh each time. A wrapper that counts calls or flips state must keep it behind a
+  pointer created outside the func: `topologyFailureCalls` (mutex-guarded `inc()`/`count()`) does
+  this; see `topologyFailureSecondAddFails` (second `AddRepairSegments` fails) and
+  `topologyFailureGoneAfterLostRetire` (lost LWT, then the original reads as not found).
+- Java's setUp with mocked `RepairRunService` and `ClusterFacade` is `newTopologyFailureFixture(t)`:
+  a bare `&enginetest.FakeClusterFacade{}` (`f.topologyFailureTokens(...)` stubs `GetTokens`), a
+  `topologyReplicaService` answering an empty map until `f.topologyFailureTopology(m)` or `f.svc.fn`
+  is set, and a RepairManager on the context. `f.topologyFailureRunner(t, runID)` and
+  `f.topologyFailureRunnerWithDao` build the runner; `f.topologyFailureCreateRun`,
+  `f.topologyFailureAddSegment`, `f.topologyFailureSetUpLostRetire` (Java's `setUpLostRetire`,
+  wrapper `topologyFailureLostRetire`) and `topologyFailureCountingRunDao` (counts
+  `UpdateRepairRun`) are reusable from package `service` tests.
+- Count the ported Java names with `grep -c '^func Test<Class>_test'`: GoExtra tests sharing the
+  class prefix otherwise inflate the count.
