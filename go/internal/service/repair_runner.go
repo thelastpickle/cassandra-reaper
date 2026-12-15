@@ -1,12 +1,12 @@
 package service
 
-// Part 1 of RepairRunner (RGO-25): construction, metrics, run(), the parallel-repairs cap,
-// start, end state, retry on error, adaptive tuning, last event and cleanup. startNextSegment
-// and below are RGO-26; topology is RGO-27.
+// RepairRunner, parts 1 (RGO-25: construction, metrics, run(), the parallel-repairs cap, start,
+// end state, retry on error, adaptive tuning, last event and cleanup) and 2 (RGO-26: segment
+// selection, node readiness, segment submission). Topology recovery is RGO-27.
 //
 // Java member                          | Go member                         | Notes
 // LOG                                  | slog.Default()                    | Same message texts; the exception goes in an "error" attribute.
-// METRICS_GRABBER_EXECUTOR             | (none)                            | Removed by the concurrency-caps decision (RGO-26 ports its user).
+// METRICS_GRABBER_EXECUTOR             | (none)                            | Removed by the concurrency-caps decision: one goroutine per node in nodesReadyForNewRepair.
 // PERCENT_EXTENDED_THRESHOLD, MIN_SEGMENTS_PER_NODE_REDUCTION, SEGMENT_DURATION_FOR_REDUCTION_THRESHOLD | same, lower camel case |
 // context, clusterFacade, repairRunService, repairRunId, clusterName | appCtx, clusterFacade, repairRunService, repairRunID, clusterName |
 // metricNameForMillisSinceLastRepair(PerKeyspace) | same                   |
@@ -26,6 +26,12 @@ package service
 // updateRunSegmentCount                | updateRunSegmentCount             | Ported here: endRepairRun needs it.
 // handleResult, updateLastEvent, killAndCleanupRunner, updateScheduleMetricsIfScheduled | handleResult, UpdateLastEvent, killAndCleanupRunner, updateScheduleMetricsIfScheduled |
 // (Thread.currentThread().setName)     | (none)                            | Logs carry repairRun and cluster attributes instead.
+// startNextSegment, getNodeMetrics, nodesReadyForNewRepair, getNodesInvolvedInSegment, repairSegment | same | getNodeMetrics returns (node, func); its error is Java's absent result.
+// failRepairDueToOutdatedSegment, filterPotentialCoordinatorsByDatacenters, getNodeDatacenterPair, fixMissingRepairRunTables | same |
+// detectAndHandleTopologyChange        | same                              | Stub answering false until RGO-27.
+// (Futures.addCallback → handleResult) | RepairManager.onSegmentDone       |
+// (ThreadLocalRandom sleep in repairSegment) | incrementalCoordinatorSleep  | Package variable so tests can zero it.
+// RepairRunService (field type)        | repairRunServiceForRunner         | Interface: Java's test constructor takes a mock.
 //
 // Storage errors (Java's unchecked exceptions) are returned and reach Run's catch branch.
 
