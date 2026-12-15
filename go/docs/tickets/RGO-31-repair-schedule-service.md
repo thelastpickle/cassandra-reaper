@@ -29,3 +29,12 @@ owner, segmentsPerNode, parallelism, intensity, adaptive)`. Segment counts must 
 the Go `SegmentGenerator` errors on a total ≤ 0 (RGO-06 deviation). Any code iterating
 `ClusterFacade.GetRangeToEndpointMap` whose output depends on order must go through
 `javaProxyOrder` first (see `repair_run_service.go`).
+
+## Note from RGO-25
+
+- `RepairRunner.updateScheduleMetricsIfScheduled` calls the stub
+  `updateScheduleMetricsAfterRepair(ctx, appCtx, repairRunDao, scheduleID, completed) error`
+  in `internal/service/repair_runner.go` (`// TODO(RGO-31)`). Replace its body with
+  `NewRepairScheduleService(appCtx, repairRunDao).UpdateScheduleMetricsAfterRepair(...)`,
+  whatever this ticket names it, or delete the stub and call the service directly. A returned
+  error is logged at Warn, as Java does.

@@ -33,3 +33,12 @@ Failure-path tests are RGO-28, splitting tests RGO-29.
 - The ported test passes under `-race`.
 - Every private method above has a `// Java:` marker, and the PR includes a side-by-side review
   checklist of all 14 methods.
+
+## Note from RGO-25
+
+- `updateRunSegmentCount(ctx) error` is already ported in `internal/service/repair_runner.go`
+  (`endRepairRun` needs it); call it, don't redeclare it. `maybeScheduleRetryOnError(ctx) error`
+  is ported too (Java calls it from `failRepairDueToOutdatedSegment`).
+- `killAndCleanupRunner` removes the runner from the RepairManager and cancels the context of
+  the current `Run` (Java's thread interrupt). Storage writes that Java makes after an
+  interrupt need `context.WithoutCancel(ctx)`.

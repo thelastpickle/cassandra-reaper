@@ -84,3 +84,17 @@ Package `internal/metrics`.
 The user removed the `REAPER_REPAIR_RUN_THREADS` pool (spec "Open question", README "Open
 decisions"). List as intentionally changed: the RepairRunner executor's metrics (RGO-30 notes which it
 kept) and Heart's thread-pool gauges (RGO-34).
+
+## Note from RGO-25
+
+- `metrics.Registry` gained `Remove(name)` (Dropwizard `remove`; an unknown name is a no-op),
+  `Ignore(name)` and `Unignore(name)` (`PrometheusMetricsFilter.ignoreMetric` /
+  `removeIgnoredMetric`). The Noop registry ignores all three. The Prometheus registry must
+  implement them, and the exporter must leave ignored names out. RepairRunner ignores the
+  per-cluster `repairProgress`, `segmentsDone`, `segmentsTotal` and `millisSinceLastRepair`
+  gauges, and `enginetest.MetricsRegistry.Ignored` lets tests read the set.
+- RepairRunner's gauge names are Java's: `io.cassandrareaper.service.RepairRunner.<metric>.
+  <cleanCluster>[.<cleanKeyspace>].<repairUnitId>`. Java passes the repair unit id, not the
+  run id. The counter is `io.cassandrareaper.service.RepairManager.repairDone.DONE`.
+- RepairManager has no executor, so the `instrumented-scheduled-executor-service` meters do
+  not exist.

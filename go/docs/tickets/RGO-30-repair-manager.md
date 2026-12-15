@@ -46,3 +46,18 @@ failing or being honoured. Update RGO-02/03's tests accordingly. Java's
 `InstrumentedScheduledExecutorService` metrics for that pool: keep `submitted`, `running`,
 `completed` and `duration` as counters/timer around the goroutines if RGO-41's name list has
 them, drop the pool-only ones; note which in RGO-41.
+
+## Note from RGO-25
+
+- `internal/service/repair_manager.go` already holds the subset RepairRunner calls:
+  `NewRepairManager(appCtx, clusterFacade, retryDelay, maxParallelRepairs, repairRunDao)`, the
+  registry (`repairRunners` under `repairRunnersMu`, `repairRunnersSnapshot`, `addRunner`,
+  which puts only if absent, `removeRunner`, `clearAllRepairRunners`), `scheduleRetry`,
+  `submitSegment` and `Close`. Add the rest of the class to the same file, and extend its
+  `// Java: RepairManager` table.
+- Wiring passes `retryDelay = RepairManagerSchedulingIntervalSeconds` seconds, as Java's
+  `create` does. `Config.RepairRunThreadCount` is not read. Move its env var to the ignored
+  list here.
+- Goroutines run under the manager's own context; `Close` cancels it, drops armed retries and
+  waits. `AppContext.RepairManager` is the field the engine reads.
+- `pendingRetries()` reports the armed retry timers, for tests.

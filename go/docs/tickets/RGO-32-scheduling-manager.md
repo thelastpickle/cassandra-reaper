@@ -27,3 +27,11 @@ single-instance answer; record that.
 ## Acceptance criteria
 - Cases pass with the fake clock.
 - `manageSchedule` has a `// Java:` marker per branch block.
+
+## Note from RGO-25
+
+- `AppContext.SchedulingManager` has the interface type `service.SchedulingManager`
+  (`internal/service/context.go`): `MaybeRegisterRepairRunCompleted(ctx, run core.RepairRun)
+  error`. The concrete SchedulingManager must satisfy it (add a `var _ SchedulingManager =
+  ...` check). `RepairRunner.endRepairRun` skips the call when the field is nil, and passes the
+  run as read before the DONE write, as Java does.
