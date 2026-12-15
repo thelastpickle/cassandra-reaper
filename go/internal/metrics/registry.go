@@ -22,6 +22,14 @@ type Registry interface {
 	// Histogram returns the histogram named name, creating it on first use
 	// (MetricRegistry.histogram).
 	Histogram(name string) Histogram
+	// Remove unregisters the metric named name; an unknown name is a no-op
+	// (MetricRegistry.remove).
+	Remove(name string)
+	// Ignore adds name to the set of metrics the Prometheus exporter leaves out
+	// (PrometheusMetricsFilter.ignoreMetric). RGO-41 makes the exporter honour it.
+	Ignore(name string)
+	// Unignore takes name out of that set (PrometheusMetricsFilter.removeIgnoredMetric).
+	Unignore(name string)
 }
 
 // Timer is a Dropwizard Timer: Time starts a measurement, and calling the returned func ends
@@ -60,3 +68,9 @@ func (noopHistogram) Update(int64) {}
 func (noopRegistry) Timer(string) Timer { return noopTimer{} }
 
 func (noopRegistry) Histogram(string) Histogram { return noopHistogram{} }
+
+func (noopRegistry) Remove(string) {}
+
+func (noopRegistry) Ignore(string) {}
+
+func (noopRegistry) Unignore(string) {}

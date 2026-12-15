@@ -110,3 +110,40 @@ func TestMetricsRegistry_histograms(t *testing.T) {
 		t.Fatalf("HistogramValues(missing) = %v, want nil", got)
 	}
 }
+
+func TestMetricsRegistry_remove(t *testing.T) {
+	r := NewMetricsRegistry()
+	f := func() float64 { return 1 }
+	if err := r.Gauge("a", f); err != nil {
+		t.Fatal(err)
+	}
+	r.Remove("a")
+	if _, ok := r.GaugeValue("a"); ok {
+		t.Fatal("gauge a still registered after Remove")
+	}
+	if err := r.Gauge("a", f); err != nil {
+		t.Fatalf("Gauge after Remove: %v", err)
+	}
+	r.Counter("c").Inc()
+	r.Remove("c")
+	if got := r.CounterValue("c"); got != 0 {
+		t.Fatalf("CounterValue(c) after Remove = %d, want 0", got)
+	}
+	r.Remove("missing") // no-op
+}
+
+func TestMetricsRegistry_ignore(t *testing.T) {
+	r := NewMetricsRegistry()
+	if r.Ignored("a") {
+		t.Fatal("a ignored before Ignore")
+	}
+	r.Ignore("a")
+	if !r.Ignored("a") {
+		t.Fatal("a not ignored after Ignore")
+	}
+	r.Unignore("a")
+	if r.Ignored("a") {
+		t.Fatal("a still ignored after Unignore")
+	}
+	r.Unignore("never") // no-op
+}

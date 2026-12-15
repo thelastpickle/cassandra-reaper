@@ -17,6 +17,7 @@ type MetricsRegistry struct {
 	gauges   map[string]func() float64
 	timers   map[string]*timer
 	histos   map[string]*histogram
+	ignored  map[string]bool
 }
 
 var _ metrics.Registry = (*MetricsRegistry)(nil)
@@ -52,6 +53,7 @@ func NewMetricsRegistry() *MetricsRegistry {
 		gauges:   map[string]func() float64{},
 		timers:   map[string]*timer{},
 		histos:   map[string]*histogram{},
+		ignored:  map[string]bool{},
 	}
 }
 
@@ -103,6 +105,38 @@ func (r *MetricsRegistry) Histogram(name string) metrics.Histogram {
 		r.histos[name] = h
 	}
 	return h
+}
+
+// Remove unregisters the counter, gauge, timer or histogram named name; an unknown name is a
+// no-op (MetricRegistry.remove).
+func (r *MetricsRegistry) Remove(name string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	delete(r.counters, name)
+	delete(r.gauges, name)
+	delete(r.timers, name)
+	delete(r.histos, name)
+}
+
+// Ignore records name in the ignore set (PrometheusMetricsFilter.ignoreMetric).
+func (r *MetricsRegistry) Ignore(name string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.ignored[name] = true
+}
+
+// Unignore drops name from the ignore set (PrometheusMetricsFilter.removeIgnoredMetric).
+func (r *MetricsRegistry) Unignore(name string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	delete(r.ignored, name)
+}
+
+// Ignored reports whether name is in the ignore set.
+func (r *MetricsRegistry) Ignored(name string) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.ignored[name]
 }
 
 // TimerCount returns how many measurements of the timer were stopped, 0 when no timer has the

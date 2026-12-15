@@ -14,3 +14,10 @@ func TestNoopRegistry(t *testing.T) {
 		t.Fatalf("second Gauge: %v", err)
 	}
 }
+
+func TestNoopRegistry_removeIgnoreUnignore(t *testing.T) {
+	r := NewNoop()
+	r.Remove("io.cassandrareaper.g")
+	r.Ignore("io.cassandrareaper.g")
+	r.Unignore("io.cassandrareaper.g")
+}
