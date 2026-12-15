@@ -1316,7 +1316,11 @@ func (r *RepairRunner) updateScheduleMetricsIfScheduled(ctx context.Context, rep
 			if err != nil {
 				return err
 			}
-			if err := updateScheduleMetricsAfterRepair(ctx, r.appCtx, r.repairRunDao, scheduleID, repairRunCompleted); err != nil {
+			scheduleService, err := NewRepairScheduleService(ctx, r.appCtx, r.repairRunDao)
+			if err != nil {
+				return err
+			}
+			if err := scheduleService.UpdateScheduleMetricsAfterRepair(ctx, scheduleID, repairRunCompleted); err != nil {
 				return err
 			}
 			slog.Default().Debug(fmt.Sprintf("Updated schedule metrics for schedule %s after repair run %s completed",
@@ -1327,12 +1331,6 @@ func (r *RepairRunner) updateScheduleMetricsIfScheduled(ctx context.Context, rep
 	if err != nil {
 		slog.Default().Warn(fmt.Sprintf("Failed to update schedule metrics for repair run %s: %s", repairRun.ID, err))
 	}
-}
-
-// updateScheduleMetricsAfterRepair is RepairScheduleService.create(context, repairRunDao)
-// .updateScheduleMetricsAfterRepair(scheduleId, repairRunCompleted).
-func updateScheduleMetricsAfterRepair(_ context.Context, _ *AppContext, _ storage.RepairRunDAO, _ core.UUID, _ time.Time) error {
-	return nil // TODO(RGO-31)
 }
 
 // Java: RepairRunner.metricName(String, String, String, UUID)

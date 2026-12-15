@@ -6,6 +6,10 @@ package service
 // UNFULFILLED_REPAIR_SCHEDULE_METRIC_NAME    | UnfulfilledRepairScheduleMetricName          |
 // context, repairUnitService, repairRunDao   | appCtx, repairUnitService, repairRunDao      |
 // create (and the private constructor)       | NewRepairScheduleService                     | Registers every stored schedule's gauges on each call, as Java; storage errors are returned.
+// conflictingRepairSchedule                  | ConflictingRepairSchedule                    | Optional → (schedule, found, err). checkState → *IllegalStateError{""}.
+// identicalRepairUnit                        | IdenticalRepairUnit                          | As ConflictingRepairSchedule.
+// storeNewRepairSchedule                     | StoreNewRepairSchedule                       | checkArgument → *IllegalArgumentError with Guava's filled message; the conflict check runs only when !force.
+// deleteRepairSchedule                       | DeleteRepairSchedule                         | The DAO's found flag is ignored, as Java ignores the return.
 // registerRepairScheduleMetrics              | registerRepairScheduleMetrics                |
 // registerScheduleMetrics                    | registerScheduleMetrics                      | containsKey + register → Gauge with its name-taken error ignored. A missing schedule is a *core.ReaperError "No value present" (Optional.get()).
 // unregisterScheduleMetrics                  | unregisterScheduleMetrics                    | containsKey + remove → Remove (a no-op on an unknown name).
@@ -70,6 +74,137 @@ func NewRepairScheduleService(ctx context.Context, appCtx *AppContext, repairRun
 		return nil, err
 	}
 	return s, nil
+}
+
+// ConflictingRepairSchedule returns the first schedule on the builder's cluster and keyspace
+// whose unit conflicts with the builder.
+//
+// Java: RepairScheduleService.conflictingRepairSchedule
+func (s *RepairScheduleService) ConflictingRepairSchedule(ctx context.Context, cluster core.Cluster, repairUnit core.RepairUnitBuilder) (core.RepairSchedule, bool, error) {
+	repairSchedules, err := s.appCtx.Storage.RepairScheduleDao().
+		GetRepairSchedulesForClusterAndKeyspace(ctx, repairUnit.ClusterName, repairUnit.KeyspaceName)
+	if err != nil {
+		return core.RepairSchedule{}, false, err
+	}
+	for _, sched := range repairSchedules {
+		repairUnitForSched, err := s.appCtx.Storage.RepairUnitDao().GetRepairUnit(ctx, sched.RepairUnitID)
+		if err != nil {
+			return core.RepairSchedule{}, false, err
+		}
+		if repairUnitForSched.ClusterName != repairUnit.ClusterName {
+			return core.RepairSchedule{}, false, &IllegalStateError{}
+		}
+		if repairUnitForSched.KeyspaceName != repairUnit.KeyspaceName {
+			return core.RepairSchedule{}, false, &IllegalStateError{}
+		}
+
+		conflicting, err := s.repairUnitService.ConflictingUnits(ctx, cluster, repairUnitForSched, repairUnit)
+		if err != nil {
+			return core.RepairSchedule{}, false, err
+		}
+		if conflicting {
+			return sched, true, nil
+		}
+	}
+	return core.RepairSchedule{}, false, nil
+}
+
+// IdenticalRepairUnit returns the first schedule on the builder's cluster and keyspace whose
+// unit is identical to the builder.
+//
+// Java: RepairScheduleService.identicalRepairUnit
+func (s *RepairScheduleService) IdenticalRepairUnit(ctx context.Context, cluster core.Cluster, repairUnit core.RepairUnitBuilder) (core.RepairSchedule, bool, error) {
+	repairSchedules, err := s.appCtx.Storage.RepairScheduleDao().
+		GetRepairSchedulesForClusterAndKeyspace(ctx, repairUnit.ClusterName, repairUnit.KeyspaceName)
+	if err != nil {
+		return core.RepairSchedule{}, false, err
+	}
+	for _, sched := range repairSchedules {
+		repairUnitForSched, err := s.appCtx.Storage.RepairUnitDao().GetRepairUnit(ctx, sched.RepairUnitID)
+		if err != nil {
+			return core.RepairSchedule{}, false, err
+		}
+		if repairUnitForSched.ClusterName != repairUnit.ClusterName {
+			return core.RepairSchedule{}, false, &IllegalStateError{}
+		}
+		if repairUnitForSched.KeyspaceName != repairUnit.KeyspaceName {
+			return core.RepairSchedule{}, false, &IllegalStateError{}
+		}
+
+		// if the schedule is identical, return immediately
+		identical, err := s.repairUnitService.IdenticalUnits(ctx, cluster, repairUnitForSched, repairUnit)
+		if err != nil {
+			return core.RepairSchedule{}, false, err
+		}
+		if identical {
+			return sched, true, nil
+		}
+	}
+	return core.RepairSchedule{}, false, nil
+}
+
+// StoreNewRepairSchedule stores a new schedule of repairUnit and registers its gauges. Unless
+// force is set, a schedule conflicting with the unit is an *IllegalArgumentError.
+//
+// Expected to have called first ConflictingRepairSchedule.
+//
+// Java: RepairScheduleService.storeNewRepairSchedule
+func (s *RepairScheduleService) StoreNewRepairSchedule(
+	ctx context.Context,
+	cluster core.Cluster,
+	repairUnit core.RepairUnit,
+	daysBetween int,
+	nextActivation time.Time,
+	owner string,
+	segmentCountPerNode int,
+	repairParallelism core.RepairParallelism,
+	intensity float64,
+	force bool,
+	adaptive bool,
+	percentUnrepairedThreshold int,
+) (core.RepairSchedule, error) {
+	if !force { // Java: force || !conflicting... short-circuits
+		_, conflicting, err := s.ConflictingRepairSchedule(ctx, cluster, repairUnit.With())
+		if err != nil {
+			return core.RepairSchedule{}, err
+		}
+		if conflicting {
+			return core.RepairSchedule{}, &IllegalArgumentError{Message: fmt.Sprintf(
+				"A repair schedule already exists for cluster \"%s\", keyspace \"%s\", and column families: %s",
+				cluster.Name, repairUnit.KeyspaceName, javaList(repairUnit.ColumnFamilies))}
+		}
+	}
+
+	scheduleBuilder := core.NewRepairScheduleBuilder(repairUnit.ID).
+		WithDaysBetween(daysBetween).
+		WithNextActivation(nextActivation).
+		WithRepairParallelism(repairParallelism).
+		WithIntensity(intensity).
+		WithSegmentCountPerNode(segmentCountPerNode).
+		WithOwner(owner).
+		WithAdaptive(adaptive).
+		WithPercentUnrepairedThreshold(percentUnrepairedThreshold)
+
+	repairSchedule, err := s.appCtx.Storage.RepairScheduleDao().AddRepairSchedule(ctx, scheduleBuilder)
+	if err != nil {
+		return core.RepairSchedule{}, err
+	}
+	if err := s.registerScheduleMetrics(ctx, repairSchedule.ID); err != nil {
+		return core.RepairSchedule{}, err
+	}
+	return repairSchedule, nil
+}
+
+// DeleteRepairSchedule unregisters the schedule's gauges and deletes it. An unknown id is a
+// no-op.
+//
+// Java: RepairScheduleService.deleteRepairSchedule
+func (s *RepairScheduleService) DeleteRepairSchedule(ctx context.Context, repairScheduleID core.UUID) error {
+	if err := s.unregisterScheduleMetrics(ctx, repairScheduleID); err != nil {
+		return err
+	}
+	_, _, err := s.appCtx.Storage.RepairScheduleDao().DeleteRepairSchedule(ctx, repairScheduleID) // Java ignores the result
+	return err
 }
 
 // Java: RepairScheduleService.registerRepairScheduleMetrics

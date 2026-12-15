@@ -1912,3 +1912,28 @@ func TestRepairManager_closeMidRunGoExtra(t *testing.T) {
 		t.Errorf("pendingRetries after Close = %d", n)
 	}
 }
+
+// Ending a scheduled run sets the schedule's millisSinceLastRepairForSchedule gauge (RGO-31).
+func TestRepairRunner_updateScheduleMetricsGoExtra(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	f := newRepairRunnerFixture(t, "test", 1)
+	f.ctx.SchedulingManager = &repairRunnerSchedulingManager{}
+	clock := testClock(t, f.ctx)
+	sched := repairRunnerAddSchedule(t, f, clock.Now().Add(24*time.Hour))
+	f.setRun(t, func(b core.RepairRunBuilder) core.RepairRunBuilder {
+		return b.WithCause(scheduledRunCausePrefix + sched.ID.String() + ")")
+	})
+	f.setRunState(t, core.RunStateRunning)
+	r := f.newRunner(t)
+	f.manager.addRunner(r)
+
+	if err := r.endRepairRun(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	clock.Advance(time.Minute)
+
+	name := "io.cassandrareaper.service.RepairScheduleService.millisSinceLastRepairForSchedule.test.reaper." + sched.ID.String()
+	if v, ok := testMetrics(t, f.ctx).GaugeValue(name); !ok || v != 60000 {
+		t.Errorf("%s = %v, %v; want 60000", name, v, ok)
+	}
+}

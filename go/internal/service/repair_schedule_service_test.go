@@ -410,3 +410,147 @@ func TestRepairScheduleService_createTwiceGoExtra(t *testing.T) {
 		}
 	}
 }
+
+func scheduleSvcCluster() core.Cluster { return core.Cluster{Name: "test-cluster"} }
+
+func scheduleSvcCount(t *testing.T, ctx *AppContext) int {
+	t.Helper()
+	all, err := ctx.Storage.RepairScheduleDao().GetAllRepairSchedules(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return len(all)
+}
+
+func scheduleSvcAssertGauges(t *testing.T, ctx *AppContext, id core.UUID, want bool) {
+	t.Helper()
+	for _, metric := range []string{MillisSinceLastRepairMetricName, UnfulfilledRepairScheduleMetricName} {
+		if _, ok := testMetrics(t, ctx).GaugeValue(scheduleSvcGaugeName(metric, id)); ok != want {
+			t.Errorf("%s registered = %v, want %v", metric, ok, want)
+		}
+	}
+}
+
+// Review Focus 1: a second schedule on the same tables is refused unless forced.
+func TestRepairScheduleService_storeNewRepairScheduleGoExtra(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	ctx, unit := scheduleSvcFixture(t)
+	svc := scheduleSvcNew(t, ctx)
+	bg := context.Background()
+	next := ctx.Clock.Now().Add(scheduleSvcDay)
+
+	s, err := svc.StoreNewRepairSchedule(bg, scheduleSvcCluster(), unit, 3, next, "alice", 32,
+		core.RepairParallelismDatacenterAware, 0.5, false, true, 42)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, ok, err := ctx.Storage.RepairScheduleDao().GetRepairSchedule(bg, s.ID)
+	if err != nil || !ok {
+		t.Fatalf("GetRepairSchedule = %v, %v", ok, err)
+	}
+	if got.RepairUnitID != unit.ID || got.DaysBetween != 3 || !got.NextActivation.Equal(next) ||
+		got.Owner != "alice" || got.SegmentCountPerNode != 32 ||
+		got.RepairParallelism != core.RepairParallelismDatacenterAware || got.Intensity != 0.5 ||
+		!got.Adaptive || got.PercentUnrepairedThreshold != 42 || got.State != core.ScheduleStateActive {
+		t.Errorf("stored schedule = %+v", got)
+	}
+	scheduleSvcAssertGauges(t, ctx, s.ID, true)
+
+	_, err = svc.StoreNewRepairSchedule(bg, scheduleSvcCluster(), unit, 3, next, "alice", 32,
+		core.RepairParallelismDatacenterAware, 0.5, false, true, 42)
+	assertIllegalArgumentMsg(t, err, `A repair schedule already exists for cluster "test-cluster", keyspace "test-keyspace", and column families: [table1]`)
+	if n := scheduleSvcCount(t, ctx); n != 1 {
+		t.Errorf("schedules = %d, want 1", n)
+	}
+
+	forced, err := svc.StoreNewRepairSchedule(bg, scheduleSvcCluster(), unit, 3, next, "alice", 32,
+		core.RepairParallelismDatacenterAware, 0.5, true, true, 42)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := scheduleSvcCount(t, ctx); n != 2 {
+		t.Errorf("schedules = %d, want 2", n)
+	}
+	scheduleSvcAssertGauges(t, ctx, forced.ID, true)
+}
+
+// Review Focus 2: deleting removes both gauges and the row; an unknown id is a no-op.
+func TestRepairScheduleService_deleteRepairScheduleGoExtra(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	ctx, unit := scheduleSvcFixture(t)
+	s := scheduleSvcAddSchedule(t, ctx, unit, nil)
+	svc := scheduleSvcNew(t, ctx)
+	bg := context.Background()
+	scheduleSvcAssertGauges(t, ctx, s.ID, true)
+
+	if err := svc.DeleteRepairSchedule(bg, s.ID); err != nil {
+		t.Fatal(err)
+	}
+	scheduleSvcAssertGauges(t, ctx, s.ID, false)
+	if _, ok, err := ctx.Storage.RepairScheduleDao().GetRepairSchedule(bg, s.ID); err != nil || ok {
+		t.Errorf("GetRepairSchedule after delete = %v, %v; want not found", ok, err)
+	}
+	if err := svc.DeleteRepairSchedule(bg, core.NewTimeUUID()); err != nil {
+		t.Errorf("delete unknown = %v, want nil", err)
+	}
+}
+
+// Review Focus 3: a completed repair re-registers the millis gauge from its completion time.
+func TestRepairScheduleService_updateScheduleMetricsAfterRepairGoExtra(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	ctx, unit := scheduleSvcFixture(t)
+	s := scheduleSvcAddSchedule(t, ctx, unit, nil)
+	svc := scheduleSvcNew(t, ctx)
+	bg := context.Background()
+	m := testMetrics(t, ctx)
+	clock := testClock(t, ctx)
+
+	if err := svc.UpdateScheduleMetricsAfterRepair(bg, s.ID, clock.Now().Add(-time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	name := scheduleSvcGaugeName(MillisSinceLastRepairMetricName, s.ID)
+	if v, ok := m.GaugeValue(name); !ok || v != 3600000 {
+		t.Errorf("millis = %v, %v; want 3600000", v, ok)
+	}
+	clock.Advance(time.Minute)
+	if v, ok := m.GaugeValue(name); !ok || v != 3660000 {
+		t.Errorf("millis after 1 min = %v, %v; want 3660000", v, ok)
+	}
+	if v, ok := m.GaugeValue(scheduleSvcGaugeName(UnfulfilledRepairScheduleMetricName, s.ID)); !ok || v != 0 {
+		t.Errorf("unfulfilled = %v, %v; want 0", v, ok)
+	}
+
+	before := len(m.Names())
+	if err := svc.UpdateScheduleMetricsAfterRepair(bg, core.NewTimeUUID(), clock.Now()); err != nil {
+		t.Errorf("unknown schedule = %v, want nil", err)
+	}
+	if after := len(m.Names()); after != before {
+		t.Errorf("metrics %d → %d for an unknown schedule", before, after)
+	}
+}
+
+// A builder on more tables conflicts without being identical; the same unit is both; another
+// keyspace is neither.
+func TestRepairScheduleService_conflictingAndIdenticalGoExtra(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	ctx, unit := scheduleSvcFixture(t)
+	s := scheduleSvcAddSchedule(t, ctx, unit, nil)
+	svc := scheduleSvcNew(t, ctx)
+	bg := context.Background()
+	cluster := scheduleSvcCluster()
+
+	check := func(b core.RepairUnitBuilder, wantConflict, wantIdentical bool) {
+		t.Helper()
+		c, ok, err := svc.ConflictingRepairSchedule(bg, cluster, b)
+		if err != nil || ok != wantConflict || (ok && c.ID != s.ID) {
+			t.Errorf("ConflictingRepairSchedule(%v) = %s, %v, %v; want %v", b.ColumnFamilies, c.ID, ok, err, wantConflict)
+		}
+		i, ok, err := svc.IdenticalRepairUnit(bg, cluster, b)
+		if err != nil || ok != wantIdentical || (ok && i.ID != s.ID) {
+			t.Errorf("IdenticalRepairUnit(%v) = %s, %v, %v; want %v", b.ColumnFamilies, i.ID, ok, err, wantIdentical)
+		}
+	}
+	check(unit.With().WithColumnFamilies([]string{"table1", "table2"}), true, false)
+	check(unit.With(), true, true)
+	check(unit.With().WithKeyspaceName("other-keyspace"), false, false)
+}
