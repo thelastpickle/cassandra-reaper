@@ -490,3 +490,26 @@ func TestCoalesceTokenRanges_Empty(t *testing.T) {
 		t.Errorf("got (%v, %v), want (nil, nil)", segs, err)
 	}
 }
+
+// Java's Preconditions.checkState in coalesceTokenRanges throws IllegalStateException, which
+// RepairRunService.generateSegments does not catch; Go returns *IllegalStateError (RGO-22).
+// Unreachable through coalesceTokenRanges, so the check is tested directly.
+func TestSegmentGenerator_checkAllTokensCoalescedGoExtra(t *testing.T) {
+	g, err := NewSegmentGenerator("org.apache.cassandra.dht.Murmur3Partitioner")
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := core.NewRingRange(big.NewInt(0), big.NewInt(10))
+	rtr := []ReplicaRanges{{Replicas: []string{"a"}, Ranges: []core.RingRange{r, r}}}
+	one, err := core.NewSegmentBuilder().WithTokenRange(r).Build()
+	if err != nil {
+		t.Fatal(err)
+	}
+	ise := assertIllegalState(t, g.checkAllTokensCoalesced([]core.Segment{one}, rtr))
+	if ise.Message != "Number of coalesced tokens doesn't match with the total number of tokens" {
+		t.Fatalf("message = %q", ise.Message)
+	}
+	if err := g.checkAllTokensCoalesced([]core.Segment{one, one}, rtr); err != nil {
+		t.Fatal(err)
+	}
+}

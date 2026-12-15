@@ -12,10 +12,11 @@ package service
 // generateSegments                             | GenerateSegments                       | Deviation: totalSegmentCount <= 0 returns an error. Java threw ArithmeticException on 0 and silently made one segment per range on a negative count; neither is reachable from Java's API.
 // Map<List<String>, List<RingRange>>           | []ReplicaRanges                        | Deviation: ordered slice. Java's output follows the map's iteration order; the caller owns that order here.
 // coalesceTokenRanges                          | coalesceTokenRanges                    | Same flush rule; tokenCount is not reset at the end of a replica group, as in Java.
-// allTokensHaveBeenCoalesced                   | allTokensHaveBeenCoalesced             | Preconditions.checkState (IllegalStateException) becomes a *core.ReaperError with the same message.
+// allTokensHaveBeenCoalesced                   | allTokensHaveBeenCoalesced             | The Preconditions.checkState around it is checkAllTokensCoalesced: *IllegalStateError with the same message (RGO-22), which generateSegments does not catch.
 // getTargetSegmentSize                         | getTargetSegmentSize                   | (rangeMax - rangeMin) / count, not rangeSize, as in Java.
 // inRange, supportsSegmentCoalescing           | inRange, supportsSegmentCoalescing     |
 // ReaperException                              | *core.ReaperError                      | Byte-identical messages.
+// IllegalStateException                        | *IllegalStateError                     | Same message.
 
 import (
 	"fmt"
@@ -257,11 +258,20 @@ func (g *SegmentGenerator) coalesceTokenRanges(targetSegmentSize *big.Int, repli
 	}
 
 	// Check that we haven't left any token range outside of the resulting segments.
-	if !g.allTokensHaveBeenCoalesced(coalescedRepairSegments, replicasToRange) {
-		return nil, core.NewReaperError("Number of coalesced tokens doesn't match with the total number of tokens")
+	if err := g.checkAllTokensCoalesced(coalescedRepairSegments, replicasToRange); err != nil {
+		return nil, err
 	}
 
 	return coalescedRepairSegments, nil
+}
+
+// checkAllTokensCoalesced is coalesceTokenRanges' Preconditions.checkState over
+// allTokensHaveBeenCoalesced.
+func (g *SegmentGenerator) checkAllTokensCoalesced(coalescedRepairSegments []core.Segment, replicasToRange []ReplicaRanges) error {
+	if !g.allTokensHaveBeenCoalesced(coalescedRepairSegments, replicasToRange) {
+		return &IllegalStateError{Message: "Number of coalesced tokens doesn't match with the total number of tokens"}
+	}
+	return nil
 }
 
 // Java: SegmentGenerator.allTokensHaveBeenCoalesced
