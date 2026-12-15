@@ -18,7 +18,9 @@ package service
 // getDatacentersToRepairBasedOnParam            | GetDatacentersToRepairBasedOnParam         | Optional<String> → string ("" = absent). Set → sorted, de-duplicated []string.
 // registerRepairRun                             | RegisterRepairRun                          | cause nil → "no cause specified". The DAO returns an error instead of null.
 // generateSegments                              | generateSegments                           | Java's two catch clauses are mapped by error type; see the method.
+//   (its try block)                             | generateTokenSegments, errClass            | Go-only split: returns which catch clause an error takes.
 // getDCsByNodeForRepairSegment                  | getDCsByNodeForRepairSegment               | EndpointSnitchInfoProxy.create(proxy).getDataCenter(node) → SnitchInfo().GetDataCenter(ctx, proxy, node); its error is Java's RuntimeException.
+//   (the part of its try that can throw)        | dcByNode                                   | Go-only split.
 // getClusterNodes                               | getClusterNodes                            | ConcurrentHashMap<String, RingRange> → []NodeRange in Java's order.
 // getTableNamesBasedOnParam                     | GetTableNamesBasedOnParam                  | Names checked in Java's HashSet order; returns a sorted, de-duplicated []string.
 // getNodesToRepairBasedOnParam                  | GetNodesToRepairBasedOnParam               | Same.
@@ -28,7 +30,8 @@ package service
 // the result depends on it (coalesced segments, the incremental per-node ranges, which unknown
 // name an error reports). Go reproduces those orders with internal/javahash. If a bin would be
 // treeified (9 keys colliding in one bin), the order is not emulated: Go logs a warning and keeps
-// the input order (deviation, practically unreachable).
+// the insertion order (deviation, practically unreachable). Helpers: javaProxyOrder,
+// javaHashSetOrder, applyJavaOrder.
 
 import (
 	"context"
@@ -193,10 +196,11 @@ func buildReplicasToRangeMap(rangeToEndpoint management.RangeToEndpoints) ([]Rep
 	return applyJavaOrder(groups, order, err), nil
 }
 
-// applyJavaOrder permutes items by a javahash order. On ErrTreeified it keeps the input order.
+// applyJavaOrder permutes items by a javahash order. On ErrTreeified it logs a warning and keeps
+// the insertion order.
 func applyJavaOrder[T any](items []T, order []int, err error) []T {
 	if err != nil {
-		slog.Default().Warn(fmt.Sprintf("Java hash order not reproduced: %v; using response order", err))
+		slog.Default().Warn(fmt.Sprintf("Java hash order not reproduced: %v; using insertion order", err))
 		return items
 	}
 	out := make([]T, len(items))
