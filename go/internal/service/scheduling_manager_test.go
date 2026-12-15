@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -27,6 +28,7 @@ type schedulingRegistrar struct {
 	mu    sync.Mutex
 	calls int
 	runs  []core.RepairRun
+	err   error // returned instead of registering, when set
 }
 
 func (r *schedulingRegistrar) RegisterRepairRun(_ context.Context, _ core.Cluster, unit core.RepairUnit,
@@ -34,6 +36,9 @@ func (r *schedulingRegistrar) RegisterRepairRun(_ context.Context, _ core.Cluste
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.calls++
+	if r.err != nil {
+		return core.RepairRun{}, r.err
+	}
 	run, _ := enginetest.AddRunWithSegments(r.t, r.ctx.Storage, unit, 1)
 	b := run.With().WithOwner(owner)
 	if cause != nil {
@@ -48,6 +53,12 @@ func (r *schedulingRegistrar) RegisterRepairRun(_ context.Context, _ core.Cluste
 	}
 	r.runs = append(r.runs, run)
 	return run, nil
+}
+
+func (r *schedulingRegistrar) callCount() int {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.calls
 }
 
 func (r *schedulingRegistrar) registered() []core.RepairRun {
@@ -354,5 +365,259 @@ func TestSchedulingManager_pauseResumeGoExtra(t *testing.T) {
 		if !errors.As(err, &ise) || ise.Message != "failed updating repair schedule "+unknown.ID.String() {
 			t.Errorf("%s unknown: err = %v, want IllegalStateError 'failed updating repair schedule %s'", name, err, unknown.ID)
 		}
+	}
+}
+
+// schedulingAssertStarted checks ManageSchedule's answer and whether a run was registered and
+// started: Java's verify(repairManager, times(n)).startRepairRun(any()).
+func schedulingAssertStarted(t *testing.T, f *schedulingFixture, got bool, err error, want bool) {
+	t.Helper()
+	if err != nil {
+		t.Fatalf("ManageSchedule: %v", err)
+	}
+	if got != want {
+		t.Errorf("ManageSchedule = %v, want %v", got, want)
+	}
+	if !want {
+		if n := f.registrar.callCount(); n != 0 {
+			t.Errorf("registerRepairRun called %d times, want never", n)
+		}
+		if n := len(f.manager.repairRunnersSnapshot()); n != 0 {
+			t.Errorf("%d runners started, want none", n)
+		}
+		return
+	}
+	runs := f.registrar.registered()
+	if len(runs) != 1 {
+		t.Fatalf("registerRepairRun called %d times, want once", len(runs))
+	}
+	stored, ok, err := f.ctx.Storage.RepairRunDao().GetRepairRun(context.Background(), runs[0].ID)
+	if err != nil || !ok {
+		t.Fatalf("GetRepairRun: ok=%v err=%v", ok, err)
+	}
+	if stored.RunState != core.RunStateRunning || !segmentsHasRunner(f.manager, stored.ID) {
+		t.Errorf("registered run: state %s, runner %v; want RUNNING with a runner",
+			stored.RunState, segmentsHasRunner(f.manager, stored.ID))
+	}
+}
+
+func schedulingStorePercent(f *schedulingFixture, scheduleID core.UUID, percent int) {
+	f.ctx.Storage.StorePercentRepairedMetric(core.PercentRepairedMetric{
+		Cluster: "test", KeyspaceName: "test", Node: "127.0.0.1", RepairScheduleID: scheduleID,
+		TableName: "test", PercentRepaired: percent,
+	})
+}
+
+func TestSchedulingManager_manageIncRepairAbovePercentThresholdSchedule(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	f := newSchedulingFixture(t, schedulingIncremental()...)
+	f.ctx.Config.PercentRepairedCheckIntervalMinutes = 10
+	// Last repair ended 25 minutes ago (needs to be > 2 * percentRepairedCheckIntervalMinutes)
+	last := schedulingAddRun(t, f, core.RunStateDone, "", 25*time.Minute)
+	schedule := schedulingAddSchedule(t, f, func(b core.RepairScheduleBuilder) core.RepairScheduleBuilder {
+		return b.WithLastRun(last.ID).WithPercentUnrepairedThreshold(5).WithState(core.ScheduleStateActive)
+	})
+	schedulingStorePercent(f, schedule.ID, 90)
+
+	started, err := f.sm.ManageSchedule(context.Background(), schedule)
+	// We're above the threshold and the repair should've started
+	schedulingAssertStarted(t, f, started, err, true)
+}
+
+func TestSchedulingManager_manageIncRepairBelowPercentThresholdSchedule(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	f := newSchedulingFixture(t, schedulingIncremental()...)
+	f.ctx.Config.PercentRepairedCheckIntervalMinutes = 10
+	last := schedulingAddRun(t, f, core.RunStateDone, "", 5*time.Minute)
+	schedule := schedulingAddSchedule(t, f, func(b core.RepairScheduleBuilder) core.RepairScheduleBuilder {
+		return b.WithNextActivation(f.ctx.Clock.Now().AddDate(0, 0, 1)).
+			WithLastRun(last.ID).WithPercentUnrepairedThreshold(5).WithState(core.ScheduleStateActive)
+	})
+	schedulingStorePercent(f, schedule.ID, 99)
+
+	started, err := f.sm.ManageSchedule(context.Background(), schedule)
+	// We're below the threshold and the repair shouldn't start
+	schedulingAssertStarted(t, f, started, err, false)
+}
+
+func TestSchedulingManager_managePausedRepairSchedule(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	f := newSchedulingFixture(t, schedulingIncremental()...)
+	last := schedulingAddRun(t, f, core.RunStateDone, "", 5*time.Minute)
+	schedule := schedulingAddSchedule(t, f, func(b core.RepairScheduleBuilder) core.RepairScheduleBuilder {
+		return b.WithNextActivation(f.ctx.Clock.Now().AddDate(0, 0, 1)).
+			WithLastRun(last.ID).WithPercentUnrepairedThreshold(5).WithState(core.ScheduleStatePaused)
+	})
+
+	started, err := f.sm.ManageSchedule(context.Background(), schedule)
+	schedulingAssertStarted(t, f, started, err, false)
+}
+
+// schedulingDueSchedule is Java's dueSchedule: every 7 days, next activation a minute ago.
+func schedulingDueSchedule(t *testing.T, f *schedulingFixture) core.RepairSchedule {
+	t.Helper()
+	return schedulingAddSchedule(t, f, func(b core.RepairScheduleBuilder) core.RepairScheduleBuilder {
+		return b.WithDaysBetween(7).WithNextActivation(f.ctx.Clock.Now().Add(-time.Minute)).
+			WithState(core.ScheduleStateActive)
+	})
+}
+
+// A terminated run (DONE/ERROR/ABORTED) must not block the schedule from firing again.
+func TestSchedulingManager_manageScheduleStartsNewRunWhenPreviousRunIsDone(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	f := newSchedulingFixture(t)
+	schedule := schedulingDueSchedule(t, f)
+	schedulingAddRun(t, f, core.RunStateDone, schedulingCause(schedule.ID), 30*time.Minute)
+
+	started, err := f.sm.ManageSchedule(context.Background(), schedule)
+	schedulingAssertStarted(t, f, started, err, true)
+}
+
+// An in-flight run that does not come from this schedule (e.g. a manual run or another schedule
+// on the same unit) must not postpone this schedule.
+func TestSchedulingManager_manageScheduleStartsNewRunWhenActiveRunIsFromAnotherCause(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	f := newSchedulingFixture(t)
+	schedule := schedulingDueSchedule(t, f)
+	schedulingAddRun(t, f, core.RunStateRunning, schedulingCause(core.NewTimeUUID()), 0)
+
+	started, err := f.sm.ManageSchedule(context.Background(), schedule)
+	schedulingAssertStarted(t, f, started, err, true)
+}
+
+// Counterpart to the above: an in-flight run from this schedule must postpone the trigger rather
+// than start a concurrent run. The schedule still moves to its following activation.
+func TestSchedulingManager_manageScheduleDoesNotStartNewRunWhenPreviousRunIsActive(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	f := newSchedulingFixture(t)
+	schedule := schedulingDueSchedule(t, f)
+	schedulingAddRun(t, f, core.RunStateRunning, schedulingCause(schedule.ID), 0)
+
+	started, err := f.sm.ManageSchedule(context.Background(), schedule)
+	schedulingAssertStarted(t, f, started, err, false)
+	want := schedule.NextActivation.AddDate(0, 0, 7)
+	if got := schedulingGetSchedule(t, f, schedule.ID).NextActivation; !got.Equal(want) {
+		t.Errorf("stored nextActivation = %v, want %v", got, want)
+	}
+}
+
+// A NOT_STARTED run from the schedule blocks it too; a schedule not due records itself as the
+// next activated one.
+func TestSchedulingManager_manageScheduleGoExtra(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	f := newSchedulingFixture(t)
+	due := schedulingDueSchedule(t, f)
+	schedulingAddRun(t, f, core.RunStateNotStarted, schedulingCause(due.ID), 0)
+	started, err := f.sm.ManageSchedule(context.Background(), due)
+	schedulingAssertStarted(t, f, started, err, false)
+
+	later := schedulingAddSchedule(t, f, func(b core.RepairScheduleBuilder) core.RepairScheduleBuilder {
+		return b.WithNextActivation(f.ctx.Clock.Now().Add(2 * time.Hour))
+	})
+	sooner := schedulingAddSchedule(t, f, func(b core.RepairScheduleBuilder) core.RepairScheduleBuilder {
+		return b.WithNextActivation(f.ctx.Clock.Now().Add(time.Hour))
+	})
+	for _, s := range []core.RepairSchedule{later, sooner, later} {
+		if started, err := f.sm.ManageSchedule(context.Background(), s); started || err != nil {
+			t.Fatalf("ManageSchedule(not due) = %v, %v", started, err)
+		}
+	}
+	if f.sm.nextActivatedSchedule == nil || f.sm.nextActivatedSchedule.ID != sooner.ID {
+		t.Errorf("nextActivatedSchedule = %v, want %s", f.sm.nextActivatedSchedule, sooner.ID)
+	}
+
+	deleted, err := sooner.With().WithState(core.ScheduleStateDeleted).Build(sooner.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = f.sm.ManageSchedule(context.Background(), deleted)
+	if err == nil || err.Error() != "illegal schedule state in call to manageSchedule(..): DELETED" {
+		t.Errorf("ManageSchedule(DELETED) err = %v", err)
+	}
+}
+
+// A ReaperException from registering the run is logged and the schedule is not started; an
+// IllegalStateException reaches run(), which logs it as a database connection problem.
+func TestSchedulingManager_manageScheduleRegisterErrorsGoExtra(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	logs := repairRunnerLogs(t)
+	f := newSchedulingFixture(t)
+	schedule := schedulingDueSchedule(t, f)
+
+	f.registrar.err = core.NewReaperError("cannot register")
+	started, err := f.sm.ManageSchedule(context.Background(), schedule)
+	if started || err != nil {
+		t.Fatalf("ManageSchedule = %v, %v; want false, nil", started, err)
+	}
+	if !strings.Contains(logs.String(), "cannot register") {
+		t.Errorf("log lacks the ReaperException message:\n%s", logs)
+	}
+
+	f.registrar.err = &IllegalStateError{Message: "closed"}
+	schedulingDueSchedule(t, f)
+	f.sm.Run(context.Background())
+	if !strings.Contains(logs.String(), "Error while scheduling repairs due to a connection problem with the database") {
+		t.Errorf("log lacks the connection problem line:\n%s", logs)
+	}
+}
+
+func TestSchedulingManager_shouldLogErrorAndContinueRunningWhenSchedulingExceptionOccurs(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	logs := repairRunnerLogs(t)
+	f := newSchedulingFixture(t)
+	if err := f.ctx.Storage.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	f.sm.Run(context.Background())
+
+	if !f.ctx.IsRunning.Load() {
+		t.Error("Reaper context should remain running after scheduling exception")
+	}
+	if !strings.Contains(logs.String(), "Failed managing repair schedules") {
+		t.Errorf("log lacks 'Failed managing repair schedules':\n%s", logs)
+	}
+}
+
+// Java's loop is inside the try: one failing schedule ends the pass, and later schedules wait
+// for the next one.
+func TestSchedulingManager_runStopsPassOnErrorGoExtra(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	logs := repairRunnerLogs(t)
+	f := newSchedulingFixture(t)
+	broken := schedulingAddSchedule(t, f, func(b core.RepairScheduleBuilder) core.RepairScheduleBuilder {
+		return b.WithState(core.ScheduleStateDeleted)
+	})
+	due := schedulingDueSchedule(t, f)
+
+	f.sm.Run(context.Background())
+
+	if !strings.Contains(logs.String(), "Failed managing repair schedule with id '"+broken.ID.String()+"'") {
+		t.Errorf("log lacks the failing schedule's line:\n%s", logs)
+	}
+	if n := f.registrar.callCount(); n != 0 {
+		t.Errorf("registerRepairRun called %d times, want 0", n)
+	}
+	if got := schedulingGetSchedule(t, f, due.ID).NextActivation; !got.Equal(due.NextActivation) {
+		t.Errorf("due schedule was managed: nextActivation %v, want %v", got, due.NextActivation)
+	}
+}
+
+// Run starts every due schedule, and does nothing once Reaper stops running.
+func TestSchedulingManager_runGoExtra(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	f := newSchedulingFixture(t)
+	f.ctx.IsRunning.Store(false)
+	schedule := schedulingDueSchedule(t, f)
+	f.sm.Run(context.Background())
+	if n := f.registrar.callCount(); n != 0 {
+		t.Fatalf("Run while not running registered %d runs", n)
+	}
+
+	f.ctx.IsRunning.Store(true)
+	f.sm.Run(context.Background())
+	schedulingAssertStarted(t, f, true, nil, true)
+	if got := schedulingGetSchedule(t, f, schedule.ID).NextActivation; !got.Equal(schedule.NextActivation.AddDate(0, 0, 7)) {
+		t.Errorf("nextActivation = %v, want a week later", got)
 	}
 }

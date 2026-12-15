@@ -26,7 +26,9 @@ package service
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"log/slog"
 	"math/rand/v2"
 	"strings"
 	"sync"
@@ -146,6 +148,66 @@ func (m *SchedulingManager) updateOrFail(ctx context.Context, updatedSchedule co
 	return nil
 }
 
+// Run checks every schedule and starts the runs that are due. Called regularly, do not block!
+// Errors are logged, never returned, so the next period runs again.
+//
+// Java: SchedulingManager.run
+func (m *SchedulingManager) Run(ctx context.Context) {
+	if !m.appCtx.IsRunning.Load() {
+		return
+	}
+	slog.Default().Debug("Checking for repair schedules...")
+	var lastID core.UUID
+	err := func() (err error) {
+		// Java catches Throwable, Errors included: a panic is logged like any other failure.
+		defer func() {
+			if p := recover(); p != nil {
+				err = fmt.Errorf("panic: %v", p)
+			}
+		}()
+		schedules, err := m.appCtx.Storage.RepairScheduleDao().GetAllRepairSchedules(ctx)
+		if err != nil {
+			return err
+		}
+		// Cleanup metric registry from deleted schedules
+		if err := m.cleanupMetricsRegistry(schedules); err != nil {
+			return err
+		}
+		// Start repairs for schedules that require it
+		if m.currentReaperIsSchedulingLeader() {
+			anyRunStarted := false
+			for _, schedule := range schedules {
+				lastID = schedule.ID
+				started, err := m.ManageSchedule(ctx, schedule)
+				if err != nil {
+					return err
+				}
+				anyRunStarted = started || anyRunStarted
+			}
+			if !anyRunStarted && m.nextActivatedSchedule != nil {
+				slog.Default().Debug(fmt.Sprintf(
+					"not scheduling new repairs yet, next activation is '%s' for schedule id '%s'",
+					javaDateTime(m.nextActivatedSchedule.NextActivation), m.nextActivatedSchedule.ID))
+			}
+		}
+		return nil
+	}()
+	if err == nil {
+		return
+	}
+	// dropped: NoNodeAvailableException (Cassandra storage)
+	var ise *IllegalStateError
+	switch {
+	case errors.As(err, &ise):
+		// Reaper is shutting down and the session is closed already
+		slog.Default().Error("Error while scheduling repairs due to a connection problem with the database", "error", err)
+	case lastID.IsZero():
+		slog.Default().Error("Failed managing repair schedules", "error", err)
+	default:
+		slog.Default().Error(fmt.Sprintf("Failed managing repair schedule with id '%s'", lastID), "error", err)
+	}
+}
+
 // cleanupMetricsRegistry removes the gauges of deleted schedules. Such metrics are named after
 // the pattern "millisSinceLastRepairForSchedule.<cluster>.<keyspace>.<schedule id>".
 //
@@ -178,6 +240,136 @@ func (m *SchedulingManager) cleanupMetricsRegistry(schedules []core.RepairSchedu
 		}
 	}
 	return nil
+}
+
+// ManageSchedule checks whether a new repair run should be started with this schedule, and
+// starts it. It answers whether a new run was created and started.
+//
+// Java: SchedulingManager.manageSchedule
+func (m *SchedulingManager) ManageSchedule(ctx context.Context, schdle core.RepairSchedule) (bool, error) {
+	unit, err := m.appCtx.Storage.RepairUnitDao().GetRepairUnit(ctx, schdle.RepairUnitID)
+	if err != nil {
+		return false, err
+	}
+	overUnrepairedThreshold := false
+	// Java: if (unit.getIncrementalRepair() && schdle.getPercentUnrepairedThreshold() > 0)
+	if unit.IncrementalRepair && schdle.PercentUnrepairedThreshold > 0 {
+		interval := time.Duration(m.appCtx.Config.PercentRepairedCheckIntervalMinutes+1) * time.Minute
+		percentRepairedMetrics := m.appCtx.Storage.GetPercentRepairedMetrics(
+			unit.ClusterName, schdle.ID, m.appCtx.Clock.Now().Add(-interval).UnixMilli())
+		maxRepaired := 100 // Java: .max().orElse(100)
+		for i, metric := range percentRepairedMetrics {
+			if i == 0 || metric.PercentRepaired > maxRepaired {
+				maxRepaired = metric.PercentRepaired
+			}
+		}
+		maxUnrepairedPercent := 100 - maxRepaired
+		slog.Default().Debug(fmt.Sprintf("Current unrepaired percent for schedule %s is %d and threshold is %d",
+			schdle.ID, maxUnrepairedPercent, schdle.PercentUnrepairedThreshold))
+		// Java: if (maxUnrepairedPercent >= schdle.getPercentUnrepairedThreshold())
+		if maxUnrepairedPercent >= schdle.PercentUnrepairedThreshold {
+			overUnrepairedThreshold = true
+		}
+	}
+	switch schdle.State {
+	// Java: case ACTIVE
+	case core.ScheduleStateActive:
+		due := schdle.NextActivation.Before(m.appCtx.Clock.Now())
+		if !due && overUnrepairedThreshold {
+			// Java: || (overUnrepairedThreshold && lastRepairRunIsOldEnough(schdle)), short-circuited
+			if due, err = m.lastRepairRunIsOldEnough(ctx, schdle); err != nil {
+				return false, err
+			}
+		}
+		// Java: if (schdle.getNextActivation().isBeforeNow() || (overUnrepairedThreshold && ...))
+		if due {
+			schedule, err := schdle.With().WithNextActivation(schdle.FollowingActivation()).Build(schdle.ID)
+			if err != nil {
+				return false, err
+			}
+
+			// Java ignores updateRepairSchedule's answer.
+			if _, err := m.appCtx.Storage.RepairScheduleDao().UpdateRepairSchedule(ctx, schedule); err != nil {
+				return false, err
+			}
+
+			slog.Default().Info(fmt.Sprintf("repair unit '%s' should be repaired based on RepairSchedule with id '%s'",
+				schedule.RepairUnitID, schedule.ID))
+
+			// Java: if (repairRunAlreadyScheduled(schedule, unit)) return false
+			alreadyScheduled, err := m.repairRunAlreadyScheduled(ctx, schedule, unit)
+			if err != nil {
+				return false, err
+			}
+			if alreadyScheduled {
+				return false, nil
+			}
+
+			// Java: try { createNewRunForUnit; startRepairRun; return true } catch (ReaperException e)
+			newRepairRun, err := m.createNewRunForUnit(ctx, schedule, unit)
+			if err == nil {
+				_, err = m.appCtx.RepairManager.StartRepairRun(ctx, newRepairRun)
+			}
+			if err == nil {
+				return true, nil
+			}
+			var reaperErr *core.ReaperError
+			if !errors.As(err, &reaperErr) {
+				return false, err // Java: a RuntimeException propagates to run()
+			}
+			slog.Default().Error(reaperErr.Error(), "error", err)
+		} else {
+			// Java: else: remember the soonest activation, for logging
+			if m.nextActivatedSchedule == nil || m.nextActivatedSchedule.NextActivation.After(schdle.NextActivation) {
+				next := schdle
+				m.nextActivatedSchedule = &next
+			}
+		}
+	// Java: case PAUSED
+	case core.ScheduleStatePaused:
+		slog.Default().Info(fmt.Sprintf("Repair schedule '%s' is paused", schdle.ID))
+		return false, nil
+	// Java: default: throw new AssertionError(..)
+	default:
+		return false, fmt.Errorf("illegal schedule state in call to manageSchedule(..): %s", schdle.State)
+	}
+	return false, nil
+}
+
+// Java: SchedulingManager.repairRunAlreadyScheduled
+func (m *SchedulingManager) repairRunAlreadyScheduled(ctx context.Context, schedule core.RepairSchedule, repairUnit core.RepairUnit) (bool, error) {
+	repairRuns, err := m.repairRunDao.GetRepairRunsForUnit(ctx, schedule.RepairUnitID)
+	if err != nil {
+		return false, err
+	}
+	for _, repairRun := range repairRuns {
+		if repairRunBlocksSchedule(repairRun, schedule) {
+			slog.Default().Info(fmt.Sprintf("there is repair (id %s) in state '%s' for repair unit '%s', "+
+				"postponing current schedule trigger until next scheduling",
+				repairRun.ID, repairRun.RunState, repairUnit.ID))
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+// Java: SchedulingManager.createNewRunForUnit
+func (m *SchedulingManager) createNewRunForUnit(ctx context.Context, schedule core.RepairSchedule, repairUnit core.RepairUnit) (core.RepairRun, error) {
+	cluster, err := m.appCtx.Storage.ClusterDao().GetCluster(ctx, repairUnit.ClusterName)
+	if err != nil {
+		return core.RepairRun{}, err
+	}
+	cause := getCauseName(schedule)
+	return m.repairRunService.RegisterRepairRun(
+		ctx,
+		cluster,
+		repairUnit,
+		&cause,
+		schedule.Owner,
+		schedule.SegmentCountPerNode,
+		schedule.RepairParallelism,
+		schedule.Intensity,
+		schedule.Adaptive)
 }
 
 // currentReaperIsSchedulingLeader tells whether this Reaper may start schedules. When multiple
