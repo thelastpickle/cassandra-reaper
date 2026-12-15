@@ -109,3 +109,19 @@ kept) and Heart's thread-pool gauges (RGO-34).
 - Of the repair-run pool's `InstrumentedScheduledExecutorService` metrics, Go keeps none:
   `submitted`, `running`, `completed`, `duration` and the pool-only ones are all removed (no
   executor; one goroutine per runner). List them under the concurrency-caps decision.
+
+## Note from RGO-31
+
+- Gauges per schedule (class `io.cassandrareaper.service.RepairScheduleService`):
+  `...RepairScheduleService.millisSinceLastRepairForSchedule.<cleanName(cluster)>.<cleanName(keyspace)>.<scheduleId>`
+  and `...RepairScheduleService.unfulfilledRepairSchedule.<cluster>.<keyspace>.<scheduleId>`.
+  Values are `float64` (Java: `Long` and `Integer`).
+- A gauge whose schedule was deleted without `DeleteRepairSchedule` cannot return an error
+  through `metrics.Registry.Gauge`: it logs at Debug and returns `math.NaN()`. Java throws
+  `IllegalArgumentException("Repair schedule not found")` from `getValue()`. Check what the Java
+  Prometheus exporter does with that (failed scrape or skipped sample) and make the Go exporter
+  either skip NaN samples of these gauges or export them, matching it.
+- Kept Java bug, visible in `unfulfilledRepairSchedule`: Java's "last repair within one year"
+  check uses `365 * 24 * 60 * 60 * 1000` as `int`, which overflows to 1471228928 ms (~17.03
+  days). A last repair older than ~17 days falls through to the `nextActivation` check. Go keeps
+  the overflowed value (`unfulfilledRecentRepairWindowMillis`); do not "fix" it in the exporter.

@@ -42,3 +42,16 @@ single-instance answer; record that.
   (core.RepairRun, error)` (Java's `context.repairManager.startRepairRun`). Java's
   `countRepairRunnersForCluster` is `CountRepairRunnersForCluster(clusterName) int`; the Java
   SchedulingManager does not call it.
+
+## Note from RGO-31
+
+- `NewRepairScheduleService(ctx, appCtx, repairRunDao) (*RepairScheduleService, error)` is
+  Java's `RepairScheduleService.create`: each call registers the gauges of every stored schedule
+  (and may rewrite a schedule's `lastRun` from its unit's latest DONE run), as Java's constructor.
+  Registering twice is safe (taken names are skipped).
+- Methods: `ConflictingRepairSchedule(ctx, cluster, unitBuilder)` and
+  `IdenticalRepairUnit(ctx, cluster, unitBuilder)` return `(core.RepairSchedule, found bool,
+  error)` (Java's Optional); a unit on another cluster/keyspace is `*IllegalStateError{""}`.
+  `StoreNewRepairSchedule(...)`, `DeleteRepairSchedule(ctx, id) error`,
+  `UpdateScheduleMetricsAfterRepair(ctx, scheduleID, completed time.Time) error`.
+- RepairRunner already calls `UpdateScheduleMetricsAfterRepair` when a scheduled run ends.

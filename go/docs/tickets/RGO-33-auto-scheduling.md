@@ -20,3 +20,20 @@ Port `ClusterRepairSchedulerTest` (8 cases) and `AutoSchedulingManagerTest` (2 c
 
 ## Acceptance criteria
 - 10/10 pass.
+
+## Note from RGO-31
+
+- `RepairScheduleService.StoreNewRepairSchedule(ctx, cluster core.Cluster, repairUnit
+  core.RepairUnit, daysBetween int, nextActivation time.Time, owner string, segmentCountPerNode
+  int, repairParallelism core.RepairParallelism, intensity float64, force, adaptive bool,
+  percentUnrepairedThreshold int) (core.RepairSchedule, error)` — Java's parameter order, with
+  `ctx` first. Without `force`, a conflicting schedule is an `*IllegalArgumentError` with
+  Guava's text: `A repair schedule already exists for cluster "<cluster>", keyspace "<ks>", and
+  column families: [t1, t2]` (Java's `Set.toString`; Go sorts the column families). With `force`
+  the conflict check is skipped entirely.
+- `ConflictingRepairSchedule(ctx, cluster, unitBuilder)` / `IdenticalRepairUnit(ctx, cluster,
+  unitBuilder)` return `(core.RepairSchedule, found bool, error)`; `*IllegalStateError` when a
+  stored schedule's unit is on another cluster or keyspace (Java's `checkState`).
+- `DeleteRepairSchedule(ctx, id) error` unregisters the gauges then deletes; an unknown id is a
+  no-op returning nil.
+- Build the service with `NewRepairScheduleService(ctx, appCtx, appCtx.Storage.RepairRunDao())`.
