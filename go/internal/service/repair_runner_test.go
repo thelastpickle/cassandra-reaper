@@ -1542,3 +1542,373 @@ func TestRepairRunner_fixMissingRepairRunTablesGoExtra(t *testing.T) {
 		t.Errorf("stored tables = %v, want [t1]", stored)
 	}
 }
+
+// segmentsStubRing is the Java end-to-end tests' mocked facade: every segment's replicas are
+// nodes (all dc1, whichever proxy answers), each node has pending compactions, and
+// getLiveNodes answers nothing (Mockito's default).
+func segmentsStubRing(t *testing.T, ctx *AppContext, pending int, nodes ...string) {
+	t.Helper()
+	facade := testFacade(t, ctx)
+	facade.TokenRangeToEndpointFn = func(context.Context, core.Cluster, string, core.Segment) []string {
+		return slices.Clone(nodes)
+	}
+	facade.ListActiveCompactionsFn = segmentsCompactions(pending)
+	facade.GetLiveNodesFn = func(context.Context, core.Cluster) ([]string, error) { return nil, nil }
+	for _, n := range nodes {
+		p := testFactory(t, ctx).Proxy(n)
+		p.GetUntranslatedHostFn = func(context.Context) (string, error) { return n, nil }
+		p.GetDatacenterFn = func(context.Context, string) (string, error) { return "dc1", nil }
+	}
+}
+
+// segmentsRepairs answers TriggerRepair on the proxies of nodes as Java's
+// jmx.triggerRepair(...).then(...): check may refuse the call; otherwise it returns the next
+// repair number and, in a new goroutine, notifies START, SUCCESS and COMPLETE gap apart. It
+// returns the number of calls answered so far.
+func segmentsRepairs(t *testing.T, ctx *AppContext, gap time.Duration,
+	check func(no int, repairType core.RepairType) error, nodes ...string) func() int {
+	t.Helper()
+	var (
+		mu      sync.Mutex
+		counter int
+		wg      sync.WaitGroup
+	)
+	t.Cleanup(wg.Wait)
+	for _, n := range nodes {
+		p := testFactory(t, ctx).Proxy(n)
+		p.TriggerRepairFn = func(_ context.Context, _ string, _ core.RepairParallelism, _ []string,
+			repairType core.RepairType, _ []string, handler management.RepairStatusHandler, _ []core.RingRange, _ int) (int, error) {
+			mu.Lock()
+			counter++
+			repairNumber := counter
+			mu.Unlock()
+			if check != nil {
+				if err := check(repairNumber, repairType); err != nil {
+					return 0, err
+				}
+			}
+			wg.Go(func() {
+				for i, e := range []management.ProgressEventType{management.ProgressEventStart,
+					management.ProgressEventSuccess, management.ProgressEventComplete} {
+					if i > 0 {
+						time.Sleep(gap)
+					}
+					handler.Handle(repairNumber, &e, "", p)
+				}
+			})
+			return repairNumber, nil
+		}
+	}
+	return func() int {
+		mu.Lock()
+		defer mu.Unlock()
+		return counter
+	}
+}
+
+// segmentsPendingCompactionsRun is Java's generateRepairRunForPendingCompactions: segment
+// (0,100] RUNNING on coordinator "reaper", segment (100,200] NOT_STARTED, both replicated on
+// 127.0.0.1 (dc1).
+func segmentsPendingCompactionsRun(t *testing.T, ctx *AppContext, unit core.RepairUnit) core.RepairRun {
+	t.Helper()
+	replicas := map[string]string{"127.0.0.1": "dc1"}
+	seg := func(start, end int64) core.Segment {
+		s, err := core.NewSegmentBuilder().WithTokenRange(core.NewRingRange(big.NewInt(start), big.NewInt(end))).
+			WithReplicas(replicas).Build()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return s
+	}
+	run, err := ctx.Storage.RepairRunDao().AddRepairRun(context.Background(),
+		core.NewRepairRunBuilder(unit.ClusterName, unit.ID).WithIntensity(0.5).WithSegmentCount(1).
+			WithRepairParallelism(core.RepairParallelismParallel).WithTables([]string{"table1"}),
+		[]core.RepairSegmentBuilder{
+			core.NewRepairSegmentBuilder(seg(0, 100), unit.ID).WithState(core.SegmentStateRunning).
+				WithStartTime(ctx.Clock.Now()).WithCoordinatorHost("reaper"),
+			core.NewRepairSegmentBuilder(seg(100, 200), unit.ID),
+		})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return run
+}
+
+// segmentsRunState returns the stored state of run id.
+func segmentsRunState(t *testing.T, ctx *AppContext, id core.UUID) core.RepairRun {
+	t.Helper()
+	run, ok, err := ctx.Storage.RepairRunDao().GetRepairRun(context.Background(), id)
+	if err != nil || !ok {
+		t.Fatalf("GetRepairRun(%s) = %v, %v", id, ok, err)
+	}
+	return run
+}
+
+// segmentsSetRunning stores run as RUNNING, started now.
+func segmentsSetRunning(t *testing.T, ctx *AppContext, run core.RepairRun) {
+	t.Helper()
+	running, err := run.With().WithRunState(core.RunStateRunning).WithStartTime(ctx.Clock.Now()).Build(run.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ctx.Storage.RepairRunDao().UpdateRepairRun(context.Background(), running); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// segmentsResumeFixture is the common part of testResumeRepair and
+// testTooManyPendingCompactions: unit reaper/{reaper} on node 127.0.0.1, the
+// pending-compactions run, a ring with pending compactions, succeeding repairs, and a
+// RepairManager retrying every millisecond.
+func segmentsResumeFixture(t *testing.T, pending int) (*AppContext, core.RepairRun) {
+	t.Helper()
+	resetSegmentRunners(t)
+	shortSleeps(t)
+	ctx := newTestContext(t)
+	cluster := enginetest.AddCluster(t, ctx.Storage, "test_resume")
+	unit := enginetest.AddRepairUnit(t, ctx.Storage, cluster, "reaper", enginetest.UnitTables("reaper"),
+		enginetest.UnitNodes("127.0.0.1"), enginetest.UnitTimeout(30))
+	run := segmentsPendingCompactionsRun(t, ctx, unit)
+	free, err := ctx.Storage.RepairSegmentDao().GetNextFreeSegments(context.Background(), run.ID)
+	if err != nil || len(free) != 1 || free[0].State != core.SegmentStateNotStarted {
+		t.Fatalf("free segments = %v, %v", free, err)
+	}
+	segmentsStubRing(t, ctx, pending, "127.0.0.1")
+	segmentsRepairs(t, ctx, 0, nil, "127.0.0.1")
+	newRepairManagerForTest(t, ctx, time.Millisecond)
+	return ctx, run
+}
+
+func TestRepairRunner_testResumeRepair(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	ctx, run := segmentsResumeFixture(t, 0)
+	bg := context.Background()
+
+	if s := segmentsRunState(t, ctx, run.ID).RunState; s != core.RunStateNotStarted {
+		t.Fatalf("state = %s, want NOT_STARTED", s)
+	}
+	if err := ctx.RepairManager.ResumeRunningRepairRuns(bg); err != nil {
+		t.Fatal(err)
+	}
+	if s := segmentsRunState(t, ctx, run.ID).RunState; s != core.RunStateNotStarted {
+		t.Fatalf("state = %s, want NOT_STARTED", s)
+	}
+
+	segmentsSetRunning(t, ctx, run)
+	if err := ctx.RepairManager.ResumeRunningRepairRuns(bg); err != nil {
+		t.Fatal(err)
+	}
+
+	testutil.Eventually(t, func() bool { return segmentsRunState(t, ctx, run.ID).RunState == core.RunStateDone },
+		30*time.Second, "run %s DONE", run.ID)
+	// Review Focus 5: endRepairRun removes the runner and no further retry stays armed. (DONE is
+	// stored before endRepairRun returns, so wait for both.)
+	m := ctx.RepairManager
+	testutil.Eventually(t, func() bool { return m.pendingRetries() == 0 && len(m.repairRunnersSnapshot()) == 0 },
+		5*time.Second, "runner removed and no retry armed after DONE")
+	time.Sleep(50 * time.Millisecond) // 50 retry delays
+	if n := m.pendingRetries(); n != 0 {
+		t.Errorf("pendingRetries after DONE = %d, want 0", n)
+	}
+}
+
+func TestRepairRunner_testTooManyPendingCompactions(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	ctx, run := segmentsResumeFixture(t, 100)
+	bg := context.Background()
+	m := ctx.RepairManager
+
+	if s := segmentsRunState(t, ctx, run.ID).RunState; s != core.RunStateNotStarted {
+		t.Fatalf("state = %s, want NOT_STARTED", s)
+	}
+	if err := m.ResumeRunningRepairRuns(bg); err != nil {
+		t.Fatal(err)
+	}
+	if s := segmentsRunState(t, ctx, run.ID).RunState; s != core.RunStateNotStarted {
+		t.Fatalf("state = %s, want NOT_STARTED", s)
+	}
+
+	segmentsSetRunning(t, ctx, run)
+	if err := m.ResumeRunningRepairRuns(bg); err != nil {
+		t.Fatal(err)
+	}
+	// Make sure it's still in RUNNING state as segments can't be processed due to pending
+	// compactions. Review Focus 1: the last event says why.
+	want := fmt.Sprintf("postponed repair segment %s because of too many pending compactions (Optional[100] > 20) on host 127.0.0.1", run.ID)
+	testutil.Eventually(t, func() bool { return segmentsRunState(t, ctx, run.ID).LastEvent == want }, 30*time.Second,
+		"lastEvent %q", want)
+	if s := segmentsRunState(t, ctx, run.ID).RunState; s != core.RunStateRunning {
+		t.Fatalf("Repair run %s did not stay RUNNING: %s", run.ID, s)
+	}
+	if n := testFactory(t, ctx).Proxy("127.0.0.1").CallCount("TriggerRepair"); n != 0 {
+		t.Errorf("TriggerRepair calls = %d, want 0", n)
+	}
+	testutil.Eventually(t, func() bool { return m.pendingRetries() > 0 }, 5*time.Second, "a retry armed")
+
+	if _, err := m.PauseRepairRun(bg, segmentsRunState(t, ctx, run.ID)); err != nil {
+		t.Fatal(err)
+	}
+	testutil.Eventually(t, func() bool { return segmentsRunState(t, ctx, run.ID).RunState == core.RunStatePaused },
+		30*time.Second, "Repair run %s did not reach PAUSED state within timeout", run.ID)
+	if _, err := m.AbortRepairRun(bg, segmentsRunState(t, ctx, run.ID)); err != nil {
+		t.Fatal(err)
+	}
+	testutil.Eventually(t, func() bool { return segmentsRunState(t, ctx, run.ID).RunState == core.RunStateAborted },
+		30*time.Second, "Repair run %s did not reach ABORTED state within timeout", run.ID)
+	testutil.Eventually(t, func() bool { return len(m.repairRunnersSnapshot()) == 0 }, 30*time.Second,
+		"Repair runs are still active after the timeout")
+}
+
+func TestRepairRunner_testSubrangeIncrementalRepair(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	resetSegmentRunners(t)
+	shortSleeps(t)
+	ctx := newTestContext(t)
+	nodes := []string{"127.0.0.1", "127.0.0.2", "127.0.0.3"}
+	nodeMap := map[string]string{"127.0.0.1": "dc1", "127.0.0.2": "dc1", "127.0.0.3": "dc1"}
+	ks := strings.ToLower("testSubrangeIncrementalRepair")
+	cluster := enginetest.AddCluster(t, ctx.Storage, "test_subrange_incremental")
+	unit := enginetest.AddRepairUnit(t, ctx.Storage, cluster, ks, enginetest.UnitTables(ks),
+		enginetest.UnitIncremental(true), enginetest.UnitSubrangeIncremental(true),
+		enginetest.UnitNodes(nodes...), enginetest.UnitTimeout(30))
+	segs := make([]core.RepairSegmentBuilder, 0, 2)
+	for _, r := range [][2]int64{{0, 100}, {100, 200}} {
+		s, err := core.NewSegmentBuilder().WithTokenRange(core.NewRingRange(big.NewInt(r[0]), big.NewInt(r[1]))).
+			WithReplicas(nodeMap).Build()
+		if err != nil {
+			t.Fatal(err)
+		}
+		segs = append(segs, core.NewRepairSegmentBuilder(s, unit.ID))
+	}
+	bg := context.Background()
+	run, err := ctx.Storage.RepairRunDao().AddRepairRun(bg, core.NewRepairRunBuilder(cluster.Name, unit.ID).
+		WithIntensity(0.5).WithSegmentCount(30).WithRepairParallelism(core.RepairParallelismParallel).
+		WithTables([]string{"table1"}), segs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := segmentsRunState(t, ctx, run.ID).SegmentCount; n <= 3 {
+		t.Fatalf("segment count = %d, want > 3", n)
+	}
+	free, err := ctx.Storage.RepairSegmentDao().GetNextFreeSegments(bg, run.ID)
+	if err != nil || len(free) == 0 || free[0].State != core.SegmentStateNotStarted {
+		t.Fatalf("free segments = %v, %v", free, err)
+	}
+	segmentsStubRing(t, ctx, 0, nodes...)
+	// triggerRepair is only configured for subrange incremental runs and will fail if full
+	// repair is requested
+	segmentsRepairs(t, ctx, 0, func(_ int, repairType core.RepairType) error {
+		if repairType != core.RepairTypeSubrangeIncremental {
+			return fmt.Errorf("unexpected repair type %s", repairType)
+		}
+		return nil
+	}, nodes...)
+	m := newRepairManagerForTest(t, ctx, time.Millisecond)
+
+	if s := segmentsRunState(t, ctx, run.ID).RunState; s != core.RunStateNotStarted {
+		t.Fatalf("state = %s, want NOT_STARTED", s)
+	}
+	segmentsSetRunning(t, ctx, run)
+	if err := m.ResumeRunningRepairRuns(bg); err != nil {
+		t.Fatal(err)
+	}
+
+	testutil.Eventually(t, func() bool { return segmentsRunState(t, ctx, run.ID).RunState == core.RunStateDone },
+		120*time.Second, "Repair run %s did not reach DONE state within timeout", run.ID)
+}
+
+// Java: RepairRunnerHangingTest.testHangingRepair. Java's 100 ms gaps between notifications
+// are 10 ms here.
+func TestRepairRunnerHanging_testHangingRepair(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	resetSegmentRunners(t)
+	shortSleeps(t)
+	ctx := newTestContext(t)
+	ks := strings.ToLower("testHangingRepair")
+	cluster := enginetest.AddCluster(t, ctx.Storage, "test_hanging")
+	unit := enginetest.AddRepairUnit(t, ctx.Storage, cluster, ks, enginetest.UnitTables(ks),
+		enginetest.UnitNodes("127.0.0.1"), enginetest.UnitTimeout(1))
+	s, err := core.NewSegmentBuilder().WithTokenRange(core.NewRingRange(big.NewInt(0), big.NewInt(50))).
+		WithReplicas(map[string]string{"127.0.0.1": "dc1"}).Build()
+	if err != nil {
+		t.Fatal(err)
+	}
+	bg := context.Background()
+	run, err := ctx.Storage.RepairRunDao().AddRepairRun(bg, core.NewRepairRunBuilder(cluster.Name, unit.ID).
+		WithIntensity(0.5).WithSegmentCount(1).WithRepairParallelism(core.RepairParallelismParallel).
+		WithTables([]string{"table1"}), []core.RepairSegmentBuilder{core.NewRepairSegmentBuilder(s, unit.ID)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	free, err := ctx.Storage.RepairSegmentDao().GetNextFreeSegments(bg, run.ID)
+	if err != nil || len(free) != 1 || free[0].State != core.SegmentStateNotStarted {
+		t.Fatalf("free segments = %v, %v", free, err)
+	}
+	segmentID := free[0].ID
+	segmentsStubRing(t, ctx, 0, "127.0.0.1")
+	attempts := segmentsRepairs(t, ctx, 10*time.Millisecond, func(no int, _ core.RepairType) error {
+		seg, _, err := ctx.Storage.RepairSegmentDao().GetRepairSegment(bg, run.ID, segmentID)
+		if err != nil || seg.State != core.SegmentStateStarted {
+			t.Errorf("segment at trigger = %s, %v; want STARTED", seg.State, err)
+		}
+		if no > 2 {
+			return &IllegalStateError{Message: fmt.Sprintf("Unexpected repair number: %d", no)}
+		}
+		return nil
+	}, "127.0.0.1")
+	m := newRepairManagerForTest(t, ctx, time.Millisecond)
+
+	if _, err := m.StartRepairRun(bg, run); err != nil {
+		t.Fatal(err)
+	}
+	testutil.Eventually(t, func() bool { return segmentsRunState(t, ctx, run.ID).RunState == core.RunStateDone },
+		2*time.Minute, "run %s DONE", run.ID)
+	if n := testFactory(t, ctx).Proxy("127.0.0.1").CallCount("TriggerRepair"); n != attempts() {
+		t.Errorf("TriggerRepair calls = %d, want %d", n, attempts())
+	}
+}
+
+// Review Focus 4: Close while a segment runs returns, cancels the SegmentRunner (its segment
+// goes back to NOT_STARTED) and leaves no goroutine behind.
+func TestRepairManager_closeMidRunGoExtra(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	resetSegmentRunners(t)
+	shortSleeps(t)
+	f := newRepairRunnerFixture(t, "test", 1, enginetest.UnitNodes("127.0.0.1"))
+	segmentsStubRing(t, f.ctx, 0, "127.0.0.1")
+	triggered := make(chan struct{})
+	var once sync.Once
+	testFactory(t, f.ctx).Proxy("127.0.0.1").TriggerRepairFn = func(context.Context, string, core.RepairParallelism,
+		[]string, core.RepairType, []string, management.RepairStatusHandler, []core.RingRange, int) (int, error) {
+		once.Do(func() { close(triggered) })
+		return 1, nil // never notifies: the repair hangs
+	}
+	f.manager.retryDelay = time.Millisecond
+
+	if _, err := f.manager.StartRepairRun(context.Background(), f.run); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-triggered:
+	case <-time.After(30 * time.Second):
+		t.Fatal("segment never triggered")
+	}
+
+	closed := make(chan struct{})
+	go func() {
+		f.manager.Close()
+		close(closed)
+	}()
+	select {
+	case <-closed:
+	case <-time.After(10 * time.Second):
+		t.Fatal("Close did not return")
+	}
+	segs, err := f.ctx.Storage.RepairSegmentDao().GetRepairSegmentsForRun(context.Background(), f.run.ID)
+	if err != nil || len(segs) != 1 || segs[0].State != core.SegmentStateNotStarted {
+		t.Errorf("segment after Close = %v, %v; want NOT_STARTED", segs, err)
+	}
+	if n := f.manager.pendingRetries(); n != 0 {
+		t.Errorf("pendingRetries after Close = %d", n)
+	}
+}
