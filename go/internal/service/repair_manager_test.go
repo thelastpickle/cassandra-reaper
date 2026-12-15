@@ -3,6 +3,9 @@ package service
 import (
 	"context"
 	"errors"
+	"fmt"
+	"math/rand/v2"
+	"reflect"
 	"testing"
 	"time"
 
@@ -304,5 +307,180 @@ func TestRepairManager_pauseAbortGoExtra(t *testing.T) {
 	}
 	if n := testMetrics(t, f.ctx).CounterValue("io.cassandrareaper.service.RepairManager.repairDone.ABORTED"); n != 1 {
 		t.Errorf("repairDone.ABORTED = %d, want 1", n)
+	}
+}
+
+// managerSetSegment stores seg changed by edit and returns it.
+func managerSetSegment(t *testing.T, ctx *AppContext, seg core.RepairSegment,
+	edit func(core.RepairSegmentBuilder) core.RepairSegmentBuilder) core.RepairSegment {
+	t.Helper()
+	updated, err := edit(seg.With()).WithID(seg.ID).Build()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ctx.Storage.RepairSegmentDao().UpdateRepairSegment(context.Background(), updated); err != nil {
+		t.Fatal(err)
+	}
+	return updated
+}
+
+// managerGetSegment returns the stored segment id of runID.
+func managerGetSegment(t *testing.T, ctx *AppContext, runID, id core.UUID) core.RepairSegment {
+	t.Helper()
+	seg, ok, err := ctx.Storage.RepairSegmentDao().GetRepairSegment(context.Background(), runID, id)
+	if err != nil || !ok {
+		t.Fatalf("GetRepairSegment(%s) = %v, %v", id, ok, err)
+	}
+	return seg
+}
+
+func TestRepairManager_updateRepairRunIntensityTest(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	f := newRepairRunnerFixture(t, "test", 1)
+	if f.run.Intensity != 0.5 {
+		t.Fatalf("fixture intensity = %v, want 0.5", f.run.Intensity)
+	}
+	updated, err := f.manager.UpdateRepairRunIntensity(context.Background(), f.run, 0.1)
+	if err != nil {
+		t.Fatalf("UpdateRepairRunIntensity: %v", err)
+	}
+	if updated.ID != f.run.ID || updated.Intensity != 0.1 {
+		t.Errorf("updated = %s intensity %v, want %s intensity 0.1", updated.ID, updated.Intensity, f.run.ID)
+	}
+	if got := f.getRun(t).Intensity; got != 0.1 {
+		t.Errorf("stored intensity = %v, want 0.1", got)
+	}
+}
+
+func TestRepairManager_updateRepairRunIntensityMissingGoExtra(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	f := newRepairRunnerFixture(t, "test", 1)
+	missing, err := f.run.With().Build(core.NewTimeUUID())
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = f.manager.UpdateRepairRunIntensity(context.Background(), missing, 0.1)
+	var re *core.ReaperError
+	if want := "failed updating repair run " + missing.ID.String(); !errors.As(err, &re) || re.Message != want {
+		t.Errorf("UpdateRepairRunIntensity(missing) = %v, want %q", err, want)
+	}
+}
+
+// Java's loop bound re-draws random.nextInt(10) + 2 on every iteration; Go draws each cluster's
+// count once.
+func TestRepairManager_countRepairRunnersPerClusterTest(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	ctx := newTestContext(t)
+	segmentsBusyCluster(t, ctx)
+	m := NewRepairManager(ctx, ctx.ClusterFacade, time.Hour, 100, ctx.Storage.RepairRunDao())
+	ctx.RepairManager = m
+	t.Cleanup(m.Close)
+
+	counts := map[string]int{"cluster1": rand.IntN(10) + 2, "cluster2": rand.IntN(10) + 2}
+	seeds := map[string]string{"cluster1": "127.0.0.1", "cluster2": "127.0.0.2"}
+	total := 0
+	for name, n := range counts {
+		cluster := enginetest.AddCluster(t, ctx.Storage, name, seeds[name])
+		for i := range n {
+			unit := enginetest.AddRepairUnit(t, ctx.Storage, cluster, fmt.Sprintf("ks%d", i))
+			run, _ := enginetest.AddRunWithSegments(t, ctx.Storage, unit, 1)
+			if _, err := m.StartRepairRun(context.Background(), run); err != nil {
+				t.Fatalf("StartRepairRun: %v", err)
+			}
+			total++
+		}
+	}
+	testutil.Eventually(t, func() bool { return m.pendingRetries() == total }, 5*time.Second,
+		"not every runner armed its retry")
+
+	for name, n := range counts {
+		if got := m.CountRepairRunnersForCluster(name); got != n {
+			t.Errorf("CountRepairRunnersForCluster(%s) = %d, want %d", name, got, n)
+		}
+	}
+	if got := m.CountRepairRunnersForCluster("unknown"); got != 0 {
+		t.Errorf("CountRepairRunnersForCluster(unknown) = %d, want 0", got)
+	}
+}
+
+func TestRepairManager_abortSegmentGoExtra(t *testing.T) {
+	type tc struct {
+		name    string
+		edit    func(now time.Time, b core.RepairSegmentBuilder) core.RepairSegmentBuilder
+		runID   func(f *repairRunnerFixture) core.UUID
+		segID   func(seg core.RepairSegment) core.UUID
+		wantErr bool
+	}
+	runningOn := func(now time.Time, b core.RepairSegmentBuilder) core.RepairSegmentBuilder {
+		return b.WithState(core.SegmentStateRunning).WithStartTime(now).WithCoordinatorHost("127.0.0.1")
+	}
+	cases := []tc{
+		{name: "no coordinator", edit: func(_ time.Time, b core.RepairSegmentBuilder) core.RepairSegmentBuilder { return b }},
+		{name: "done", edit: func(now time.Time, b core.RepairSegmentBuilder) core.RepairSegmentBuilder {
+			return b.WithState(core.SegmentStateDone).WithStartTime(now).WithEndTime(now).WithCoordinatorHost("127.0.0.1")
+		}},
+		{name: "running", edit: runningOn},
+		{name: "unknown segment", edit: runningOn, wantErr: true,
+			segID: func(core.RepairSegment) core.UUID { return core.NewTimeUUID() }},
+		{name: "unknown run", edit: runningOn, wantErr: true,
+			runID: func(*repairRunnerFixture) core.UUID { return core.NewTimeUUID() }},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			checkNoGoroutineLeak(t)
+			f := newRepairRunnerFixture(t, "test", 1)
+			bg := context.Background()
+			segs, err := f.ctx.Storage.RepairSegmentDao().GetRepairSegmentsForRun(bg, f.run.ID)
+			if err != nil || len(segs) != 1 {
+				t.Fatalf("segments = %v, %v", segs, err)
+			}
+			before := managerSetSegment(t, f.ctx, segs[0], func(b core.RepairSegmentBuilder) core.RepairSegmentBuilder {
+				return c.edit(f.ctx.Clock.Now(), b)
+			})
+			before = managerGetSegment(t, f.ctx, f.run.ID, before.ID)
+			runID, segID := f.run.ID, before.ID
+			if c.runID != nil {
+				runID = c.runID(f)
+			}
+			if c.segID != nil {
+				segID = c.segID(before)
+			}
+
+			got, err := f.manager.AbortSegment(bg, runID, segID)
+
+			after := managerGetSegment(t, f.ctx, f.run.ID, before.ID)
+			if c.wantErr {
+				var re *core.ReaperError
+				if !errors.As(err, &re) || re.Message != "No value present" {
+					t.Errorf("AbortSegment = %v, want No value present", err)
+				}
+				if after.State != before.State || after.FailCount != before.FailCount {
+					t.Errorf("segment changed: %s/%d, was %s/%d", after.State, after.FailCount, before.State, before.FailCount)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("AbortSegment: %v", err)
+			}
+			if after.State != core.SegmentStateNotStarted || after.CoordinatorHost != "" ||
+				after.FailCount != before.FailCount+1 {
+				t.Errorf("segment = %s on %q fail count %d, want NOT_STARTED on no host, fail count %d",
+					after.State, after.CoordinatorHost, after.FailCount, before.FailCount+1)
+			}
+			if !reflect.DeepEqual(got, after) {
+				t.Errorf("returned %+v, stored %+v", got, after)
+			}
+		})
+	}
+}
+
+func TestRepairManager_newRepairManagerFromContextGoExtra(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	ctx := newTestContext(t)
+	m := NewRepairManagerFromContext(ctx, time.Second, 3, ctx.Storage.RepairRunDao())
+	t.Cleanup(m.Close)
+	if m.clusterFacade != ctx.ClusterFacade || m.appCtx != ctx || m.retryDelay != time.Second ||
+		m.maxParallelRepairs != 3 || m.repairRunDao != ctx.Storage.RepairRunDao() {
+		t.Errorf("manager = %+v", m)
 	}
 }

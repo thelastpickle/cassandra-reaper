@@ -7,7 +7,8 @@ package service
 // executor (ListeningScheduledExecutorService) | ctx, cancel, timers, wg | No pool (concurrency-caps decision, 2026-12-15): submit starts a tracked goroutine, schedule arms a timer that starts one. No executor metrics.
 // retryDelayMillis                     | retryDelay                    | time.Duration. Wiring passes RepairManagerSchedulingIntervalSeconds, as Java.
 // maxParallelRepairs, repairRunDao     | same                          |
-// create                               | NewRepairManager              | Takes no executor; Config.RepairRunThreadCount is not read.
+// create (@VisibleForTesting overload)  | NewRepairManager              | Takes no executor; Config.RepairRunThreadCount is not read.
+// create (public overload)             | NewRepairManagerFromContext   | Uses appCtx.ClusterFacade (Java: ClusterFacade.create(context)). No executor, no thread count.
 // scheduleRetry                        | scheduleRetry                 | After Close: Debug log, nothing armed.
 // submitSegment                        | submitSegment                 | The channel closes when the runner returns (ListenableFuture). After Close: ErrRepairManagerClosed (RejectedExecutionException).
 // removeRunner, clearAllRepairRunners  | same                          |
@@ -19,7 +20,10 @@ package service
 // startRepairRun                       | StartRepairRun, startRepairRunLocked | Java's lock is reentrant, Go's is not: the Locked variants run with repairRunnersMu held.
 // startRunner                          | startRunner, startRunnerLocked | checkState → *IllegalStateError, returned. The runner runs in a tracked goroutine.
 // pauseRepairRun, abortRepairRun       | PauseRepairRun, AbortRepairRun |
-// The rest of RepairManager            | (none yet)                    | RGO-30: abortSegment, updateRepairRunIntensity, countRepairRunnersForCluster.
+// abortSegment                         | AbortSegment                  | takeLead/renewLead/releaseLead dropped: distributed-only. A missing run or segment is a *core.ReaperError "No value present".
+// updateRepairRunIntensity             | UpdateRepairRunIntensity      | No state check, as Java (the resource checks PAUSED).
+// countRepairRunnersForCluster         | CountRepairRunnersForCluster  | Reads repairRunnersSnapshot.
+// takeLead, renewLead, releaseLead     | (none)                        | dropped: distributed-only, with their timers and counters.
 
 import (
 	"context"
@@ -85,6 +89,14 @@ func NewRepairManager(appCtx *AppContext, clusterFacade ClusterFacade, retryDela
 		cancel:             cancel,
 		timers:             map[*time.Timer]struct{}{},
 	}
+}
+
+// NewRepairManagerFromContext returns a RepairManager using appCtx's cluster facade.
+//
+// Java: RepairManager.create (public overload)
+func NewRepairManagerFromContext(appCtx *AppContext, retryDelay time.Duration, maxParallelRepairs int,
+	repairRunDao storage.RepairRunDAO) *RepairManager {
+	return NewRepairManager(appCtx, appCtx.ClusterFacade, retryDelay, maxParallelRepairs, repairRunDao)
 }
 
 // startTrackedLocked starts fn in a goroutine Close waits for. Call it holding m.mu, with
@@ -392,6 +404,51 @@ func (m *RepairManager) abortSegmentsWithNoLeaderNonIncremental(ctx context.Cont
 	return m.abortSegments(ctx, orphanedSegments, repairRun)
 }
 
+// AbortSegment puts segment segmentID of run runID back to NOT_STARTED and returns it as stored.
+//
+// Java: RepairManager.abortSegment
+func (m *RepairManager) AbortSegment(ctx context.Context, runID, segmentID core.UUID) (core.RepairSegment, error) {
+	segmentDao := m.appCtx.Storage.RepairSegmentDao()
+	segment, ok, err := segmentDao.GetRepairSegment(ctx, runID, segmentID)
+	if err != nil {
+		return core.RepairSegment{}, err
+	}
+	if !ok {
+		return core.RepairSegment{}, &core.ReaperError{Message: "No value present"} // Java: Optional.get()
+	}
+	if segment.CoordinatorHost == "" || segment.State == core.SegmentStateDone {
+		// Java reads the unit for the leader election id; a missing unit is still an error there.
+		if _, err := m.appCtx.Storage.RepairUnitDao().GetRepairUnit(ctx, segment.RepairUnitID); err != nil {
+			return core.RepairSegment{}, err
+		}
+		// dropped: distributed-only (leaderElectionId, takeLead || renewLead, releaseLead): a
+		// single instance always takes the lead.
+		if err := postponeSegment(ctx, m.appCtx, segment); err != nil {
+			return core.RepairSegment{}, err
+		}
+	} else {
+		run, ok, err := m.repairRunDao.GetRepairRun(ctx, runID)
+		if err != nil {
+			return core.RepairSegment{}, err
+		}
+		if !ok {
+			return core.RepairSegment{}, &core.ReaperError{Message: "No value present"} // Java: Optional.get()
+		}
+		if err := m.abortSegments(ctx, []core.RepairSegment{segment}, run); err != nil {
+			return core.RepairSegment{}, err
+		}
+	}
+	segment, ok, err = segmentDao.GetRepairSegment(ctx, runID, segmentID)
+	if err != nil {
+		return core.RepairSegment{}, err
+	}
+	if !ok {
+		return core.RepairSegment{}, &core.ReaperError{Message: "No value present"} // Java: Optional.get()
+	}
+	// dropped: distributed-only (catch AssertionError → "lead is already taken on ...")
+	return segment, nil
+}
+
 // abortSegments puts runningSegments back to NOT_STARTED.
 //
 // Java: RepairManager.abortSegments
@@ -468,6 +525,22 @@ func (m *RepairManager) startRepairRunWith(ctx context.Context, runToBeStarted c
 	return updatedRun, nil
 }
 
+// UpdateRepairRunIntensity stores repairRun with intensity and returns it.
+//
+// Java: RepairManager.updateRepairRunIntensity
+func (m *RepairManager) UpdateRepairRunIntensity(ctx context.Context, repairRun core.RepairRun, intensity float64) (core.RepairRun, error) {
+	updatedRun, err := repairRun.With().WithIntensity(intensity).Build(repairRun.ID)
+	if err != nil {
+		return core.RepairRun{}, err
+	}
+	// Java passes Optional.of(false) (do not update the segments); the Go DAO's UpdateRepairRun
+	// never updates them.
+	if err := m.updateRepairRun(ctx, updatedRun); err != nil {
+		return core.RepairRun{}, err
+	}
+	return updatedRun, nil
+}
+
 // startRunner creates a RepairRunner for run, registers it and runs it.
 //
 // Java: RepairManager.startRunner
@@ -500,6 +573,19 @@ func (m *RepairManager) startRunnerLocked(ctx context.Context, run core.RepairRu
 	}
 	m.startTrackedLocked(newRunner.Run)
 	return nil
+}
+
+// CountRepairRunnersForCluster returns the number of registered runners of clusterName.
+//
+// Java: RepairManager.countRepairRunnersForCluster
+func (m *RepairManager) CountRepairRunnersForCluster(clusterName string) int {
+	count := 0
+	for _, runner := range m.repairRunnersSnapshot() {
+		if runner.GetClusterName() == clusterName {
+			count++
+		}
+	}
+	return count
 }
 
 // PauseRepairRun marks runToBePaused PAUSED.
