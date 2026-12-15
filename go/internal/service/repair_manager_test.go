@@ -11,6 +11,7 @@ import (
 
 	"github.com/thelastpickle/cassandra-reaper/go/internal/core"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/management"
+	"github.com/thelastpickle/cassandra-reaper/go/internal/storage"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/testutil"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/testutil/enginetest"
 )
@@ -483,4 +484,177 @@ func TestRepairManager_newRepairManagerFromContextGoExtra(t *testing.T) {
 		m.maxParallelRepairs != 3 || m.repairRunDao != ctx.Storage.RepairRunDao() {
 		t.Errorf("manager = %+v", m)
 	}
+}
+
+// managerStuckSegments stores f's run RUNNING with its first segment RUNNING and its second
+// STARTED, both on coordinator 127.0.0.1: Java's mocked getSegmentsWithState answering one
+// segment for each state.
+func managerStuckSegments(t *testing.T, f *repairRunnerFixture) (core.RepairRun, []core.RepairSegment) {
+	t.Helper()
+	run := f.setRunState(t, core.RunStateRunning)
+	segs, err := f.ctx.Storage.RepairSegmentDao().GetRepairSegmentsForRun(context.Background(), f.run.ID)
+	if err != nil || len(segs) != 2 {
+		t.Fatalf("segments = %v, %v", segs, err)
+	}
+	now := f.ctx.Clock.Now()
+	for i, state := range []core.SegmentState{core.SegmentStateRunning, core.SegmentStateStarted} {
+		segs[i] = managerSetSegment(t, f.ctx, segs[i], func(b core.RepairSegmentBuilder) core.RepairSegmentBuilder {
+			return b.WithState(state).WithStartTime(now).WithCoordinatorHost("127.0.0.1")
+		})
+	}
+	return run, segs
+}
+
+func TestRepairManager_abortRunningSegmentWithNoLeader(t *testing.T) {
+	t.Skip("dropped: distributed-only: needs IDistributedStorage leader election")
+}
+
+func TestRepairManager_doNotAbortRunningSegmentWithLeader(t *testing.T) {
+	t.Skip("dropped: distributed-only: needs IDistributedStorage leader election")
+}
+
+// Java spies on abortSegments ("never invoked"): Go checks both segments keep their states.
+func TestRepairManager_doNotAbortRunningSegmentWithRepairRunnerAndNoDistributedStorage(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	f := newRepairRunnerFixture(t, "reaper", 2)
+	segmentsBusyCluster(t, f.ctx)
+	run, segs := managerStuckSegments(t, f)
+	runner := &RepairRunner{repairRunID: run.ID, clusterName: run.ClusterName}
+	f.manager.addRunner(runner)
+
+	if err := f.manager.ResumeRunningRepairRuns(context.Background()); err != nil {
+		t.Fatalf("ResumeRunningRepairRuns: %v", err)
+	}
+
+	for _, s := range segs {
+		if got := managerGetSegment(t, f.ctx, run.ID, s.ID); got.State != s.State || got.CoordinatorHost != "127.0.0.1" {
+			t.Errorf("segment %s = %s on %q, want %s on 127.0.0.1", s.ID, got.State, got.CoordinatorHost, s.State)
+		}
+	}
+	if got := f.manager.repairRunnersSnapshot()[run.ID]; got != runner {
+		t.Errorf("registered runner = %p, want %p", got, runner)
+	}
+}
+
+// Java spies on abortSegments ("invoked twice with a non-empty list"): Go checks both segments
+// are NOT_STARTED. Java stubs startRepairRun; Go lets the runner start on a busy cluster, so its
+// first pass arms a retry and starts nothing.
+func TestRepairManager_abortRunningSegmentWithNoRepairRunnerAndNoDistributedStorage(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	f := newRepairRunnerFixture(t, "reaper", 2)
+	segmentsBusyCluster(t, f.ctx)
+	run, segs := managerStuckSegments(t, f)
+
+	if err := f.manager.ResumeRunningRepairRuns(context.Background()); err != nil {
+		t.Fatalf("ResumeRunningRepairRuns: %v", err)
+	}
+
+	for _, s := range segs {
+		if got := managerGetSegment(t, f.ctx, run.ID, s.ID); got.State != core.SegmentStateNotStarted || got.CoordinatorHost != "" {
+			t.Errorf("segment %s = %s on %q, want NOT_STARTED on no host", s.ID, got.State, got.CoordinatorHost)
+		}
+	}
+	if !segmentsHasRunner(f.manager, run.ID) {
+		t.Error("no runner registered")
+	}
+}
+
+// Acceptance criterion: on restart with a RUNNING run in a file DB, the run resumes, its RUNNING
+// segment is aborted (fail count 1), then retried until the run is DONE.
+func TestRepairManager_resumeAfterRestartFileDBGoExtra(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	resetSegmentRunners(t)
+	shortSleeps(t)
+	dir := t.TempDir()
+	bg := context.Background()
+
+	// Phase 1: a Reaper stored a RUNNING run with a RUNNING segment and stopped.
+	clock := testutil.NewFakeClock(enginetest.FixedNow)
+	store1, err := storage.NewStorage(dir, storage.Options{Clock: clock})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cluster := enginetest.AddCluster(t, store1, "test_restart")
+	unit := enginetest.AddRepairUnit(t, store1, cluster, "reaper", enginetest.UnitTables("reaper"),
+		enginetest.UnitNodes("127.0.0.1"), enginetest.UnitTimeout(30))
+	run, segs := enginetest.AddRunWithSegments(t, store1, unit, 1)
+	running, err := run.With().WithRunState(core.RunStateRunning).WithStartTime(clock.Now()).Build(run.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store1.RepairRunDao().UpdateRepairRun(bg, running); err != nil {
+		t.Fatal(err)
+	}
+	seg, err := segs[0].With().WithState(core.SegmentStateRunning).WithStartTime(clock.Now()).
+		WithCoordinatorHost("127.0.0.1").WithID(segs[0].ID).Build()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store1.RepairSegmentDao().UpdateRepairSegment(bg, seg); err != nil {
+		t.Fatal(err)
+	}
+	if err := store1.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	// Phase 2: a new Reaper opens the same file DB and resumes.
+	ctx := newTestContext(t)
+	store2, err := storage.NewStorage(dir, storage.Options{Clock: testClock(t, ctx)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = store2.Close() })
+	ctx.Storage = store2
+	segmentsStubRing(t, ctx, 0, "127.0.0.1")
+	segmentsRepairs(t, ctx, 0, nil, "127.0.0.1")
+	m := newRepairManagerForTest(t, ctx, time.Millisecond)
+
+	if err := m.ResumeRunningRepairRuns(bg); err != nil {
+		t.Fatalf("ResumeRunningRepairRuns: %v", err)
+	}
+
+	proxy := testFactory(t, ctx).Proxy("127.0.0.1")
+	testutil.Eventually(t, func() bool {
+		return proxy.CallCount("TriggerRepair") >= 1 && segmentsRunState(t, ctx, run.ID).RunState == core.RunStateDone
+	}, 10*time.Second, "the resumed run did not repair its segment and finish")
+	got := managerGetSegment(t, ctx, run.ID, seg.ID)
+	if got.State != core.SegmentStateDone || got.FailCount != 1 {
+		t.Errorf("segment = %s fail count %d, want DONE fail count 1 (aborted once, then repaired)", got.State, got.FailCount)
+	}
+}
+
+// Review Focus 4: Close stops waiting for a goroutine that ignores cancellation after
+// closeTimeout and logs it.
+func TestRepairManager_closeTimeoutGoExtra(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	logs := repairRunnerLogs(t)
+	ctx := newTestContext(t)
+	m := newRepairManagerForTest(t, ctx, time.Hour)
+	m.closeTimeout = 50 * time.Millisecond
+	release := make(chan struct{})
+	m.mu.Lock()
+	m.startTrackedLocked(func(context.Context) { <-release })
+	m.mu.Unlock()
+
+	start := time.Now()
+	m.Close()
+	if el := time.Since(start); el > time.Second {
+		t.Errorf("Close took %v", el)
+	}
+	if n := logs.Count("Repair manager stopped waiting for its goroutines after 50ms"); n != 1 {
+		t.Errorf("timeout warnings = %d, want 1", n)
+	}
+	close(release)
+}
+
+func TestRepairManager_closeTwiceGoExtra(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	ctx := newTestContext(t)
+	m := newRepairManagerForTest(t, ctx, time.Hour)
+	if m.closeTimeout != defaultRepairManagerCloseTimeout || defaultRepairManagerCloseTimeout != 30*time.Second {
+		t.Errorf("closeTimeout = %v, want 30s", m.closeTimeout)
+	}
+	m.scheduleRetry(&RepairRunner{repairRunID: core.NewTimeUUID()})
+	m.Close()
+	m.Close()
 }

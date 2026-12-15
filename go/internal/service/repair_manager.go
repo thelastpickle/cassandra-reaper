@@ -12,7 +12,7 @@ package service
 // scheduleRetry                        | scheduleRetry                 | After Close: Debug log, nothing armed.
 // submitSegment                        | submitSegment                 | The channel closes when the runner returns (ListenableFuture). After Close: ErrRepairManagerClosed (RejectedExecutionException).
 // removeRunner, clearAllRepairRunners  | same                          |
-// close                                | Close                         | shutdownNow: cancel running work, drop armed retries; Go also waits for the goroutines.
+// close                                | Close                         | shutdownNow: cancel running work, drop armed retries; Go also waits for the goroutines, at most closeTimeout (Dropwizard's lifecycle stop).
 // (repairRunners.putIfAbsent in startRunner) | addRunner               | Registry put for tests.
 // resumeRunningRepairRuns              | ResumeRunningRepairRuns       | Moved here from RGO-30: RepairRunner tests drive it. A runtime error is wrapped in *core.ReaperError, as Java.
 // abortAllRunningSegmentsWithNoLeader, resumeUnknownRunningRepairRuns, abortAllRunningSegmentsInKnownPausedRepairRuns, resumeUnknownPausedRepairRuns | same |
@@ -44,6 +44,10 @@ import (
 // RejectedExecutionException from a shut down executor).
 var ErrRepairManagerClosed = errors.New("repair manager is closed")
 
+// defaultRepairManagerCloseTimeout is how long Close waits for the goroutines: Dropwizard's
+// default shutdownGracePeriod.
+const defaultRepairManagerCloseTimeout = 30 * time.Second
+
 // RepairManager keeps the active RepairRunners and runs them and their SegmentRunners, each in
 // its own goroutine.
 //
@@ -66,6 +70,11 @@ type RepairManager struct {
 	closed bool
 	timers map[*time.Timer]struct{}
 	wg     sync.WaitGroup
+	// closeTimeout bounds Close's wait; waitOnce starts the one goroutine that closes waitDone
+	// when wg is done.
+	closeTimeout time.Duration
+	waitOnce     sync.Once
+	waitDone     chan struct{}
 
 	// submitSegmentHook, when set, replaces what submitSegment does. Tests only (Java mocks
 	// repairManager.submitSegment).
@@ -88,6 +97,8 @@ func NewRepairManager(appCtx *AppContext, clusterFacade ClusterFacade, retryDela
 		ctx:                ctx,
 		cancel:             cancel,
 		timers:             map[*time.Timer]struct{}{},
+		closeTimeout:       defaultRepairManagerCloseTimeout,
+		waitDone:           make(chan struct{}),
 	}
 }
 
@@ -624,7 +635,8 @@ func (m *RepairManager) AbortRepairRun(ctx context.Context, runToBeAborted core.
 }
 
 // Close cancels the running goroutines, drops the armed retries without running them, and
-// waits for the goroutines to return. Later scheduleRetry and submitSegment calls do nothing.
+// waits for the goroutines to return, at most closeTimeout. Later scheduleRetry and
+// submitSegment calls do nothing. Close may be called more than once.
 //
 // Java: RepairManager.close (executor.shutdownNow)
 func (m *RepairManager) Close() {
@@ -636,5 +648,18 @@ func (m *RepairManager) Close() {
 	}
 	clear(m.timers)
 	m.mu.Unlock()
-	m.wg.Wait()
+	// No wg.Add can follow: startTrackedLocked runs under m.mu with closed false.
+	m.waitOnce.Do(func() {
+		go func() {
+			m.wg.Wait()
+			close(m.waitDone)
+		}()
+	})
+	timer := time.NewTimer(m.closeTimeout)
+	defer timer.Stop()
+	select {
+	case <-m.waitDone:
+	case <-timer.C:
+		slog.Default().Warn(fmt.Sprintf("Repair manager stopped waiting for its goroutines after %s", m.closeTimeout))
+	}
 }
