@@ -7,11 +7,13 @@ package service
 import (
 	"context"
 	"errors"
+	"math/big"
 	"slices"
 	"testing"
 
 	"github.com/thelastpickle/cassandra-reaper/go/internal/core"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/management"
+	"github.com/thelastpickle/cassandra-reaper/go/internal/storage"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/testutil/enginetest"
 )
 
@@ -290,5 +292,357 @@ func TestSortByRunStateGoExtra(t *testing.T) {
 	}
 	if runs[0].ID.Compare(runs[1].ID) > 0 || runs[2].ID.Compare(runs[3].ID) > 0 {
 		t.Fatalf("ties not ordered by ID: %v", runs)
+	}
+}
+
+var threeNodes = []string{"127.0.0.1", "127.0.0.2", "127.0.0.3"}
+
+// stubRing is the generateSegments tests' facade setup: tokens 0/100/200, version 3.11.6, the
+// given range map, a proxy answering dc1 for every node, and tokenRangeToEndpoint = NODES.
+func stubRing(f *enginetest.FakeClusterFacade, rangeToEndpoint management.RangeToEndpoints, rangeErr error) *enginetest.FakeProxy {
+	proxy := enginetest.NewFakeProxy("127.0.0.1")
+	proxy.GetDatacenterFn = func(context.Context, string) (string, error) { return "dc1", nil }
+	f.ConnectFn = func(context.Context, core.Cluster) (management.CassandraManagementProxy, error) { return proxy, nil }
+	f.NodeIsDirectlyAccessibleFn = func(string, string) bool { return true }
+	f.TokenRangeToEndpointFn = func(context.Context, core.Cluster, string, core.Segment) []string {
+		return slices.Clone(threeNodes)
+	}
+	f.GetRangeToEndpointMapFn = func(context.Context, core.Cluster, string) (management.RangeToEndpoints, error) {
+		return rangeToEndpoint, rangeErr
+	}
+	f.GetCassandraVersionFn = func(context.Context, core.Cluster) (string, error) { return "3.11.6", nil }
+	f.GetTokensFn = func(context.Context, core.Cluster) ([]*big.Int, error) {
+		return []*big.Int{big.NewInt(0), big.NewInt(100), big.NewInt(200)}, nil
+	}
+	return proxy
+}
+
+// generateSegmentsUnit is the generateSegments tests' unit: keyspace "test", table1 blacklisted, full repair.
+func generateSegmentsUnit(t *testing.T, cluster core.Cluster) core.RepairUnit {
+	t.Helper()
+	return buildUnit(t, full(unitBuilder(cluster, "test", 4)).WithBlacklistedTables([]string{"table1"}))
+}
+
+func TestRepairRunService_generateSegmentsFail1Test(t *testing.T) {
+	_, f, s := newRunServiceTest(t)
+	cluster := runServiceCluster(t)
+	stubRing(f, nil, core.NewReaperError("fail"))
+
+	_, err := s.generateSegments(context.Background(), cluster, 10, generateSegmentsUnit(t, cluster))
+	re := assertReaperErrorAny(t, err)
+	if re.Message != `failed to generate repair segments for cluster "test_abcdefghijkl"` {
+		t.Fatalf("message = %q", re.Message)
+	}
+}
+
+func TestRepairRunService_generateSegmentsTest(t *testing.T) {
+	_, f, s := newRunServiceTest(t)
+	cluster := runServiceCluster(t)
+	stubRing(f, rte(re("0", "100", threeNodes...)), nil)
+
+	segments, err := s.generateSegments(context.Background(), cluster, 10, generateSegmentsUnit(t, cluster))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(segments) != 32 {
+		t.Fatalf("segments = %d, want 32", len(segments))
+	}
+	if len(segments[0].Replicas) != 3 {
+		t.Fatalf("replicas = %v, want 3", segments[0].Replicas)
+	}
+	if segments[0].Replicas["127.0.0.1"] != "dc1" {
+		t.Fatalf("replicas = %v", segments[0].Replicas)
+	}
+}
+
+func TestRepairRunService_generateSegmentsTestEmpty(t *testing.T) {
+	_, f, s := newRunServiceTest(t)
+	cluster := runServiceCluster(t)
+	stubRing(f, rte(re("0", "100")), nil)
+
+	_, err := s.generateSegments(context.Background(), cluster, 0, generateSegmentsUnit(t, cluster))
+	re := assertReaperErrorAny(t, err)
+	if re.Message != "Couldn't get endpoints for tokens" {
+		t.Fatalf("message = %q", re.Message)
+	}
+}
+
+func TestGenerateSegments_noPartitionerGoExtra(t *testing.T) {
+	_, _, s := newRunServiceTest(t)
+	cluster, err := core.NewClusterBuilder().WithName("nopart").WithSeedHosts([]string{"127.0.0.1"}).Build()
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = s.generateSegments(context.Background(), cluster, 10, generateSegmentsUnit(t, cluster))
+	if ise := assertIllegalState(t, err); ise.Message != "no partitioner for cluster: nopart" {
+		t.Fatalf("message = %q", ise.Message)
+	}
+}
+
+// failingRunDao is Java's mocked IRepairRunDao whose addRepairRun returns null. The Go DAO
+// cannot return a nil run, so it returns an error, which RegisterRepairRun propagates.
+type failingRunDao struct {
+	storage.RepairRunDAO
+	calls int
+}
+
+func (d *failingRunDao) AddRepairRun(context.Context, core.RepairRunBuilder, []core.RepairSegmentBuilder) (core.RepairRun, error) {
+	d.calls++
+	return core.RepairRun{}, core.NewReaperError("failed storing repair run")
+}
+
+// registerUnit is the registerRepairRun tests' unit: keyspace reaper, table reaper, NODES.
+func registerUnit(t *testing.T, cluster core.Cluster, incremental bool) core.RepairUnit {
+	t.Helper()
+	return buildUnit(t, unitBuilder(cluster, "reaper", 1).WithColumnFamilies([]string{"reaper"}).
+		WithIncrementalRepair(incremental).WithSubrangeIncrementalRepair(false).
+		WithNodes(threeNodes).WithDatacenters(nil).WithBlacklistedTables(nil))
+}
+
+// storedRegisterUnit stores the cluster and the registerUnit in ctx's database, as Java's tests
+// do with addCluster/addRepairUnit, so the run's foreign keys hold.
+func storedRegisterUnit(t *testing.T, ctx *AppContext, cluster core.Cluster, incremental bool) core.RepairUnit {
+	t.Helper()
+	if _, err := ctx.Storage.ClusterDao().AddCluster(context.Background(), cluster); err != nil {
+		t.Fatal(err)
+	}
+	unit, err := ctx.Storage.RepairUnitDao().AddRepairUnit(context.Background(),
+		unitBuilder(cluster, "reaper", 1).WithColumnFamilies([]string{"reaper"}).
+			WithIncrementalRepair(incremental).WithSubrangeIncrementalRepair(false).
+			WithNodes(threeNodes).WithDatacenters(nil).WithBlacklistedTables(nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return unit
+}
+
+func hostIDs() map[string]string {
+	m := map[string]string{}
+	for _, n := range threeNodes {
+		m[n] = core.NewTimeUUID().String()
+	}
+	return m
+}
+
+func TestRepairRunService_failRepairRunCreationTest(t *testing.T) {
+	ctx, f, _ := newRunServiceTest(t)
+	cluster := runServiceCluster(t)
+	stubRing(f, rte(re("0", "100", threeNodes...)), nil)
+	dao := &failingRunDao{}
+	s := NewRepairRunService(ctx, dao)
+
+	cause := "cause"
+	_, err := s.RegisterRepairRun(context.Background(), cluster, registerUnit(t, cluster, false), &cause, "owner",
+		10, core.RepairParallelismSequential, 1, false)
+	assertReaperErrorAny(t, err)
+	if dao.calls != 1 {
+		t.Fatalf("AddRepairRun calls = %d, want 1", dao.calls)
+	}
+}
+
+func TestRepairRunService_failIncrRepairRunCreationTest(t *testing.T) {
+	ctx, f, _ := newRunServiceTest(t)
+	cluster := runServiceCluster(t)
+	stubRing(f, rte(re("0", "100", threeNodes...)), nil)
+	ids := hostIDs()
+	f.GetEndpointToHostIDFn = func(context.Context, core.Cluster) (map[string]string, error) { return ids, nil }
+	dao := &failingRunDao{}
+	s := NewRepairRunService(ctx, dao)
+
+	cause := "cause"
+	_, err := s.RegisterRepairRun(context.Background(), cluster, registerUnit(t, cluster, true), &cause, "owner",
+		10, core.RepairParallelismSequential, 1, false)
+	assertReaperErrorAny(t, err)
+	if dao.calls != 1 {
+		t.Fatalf("AddRepairRun calls = %d, want 1", dao.calls)
+	}
+}
+
+// Java's two getDCsByNodeForRepairSegment tests go through a ClusterFacade over a mocked JMX
+// proxy; here the fake facade's Connect returns a FakeProxy whose getDatacenter answers.
+func TestRepairRunService_getDCsByNodeForRepairSegmentPath1Test(t *testing.T) {
+	_, f, s := newRunServiceTest(t)
+	cluster := runServiceCluster(t)
+	stubRing(f, nil, nil)
+	unit := buildUnit(t, unitBuilder(cluster, "reaper", 1).WithColumnFamilies([]string{"reaper"}).
+		WithIncrementalRepair(true).WithSubrangeIncrementalRepair(false).
+		WithNodes(threeNodes).WithDatacenters([]string{"dc1"}))
+	r := rr(t, "1", "2")
+	segment, err := core.NewSegmentBuilder().WithBaseRange(r).WithTokenRange(r).Build()
+	if err != nil {
+		t.Fatal(err)
+	}
+	dcByNode, err := s.getDCsByNodeForRepairSegment(context.Background(), cluster, segment, "reaper", unit)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(dcByNode) == 0 {
+		t.Fatal("Didn't get dc by node map")
+	}
+}
+
+// Java's tokenRangeToEndpoint throws RuntimeException; the Go facade method has no error
+// return, so the RuntimeException comes from the snitch lookup instead.
+func TestRepairRunService_getDCsByNodeForRepairSegmentFailPathTest(t *testing.T) {
+	_, f, s := newRunServiceTest(t)
+	cluster := runServiceCluster(t)
+	proxy := stubRing(f, nil, nil)
+	proxy.GetDatacenterFn = func(context.Context, string) (string, error) { return "", errors.New("fail") }
+	unit := buildUnit(t, unitBuilder(cluster, "reaper", 1).WithColumnFamilies([]string{"reaper"}).
+		WithIncrementalRepair(true).WithSubrangeIncrementalRepair(false).
+		WithNodes(threeNodes).WithDatacenters([]string{"dc1"}))
+	r := rr(t, "1", "2")
+	segment, err := core.NewSegmentBuilder().WithBaseRange(r).WithTokenRange(r).Build()
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = s.getDCsByNodeForRepairSegment(context.Background(), cluster, segment, "reaper", unit)
+	if re := assertReaperErrorAny(t, err); re.Message != "Failed getting replicas for token range (1, 2)" {
+		t.Fatalf("message = %q", re.Message)
+	}
+	if n := f.CallCount("Connect"); n != 2 {
+		t.Fatalf("Connect calls = %d, want 2 attempts", n)
+	}
+}
+
+func TestGetDCsByNodeForRepairSegment_filtersDatacentersGoExtra(t *testing.T) {
+	_, f, s := newRunServiceTest(t)
+	cluster := runServiceCluster(t)
+	proxy := stubRing(f, nil, nil)
+	proxy.GetDatacenterFn = func(_ context.Context, host string) (string, error) {
+		if host == "127.0.0.2" {
+			return "dc2", nil
+		}
+		return "dc1", nil
+	}
+	r := rr(t, "1", "2")
+	segment, err := core.NewSegmentBuilder().WithTokenRange(r).Build()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for dcs, want := range map[string]int{"": 3, "dc1": 2, "dc2": 1} {
+		unit := buildUnit(t, full(unitBuilder(cluster, "reaper", 1)).WithDatacenters(splitCommaList(dcs)))
+		got, err := s.getDCsByNodeForRepairSegment(context.Background(), cluster, segment, "reaper", unit)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(got) != want {
+			t.Errorf("datacenters %q: %v, want %d nodes", dcs, got, want)
+		}
+	}
+}
+
+func TestRepairRunService_createRepairSegmentsForIncrementalRepairTest(t *testing.T) {
+	_, f, _ := newRunServiceTest(t)
+	cluster := runServiceCluster(t)
+	nodes := []NodeRange{{"127.0.0.1", rr(t, "1", "2")}, {"127.0.0.2", rr(t, "3", "4")}}
+	ids := hostIDs()
+	f.GetEndpointToHostIDFn = func(context.Context, core.Cluster) (map[string]string, error) { return ids, nil }
+	unit := buildUnit(t, unitBuilder(cluster, "reaper", 1).WithColumnFamilies([]string{"reaper"}).
+		WithIncrementalRepair(true).WithSubrangeIncrementalRepair(false).
+		WithNodes(threeNodes).WithDatacenters([]string{"dc1"}))
+
+	builders, err := createRepairSegmentsForIncrementalRepair(context.Background(), nodes, unit, cluster, f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(builders) != 2 {
+		t.Fatalf("Not enough segment builders were created: %d", len(builders))
+	}
+	for i, b := range builders {
+		got, err := b.WithRunID(core.NewTimeUUID()).Build()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.CoordinatorHost != nodes[i].Node || got.HostID.String() != ids[nodes[i].Node] ||
+			got.TokenRange.BaseRange.String() != nodes[i].Range.String() || got.RepairUnitID != unit.ID {
+			t.Errorf("segment %d = %+v", i, got)
+		}
+	}
+
+	// Deviation: Java NPEs on a node without a host ID; Go returns a ReaperError.
+	delete(ids, "127.0.0.2")
+	_, err = createRepairSegmentsForIncrementalRepair(context.Background(), nodes, unit, cluster, f)
+	assertReaperErrorAny(t, err)
+}
+
+func TestRepairRunService_getClusterNodesFailTest(t *testing.T) {
+	_, f, s := newRunServiceTest(t)
+	f.GetRangeToEndpointMapFn = func(context.Context, core.Cluster, string) (management.RangeToEndpoints, error) {
+		return nil, core.NewReaperError("fail")
+	}
+	_, err := s.getClusterNodes(context.Background(), runServiceCluster(t), core.RepairUnit{KeyspaceName: "keyspace"})
+	if re := assertReaperErrorAny(t, err); re.Message != "fail" {
+		t.Fatalf("message = %q", re.Message)
+	}
+}
+
+// Go-extra: the happy paths store what Java's registerRepairRun builds.
+func TestRegisterRepairRun_fullGoExtra(t *testing.T) {
+	ctx, f, s := newRunServiceTest(t)
+	cluster := runServiceCluster(t)
+	stubRing(f, rte(re("0", "100", threeNodes...), re("100", "200", threeNodes...), re("200", "0", threeNodes...)), nil)
+	unit := storedRegisterUnit(t, ctx, cluster, false)
+
+	run, err := s.RegisterRepairRun(context.Background(), cluster, unit, nil, "owner",
+		10, core.RepairParallelismSequential, 0.5, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if run.Cause != "no cause specified" || run.Owner != "owner" || run.Intensity != 0.5 || !run.AdaptiveSchedule ||
+		!slices.Equal(run.Tables, []string{"reaper"}) || run.ClusterName != cluster.Name || run.RepairUnitID != unit.ID {
+		t.Fatalf("run = %+v", run)
+	}
+	segments, err := ctx.Storage.RepairSegmentDao().GetRepairSegmentsForRun(context.Background(), run.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// 3 nodes × 10 = 30 requested; each range's share is rounded up, so 32, as in generateSegmentsTest.
+	if run.SegmentCount != 32 || len(segments) != run.SegmentCount {
+		t.Fatalf("SegmentCount = %d, stored %d, want 32", run.SegmentCount, len(segments))
+	}
+	for _, sg := range segments {
+		if len(sg.Replicas) != 3 || sg.CoordinatorHost != "" {
+			t.Fatalf("segment %+v", sg)
+		}
+	}
+}
+
+func TestRegisterRepairRun_incrementalGoExtra(t *testing.T) {
+	ctx, f, s := newRunServiceTest(t)
+	cluster := runServiceCluster(t)
+	stubRing(f, rte(
+		re("0", "100", "127.0.0.1", "127.0.0.2"),
+		re("100", "200", "127.0.0.2", "127.0.0.3"),
+		re("200", "0", "127.0.0.1", "127.0.0.3"),
+	), nil)
+	ids := hostIDs()
+	f.GetEndpointToHostIDFn = func(context.Context, core.Cluster) (map[string]string, error) { return ids, nil }
+	unit := storedRegisterUnit(t, ctx, cluster, true)
+	cause := "manual"
+
+	run, err := s.RegisterRepairRun(context.Background(), cluster, unit, &cause, "owner",
+		10, core.RepairParallelismParallel, 1, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if run.Cause != "manual" {
+		t.Fatalf("cause = %q", run.Cause)
+	}
+	segments, err := ctx.Storage.RepairSegmentDao().GetRepairSegmentsForRun(context.Background(), run.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// First endpoints are 127.0.0.1 and 127.0.0.2 only: one segment per node seen first.
+	if run.SegmentCount != 2 || len(segments) != 2 {
+		t.Fatalf("SegmentCount = %d, stored %d, want 2", run.SegmentCount, len(segments))
+	}
+	if f.CallCount("GetTokens") != 0 {
+		t.Fatal("non-subrange incremental repair must not generate token segments")
+	}
+	for _, sg := range segments {
+		if sg.HostID.String() != ids[sg.CoordinatorHost] {
+			t.Fatalf("segment %+v: host ID mismatch", sg)
+		}
 	}
 }
