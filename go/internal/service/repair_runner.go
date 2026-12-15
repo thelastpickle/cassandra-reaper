@@ -1146,14 +1146,6 @@ func (r *RepairRunner) failRepairDueToOutdatedSegment(ctx context.Context, segme
 	return r.maybeScheduleRetryOnError(ctx)
 }
 
-// detectAndHandleTopologyChange detects whether a segment failure is due to topology changes
-// and handles it by splitting the segment. It reports whether it did.
-//
-// Java: RepairRunner.detectAndHandleTopologyChange
-func (r *RepairRunner) detectAndHandleTopologyChange(_ context.Context, _ core.UUID, _ core.Segment) bool {
-	return false // TODO(RGO-27)
-}
-
 // filterPotentialCoordinatorsByDatacenters keeps the coordinators in datacenters, or all of them
 // when datacenters is empty.
 //

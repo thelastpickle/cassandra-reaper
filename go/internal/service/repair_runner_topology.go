@@ -28,6 +28,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"math"
@@ -36,6 +37,166 @@ import (
 
 	"github.com/thelastpickle/cassandra-reaper/go/internal/core"
 )
+
+// replicaLookupError marks an error of repairRunService.getDCsByNodeForRepairSegment, the only
+// ReaperException source in Java's detectAndHandleTopologyChange.
+type replicaLookupError struct{ error }
+
+func (e replicaLookupError) Unwrap() error { return e.error }
+
+// detectAndHandleTopologyChange detects whether a segment failure is due to topology changes
+// and handles it by splitting the segment. It reports whether the topology change was detected
+// and handled. Java catches every exception inside it: errors are logged and answer false.
+//
+// Java: RepairRunner.detectAndHandleTopologyChange
+func (r *RepairRunner) detectAndHandleTopologyChange(ctx context.Context, segmentID core.UUID, segmentTokenRange core.Segment) bool {
+	log := slog.Default()
+	log.Info(fmt.Sprintf("Detecting topology change for segment #%s with range %s", segmentID, segmentString(segmentTokenRange)))
+
+	// Incremental (non sub-range) repairs are pinned to a segment's hostID, which replacement
+	// segments cannot inherit meaningfully. Do not guess one: skip recovery.
+	if r.repairUnit.IncrementalRepair && !r.repairUnit.SubrangeIncrementalRepair {
+		log.Warn(fmt.Sprintf("Topology change recovery is not supported for incremental repair runs, "+
+			"not splitting segment #%s", segmentID))
+		return false
+	}
+
+	handled, err := r.detectAndHandleTopologyChangeTry(ctx, segmentID, segmentTokenRange)
+	if err != nil {
+		var lookupErr replicaLookupError
+		if errors.As(err, &lookupErr) {
+			// Java: catch (ReaperException e)
+			log.Error(fmt.Sprintf("Reaper error detecting/handling topology change for segment #%s", segmentID),
+				"error", lookupErr.error)
+			return false
+		}
+		// Java: catch (RuntimeException e)
+		log.Error(fmt.Sprintf("Unexpected runtime error detecting/handling topology change for segment #%s", segmentID),
+			"error", err)
+		return false
+	}
+	return handled
+}
+
+// detectAndHandleTopologyChangeTry is the try block of Java's detectAndHandleTopologyChange.
+// An error takes one of its catch branches.
+func (r *RepairRunner) detectAndHandleTopologyChangeTry(ctx context.Context, segmentID core.UUID,
+	segmentTokenRange core.Segment) (bool, error) {
+	log := slog.Default()
+	segmentDao := r.appCtx.Storage.RepairSegmentDao()
+
+	// Get the original segment from storage
+	originalSegment, ok, err := segmentDao.GetRepairSegment(ctx, r.repairRunID, segmentID)
+	if err != nil {
+		return false, err
+	}
+
+	if !ok {
+		log.Warn(fmt.Sprintf("Original segment #%s not found in storage", segmentID))
+		return false, nil
+	}
+
+	// Compute replacement segments based on CURRENT topology
+	// This will split the segment using current ring token boundaries
+	replacementSegments := r.computeReplacementSegments(ctx, originalSegment, segmentTokenRange)
+
+	if len(replacementSegments) == 0 {
+		log.Warn(fmt.Sprintf("No replacement segments computed for segment #%s", segmentID))
+		return false, nil
+	}
+
+	// If the computed replacements exactly match the original segment's token ranges, then
+	// topology hasn't changed in a way that would help. This covers segments with a single
+	// token range as well as coalesced segments with several token ranges.
+	if rangesUnchanged(segmentTokenRange.TokenRanges, replacementSegments) {
+		log.Info(fmt.Sprintf("Segment #%s ranges unchanged after topology split, not a topology change", segmentID))
+		return false, nil
+	}
+
+	log.Info(fmt.Sprintf("Computed %d replacement segments for segment #%s, validating each has coordinators",
+		len(replacementSegments), segmentID))
+
+	// Validate that EACH replacement segment has valid coordinators
+	// This is critical - we must not create segments that will also fail.
+	// The computed topology is carried onto the replacement as its replicas, since node locking
+	// and busy-host checks rely on segment.getReplicas().
+	replacementsWithReplicas := make([]core.RepairSegment, 0, len(replacementSegments))
+	for _, replacement := range replacementSegments {
+		replacementRange, err := core.NewSegmentBuilder().
+			WithTokenRange(core.NewRingRange(replacement.StartToken(), replacement.EndToken())).
+			Build()
+		if err != nil {
+			return false, err
+		}
+
+		replacementTopology, err := r.repairRunService.getDCsByNodeForRepairSegment(
+			ctx, r.cluster, replacementRange, r.repairUnit.KeyspaceName, r.repairUnit)
+		if err != nil {
+			return false, replicaLookupError{err}
+		}
+
+		if len(replacementTopology) == 0 {
+			log.Warn(fmt.Sprintf("Replacement segment range [%s, %s) has no valid coordinators, cannot split segment #%s",
+				replacement.StartToken(), replacement.EndToken(), segmentID))
+			return false, nil
+		}
+
+		replacementsWithReplicas = append(replacementsWithReplicas, mustBuildReplacement(
+			core.NewRingRange(replacement.StartToken(), replacement.EndToken()), replacementTopology,
+			replacement.RepairUnitID, replacement.RunID))
+	}
+
+	log.Info(fmt.Sprintf("All %d replacement segments have valid coordinators", len(replacementSegments)))
+
+	// Create-first approach: create all replacement segments before retiring original.
+	// Pass originalSegment so the idempotency lookup can exclude it by id.
+	createdSegments, err := r.createMissingReplacementSegments(ctx, replacementsWithReplicas, originalSegment)
+	if err != nil {
+		return false, err
+	}
+
+	log.Info(fmt.Sprintf("Created %d new replacement segments", len(createdSegments)))
+
+	// Verify that replacement segments fully cover the original range
+	if !verifyCompleteCoverage(originalSegment, createdSegments) {
+		log.Error(fmt.Sprintf("Replacement segments do not fully cover original segment #%s", segmentID))
+		return false, nil
+	}
+
+	// Retire the original segment by marking it DONE.
+	// If the conditional update is lost (returns false) re-read the segment: another instance
+	// may have already retired it. If it is DONE we can safely proceed; any other state means
+	// a genuine conflict and we should not continue. (On SQLite the conditional update is the
+	// LWT's equivalent and "lost" means it returned false.)
+	retired := r.retireOriginalSegment(ctx, originalSegment)
+
+	if retired {
+		log.Info(fmt.Sprintf("Successfully retired original segment #%s after topology change", segmentID))
+		if err := r.updateRunSegmentCount(ctx); err != nil {
+			return false, err
+		}
+		return true, nil
+	}
+
+	// LWT lost — check whether the segment is already DONE (concurrent retirement)
+	reRead, ok, err := segmentDao.GetRepairSegment(ctx, r.repairRunID, segmentID)
+	if err != nil {
+		return false, err
+	}
+	if ok && reRead.State == core.SegmentStateDone {
+		log.Info(fmt.Sprintf("Segment #%s was already DONE (concurrent retirement); topology change handled", segmentID))
+		if err := r.updateRunSegmentCount(ctx); err != nil {
+			return false, err
+		}
+		return true, nil
+	}
+	state := "not found"
+	if ok {
+		state = reRead.State.String()
+	}
+	log.Warn(fmt.Sprintf("Failed to retire original segment #%s: state is %s", segmentID, state))
+	return false, nil
+}
 
 // computeReplacementSegments computes replacement segments for an original segment based on
 // the current topology. Every token range of segmentTokenRange (a segment can hold several
@@ -235,4 +396,248 @@ func ringDistanceFromStart(token, start *big.Int) *big.Int {
 	d := new(big.Int).Sub(token, murmur3MinToken)
 	d.Add(d, new(big.Int).Sub(murmur3MaxToken, start))
 	return d.Add(d, big.NewInt(1))
+}
+
+// createMissingReplacementSegments creates the replacement segments that do not exist yet, and
+// returns one stored segment per replacement (created or already existing), for idempotency.
+//
+// If a segment cannot be created or fetched, it returns an error at once: a partial
+// replacement set must not be returned, since the caller verifies complete coverage of the
+// original range from it before retiring the original.
+//
+// The idempotency lookup ignores originalSegment: its base range may equal a replacement range,
+// and reusing it would retire it to DONE and leave that range unrepaired.
+//
+// Java: RepairRunner.createMissingReplacementSegments
+func (r *RepairRunner) createMissingReplacementSegments(ctx context.Context, replacementSegments []core.RepairSegment,
+	originalSegment core.RepairSegment) ([]core.RepairSegment, error) {
+	log := slog.Default()
+	createdSegments := make([]core.RepairSegment, 0, len(replacementSegments))
+
+	for _, replacement := range replacementSegments {
+		// Check if a segment with this token range already exists (idempotency). The original
+		// segment is ignored: its base range may equal this replacement's range, and reusing it
+		// would retire it to DONE and leave that range unrepaired.
+		existing, ok, err := r.findSegmentByRangeExcluding(ctx, replacement, originalSegment)
+		if err != nil {
+			return nil, err
+		}
+
+		if ok {
+			log.Debug(fmt.Sprintf("Replacement segment for range [%s, %s) already exists with ID %s",
+				replacement.StartToken(), replacement.EndToken(), existing.ID))
+			createdSegments = append(createdSegments, existing)
+		} else {
+			// Create new segment using the DAO interface method
+			builder := core.NewRepairSegmentBuilder(replacement.TokenRange, replacement.RepairUnitID).
+				WithRunID(replacement.RunID).
+				WithState(core.SegmentStateNotStarted)
+
+			if err := r.appCtx.Storage.RepairSegmentDao().AddRepairSegments(ctx,
+				[]core.RepairSegmentBuilder{builder}, replacement.RunID); err != nil {
+				return nil, err
+			}
+
+			log.Info(fmt.Sprintf("Created new replacement segment for range [%s, %s)",
+				replacement.StartToken(), replacement.EndToken()))
+
+			// Fetch the created segment to get its ID; absence here means the write did not land.
+			created, ok, err := r.findSegmentByRangeExcluding(ctx, replacement, originalSegment)
+			if err != nil {
+				return nil, err
+			}
+
+			if !ok {
+				return nil, &IllegalStateError{Message: fmt.Sprintf(
+					"Replacement segment for range [%s, %s) was not found after creation",
+					replacement.StartToken(), replacement.EndToken())}
+			}
+			createdSegments = append(createdSegments, created)
+		}
+	}
+
+	return createdSegments, nil
+}
+
+// findSegmentByRangeExcluding finds a segment of the run with the same repair unit and base
+// token range as replacement, ignoring originalSegment. GetRepairSegmentByTokenRange cannot be
+// used for this because it returns the first match, which may be the original.
+//
+// The first match in GetRepairSegmentsForRun's order wins. That query has no ORDER BY (SQLite
+// table order; Java's in-memory DAO iterates in insertion order). Any order is correct as long
+// as at most one non-original segment matches a range, which createMissingReplacementSegments
+// guarantees.
+//
+// Java: RepairRunner.findSegmentByRangeExcluding
+func (r *RepairRunner) findSegmentByRangeExcluding(ctx context.Context, replacement,
+	originalSegment core.RepairSegment) (core.RepairSegment, bool, error) {
+	segments, err := r.appCtx.Storage.RepairSegmentDao().GetRepairSegmentsForRun(ctx, replacement.RunID)
+	if err != nil {
+		return core.RepairSegment{}, false, err
+	}
+	for _, seg := range segments {
+		if seg.RepairUnitID == replacement.RepairUnitID &&
+			seg.StartToken().Cmp(replacement.StartToken()) == 0 &&
+			seg.EndToken().Cmp(replacement.EndToken()) == 0 &&
+			seg.ID != originalSegment.ID {
+			return seg, true, nil
+		}
+	}
+	return core.RepairSegment{}, false, nil
+}
+
+// verifyCompleteCoverage verifies that the replacement segments fully cover every token range
+// of the original segment (a segment can be coalesced from several ranges), each range
+// independently.
+//
+// Two sanity checks apply to each replacement first:
+//   - a replacement whose id equals the original's is rejected: the original was handed back by
+//     the idempotency lookup, and would be retired before that range is repaired;
+//   - a coalesced replacement (more than one token range) is rejected: the recovery path only
+//     produces single-range segments.
+//
+// Java: RepairRunner.verifyCompleteCoverage
+func verifyCompleteCoverage(originalSegment core.RepairSegment, replacementSegments []core.RepairSegment) bool {
+	log := slog.Default()
+
+	if len(replacementSegments) == 0 {
+		log.Warn("No replacement segments to verify coverage")
+		return false
+	}
+
+	for _, rep := range replacementSegments {
+		// A zero id is Java's null id: a replacement not stored yet.
+		if !rep.ID.IsZero() && rep.ID == originalSegment.ID {
+			log.Error(fmt.Sprintf("Replacement list contains the original segment %s itself — refusing coverage",
+				originalSegment.ID))
+			return false
+		}
+		if len(rep.TokenRange.TokenRanges) > 1 {
+			log.Error(fmt.Sprintf("Replacement segment %s is coalesced (%d ranges) — expected exactly 1",
+				topologySegmentID(rep), len(rep.TokenRange.TokenRanges)))
+			return false
+		}
+	}
+
+	originalRanges := originalSegment.TokenRange.TokenRanges
+
+	for _, originalRange := range originalRanges {
+		// Match replacement segments by checking that their start token lies on or after the
+		// original range's start in ring-traversal order. We cannot use RingRange.Encloses here
+		// because it misclassifies wrapping sub-ranges (e.g. [9B, MIN)) produced when a wrapping
+		// original is split at math.MinInt64: the sub-range has start > end numerically, so
+		// Encloses treats it as wrapping and applies the wrong containment logic.
+		// Using isTokenInRange (which handles the wrap-around boundary correctly) on the
+		// sub-range's start token, plus a direct equality check for the boundary case, is
+		// sufficient because every replacement was produced by splitting exactly one original
+		// range — there is no risk of a replacement spanning two different original ranges.
+		var matchingReplacements []core.RepairSegment
+		for _, seg := range replacementSegments {
+			if seg.StartToken().Cmp(originalRange.Start) == 0 ||
+				isTokenInRange(seg.StartToken(), originalRange.Start, originalRange.End) {
+				matchingReplacements = append(matchingReplacements, seg)
+			}
+		}
+
+		if !verifyRangeCoverage(originalRange, matchingReplacements) {
+			log.Warn(fmt.Sprintf("Replacement segments do not fully cover original token range [%s, %s)",
+				originalRange.Start, originalRange.End))
+			return false
+		}
+	}
+
+	log.Info(fmt.Sprintf("Verified complete coverage with %d replacement segments across %d original token range(s)",
+		len(replacementSegments), len(originalRanges)))
+	return true
+}
+
+// topologySegmentID is a segment id as Java's "{}" prints it: "null" for a segment not stored
+// yet.
+func topologySegmentID(s core.RepairSegment) string {
+	if s.ID.IsZero() {
+		return "null"
+	}
+	return s.ID.String()
+}
+
+// verifyRangeCoverage verifies that the replacement segments fully and contiguously cover a
+// single original token range, with no gaps.
+//
+// Java: RepairRunner.verifyRangeCoverage
+func verifyRangeCoverage(originalRange core.RingRange, replacementSegments []core.RepairSegment) bool {
+	log := slog.Default()
+
+	if len(replacementSegments) == 0 {
+		log.Warn(fmt.Sprintf("No replacement segments cover original token range [%s, %s)",
+			originalRange.Start, originalRange.End))
+		return false
+	}
+
+	originalStart := originalRange.Start
+	originalEnd := originalRange.End
+
+	log.Debug(fmt.Sprintf("Verifying coverage for original range [%s, %s)", originalStart, originalEnd))
+
+	// Sort replacement segments by ring distance from original start
+	// This handles both normal and wrap-around ranges correctly
+	sorted := slices.Clone(replacementSegments)
+	slices.SortStableFunc(sorted, func(a, b core.RepairSegment) int {
+		return ringDistanceFromStart(a.StartToken(), originalStart).Cmp(ringDistanceFromStart(b.StartToken(), originalStart))
+	})
+
+	// Check that first replacement starts at original start
+	if sorted[0].StartToken().Cmp(originalStart) != 0 {
+		log.Warn(fmt.Sprintf("First replacement segment does not start at original start token. Expected: %s, Got: %s",
+			originalStart, sorted[0].StartToken()))
+		return false
+	}
+
+	// Check that last replacement ends at original end
+	if sorted[len(sorted)-1].EndToken().Cmp(originalEnd) != 0 {
+		log.Warn(fmt.Sprintf("Last replacement segment does not end at original end token. Expected: %s, Got: %s",
+			originalEnd, sorted[len(sorted)-1].EndToken()))
+		return false
+	}
+
+	// Check for gaps between replacement segments
+	for i := 0; i < len(sorted)-1; i++ {
+		currentEnd := sorted[i].EndToken()
+		nextStart := sorted[i+1].StartToken()
+
+		if currentEnd.Cmp(nextStart) != 0 {
+			log.Warn(fmt.Sprintf("Gap detected between replacement segments: %s to %s", currentEnd, nextStart))
+			return false
+		}
+	}
+
+	log.Info(fmt.Sprintf("Verified complete coverage for range [%s, %s) with %d replacement segments",
+		originalStart, originalEnd, len(sorted)))
+	return true
+}
+
+// retireOriginalSegment retires the original segment by conditionally updating its state from
+// NOT_STARTED to DONE, and reports whether it did. A storage error is logged and answers false.
+//
+// Java: RepairRunner.retireOriginalSegment
+func (r *RepairRunner) retireOriginalSegment(ctx context.Context, originalSegment core.RepairSegment) bool {
+	log := slog.Default()
+	log.Info(fmt.Sprintf("Retiring original segment #%s", originalSegment.ID))
+
+	// Use conditional update to safely retire the segment
+	// Only retire if it's still in NOT_STARTED state
+	retired, err := r.appCtx.Storage.RepairSegmentDao().UpdateRepairSegmentStateConditional(ctx,
+		originalSegment.RunID, originalSegment.ID, core.SegmentStateDone, core.SegmentStateNotStarted)
+	if err != nil {
+		// Java: catch (RuntimeException e)
+		log.Error(fmt.Sprintf("Runtime error retiring original segment #%s", originalSegment.ID), "error", err)
+		return false
+	}
+
+	if retired {
+		log.Info(fmt.Sprintf("Successfully retired original segment #%s", originalSegment.ID))
+	} else {
+		log.Warn(fmt.Sprintf("Failed to retire original segment #%s - state may have changed", originalSegment.ID))
+	}
+
+	return retired
 }
