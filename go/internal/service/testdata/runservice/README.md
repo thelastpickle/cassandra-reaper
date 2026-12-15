@@ -8,6 +8,25 @@
   `hashCode()` values, and the iteration orders (indexes into `keys`) of `new HashMap<>()`,
   `new HashMap<>(keys.size())` and `new ConcurrentHashMap<>()` after putting the keys in order.
   `internal/javahash` is tested against it.
+- `rings`: three recorded Murmur3 rings: the ticket's 6 nodes (`10.0.1.{1,2,3}` in dc1,
+  `10.0.2.{1,2,3}` in dc2) with 16 random vnodes each and RF 3 per DC (every range on all six
+  nodes); the same topology with RF 2 per DC (nine replica groups, so the group order and the
+  nodes filter matter); and a 3-node, 2-vnode ring whose 6 ranges show that Java iterates the
+  Scylla-cleanup copy (`Maps.newHashMap()`, 16 bins), not the proxy's `HashMap<>(6)` (8 bins).
+  For each ring: its tokens, `rangeToEndpoint` in ring order (the Management API's response
+  order; replicas from an NTS walk clockwise from the range end), and:
+  - `cases`: for 0, 1, 4 and 64 segments per node, Cassandra 4.0.0, 2.2.19 and 2.1.22, and the
+    units `full`, `nodes` (10.0.1.1 and 10.0.2.2) and `subrange-incremental`: the try block of
+    `RepairRunService.generateSegments` run on the map Java's `ClusterFacade.getRangeToEndpointMap`
+    returns (the proxy's `new HashMap<>(n)` filled in response order, passed through the real
+    `ClusterFacade.maybeCleanupEndpointFromScylla` by reflection). Recorded: the global segment
+    count, the `replicasToRange` groups in Java's iteration order and each segment's token ranges.
+  - `clusterNodes`: the loop of `RepairRunService.getClusterNodes` over the same map, in the
+    iteration order of its `ConcurrentHashMap`. The loop is copied into the program because the
+    method needs a `ClusterFacade`.
+
+  `TestRepairRunService_javaRingFixture` runs the Go code on the same responses and requires the
+  same orders and segments.
 
 The fixture is the source of truth. If a Go change makes a case fail, the Go code is wrong.
 
@@ -21,10 +40,15 @@ else. From the repository root:
 ```bash
 mvn -pl src/server package -DskipTests   # only if src/server/target/cassandra-reaper-*-SNAPSHOT.jar is missing
 JAR=$(ls src/server/target/cassandra-reaper-*-SNAPSHOT.jar | grep -v -e sources -e javadoc -e original | head -1)
+S=src/server/src/main/java/io/cassandrareaper
 OUT=$(mktemp -d)
-javac -nowarn -cp "$JAR" -d "$OUT" go/internal/service/testdata/runservice/RunServiceFixture.java
+javac -nowarn -cp "$JAR" -d "$OUT" \
+  $S/service/SegmentGenerator.java $S/service/RingRange.java $S/core/Segment.java \
+  $S/service/RepairRunService.java $S/core/RepairUnit.java $S/management/ClusterFacade.java \
+  go/internal/service/testdata/runservice/RunServiceFixture.java
 java -cp "$OUT:$JAR" io.cassandrareaper.service.RunServiceFixture go/internal/service/testdata/runservice/fixture.json
 ```
 
 The program writes the file given as its argument. Logback logs go to stdout and are not part of
-the fixture.
+the fixture. `hash_orders` and `rings` use separate seeded `Random`s, so changing the rings leaves
+`hash_orders` byte-identical.
