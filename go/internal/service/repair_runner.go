@@ -1028,14 +1028,28 @@ func (r *RepairRunner) repairSegment(ctx context.Context, segmentID core.UUID, s
 	if err != nil {
 		return false, err
 	}
-	// TODO(RGO-26 task 2): fixMissingRepairRunTables
+	if repairRun, err = r.fixMissingRepairRunTables(ctx, repairRun, repairUnit); err != nil {
+		return false, err
+	}
+	keyspace := repairUnit.KeyspaceName
 	log.Debug(fmt.Sprintf("preparing to repair segment %s on run with id %s", segmentID, r.repairRunID))
 
 	var potentialCoordinators []string
 	if !repairUnit.IncrementalRepair || repairUnit.SubrangeIncrementalRepair {
 		// full repair or subrange incremental
-		// TODO(RGO-26 task 2): filterPotentialCoordinatorsByDatacenters
-		potentialCoordinators = r.clusterFacade.TokenRangeToEndpoint(ctx, r.cluster, repairUnit.KeyspaceName, segment)
+		// Java catches RuntimeException here; Go has one error for every failure of the lookups.
+		potentialCoordinators, err = r.filterPotentialCoordinatorsByDatacenters(ctx, repairUnit.Datacenters,
+			r.clusterFacade.TokenRangeToEndpoint(ctx, r.cluster, keyspace, segment))
+		if err != nil {
+			log.Warn("Couldn't get token ranges from coordinator", "error", err)
+			return true, nil
+		}
+		if len(potentialCoordinators) == 0 {
+			if err := r.failRepairDueToOutdatedSegment(ctx, segmentID, segment); err != nil {
+				return false, err
+			}
+			return false, nil
+		}
 	} else {
 		// Add random sleep time to avoid one Reaper instance locking all others during multi DC
 		// incremental repairs
@@ -1075,9 +1089,121 @@ func (r *RepairRunner) repairSegment(ctx context.Context, segmentID core.UUID, s
 	return true, nil
 }
 
-// failRepairDueToOutdatedSegment is ported in task 2.
-func (r *RepairRunner) failRepairDueToOutdatedSegment(_ context.Context, _ core.UUID, _ core.Segment) error {
-	return nil // TODO(RGO-26 task 2)
+// segmentString is the segment in log and lastEvent texts. Deviation: Java's Segment has no
+// toString, so Java prints io.cassandrareaper.core.Segment@<identity hash>; Go prints its token
+// ranges, "[(0,100]]".
+func segmentString(segment core.Segment) string { return fmt.Sprint(segment.TokenRanges) }
+
+// failRepairDueToOutdatedSegment handles a segment with no potential coordinator, possibly
+// because of an additive topology change during the repair: it tries to handle the topology
+// change, and otherwise sets the run ERROR and kills the runner. It holds r.mu (Java
+// synchronized).
+//
+// Java: RepairRunner.failRepairDueToOutdatedSegment
+func (r *RepairRunner) failRepairDueToOutdatedSegment(ctx context.Context, segmentID core.UUID, segment core.Segment) error {
+	log := slog.Default()
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	// This segment has a faulty token range possibly due to an additive change in cluster
+	// topology during repair. Try to handle topology change before aborting.
+	log.Warn(fmt.Sprintf("Segment #%s is faulty, no potential coordinators for range: %s", segmentID, segmentString(segment)))
+
+	// Try to handle topology change by splitting the segment. Java's catch of RuntimeException
+	// around it is inside detectAndHandleTopologyChange.
+	if r.detectAndHandleTopologyChange(ctx, segmentID, segment) {
+		log.Info(fmt.Sprintf("Successfully handled topology change for segment #%s, repair will continue", segmentID))
+		return nil // Topology change handled, don't fail the repair
+	}
+
+	// If topology change handling failed or wasn't applicable, abort the repair run
+	log.Warn(fmt.Sprintf("Aborting repair run %s due to segment #%s failure", r.repairRunID, segmentID))
+
+	// If the segment has been removed, ignore. Should only happen in tests on backends
+	// that delete repair segments.
+	repairRun, ok, err := r.repairRunDao.GetRepairRun(ctx, r.repairRunID)
+	if err != nil || !ok {
+		return err
+	}
+	defer r.killAndCleanupRunner() // Java: finally
+	failed, err := repairRun.With().
+		WithRunState(core.RunStateError).
+		WithLastEvent(fmt.Sprintf("No coordinators for range %s", segmentString(segment))).
+		WithEndTime(r.appCtx.Clock.Now()).
+		Build(r.repairRunID)
+	if err != nil {
+		return err
+	}
+	if _, err := r.repairRunDao.UpdateRepairRun(ctx, failed); err != nil {
+		return err
+	}
+	r.appCtx.Metrics.Counter(metrics.Name(repairManagerClass, "repairDone", core.RunStateError.String())).Inc()
+	return r.maybeScheduleRetryOnError(ctx)
+}
+
+// detectAndHandleTopologyChange detects whether a segment failure is due to topology changes
+// and handles it by splitting the segment. It reports whether it did.
+//
+// Java: RepairRunner.detectAndHandleTopologyChange
+func (r *RepairRunner) detectAndHandleTopologyChange(_ context.Context, _ core.UUID, _ core.Segment) bool {
+	return false // TODO(RGO-27)
+}
+
+// filterPotentialCoordinatorsByDatacenters keeps the coordinators in datacenters, or all of them
+// when datacenters is empty.
+//
+// Java: RepairRunner.filterPotentialCoordinatorsByDatacenters
+func (r *RepairRunner) filterPotentialCoordinatorsByDatacenters(ctx context.Context, datacenters []string,
+	potentialCoordinators []string) ([]string, error) {
+	type nodeDc struct{ node, dc string }
+	coordinatorsWithDc := make([]nodeDc, 0, len(potentialCoordinators))
+	for _, coordinator := range potentialCoordinators {
+		node, dc, err := r.getNodeDatacenterPair(ctx, coordinator)
+		if err != nil {
+			return nil, err
+		}
+		coordinatorsWithDc = append(coordinatorsWithDc, nodeDc{node, dc})
+	}
+	coordinators := []string{}
+	for _, c := range coordinatorsWithDc {
+		if slices.Contains(datacenters, c.dc) || len(datacenters) == 0 {
+			coordinators = append(coordinators, c.node)
+		}
+	}
+	slog.Default().Debug(fmt.Sprintf(
+		"[filterPotentialCoordinatorsByDatacenters] coordinators filtered by dc %s. Before : %s / After : %s",
+		javaList(datacenters), javaList(potentialCoordinators), javaList(coordinators)))
+	return coordinators, nil
+}
+
+// Java: RepairRunner.getNodeDatacenterPair
+func (r *RepairRunner) getNodeDatacenterPair(ctx context.Context, node string) (node2, dc string, err error) {
+	if dc, err = r.clusterFacade.GetDatacenter(ctx, r.cluster, node); err != nil {
+		return "", "", err
+	}
+	slog.Default().Debug(fmt.Sprintf("[getNodeDatacenterPair] node/datacenter association (%s,%s)", node, dc))
+	return node, dc, nil
+}
+
+// fixMissingRepairRunTables stores the unit's tables to repair on a run that has none.
+//
+// Java: RepairRunner.fixMissingRepairRunTables
+func (r *RepairRunner) fixMissingRepairRunTables(ctx context.Context, run core.RepairRun, unit core.RepairUnit) (core.RepairRun, error) {
+	if len(run.Tables) != 0 {
+		return run, nil
+	}
+	tables, err := NewRepairUnitService(r.appCtx).GetTablesToRepair(ctx, r.cluster, unit)
+	if err != nil {
+		return core.RepairRun{}, err
+	}
+	newRepairRun, err := run.With().WithTables(tables).Build(run.ID)
+	if err != nil {
+		return core.RepairRun{}, err
+	}
+	// Java: updateRepairRun(run, Optional.of(false)), which the DAO treats as updateRepairRun.
+	if _, err := r.repairRunDao.UpdateRepairRun(ctx, newRepairRun); err != nil {
+		return core.RepairRun{}, err
+	}
+	return newRepairRun, nil
 }
 
 // handleResult checks the state a segment was left in after its SegmentRunner returned. A

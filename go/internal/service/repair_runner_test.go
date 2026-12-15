@@ -1457,3 +1457,88 @@ func TestRepairRunner_nodesReadyMetricsErrorGoExtra(t *testing.T) {
 		})
 	}
 }
+
+// Review Focus 3: free segments exist but none has replicas. failRepairDueToOutdatedSegment
+// sets the run ERROR, counts it and removes the runner.
+func TestRepairRunner_noCoordinatorsGoExtra(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	logs := repairRunnerLogs(t)
+	f := newRepairRunnerFixture(t, "test", 1)
+	f.setRunState(t, core.RunStateRunning)
+	segmentsBusyCluster(t, f.ctx)
+	testFacade(t, f.ctx).TokenRangeToEndpointFn = func(context.Context, core.Cluster, string, core.Segment) []string {
+		return nil
+	}
+	r := f.newRunner(t)
+	f.manager.addRunner(r)
+
+	r.Run(context.Background())
+
+	run := f.getRun(t)
+	if run.RunState != core.RunStateError || run.EndTime.IsZero() {
+		t.Errorf("run = %s ended %v, want ERROR with an end time", run.RunState, run.EndTime)
+	}
+	if want := "No coordinators for range [(0,100]]"; run.LastEvent != want {
+		t.Errorf("lastEvent = %q, want %q", run.LastEvent, want)
+	}
+	if n := testMetrics(t, f.ctx).CounterValue("io.cassandrareaper.service.RepairManager.repairDone.ERROR"); n != 1 {
+		t.Errorf("repairDone.ERROR = %d, want 1", n)
+	}
+	if _, ok := f.manager.repairRunnersSnapshot()[f.run.ID]; ok {
+		t.Error("runner still registered")
+	}
+	if !strings.Contains(logs.String(), "is faulty, no potential coordinators for range: [(0,100]]") {
+		t.Errorf("no faulty-segment warning:\n%s", logs)
+	}
+}
+
+func TestRepairRunner_filterPotentialCoordinatorsByDatacentersGoExtra(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	f := newRepairRunnerFixture(t, "test", 1)
+	dcs := map[string]string{"127.0.0.1": "dc1", "127.0.0.2": "dc2", "127.0.0.3": "dc2"}
+	testFacade(t, f.ctx).GetDatacenterFn = func(_ context.Context, _ core.Cluster, node string) (string, error) {
+		if dc, ok := dcs[node]; ok {
+			return dc, nil
+		}
+		return "", errors.New("unknown host")
+	}
+	r := f.newRunner(t)
+	nodes := []string{"127.0.0.1", "127.0.0.2", "127.0.0.3"}
+	bg := context.Background()
+
+	got, err := r.filterPotentialCoordinatorsByDatacenters(bg, []string{"dc2"}, nodes)
+	if err != nil || !slices.Equal(got, []string{"127.0.0.2", "127.0.0.3"}) {
+		t.Errorf("dc2 coordinators = %v, %v", got, err)
+	}
+	got, err = r.filterPotentialCoordinatorsByDatacenters(bg, nil, nodes)
+	if err != nil || !slices.Equal(got, nodes) {
+		t.Errorf("all coordinators = %v, %v", got, err)
+	}
+	if _, err := r.filterPotentialCoordinatorsByDatacenters(bg, nil, []string{"127.0.0.9"}); err == nil {
+		t.Error("an unknown node's datacenter error was dropped")
+	}
+}
+
+func TestRepairRunner_fixMissingRepairRunTablesGoExtra(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	f := newRepairRunnerFixture(t, "test", 1, enginetest.UnitTables("t1", "t2"), enginetest.UnitBlacklistedTables("t2"))
+	r := f.newRunner(t)
+	bg := context.Background()
+
+	// Tables set: unchanged.
+	run := f.getRun(t)
+	got, err := r.fixMissingRepairRunTables(bg, run, f.unit)
+	if err != nil || !slices.Equal(got.Tables, run.Tables) {
+		t.Errorf("fixMissingRepairRunTables = %v, %v; want %v", got.Tables, err, run.Tables)
+	}
+
+	// No tables: the unit's tables to repair, stored.
+	run = f.setRun(t, func(b core.RepairRunBuilder) core.RepairRunBuilder { return b.WithTables([]string{}) })
+	got, err = r.fixMissingRepairRunTables(bg, run, f.unit)
+	if err != nil || !slices.Equal(got.Tables, []string{"t1"}) {
+		t.Errorf("fixMissingRepairRunTables = %v, %v; want [t1]", got.Tables, err)
+	}
+	if stored := f.getRun(t).Tables; !slices.Equal(stored, []string{"t1"}) {
+		t.Errorf("stored tables = %v, want [t1]", stored)
+	}
+}
