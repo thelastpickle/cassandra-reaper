@@ -36,6 +36,8 @@ before it.
 - **Batch 2:** RGO-02 → 03 → 13 → 14 → 15
 - **Batch 3 (Management API to engine harness, critical path):** RGO-16 → 17 → 18 → 19 → 20
 - **Batch 4 (engine start):** RGO-12 → 21 → 22 → 23 → 24
+- **Batch 5 (RepairRunner):** RGO-25 → 26 → 27 → 28 → 29
+- **Batch 6 (engine end):** RGO-30 → 31 → 32 → 33 → 34
 
 *Order is my call:* storage first because it leads to RGO-19/20 and the engine, the longest pole.
 Batch 2's tickets depend only on work that is already done or in batch 1.
@@ -48,6 +50,20 @@ runs on the real SQLite store. The batch ends with SegmentRunner complete (RGO-2
 
 At the end of each batch the orchestrator reports and stops. The user starts the next batch in a
 fresh session (`/clear`) with the same instructions.
+
+Batches 5 and 6 finish the engine (RGO-25 to 34, exactly ten tickets) before the HTTP track.
+*The user picked this* over mixing in RGO-35 to 37, which would have left the RepairRunner test
+ports (RGO-28, 29) a batch behind the code they test. RGO-28 and 29 follow RGO-27 directly
+because they are its proof. Batch 6's order follows the dependencies: 30 needs 26; 31 needs
+only 22; 32 needs 30 and 31; 33 needs 32; 34 needs 30. The HTTP track (RGO-35, 36, 37, 41, 42)
+is the natural batch 7; it is not designed here.
+
+*The user decided* the concurrency-caps question (rewrite spec "Open question", README "Open
+decisions"): keep `REAPER_MAX_PARALLEL_REPAIRS` and the scheduling interval; remove the
+`REAPER_REPAIR_RUN_THREADS` pool (one goroutine per repair and segment runner; the variable is
+ignored with a warning) and the internal pools. RGO-25, 26, 30, 34 and 41 carry a note saying
+how. This is a decided change in how many segments run at once, so it is not an anti-goal stop;
+everything else in the engine stays a translation of Java.
 
 ### Lessons from batch 2 (apply from batch 3)
 
@@ -63,6 +79,24 @@ fresh session (`/clear`) with the same instructions.
   (RGO-12).
 - **Forward notes.** Findings that change a later ticket go into that ticket as a
   "Note from RGO-NN" section, in the same commit as the work.
+
+### Lessons from batch 4 (apply from batch 5)
+
+- **Forward notes are the orchestrator's job too.** Agents list notes for later tickets in
+  their report but don't always write them into those tickets. Before merging, the orchestrator
+  writes any missing "Note from RGO-NN" sections in a `go/docs:` commit on the ticket branch.
+- **Name the helpers already taken.** `internal/service` tests share one package. Each plan
+  lists the existing test helper names (`grep -h '^func ' go/internal/service/*_test.go`) and
+  says to reuse them, never redeclare them.
+- **Check the Java a ticket names against the current Java.** Ticket text can describe older
+  code (RGO-23's `canRepair` checks live in RepairRunner now). The plan follows current Java and
+  says where the ticket is out of date.
+- **Move tests or code across the split when a test needs it** (as RGO-23 took `handle()`), and
+  record the move as a "Note from" in the later ticket.
+- **Rerun concurrency tests many times.** Engine plans ask for `-race -count=10` or more on the
+  ticket's tests and a goroutine-leak check (`checkNoGoroutineLeak`).
+- **Java fixtures need no Mockito.** The shaded jar lacks it: Java fixture programs copy small
+  loops or call package-private statics instead.
 
 ## Roles
 
@@ -130,4 +164,4 @@ notification, and reports what happened and what's needed.
   README to describe the practice actually used. Each ticket branch is fast-forward merged
   locally and pushed, and there's no per-ticket PR.
 - Approving this design covers pushing `go-rewrite` to `fork` after each green ticket during
-  batches 1 to 4. Nothing is pushed to `origin` or `master`.
+  batches 1 to 6. Nothing is pushed to `origin` or `master`.

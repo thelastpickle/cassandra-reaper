@@ -77,3 +77,10 @@ Package `internal/metrics`.
   - timers `runRepair.<host>.<cluster>.<keyspace>`, `repairing.<host>.<cluster>.<keyspace>`,
     `takeLead`, `renewLead`, `releaseLead`;
   - histogram `openFiles` (from `/proc/self/fd` on Linux, `/dev/fd` on darwin, `-1` elsewhere).
+
+
+## Note from the concurrency-caps decision (2026-12-15)
+
+The user removed the `REAPER_REPAIR_RUN_THREADS` pool (spec "Open question", README "Open
+decisions"). List as intentionally changed: the RepairRunner executor's metrics (RGO-30 notes which it
+kept) and Heart's thread-pool gauges (RGO-34).

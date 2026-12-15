@@ -205,11 +205,22 @@ Go module at `go/`, producing one binary `reaper`.
 
 ## Open question
 
-- **Concurrency caps.** Should the Go engine keep every Java concurrency limit and timer
-  exactly: `REAPER_REPAIR_RUN_THREADS`, `REAPER_MAX_PARALLEL_REPAIRS`, executor sizes,
-  `REAPER_REPAIR_MANAGER_SCHEDULING_INTERVAL_SECONDS`? Or should it keep only the per-cluster
-  caps that protect Cassandra and drop the Reaper-internal pool limits? The proposal is to keep
-  them all for v1 and lift internal caps later as a separate change.
+- **Concurrency caps.** *Resolved by the user (2026-12-15):*
+  - **Kept exactly:** `REAPER_MAX_PARALLEL_REPAIRS` (repair runs per cluster at once) and
+    `REAPER_REPAIR_MANAGER_SCHEDULING_INTERVAL_SECONDS`.
+  - **Removed:** `REAPER_REPAIR_RUN_THREADS`. In Java each SegmentRunner holds a thread of that
+    pool for its whole segment, so the pool size capped concurrent segments across all clusters.
+    Go runs every RepairRunner and SegmentRunner in its own goroutine. Reaper already allows at
+    most one segment per node (replica locks and the busy-node checks), so the cap protected
+    nothing, and without it every node of a large cluster can be busy during a repair. This is
+    an intended change in *how many segments run at once* on clusters where Java's pool was full
+    (roughly more than 15 concurrent segments); which segments run, and on which nodes, is
+    unchanged. The variable is still accepted, and ignored with a startup warning (RGO-03's
+    mechanism), so existing deployments start.
+  - **Removed, internal pools:** RepairRunner's node-metrics pool (10), Heart's ForkJoinPool (64),
+    CompactionProxy's executor. Plain goroutines; the calls stay bounded by the number of nodes.
+  - **Kept, for ordering:** single-thread executors that serialize work (ClusterFacade's
+    cluster-state updates, the HTTP proxy's per-repair notification executor).
 
 ## Left to the builder
 

@@ -103,7 +103,7 @@ Run the Java tests for reference: `mvn -pl src/server test -Dtest=SegmentRunnerT
 
 | Decision | Status | Tickets affected | What tickets assume |
 |---|---|---|---|
-| Concurrency caps (spec "Open question") | proposed: keep all Java caps in v1 | RGO-02, RGO-25, RGO-30, RGO-34 | Keep `REAPER_REPAIR_RUN_THREADS`, `REAPER_MAX_PARALLEL_REPAIRS`, executor sizes and `REAPER_REPAIR_MANAGER_SCHEDULING_INTERVAL_SECONDS` exactly |
+| Concurrency caps (spec "Open question") | **decided by the user, 2026-12-15** | RGO-03, RGO-25, RGO-26, RGO-30, RGO-34, RGO-41 | Keep `REAPER_MAX_PARALLEL_REPAIRS` and `REAPER_REPAIR_MANAGER_SCHEDULING_INTERVAL_SECONDS` exactly. Remove the `REAPER_REPAIR_RUN_THREADS` pool: one goroutine per RepairRunner and SegmentRunner; the variable is accepted and ignored with a warning. Remove internal pools (node metrics 10, Heart 64, CompactionProxy). Keep single-thread executors that order work. See the spec's "Open question" |
 | Startup guards (spec "Builder's call, not yet confirmed") | proposed | RGO-03 | Refuse to start on unsupported configurations, as listed in RGO-03 |
 | `GET /jwt` and logout | Java has neither; only `POST /login` exists (`AuthLoginResource`) | RGO-36 | Not implemented. The spec's "if Java exposes it" resolves to no |
 

@@ -39,3 +39,13 @@ Port:
   error (Java's distributed-storage branch is dropped); `getNodeMetrics` should treat that as Java
   treats its exceptions there.
 - `ListCompactionStatsDirect` returns `PendingCompactions` = -1 when the proxy can't read it.
+
+
+## Note from the concurrency-caps decision (2026-12-15)
+
+The user removed the `REAPER_REPAIR_RUN_THREADS` pool (spec "Open question", README "Open
+decisions"). `RepairRunner`'s `METRICS_GRABBER_EXECUTOR` (a fixed pool of 10 fetching node metrics) is
+removed too: fetch each node's metrics in its own goroutine and wait for all of them, keeping
+Java's per-node timeouts and error handling. Segment selection is unchanged: the one-segment-per-
+node rule (replica locks, busy-node checks) is now the only limit on concurrent segments besides
+`maxParallelRepairs`, so its tests matter more.

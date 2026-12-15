@@ -45,3 +45,11 @@ Single instance with SQLite storage, so only the non-distributed path stays:
 and Heart's percent-repaired path doesn't call it. If a ported Heart method needs it, return an
 empty slice. Percent repaired comes from `management.MetricsProxy.CollectPercentRepairedMetrics`
 (see RGO-19's note).
+
+
+## Note from the concurrency-caps decision (2026-12-15)
+
+The user removed the `REAPER_REPAIR_RUN_THREADS` pool (spec "Open question", README "Open
+decisions"). Replace "Keep its parallelism as a semaphore of the same size" in the scope: Heart's
+ForkJoinPool(64) is removed; collect per node in plain goroutines and wait for them. The dropped
+thread-pool gauges listed above stay dropped.

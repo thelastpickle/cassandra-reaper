@@ -81,3 +81,14 @@ Port these `RepairRunnerTest` cases: `adaptiveRepairReduceSegmentsTest`, `adapti
 - In the ERROR-before-COMPLETE race, `Handle` and the runner both postpone the segment (fail
   count 2 in either order), as in Java. RepairRunner tests asserting fail counts after an ERROR
   should expect Java's values.
+
+
+## Note from the concurrency-caps decision (2026-12-15)
+
+The user removed the `REAPER_REPAIR_RUN_THREADS` pool (spec "Open question", README "Open
+decisions"). This replaces "the scheduled executor with `REAPER_REPAIR_RUN_THREADS` workers" in the scope
+above: RepairManager runs each submitted RepairRunner and SegmentRunner in its own goroutine
+(`submit` = start a goroutine; `schedule` = a timer that starts one), tracked so shutdown can
+cancel and wait for them. No worker count, no queue. `maxParallelRepairs` and the scheduling
+interval stay exactly as Java. `Config.RepairRunThreadCount` stays parsed until RGO-30 moves the
+variable to the ignored list; nothing reads it.

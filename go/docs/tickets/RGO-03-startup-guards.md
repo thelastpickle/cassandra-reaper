@@ -37,3 +37,10 @@ defaults: the operator and the image set many of these to defaults, and those mu
 - The image's default environment combined with `REAPER_HTTP_MANAGEMENT_ENABLE=true` produces no warnings.
 - A directory with `channel_0/` and no `reaper.db` is refused. A directory with both is accepted:
   Java already migrated it, and the leftover files are ignored.
+
+
+## Note from the concurrency-caps decision (2026-12-15)
+
+The user removed the `REAPER_REPAIR_RUN_THREADS` pool (spec "Open question", README "Open
+decisions"). `REAPER_REPAIR_RUN_THREADS` joins the ignored variables (done in RGO-30, which owns the
+change; RGO-03 is merged).

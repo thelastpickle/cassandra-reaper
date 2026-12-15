@@ -32,3 +32,17 @@ and `countRepairRunnersPerClusterTest`.
 - Ported cases pass under `-race`.
 - On restart with a RUNNING run in the DB, the run resumes and its RUNNING segments are aborted,
   then retried. Integration test using a file DB.
+
+
+## Note from the concurrency-caps decision (2026-12-15)
+
+The user removed the `REAPER_REPAIR_RUN_THREADS` pool (spec "Open question", README "Open
+decisions"). Replace "Keep `repairRunThreads` ... as given" in the scope: `create` takes no thread count.
+Keep `maxParallelRepairs`. In `internal/config`, move `REAPER_REPAIR_RUN_THREADS` from a parsed
+setting (`Config.RepairRunThreadCount`, `requiredInt`) to the ignored variables, with the reason
+"Go runs one goroutine per repair and segment runner; concurrency is limited by
+REAPER_MAX_PARALLEL_REPAIRS and one segment per node", so a set value warns at startup instead of
+failing or being honoured. Update RGO-02/03's tests accordingly. Java's
+`InstrumentedScheduledExecutorService` metrics for that pool: keep `submitted`, `running`,
+`completed` and `duration` as counters/timer around the goroutines if RGO-41's name list has
+them, drop the pool-only ones; note which in RGO-41.
