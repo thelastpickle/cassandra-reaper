@@ -42,6 +42,7 @@ type Config struct {
 	ScheduleRetryOnError                   bool                   // scheduleRetryOnError
 	ScheduleRetryDelay                     time.Duration          // scheduleRetryDelay
 	PurgeRecordsAfterInDays                int                    // purgeRecordsAfterInDays
+	NumberOfRunsToKeepPerUnit              int                    // numberOfRunsToKeepPerUnit (no env var in the image: always 50)
 	PercentRepairedCheckIntervalMinutes    int                    // percentRepairedCheckIntervalMinutes (no env var in the image: always 30)
 	DatacenterAvailability                 DatacenterAvailability // datacenterAvailability
 	PersistenceStoragePath                 string                 // persistenceStoragePath
@@ -157,6 +158,9 @@ func Load(env func(string) (string, bool)) (*Config, []Warning, error) {
 	c.ScheduleRetryOnError = l.bool(envScheduleRetryOnError, false)
 	c.ScheduleRetryDelay = l.duration(envScheduleRetryDelay, time.Hour)
 	c.PurgeRecordsAfterInDays = l.int(envPurgeRecordsAfterInDays, 30)
+	// The Java image's YAML never sets numberOfRunsToKeepPerUnit and no REAPER_* variable maps to
+	// it, so getNumberOfRunsToKeepPerUnit() always answers its fallback, 50.
+	c.NumberOfRunsToKeepPerUnit = 50
 	// The Java image's YAML never sets percentRepairedCheckIntervalMinutes and no REAPER_* variable
 	// maps to it, so getPercentRepairedCheckIntervalMinutes() always answers its fallback, 30.
 	c.PercentRepairedCheckIntervalMinutes = 30

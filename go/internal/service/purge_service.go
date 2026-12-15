@@ -1,0 +1,133 @@
+package service
+
+// Java member                     | Go member                      | Notes
+// LOG                             | (none)                         | Java's PurgeService never logs; RGO-43's scheduler logs the count.
+// context, repairRunDao           | appCtx, repairRunDao           |
+// create                          | NewPurgeService                |
+// purgeDatabase                   | PurgeDatabase                  | Returns the storage error Java would throw. Counts every DeleteRepairRun call, as Java (see below).
+// purgeRepairRunsByHistoryDepth   | purgeRepairRunsByHistoryDepth  | A terminated run without end time sorts last (Java: NullPointerException; only reachable with hand-edited data).
+// purgeRepairRunsByDate           | purgeRepairRunsByDate          | A terminated run without end time counts as before any date (Java: NullPointerException).
+// purgeMetrics                    | (none)                         | dropped: distributed-only (IDistributedStorage in sidecar mode).
+
+import (
+	"context"
+	"slices"
+
+	"github.com/thelastpickle/cassandra-reaper/go/internal/core"
+	"github.com/thelastpickle/cassandra-reaper/go/internal/storage"
+)
+
+// PurgeService deletes terminated repair runs by age and by number kept per repair unit.
+//
+// Java: PurgeService
+type PurgeService struct {
+	appCtx       *AppContext
+	repairRunDao storage.RepairRunDAO
+}
+
+// NewPurgeService returns a purge service deleting through repairRunDao.
+//
+// Java: PurgeService.create
+func NewPurgeService(appCtx *AppContext, repairRunDao storage.RepairRunDAO) *PurgeService {
+	return &PurgeService{appCtx: appCtx, repairRunDao: repairRunDao}
+}
+
+// PurgeDatabase deletes, per cluster, the terminated runs that ended more than
+// PurgeRecordsAfterInDays days ago and those beyond the NumberOfRunsToKeepPerUnit latest of
+// their unit, and returns how many deletions it made. Both passes work on the same list, so a
+// run deleted by date and again by depth counts twice, as in Java.
+//
+// Java: PurgeService.purgeDatabase
+func (s *PurgeService) PurgeDatabase(ctx context.Context) (int, error) {
+	purgedRuns := 0
+	cfg := s.appCtx.Config
+	if cfg.NumberOfRunsToKeepPerUnit != 0 || cfg.PurgeRecordsAfterInDays != 0 {
+		// List clusters
+		clusters, err := s.appCtx.Storage.ClusterDao().GetClusters(ctx)
+		if err != nil {
+			return purgedRuns, err
+		}
+
+		// List repair runs
+		for _, cluster := range clusters {
+			// 0: Java's Optional.empty(), at most 1000 runs.
+			repairRuns, err := s.repairRunDao.GetRepairRunsForCluster(ctx, cluster.Name, 0)
+			if err != nil {
+				return purgedRuns, err
+			}
+
+			if cfg.PurgeRecordsAfterInDays > 0 {
+				// Purge all runs that are older than threshold
+				n, err := s.purgeRepairRunsByDate(ctx, repairRuns)
+				purgedRuns += n
+				if err != nil {
+					return purgedRuns, err
+				}
+			}
+
+			if cfg.NumberOfRunsToKeepPerUnit > 0 {
+				// Purge units that have more runs than the threshold
+				n, err := s.purgeRepairRunsByHistoryDepth(ctx, repairRuns)
+				purgedRuns += n
+				if err != nil {
+					return purgedRuns, err
+				}
+			}
+		}
+	}
+	// dropped: distributed-only (purgeMetrics: IDistributedStorage in sidecar mode only)
+	return purgedRuns, nil
+}
+
+// purgeRepairRunsByHistoryDepth deletes, per repair unit, the terminated runs beyond the
+// NumberOfRunsToKeepPerUnit latest by end time, and returns how many it deleted.
+//
+// Java: PurgeService.purgeRepairRunsByHistoryDepth
+func (s *PurgeService) purgeRepairRunsByHistoryDepth(ctx context.Context, repairRuns []core.RepairRun) (int, error) {
+	purgedRuns := 0
+	repairRunsByRepairUnit := map[core.UUID][]core.RepairRun{}
+	for _, run := range repairRuns {
+		if run.RunState.IsTerminated() { // only delete terminated runs
+			repairRunsByRepairUnit[run.RepairUnitID] = append(repairRunsByRepairUnit[run.RepairUnitID], run)
+		}
+	}
+	// Map order does not matter: groups are independent and only the count is returned.
+	for _, repairRunsForUnit := range repairRunsByRepairUnit {
+		// Latest end time first; a zero end time (Java: NPE) is the oldest. Stable, as List.sort.
+		slices.SortStableFunc(repairRunsForUnit, func(r1, r2 core.RepairRun) int {
+			return r2.EndTime.Compare(r1.EndTime)
+		})
+		for i := s.appCtx.Config.NumberOfRunsToKeepPerUnit; i < len(repairRunsForUnit); i++ {
+			// The found flag is ignored, as Java ignores deleteRepairRun's result.
+			if _, _, err := s.repairRunDao.DeleteRepairRun(ctx, repairRunsForUnit[i].ID); err != nil {
+				return purgedRuns, err
+			}
+			purgedRuns++
+		}
+	}
+
+	return purgedRuns, nil
+}
+
+// purgeRepairRunsByDate deletes the terminated runs that ended before now minus
+// PurgeRecordsAfterInDays days, in list order, and returns how many it deleted.
+//
+// Java: PurgeService.purgeRepairRunsByDate
+func (s *PurgeService) purgeRepairRunsByDate(ctx context.Context, repairRuns []core.RepairRun) (int, error) {
+	purgedRuns := 0
+	threshold := s.appCtx.Clock.Now().AddDate(0, 0, -s.appCtx.Config.PurgeRecordsAfterInDays)
+	for _, run := range repairRuns {
+		if !run.RunState.IsTerminated() { // only delete terminated runs
+			continue
+		}
+		if !run.EndTime.Before(threshold) { // filter by date
+			continue
+		}
+		if _, _, err := s.repairRunDao.DeleteRepairRun(ctx, run.ID); err != nil {
+			return purgedRuns, err
+		}
+		purgedRuns++
+	}
+
+	return purgedRuns, nil
+}
