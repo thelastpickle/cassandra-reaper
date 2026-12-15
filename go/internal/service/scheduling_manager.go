@@ -108,6 +108,52 @@ func getCauseName(schedule core.RepairSchedule) string {
 	return "scheduled run (schedule id " + schedule.ID.String() + ")"
 }
 
+// Start runs Run after a random delay of 1 to 2 s, then period after each Run ends (Java's
+// Timer.schedule(task, delay, period) is fixed-delay on one thread, so runs never overlap), until
+// ctx is done or Stop is called. Calling Start again while started does nothing.
+//
+// Java: SchedulingManager.start
+func (m *SchedulingManager) Start(ctx context.Context) {
+	slog.Default().Info("Starting new SchedulingManager instance")
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.done != nil {
+		return // Java: Timer.schedule of a scheduled TimerTask throws IllegalStateException
+	}
+	ctx, cancel := context.WithCancel(ctx)
+	done := make(chan struct{})
+	m.cancel, m.done = cancel, done
+	initialDelay, period := m.initialDelay(), m.period
+	go func() {
+		defer close(done)
+		timer := time.NewTimer(initialDelay)
+		defer timer.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-timer.C:
+			}
+			m.Run(ctx)
+			timer.Reset(period)
+		}
+	}()
+}
+
+// Stop cancels the loop Start began and waits for a Run in progress to return. Go-only: Java's
+// Timer is never cancelled; wiring (RGO-43) calls it at shutdown.
+func (m *SchedulingManager) Stop() {
+	m.mu.Lock()
+	cancel, done := m.cancel, m.done
+	m.cancel, m.done = nil, nil
+	m.mu.Unlock()
+	if done == nil {
+		return
+	}
+	cancel()
+	<-done
+}
+
 // PauseRepairSchedule stores schedule as PAUSED since now and returns it.
 //
 // Java: SchedulingManager.pauseRepairSchedule

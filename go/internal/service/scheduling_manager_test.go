@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -619,5 +620,73 @@ func TestSchedulingManager_runGoExtra(t *testing.T) {
 	schedulingAssertStarted(t, f, true, nil, true)
 	if got := schedulingGetSchedule(t, f, schedule.ID).NextActivation; !got.Equal(schedule.NextActivation.AddDate(0, 0, 7)) {
 		t.Errorf("nextActivation = %v, want a week later", got)
+	}
+}
+
+// schedulingCountingMetrics counts Names calls, one per Run (cleanupMetricsRegistry), and
+// panics on the first.
+type schedulingCountingMetrics struct {
+	*enginetest.MetricsRegistry
+	calls atomic.Int64
+}
+
+func (r *schedulingCountingMetrics) Names() []string {
+	if r.calls.Add(1) == 1 {
+		panic("first run fails")
+	}
+	return r.MetricsRegistry.Names()
+}
+
+// Start runs Run after the initial delay and then every period, a failing Run does not stop
+// later ones, and Stop returns promptly with nothing left running.
+func TestSchedulingManager_startStopGoExtra(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	logs := repairRunnerLogs(t)
+	f := newSchedulingFixture(t)
+	reg := &schedulingCountingMetrics{MetricsRegistry: enginetest.NewMetricsRegistry()}
+	f.ctx.Metrics = reg
+	f.sm.initialDelay = func() time.Duration { return time.Millisecond }
+	f.sm.period = 10 * time.Millisecond
+
+	f.sm.Stop() // before Start: a no-op
+	f.sm.Start(context.Background())
+	f.sm.Start(context.Background()) // already started: a no-op
+	deadline := time.Now().Add(5 * time.Second)
+	for reg.calls.Load() < 3 {
+		if time.Now().After(deadline) {
+			t.Fatalf("Run ran %d times in 5 s", reg.calls.Load())
+		}
+		time.Sleep(time.Millisecond)
+	}
+	stopped := make(chan struct{})
+	go func() { f.sm.Stop(); close(stopped) }()
+	select {
+	case <-stopped:
+	case <-time.After(2 * time.Second):
+		t.Fatal("Stop did not return")
+	}
+	n := reg.calls.Load()
+	time.Sleep(50 * time.Millisecond)
+	if got := reg.calls.Load(); got != n {
+		t.Errorf("Run ran %d more times after Stop", got-n)
+	}
+	if !strings.Contains(logs.String(), "Failed managing repair schedules") ||
+		!strings.Contains(logs.String(), "Starting new SchedulingManager instance") {
+		t.Errorf("log lacks the start line or the first run's failure:\n%s", logs)
+	}
+	f.sm.Stop() // twice: a no-op
+}
+
+// The default initial delay is in [1000, 2000) ms and the default period 60 s.
+func TestSchedulingManager_startDefaultsGoExtra(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	f := newSchedulingFixture(t)
+	if f.sm.period != 60*time.Second {
+		t.Errorf("period = %v, want 60s", f.sm.period)
+	}
+	for range 1000 {
+		if d := f.sm.initialDelay(); d < time.Second || d >= 2*time.Second {
+			t.Fatalf("initial delay %v outside [1s, 2s)", d)
+		}
 	}
 }
