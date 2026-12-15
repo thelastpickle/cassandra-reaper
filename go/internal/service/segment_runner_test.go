@@ -1,8 +1,10 @@
 package service
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"log/slog"
 	"math/big"
 	"strings"
 	"sync"
@@ -11,6 +13,7 @@ import (
 
 	"github.com/thelastpickle/cassandra-reaper/go/internal/core"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/management"
+	"github.com/thelastpickle/cassandra-reaper/go/internal/testutil"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/testutil/enginetest"
 )
 
@@ -144,6 +147,48 @@ func shortSleeps(t *testing.T) {
 	oldPostpone, oldTick := sleepTimeAfterPostpone, intensityDelayTick
 	sleepTimeAfterPostpone, intensityDelayTick = 10*time.Millisecond, 10*time.Millisecond
 	t.Cleanup(func() { sleepTimeAfterPostpone, intensityDelayTick = oldPostpone, oldTick })
+}
+
+// onTrigger is the Mockito Answer of Java's jmx.triggerRepair: it checks the segment is STARTED
+// when the repair is triggered, runs notify on another goroutine (Java's executor) once
+// processTriggeredSegment stored repairNo, and returns repair number 1.
+func (f *segmentRunnerFixture) onTrigger(t *testing.T, wg *sync.WaitGroup, notify func(h management.RepairStatusHandler)) {
+	t.Helper()
+	f.proxy.TriggerRepairFn = func(_ context.Context, _ string, _ core.RepairParallelism, _ []string, _ core.RepairType,
+		_ []string, handler management.RepairStatusHandler, _ []core.RingRange, _ int) (int, error) {
+		f.expectState(t, "at trigger", core.SegmentStateStarted)
+		wg.Go(func() {
+			<-f.parent.triggered
+			notify(handler)
+		})
+		return 1, nil
+	}
+}
+
+// expectState is assertEquals(state, …getState()) inside the notifying goroutine: it reports
+// with t.Errorf, which is safe off the test goroutine.
+func (f *segmentRunnerFixture) expectState(t *testing.T, when string, want core.SegmentState) {
+	t.Helper()
+	s, ok, err := f.ctx.Storage.RepairSegmentDao().GetRepairSegment(context.Background(), f.runID, f.segmentID)
+	if err != nil || !ok {
+		t.Errorf("%s: GetRepairSegment = %v, %v", when, ok, err)
+		return
+	}
+	if s.State != want {
+		t.Errorf("%s: state = %s, want %s", when, s.State, want)
+	}
+}
+
+// setSegment stores the fixture's segment changed by edit.
+func (f *segmentRunnerFixture) setSegment(t *testing.T, edit func(core.RepairSegmentBuilder) core.RepairSegmentBuilder) {
+	t.Helper()
+	s, err := edit(f.segment(t).With()).Build()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.ctx.Storage.RepairSegmentDao().UpdateRepairSegment(context.Background(), s); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func progress(p management.ProgressEventType) *management.ProgressEventType { return &p }
@@ -311,6 +356,334 @@ func TestClearSnapshot_GoExtra(t *testing.T) {
 	}
 	if got := proxy.CallCount("ClearSnapshot"); got != 1 {
 		t.Errorf("ClearSnapshot calls = %d, want 1", got)
+	}
+}
+
+func TestSegmentRunner_successTest(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	resetSegmentRunners(t)
+	shortSleeps(t)
+	f := newSegmentRunnerFixture(t)
+	var wg sync.WaitGroup
+	f.onTrigger(t, &wg, func(h management.RepairStatusHandler) {
+		h.Handle(1, progress(management.ProgressEventStart), "Repair command 1 has started", f.proxy)
+		f.expectState(t, "after START", core.SegmentStateRunning)
+
+		// test an unrelated repair. Java throws IllegalArgumentException; Go logs it and changes
+		// nothing.
+		h.Handle(2, progress(management.ProgressEventError), "Repair command 2 has failed", f.proxy)
+		f.expectState(t, "after ERROR of repair 2", core.SegmentStateRunning)
+
+		h.Handle(1, progress(management.ProgressEventSuccess), "Repair session succeeded in command 1", f.proxy)
+		f.expectState(t, "after SUCCESS", core.SegmentStateDone)
+
+		h.Handle(1, progress(management.ProgressEventComplete), "Repair command 1 has finished", f.proxy)
+		f.expectState(t, "after COMPLETE", core.SegmentStateDone)
+	})
+	sr := f.newRunner(t, 5000*time.Millisecond, 0.5)
+
+	sr.Run(context.Background())
+	wg.Wait() // future.getValue().get()
+
+	f.assertState(t, core.SegmentStateDone, 0)
+	f.assertLocksReleased(t)
+}
+
+func TestSegmentRunner_failureTest(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	resetSegmentRunners(t)
+	shortSleeps(t)
+	f := newSegmentRunnerFixture(t)
+	var wg sync.WaitGroup
+	f.onTrigger(t, &wg, func(h management.RepairStatusHandler) {
+		h.Handle(1, progress(management.ProgressEventStart), "Repair command 1 has started", f.proxy)
+		f.expectState(t, "after START", core.SegmentStateRunning)
+
+		h.Handle(1, progress(management.ProgressEventError), "Repair command 1 has failed", f.proxy)
+		f.expectState(t, "after ERROR", core.SegmentStateNotStarted)
+
+		h.Handle(1, progress(management.ProgressEventComplete), "Repair command 1 has finished", f.proxy)
+		f.expectState(t, "after COMPLETE", core.SegmentStateNotStarted)
+	})
+	sr := f.newRunner(t, 5000*time.Millisecond, 0.5)
+
+	sr.Run(context.Background())
+	wg.Wait()
+
+	// Handle postpones the segment on ERROR, then the runner finds it NOT_STARTED and aborts it.
+	f.assertState(t, core.SegmentStateNotStarted, 2)
+	f.assertLocksReleased(t)
+	if f.proxy.Handler(1) != nil {
+		t.Error("repair status handler not removed")
+	}
+	// Review Focus 2: Java's message carries no repair UUID, so no snapshot is cleared.
+	if got := f.proxy.CallCount("ClearSnapshot"); got != 0 {
+		t.Errorf("ClearSnapshot calls = %d, want 0", got)
+	}
+}
+
+func TestSegmentRunner_outOfOrderSuccessCass22Test(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	resetSegmentRunners(t)
+	shortSleeps(t)
+	f := newSegmentRunnerFixture(t)
+	var wg sync.WaitGroup
+	f.onTrigger(t, &wg, func(h management.RepairStatusHandler) {
+		h.Handle(1, progress(management.ProgressEventStart), "Repair command 1 has started", f.proxy)
+		h.Handle(1, progress(management.ProgressEventComplete), "Repair command 1 has finished", f.proxy)
+		f.expectState(t, "after COMPLETE", core.SegmentStateRunning)
+
+		h.Handle(1, progress(management.ProgressEventSuccess), "Repair session succeeded in command 1", f.proxy)
+		f.expectState(t, "after SUCCESS", core.SegmentStateDone)
+	})
+	sr := f.newRunner(t, 5000*time.Millisecond, 0.5)
+
+	sr.Run(context.Background())
+	wg.Wait()
+
+	f.assertState(t, core.SegmentStateDone, 0)
+	f.assertLocksReleased(t)
+}
+
+func TestSegmentRunner_outOfOrderFailureTestCass22(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	resetSegmentRunners(t)
+	shortSleeps(t)
+	f := newSegmentRunnerFixture(t)
+	var wg sync.WaitGroup
+	f.onTrigger(t, &wg, func(h management.RepairStatusHandler) {
+		h.Handle(1, progress(management.ProgressEventStart), "Repair command 1 has started", f.proxy)
+		h.Handle(1, progress(management.ProgressEventComplete), "Repair command 1 has finished", f.proxy)
+		f.expectState(t, "after COMPLETE", core.SegmentStateRunning)
+
+		h.Handle(1, progress(management.ProgressEventError), "Repair session succeeded in command 1", f.proxy)
+		f.expectState(t, "after ERROR", core.SegmentStateNotStarted)
+	})
+	sr := f.newRunner(t, 5000*time.Millisecond, 0.5)
+
+	sr.Run(context.Background())
+	wg.Wait()
+
+	f.assertState(t, core.SegmentStateNotStarted, 2)
+	f.assertLocksReleased(t)
+}
+
+// Java measures real time against DateTime.now() timestamps, so the stored start and end times
+// come from the real clock here; only the delay loop's tick is shortened.
+func TestSegmentRunner_testIntensityBasedDelayIsApplied(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	resetSegmentRunners(t)
+	shortSleeps(t)
+	const intensity = 0.5 // 50% intensity means delay = repair_duration / 0.5 - repair_duration
+	const simulatedRepairDuration = 2000 * time.Millisecond
+	f := newSegmentRunnerFixture(t)
+	f.ctx.Clock = testutil.RealClock{}
+	var wg sync.WaitGroup
+	f.onTrigger(t, &wg, func(h management.RepairStatusHandler) {
+		h.Handle(1, progress(management.ProgressEventStart), "Repair command 1 has started", f.proxy)
+		time.Sleep(simulatedRepairDuration) // Simulate repair taking some time
+		h.Handle(1, progress(management.ProgressEventSuccess), "Repair session succeeded in command 1", f.proxy)
+		h.Handle(1, progress(management.ProgressEventComplete), "Repair command 1 has finished", f.proxy)
+	})
+	sr := f.newRunner(t, 5000*time.Millisecond, intensity)
+
+	delayStartTime := time.Now()
+	sr.Run(context.Background())
+	totalTime := time.Since(delayStartTime).Milliseconds()
+	wg.Wait()
+
+	f.assertState(t, core.SegmentStateDone, 0)
+	f.assertLocksReleased(t)
+	segment := f.segment(t)
+	if !segment.HasStartTime() || !segment.HasEndTime() {
+		t.Fatalf("segment start, end = %v, %v; want both set", segment.StartTime, segment.EndTime)
+	}
+	actualRepairDuration := segment.EndTime.UnixMilli() - segment.StartTime.UnixMilli()
+	expectedDelay := int64(float64(actualRepairDuration)/intensity - float64(actualRepairDuration))
+	// The total time should be at least repair time + expected delay, with 500 ms tolerance.
+	if minimumExpectedTime := actualRepairDuration + expectedDelay - 500; totalTime < minimumExpectedTime {
+		t.Errorf("Total time (%d ms) should be at least repair duration (%d ms) + expected delay (%d ms) = %d ms",
+			totalTime, actualRepairDuration, expectedDelay, minimumExpectedTime)
+	}
+	// For intensity 0.5 the delay is about the repair duration (1 s tolerance).
+	if d := expectedDelay - actualRepairDuration; d < -1000 || d > 1000 {
+		t.Errorf("Expected delay (%d ms) should be approximately equal to repair duration (%d ms) for intensity 0.5",
+			expectedDelay, actualRepairDuration)
+	}
+}
+
+// Java interrupts the runner thread during the intensity delay; Go cancels Run's context. The
+// trigger goroutine advances the fake clock by a minute between START and SUCCESS so the delay
+// (a minute) is surely still running when the context is cancelled: Run must return promptly
+// anyway (Java's join(5000)) and leave the segment DONE and its locks released.
+func TestSegmentRunner_testIntensityBasedDelayExceptionHandling(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	resetSegmentRunners(t)
+	shortSleeps(t)
+	f := newSegmentRunnerFixture(t)
+	clock := testClock(t, f.ctx)
+	repairCompleted := make(chan struct{})
+	var wg sync.WaitGroup
+	f.onTrigger(t, &wg, func(h management.RepairStatusHandler) {
+		h.Handle(1, progress(management.ProgressEventStart), "Repair command 1 has started", f.proxy)
+		clock.Advance(time.Minute)
+		h.Handle(1, progress(management.ProgressEventSuccess), "Repair session succeeded in command 1", f.proxy)
+		h.Handle(1, progress(management.ProgressEventComplete), "Repair command 1 has finished", f.proxy)
+		close(repairCompleted)
+	})
+	sr := f.newRunner(t, 5000*time.Millisecond, 0.5)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	runnerDone := make(chan struct{})
+	go func() {
+		defer close(runnerDone)
+		sr.Run(ctx)
+	}()
+
+	select {
+	case <-repairCompleted:
+	case <-time.After(10 * time.Second):
+		t.Fatal("repair did not complete")
+	}
+	time.Sleep(500 * time.Millisecond) // Give some time for delay to start
+	cancel()                           // Interrupt during the intensity delay
+	select {
+	case <-runnerDone:
+	case <-time.After(5 * time.Second):
+		t.Fatal("Runner should have finished")
+	}
+	wg.Wait()
+
+	f.assertState(t, core.SegmentStateDone, 0)
+	f.assertLocksReleased(t)
+}
+
+func TestSegmentRunner_failComputingIntensityDelayTest(t *testing.T) {
+	resetSegmentRunners(t)
+	f := newSegmentRunnerFixture(t)
+	f.setSegment(t, func(b core.RepairSegmentBuilder) core.RepairSegmentBuilder {
+		return b.WithState(core.SegmentStateRunning).WithStartTime(f.ctx.Clock.Now())
+	})
+	sr := f.newRunner(t, 5000*time.Millisecond, 0.5)
+
+	if d, err := sr.intensityBasedDelayMillis(context.Background(), 1); err != nil || d != 0 {
+		t.Fatalf("Intensity could apply fine although it shouldn't: %d, %v", d, err)
+	}
+}
+
+// Review Focus 1: a SUCCESS after the segment timed out writes no DONE. After the runner aborted
+// the segment it is NOT_STARTED and Handle's checkState rejects the notification; with
+// segmentFailed set on a running segment, the SUCCESS branch logs and leaves it alone.
+func TestSegmentRunner_successAfterTimeoutGoExtra(t *testing.T) {
+	t.Run("afterAbort", func(t *testing.T) {
+		checkNoGoroutineLeak(t)
+		resetSegmentRunners(t)
+		shortSleeps(t)
+		f := newSegmentRunnerFixture(t)
+		var handler management.RepairStatusHandler
+		f.proxy.TriggerRepairFn = func(_ context.Context, _ string, _ core.RepairParallelism, _ []string, _ core.RepairType,
+			_ []string, h management.RepairStatusHandler, _ []core.RingRange, _ int) (int, error) {
+			handler = h
+			return 1, nil
+		}
+		f.newRunner(t, 100*time.Millisecond, 0.5).Run(context.Background())
+		f.assertState(t, core.SegmentStateNotStarted, 1)
+
+		handler.Handle(1, progress(management.ProgressEventSuccess), "Repair session succeeded in command 1", f.proxy)
+
+		f.assertState(t, core.SegmentStateNotStarted, 1)
+		if f.segment(t).HasEndTime() {
+			t.Error("SUCCESS after timeout set an end time")
+		}
+	})
+	t.Run("segmentFailed", func(t *testing.T) {
+		resetSegmentRunners(t)
+		f := newSegmentRunnerFixture(t)
+		f.setSegment(t, func(b core.RepairSegmentBuilder) core.RepairSegmentBuilder {
+			return b.WithState(core.SegmentStateRunning).WithStartTime(f.ctx.Clock.Now())
+		})
+		if !f.ctx.Storage.LockRunningRepairsForNodes(f.runID, f.segmentID, []string{"127.0.0.1"}) {
+			t.Fatal("could not take the replica lock")
+		}
+		sr := f.newRunner(t, time.Second, 0.5)
+		sr.repairNo.Store(1)
+		sr.segmentFailed.Store(true)
+
+		sr.Handle(1, progress(management.ProgressEventSuccess), "Repair session succeeded in command 1", f.proxy)
+
+		f.assertState(t, core.SegmentStateRunning, 0)
+		if f.segment(t).HasEndTime() {
+			t.Error("SUCCESS after timeout set an end time")
+		}
+	})
+}
+
+// Review Focus 2: an ERROR whose message carries a repair session UUID clears that snapshot on
+// the coordinator, after the segment was postponed.
+func TestSegmentRunner_errorClearsSnapshotGoExtra(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	resetSegmentRunners(t)
+	shortSleeps(t)
+	f := newSegmentRunnerFixture(t)
+	const session = "883fd090-12f1-11e5-94c5-03d4762e50b7"
+	var wg sync.WaitGroup
+	f.onTrigger(t, &wg, func(h management.RepairStatusHandler) {
+		h.Handle(1, progress(management.ProgressEventStart), "Repair command 1 has started", f.proxy)
+		h.Handle(1, progress(management.ProgressEventError),
+			"Repair session "+session+" for range (1,0] failed with error", f.proxy)
+		f.expectState(t, "after ERROR", core.SegmentStateNotStarted)
+		h.Handle(1, progress(management.ProgressEventComplete), "Repair command 1 has finished", f.proxy)
+	})
+	sr := f.newRunner(t, 5000*time.Millisecond, 0.5)
+
+	sr.Run(context.Background())
+	wg.Wait()
+
+	f.assertState(t, core.SegmentStateNotStarted, 2)
+	f.assertLocksReleased(t)
+	calls := f.proxy.Calls("ClearSnapshot")
+	if len(calls) != 1 || calls[0].Args[0] != session {
+		t.Fatalf("ClearSnapshot calls = %v, want one for %s", calls, session)
+	}
+}
+
+// Review Focus 3: a second SUCCESS or a second COMPLETE is logged at Error and changes nothing.
+func TestSegmentRunner_duplicateNotificationsGoExtra(t *testing.T) {
+	resetSegmentRunners(t)
+	var logs bytes.Buffer
+	prev := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelError})))
+	t.Cleanup(func() { slog.SetDefault(prev) })
+
+	f := newSegmentRunnerFixture(t)
+	f.setSegment(t, func(b core.RepairSegmentBuilder) core.RepairSegmentBuilder {
+		return b.WithState(core.SegmentStateRunning).WithStartTime(f.ctx.Clock.Now())
+	})
+	if !f.ctx.Storage.LockRunningRepairsForNodes(f.runID, f.segmentID, []string{"127.0.0.1"}) {
+		t.Fatal("could not take the replica lock")
+	}
+	sr := f.newRunner(t, time.Second, 0.5)
+	sr.repairNo.Store(1)
+
+	sr.Handle(1, progress(management.ProgressEventSuccess), "Repair session succeeded in command 1", f.proxy)
+	f.assertState(t, core.SegmentStateDone, 0)
+	done := f.segment(t)
+	testClock(t, f.ctx).Advance(time.Minute)
+
+	sr.Handle(1, progress(management.ProgressEventSuccess), "Repair session succeeded in command 1", f.proxy)
+	sr.Handle(1, progress(management.ProgressEventComplete), "Repair command 1 has finished", f.proxy)
+	sr.Handle(1, progress(management.ProgressEventComplete), "Repair command 1 has finished", f.proxy)
+
+	if got := f.segment(t); got.State != core.SegmentStateDone || got.FailCount != 0 || !got.EndTime.Equal(done.EndTime) {
+		t.Errorf("segment = %s, fail count %d, end %v; want DONE, 0, %v", got.State, got.FailCount, got.EndTime, done.EndTime)
+	}
+	if got := f.proxy.CallCount("RemoveRepairStatusHandler"); got != 1 {
+		t.Errorf("RemoveRepairStatusHandler calls = %d, want 1", got)
+	}
+	for _, want := range []string{"illegal multiple 'SUCCESS' and 'FAILURE'", "illegal multiple 'COMPLETE'"} {
+		if !strings.Contains(logs.String(), want) {
+			t.Errorf("Error log missing %q:\n%s", want, logs.String())
+		}
 	}
 }
 
