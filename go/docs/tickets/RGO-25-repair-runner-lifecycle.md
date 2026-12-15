@@ -69,3 +69,15 @@ Port these `RepairRunnerTest` cases: `adaptiveRepairReduceSegmentsTest`, `adapti
 - `SegmentRunner.Handle` locks a non-reentrant mutex. RepairRunner tests must call handlers from
   a goroutine other than the one inside `TriggerRepair`, as the Java tests do with
   `new Thread`.
+
+## Note from RGO-24
+
+- The intensity-based delay is applied inside `SegmentRunner.Run`, which holds the replica lead
+  during it. As in Java, `RepairRunner` only passes `repairRun.Intensity` to `NewSegmentRunner`
+  and never calls `intensityBasedDelayMillis` itself.
+- `management.CassandraManagementProxy` gained `ClearSnapshot(ctx, snapshotName, keyspaces...)
+  error` (restored for `SegmentRunner.tryClearSnapshots`); any new implementer needs it.
+  `enginetest.FakeProxy` has `ClearSnapshotFn`.
+- In the ERROR-before-COMPLETE race, `Handle` and the runner both postpone the segment (fail
+  count 2 in either order), as in Java. RepairRunner tests asserting fail counts after an ERROR
+  should expect Java's values.
