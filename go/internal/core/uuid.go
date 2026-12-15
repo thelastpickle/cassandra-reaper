@@ -21,6 +21,7 @@ import (
 // UUID.compareTo(UUID)          | Compare              | Returns -1/0/1.
 // null UUID                     | UUID{} / IsZero()    | Zero value stands for null.
 // Uuids.timeBased() (driver)    | NewTimeUUID          | Version-1, strictly increasing within the process.
+// Uuids.unixTimestamp (driver)  | UnixTimestamp        | Java throws on a non-v1 UUID; Go reads the timestamp fields whatever the version.
 
 // UUID is a 128-bit identifier.
 type UUID [16]byte
@@ -141,4 +142,13 @@ func NewTimeUUID() UUID {
 	binary.BigEndian.PutUint16(u[8:10], tuClockSeq|0x8000)
 	copy(u[10:], tuNode[:])
 	return u
+}
+
+// UnixTimestamp returns the milliseconds since the Unix epoch held by a version-1 UUID.
+func (u UUID) UnixTimestamp() int64 {
+	low := uint64(binary.BigEndian.Uint32(u[0:4]))
+	mid := uint64(binary.BigEndian.Uint16(u[4:6]))
+	hi := uint64(binary.BigEndian.Uint16(u[6:8]) & 0x0FFF)
+	ts := hi<<48 | mid<<32 | low
+	return int64(ts/10000) - gregorianOffset/10000
 }

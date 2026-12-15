@@ -2,6 +2,7 @@ package core
 
 import (
 	"testing"
+	"time"
 )
 
 func TestParseUUID_Canonical(t *testing.T) {
@@ -90,5 +91,20 @@ func TestNewTimeUUID(t *testing.T) {
 			t.Fatalf("timestamp not increasing at %d", i)
 		}
 		prev = ts
+	}
+}
+
+// Uuids.unixTimestamp: the v1 timestamp 0x1e5_12f1_883fd090 (136536192286970000 ticks of
+// 100 ns since 1582-10-15) / 10000 - 12219292800000 = 1434326428697 ms (2015-06-15).
+func TestUUID_UnixTimestamp(t *testing.T) {
+	u := MustParseUUID("883fd090-12f1-11e5-94c5-03d4762e50b7")
+	if got := u.UnixTimestamp(); got != 1434326428697 {
+		t.Fatalf("UnixTimestamp = %d, want 1434326428697", got)
+	}
+	before := time.Now().UnixMilli()
+	n := NewTimeUUID().UnixTimestamp()
+	after := time.Now().UnixMilli()
+	if n < before || n > after {
+		t.Fatalf("NewTimeUUID().UnixTimestamp() = %d, want within [%d, %d]", n, before, after)
 	}
 }

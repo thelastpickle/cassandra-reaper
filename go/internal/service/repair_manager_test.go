@@ -8,6 +8,7 @@ import (
 
 	"github.com/thelastpickle/cassandra-reaper/go/internal/core"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/management"
+	"github.com/thelastpickle/cassandra-reaper/go/internal/testutil"
 )
 
 // newRepairManagerForTest returns a RepairManager on ctx, set as ctx.RepairManager and closed
@@ -137,4 +138,26 @@ func TestRepairManager_closeGoExtra(t *testing.T) {
 		t.Errorf("submitSegment after Close = %v, want ErrRepairManagerClosed", err)
 	}
 	m.Close() // idempotent
+}
+
+// scheduleRetry runs the runner again after the retry delay: a PAUSED run is retried, and its
+// retry arms the next one.
+func TestRepairManager_scheduleRetryGoExtra(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	logs := repairRunnerLogs(t)
+	f := newRepairRunnerFixture(t, "test", 1)
+	f.manager.retryDelay = 10 * time.Millisecond
+	f.setRunState(t, core.RunStatePaused)
+	r := f.newRunner(t)
+	f.manager.addRunner(r)
+
+	f.manager.scheduleRetry(r)
+
+	line := "run() called for repair run #" + f.run.ID.String() + " with run state PAUSED"
+	testutil.Eventually(t, func() bool { return logs.Count(line) >= 2 }, 2*time.Second,
+		"the PAUSED runner did not run twice")
+	f.manager.Close()
+	if n := f.manager.pendingRetries(); n != 0 {
+		t.Errorf("pendingRetries after Close = %d", n)
+	}
 }
