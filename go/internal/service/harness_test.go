@@ -6,9 +6,12 @@ package service
 // service (which would be an import cycle once service's tests import enginetest).
 
 import (
+	"runtime"
 	"testing"
+	"time"
 
 	"github.com/thelastpickle/cassandra-reaper/go/internal/config"
+	"github.com/thelastpickle/cassandra-reaper/go/internal/core"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/management"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/storage"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/testutil"
@@ -83,4 +86,36 @@ func testMetrics(t *testing.T, ctx *AppContext) *enginetest.MetricsRegistry {
 		t.Fatalf("Metrics is %T, not the recording registry", ctx.Metrics)
 	}
 	return m
+}
+
+// checkNoGoroutineLeak fails the test if, at cleanup, more goroutines run than when it was
+// called, after polling for 2 s; the failure prints every goroutine's stack. Call it first, so
+// its cleanup runs after every other one (storage close included).
+func checkNoGoroutineLeak(t *testing.T) {
+	t.Helper()
+	before := runtime.NumGoroutine()
+	t.Cleanup(func() {
+		deadline := time.Now().Add(2 * time.Second)
+		for runtime.NumGoroutine() > before {
+			if time.Now().After(deadline) {
+				buf := make([]byte, 1<<20)
+				t.Fatalf("goroutine leak: %d before, %d after:\n%s", before, runtime.NumGoroutine(),
+					buf[:runtime.Stack(buf, true)])
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+	})
+}
+
+// resetSegmentRunners empties the SegmentRunner registry now and at cleanup: Java's
+// SegmentRunnerTest.setUp (SEGMENT_RUNNERS.clear()). Tests using it must not run in parallel.
+func resetSegmentRunners(t *testing.T) {
+	t.Helper()
+	empty := func() {
+		segmentRunners.mu.Lock()
+		defer segmentRunners.mu.Unlock()
+		segmentRunners.m = map[core.UUID]*SegmentRunner{}
+	}
+	empty()
+	t.Cleanup(empty)
 }
