@@ -31,3 +31,38 @@ Port the remaining `SegmentRunnerTest` cases: `successTest`, `failureTest`,
 
 ## Acceptance criteria
 - All 14 `SegmentRunnerTest` cases, across RGO-23 and this ticket, pass under `-race`.
+
+## Note from RGO-23
+
+RGO-23 ported the whole of `SegmentRunner.java` except `tryClearSnapshots`, because
+`timeoutTest` needs `handle(START)` and `run()` needs `intensityBasedDelayMillis` (RGO-23 plan,
+Decision 1). What is left here:
+- **`tryClearSnapshots(ctx, message)`** is a no-op stub in `internal/service/segment_runner.go`,
+  already called where Java calls it (after `postponeCurrentSegment` in `Handle`). Port its body
+  and the snapshot decision above.
+- **Tests:** `successTest`, `failureTest`, `outOfOrderSuccessCass22Test`,
+  `outOfOrderFailureTestCass22`, `testIntensityBasedDelayIsApplied`,
+  `testIntensityBasedDelayExceptionHandling`, `failComputingIntensityDelayTest`,
+  `clearSnapshotTest`, `clearSnapshotFailTest`. Review the ported `Handle` /
+  `handleJmxNotificationForCassandra22` / `intensityBasedDelayMillis` against them and fix what
+  they find. Reuse the fixture in `segment_runner_test.go` (`newSegmentRunnerFixture`,
+  `fakeSegmentParent`, `shortSleeps`, `progress`, `checkNoGoroutineLeak`, `resetSegmentRunners`).
+- **Signatures that differ from the plan:** `intensityBasedDelayMillis(ctx, intensity) (int64,
+  error)` and `postponeCurrentSegment(ctx) error`: Java throws a RuntimeException from the
+  storage read there. `failComputingIntensityDelayTest` asserts `0` with a nil error.
+- **`Handle` with a nil progress** logs "No value present" and returns, because Java's
+  `checkArgument` evaluates `progress.get()` eagerly. So an empty status never reaches
+  `handleJmxNotificationForCassandra22`. Check whether the HTTP proxy can deliver one.
+- **Time:** stored timestamps come from `appCtx.Clock`. The wait loop, the intensity delay loop
+  and the sleeps use real time. Tests shrink `sleepTimeAfterPostpone` (Java's
+  `sleep_time_after_postpone_in_ms`) and `intensityDelayTick` (`Thread.sleep(1000)`) with
+  `shortSleeps(t)`. With the fake clock, start and end times are equal, so the delay is
+  `max(1, 0)/intensity - 1` ms. Advance the fake clock in the trigger goroutine if a test needs a
+  real duration (`testIntensityBasedDelayIsApplied`).
+- **Locking:** `simpleCondition` is a plain mutex, not reentrant like Java's monitor. Call
+  `Handle` from another goroutine than the one inside `TriggerRepair`, as the Java tests do. Wait
+  for `fakeSegmentParent.triggered` before calling `Handle`, so the notification never races the
+  `repairNo` store. The Java interrupt in `testIntensityBasedDelayExceptionHandling` is ctx
+  cancellation.
+- **Parent:** `segmentRunnerParent` (`GetRepairRunID`, `UpdateLastEvent`) stands in for
+  `RepairRunner` until RGO-25.

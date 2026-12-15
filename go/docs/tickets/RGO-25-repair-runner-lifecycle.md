@@ -51,3 +51,21 @@ Port these `RepairRunnerTest` cases: `adaptiveRepairReduceSegmentsTest`, `adapti
   (Java's `repairManager` field) as far as this ticket implements it.
 - Tests build their context with `newTestContext(t)` (`internal/service/harness_test.go`); see
   `internal/testutil/README.md` for the Mockito-to-harness table.
+
+## Note from RGO-23
+
+- `*RepairRunner` must satisfy `segmentRunnerParent` (`internal/service/segment_runner.go`):
+  `GetRepairRunID() core.UUID` and `UpdateLastEvent(newEvent string)`. Drop the interface if
+  `NewSegmentRunner` can take `*RepairRunner` directly, but keep the test fake working.
+- Constructor: `NewSegmentRunner(appCtx, clusterFacade, segmentID, potentialCoordinators
+  []string, timeout time.Duration, intensity float64, validationParallelism, clusterName, unit,
+  tablesToRepair []string, parent) (*SegmentRunner, error)`. Java's `timeoutMillis` is a
+  `time.Duration`. Run it with `sr.Run(ctx)`. Cancelling ctx is Java's interrupt: the wait ends,
+  and the segment is aborted and postponed.
+- `postponeSegment(ctx, appCtx, segment) error` and `abortSegment(ctx, appCtx, segment, proxy)
+  error` are the static helpers RepairRunner calls. The registry is `segmentRunners`
+  (`segmentRunnersContains` / `segmentRunnersRemove`). Tests reset it with
+  `resetSegmentRunners(t)`, so those tests can't run in parallel.
+- `SegmentRunner.Handle` locks a non-reentrant mutex. RepairRunner tests must call handlers from
+  a goroutine other than the one inside `TriggerRepair`, as the Java tests do with
+  `new Thread`.

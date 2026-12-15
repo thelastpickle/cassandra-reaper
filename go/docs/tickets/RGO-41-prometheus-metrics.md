@@ -64,3 +64,16 @@ Package `internal/metrics`.
 - Not ported: Java wraps the job-status poller executor in an
   `InstrumentedScheduledExecutorService` per proxy, which registers auto-numbered
   `instrumented-scheduled-executor-service-N.*` meters. List them as removed in the inventory.
+
+## Note from RGO-23
+
+- `metrics.Registry` gained `Timer(name) Timer` (`Time() (stop func())`) and
+  `Histogram(name) Histogram` (`Update(int64)`). The facade must implement both, as Dropwizard
+  timers and histograms. Helpers `metrics.Name`, `CleanName` and `CleanHostName` port
+  `MetricRegistry.name` and `MetricNameUtils`.
+- Names SegmentRunner registers (class `io.cassandrareaper.service.SegmentRunner`):
+  - counters `postpone.<host>.<cluster>.<keyspace>` and `abort.<host>` (abort: host with only
+    `.`→`-`, `null` when unset), `takeLead.failed`, `renewLead.failed`;
+  - timers `runRepair.<host>.<cluster>.<keyspace>`, `repairing.<host>.<cluster>.<keyspace>`,
+    `takeLead`, `renewLead`, `releaseLead`;
+  - histogram `openFiles` (from `/proc/self/fd` on Linux, `/dev/fd` on darwin, `-1` elsewhere).
