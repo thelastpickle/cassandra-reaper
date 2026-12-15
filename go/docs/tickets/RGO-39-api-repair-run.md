@@ -40,3 +40,14 @@ Port `resources/RepairRunResourceTest.java`.
   call, so the response matches Java.
 - `GetClusterRunStatuses` passes `limit` straight to SQL: 0 gives `LIMIT 0`, and a negative value
   gives no limit.
+
+## Note from RGO-22
+
+- `RepairRunService` exports `RegisterRepairRun` (cause `*string`, nil means "no cause specified"),
+  `GetTableNamesBasedOnParam`, `GetNodesToRepairBasedOnParam`, `GetDatacentersToRepairBasedOnParam`,
+  `SortByRunState` and `DefaultSegmentCountPerNode`. The parsers return `*service.IllegalArgumentError`
+  with Java's exact texts; facade errors come back unchanged.
+- The "segments per node" default lives in `RepairRunResource.getSegments` (Java, around lines
+  512–522), not in the service: port it here.
+- Keep rejecting `segmentCountPerNode < 0 || > 1000` with 400 as Java does: the Go
+  `SegmentGenerator` errors on a total segment count ≤ 0 (RGO-06 deviation).

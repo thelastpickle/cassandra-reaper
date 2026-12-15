@@ -21,3 +21,11 @@ Port all 25 cases of `RepairScheduleServiceTest` (`testGetUnfulfilledRepairSched
 
 ## Acceptance criteria
 - 25/25 pass.
+
+## Note from RGO-22
+
+Schedules create runs through `RepairRunService.RegisterRepairRun(ctx, cluster, unit, cause *string,
+owner, segmentsPerNode, parallelism, intensity, adaptive)`. Segment counts must be non-negative:
+the Go `SegmentGenerator` errors on a total ≤ 0 (RGO-06 deviation). Any code iterating
+`ClusterFacade.GetRangeToEndpointMap` whose output depends on order must go through
+`javaProxyOrder` first (see `repair_run_service.go`).
