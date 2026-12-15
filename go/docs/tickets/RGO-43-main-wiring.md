@@ -43,3 +43,15 @@
 
 ## Acceptance criteria
 - Tests pass. The startup log prints the effective config, with secrets redacted.
+
+## Note from RGO-30
+
+- Build the manager with `service.NewRepairManagerFromContext(appCtx, retryDelay,
+  cfg.MaxParallelRepairs, store.RepairRunDao())` (it uses `appCtx.ClusterFacade`; or
+  `NewRepairManager` with an explicit facade), `retryDelay =
+  RepairManagerSchedulingIntervalSeconds` seconds, and set `appCtx.RepairManager`.
+- Call `ResumeRunningRepairRuns(ctx)` once at startup, and `Close()` at shutdown. `Close` waits
+  for the runner goroutines at most `defaultRepairManagerCloseTimeout` (30 s, Dropwizard's
+  `shutdownGracePeriod`), then logs at Warn and returns; it may be called twice.
+- `REAPER_REPAIR_RUN_THREADS` is in `config.IgnoredVars` (warns when not 15);
+  `Config.RepairRunThreadCount` no longer exists.

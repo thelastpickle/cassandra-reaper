@@ -604,6 +604,8 @@ func TestRepairManager_resumeAfterRestartFileDBGoExtra(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = store2.Close() })
+	// The facade's real ClusterFacade keeps newTestContext's cluster DAO; every call the run
+	// makes on it is stubbed below.
 	ctx.Storage = store2
 	segmentsStubRing(t, ctx, 0, "127.0.0.1")
 	segmentsRepairs(t, ctx, 0, nil, "127.0.0.1")

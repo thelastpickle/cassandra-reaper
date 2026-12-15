@@ -98,3 +98,14 @@ kept) and Heart's thread-pool gauges (RGO-34).
   run id. The counter is `io.cassandrareaper.service.RepairManager.repairDone.DONE`.
 - RepairManager has no executor, so the `instrumented-scheduled-executor-service` meters do
   not exist.
+
+## Note from RGO-30
+
+- `RepairManager.abortSegment`'s leader election is dropped (distributed-only), so
+  RepairManager's `takeLead`, `renewLead`, `releaseLead` timers and `takeLead.failed`,
+  `renewLead.failed` counters (class `io.cassandrareaper.service.RepairManager`) do not exist in
+  Go. List them as removed. (SegmentRunner's own `takeLead`/`renewLead`/`releaseLead` names, from
+  RGO-23, are unchanged.)
+- Of the repair-run pool's `InstrumentedScheduledExecutorService` metrics, Go keeps none:
+  `submitted`, `running`, `completed`, `duration` and the pool-only ones are all removed (no
+  executor; one goroutine per runner). List them under the concurrency-caps decision.

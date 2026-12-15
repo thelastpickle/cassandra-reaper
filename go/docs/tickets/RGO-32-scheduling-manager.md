@@ -35,3 +35,10 @@ single-instance answer; record that.
   error`. The concrete SchedulingManager must satisfy it (add a `var _ SchedulingManager =
   ...` check). `RepairRunner.endRepairRun` skips the call when the field is nil, and passes the
   run as read before the DONE write, as Java does.
+
+## Note from RGO-30
+
+- `SchedulingManager` starts runs through `appCtx.RepairManager.StartRepairRun(ctx, run)
+  (core.RepairRun, error)` (Java's `context.repairManager.startRepairRun`). Java's
+  `countRepairRunnersForCluster` is `CountRepairRunnersForCluster(clusterName) int`; the Java
+  SchedulingManager does not call it.

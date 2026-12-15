@@ -51,3 +51,15 @@ Port `resources/RepairRunResourceTest.java`.
   512–522), not in the service: port it here.
 - Keep rejecting `segmentCountPerNode < 0 || > 1000` with 400 as Java does: the Go
   `SegmentGenerator` errors on a total segment count ≤ 0 (RGO-06 deviation).
+
+## Note from RGO-30
+
+- `RepairManager.UpdateRepairRunIntensity(ctx, run, intensity)` has no state check, as Java's
+  `RepairManager.updateRepairRunIntensity`: the PAUSED-only check in
+  `RepairRunResource.modifyIntensity` is the only one, so port it here.
+- `RepairManager.AbortSegment(ctx, runID, segmentID)` returns the segment as stored. A run or
+  segment it can't find is a `*core.ReaperError` "No value present": in Java that is a
+  `NoSuchElementException` from `Optional.get()`, which `abortRepairRunSegment` does not catch
+  (it catches only `ReaperException` → 409 "Cannot abort segment ..."), so Java answers 500
+  there. The resource checks the run first (404/409 as Java); map "No value present" to what
+  Java's uncaught exception gives, not to 409.
