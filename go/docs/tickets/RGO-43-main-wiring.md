@@ -64,3 +64,18 @@
   `Thread.sleep(1000)`, before `AutoSchedulingManager.start` and before
   `repairManager.resumeRunningRepairRuns()` (the RGO-32 plan said "after resume"; Java's order is
   the reverse). Call `sm.Stop()` at shutdown, before closing storage.
+
+## Note from RGO-33
+
+- Start auto-scheduling only when `cfg.AutoScheduling.Enabled` (Java's
+  `config.hasAutoSchedulingEnabled()` check is in `ReaperApplication.run`, not in the manager):
+  log at Debug `using specified configuration for auto scheduling: ...`, then
+  `asm, err := service.NewAutoSchedulingManagerForContext(ctx, appCtx, appCtx.Storage.RepairRunDao())`
+  (the error is RepairScheduleService's gauge registration) and `asm.Start(ctx)`. Java's place:
+  right after `SchedulingManager.start`, before `maybeInitializeSidecarMode` and before resuming
+  the pending repair runs.
+- Create exactly one manager: Java's process-wide singleton is per instance in Go (a second
+  `Start` on the same manager warns and does nothing). Call `asm.Stop()` at shutdown, before
+  closing storage.
+- A `GetClusters` failure ends the auto-scheduling loop for good (Java's Timer thread dies), so
+  it only restarts with the process.
