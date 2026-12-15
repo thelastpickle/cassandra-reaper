@@ -7,8 +7,8 @@ package service
 // isRunning (AtomicBoolean, true)      | IsRunning                    | atomic.Bool, set true by NewAppContext.
 // isDistributed                        | (none)                       | dropped: distributed-only.
 // storage                              | Storage                      | *storage.Storage.
-// repairManager                        | (none yet)                   | Added by RGO-30 (its type doesn't exist yet).
-// schedulingManager                    | (none yet)                   | Added by RGO-32.
+// repairManager                        | RepairManager                | *RepairManager; RGO-25 ports the part RepairRunner calls, RGO-30 the rest.
+// schedulingManager                    | SchedulingManager            | Interface of what the engine calls; RGO-32's type satisfies it. Nil: calls skipped.
 // managementConnectionFactory          | ManagementConnectionFactory  |
 // config                               | Config                       |
 // metricRegistry (new MetricRegistry)  | Metrics                      | metrics.NewNoop() until RGO-41's registry.
@@ -54,6 +54,16 @@ type AppContext struct {
 	ClusterFacade               ClusterFacade
 	Metrics                     metrics.Registry
 	Clock                       Clock
+	RepairManager               *RepairManager
+	SchedulingManager           SchedulingManager
+}
+
+// SchedulingManager is what the engine calls on Java's SchedulingManager. RGO-32's concrete
+// type satisfies it.
+//
+// Java: SchedulingManager (consumer-side interface)
+type SchedulingManager interface {
+	MaybeRegisterRepairRunCompleted(ctx context.Context, run core.RepairRun) error
 }
 
 // NewAppContext returns a running context with a new time-based instance id, a no-op metrics
