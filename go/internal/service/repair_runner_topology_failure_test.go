@@ -13,6 +13,7 @@ import (
 	"maps"
 	"math/big"
 	"math/rand/v2"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -463,4 +464,472 @@ func TestRepairRunnerTopologyChangeFailure_testCreateMissingReplacementSegments_
 			t.Errorf("no %q in logs:\n%s", want, logs)
 		}
 	})
+}
+
+// Java: RepairRunnerTopologyChangeFailureTest.testVerifyCompleteCoverage_EmptyReplacements
+func TestRepairRunnerTopologyChangeFailure_testVerifyCompleteCoverage_EmptyReplacements(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	f := newTopologyFailureFixture(t)
+	runID := f.topologyFailureCreateRun(t, f.unitID)
+	f.topologyFailureRunner(t, runID)
+
+	originalSegment := topologySegment(t, core.NewTimeUUID(), runID, f.unitID, topologyRange(1, 10))
+	if verifyCompleteCoverage(originalSegment, []core.RepairSegment{}) {
+		t.Error("Should return false for empty replacement list")
+	}
+}
+
+// Java: RepairRunnerTopologyChangeFailureTest.testVerifyCompleteCoverage_FirstSegmentMismatch
+func TestRepairRunnerTopologyChangeFailure_testVerifyCompleteCoverage_FirstSegmentMismatch(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	f := newTopologyFailureFixture(t)
+	runID := f.topologyFailureCreateRun(t, f.unitID)
+	f.topologyFailureRunner(t, runID)
+
+	originalSegment := topologySegment(t, core.NewTimeUUID(), runID, f.unitID, topologyRange(1, 10))
+	// Replacement starts at 2, not 1
+	replacement := f.topologyFailureBuildReplacementSegment(t, runID, 2, 10)
+	if verifyCompleteCoverage(originalSegment, []core.RepairSegment{replacement}) {
+		t.Error("Should return false when first segment doesn't match start")
+	}
+}
+
+// Java: RepairRunnerTopologyChangeFailureTest.testVerifyCompleteCoverage_LastSegmentMismatch
+func TestRepairRunnerTopologyChangeFailure_testVerifyCompleteCoverage_LastSegmentMismatch(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	f := newTopologyFailureFixture(t)
+	runID := f.topologyFailureCreateRun(t, f.unitID)
+	f.topologyFailureRunner(t, runID)
+
+	originalSegment := topologySegment(t, core.NewTimeUUID(), runID, f.unitID, topologyRange(1, 10))
+	// Replacement ends at 9, not 10
+	replacement := f.topologyFailureBuildReplacementSegment(t, runID, 1, 9)
+	if verifyCompleteCoverage(originalSegment, []core.RepairSegment{replacement}) {
+		t.Error("Should return false when last segment doesn't match end")
+	}
+}
+
+// Java: RepairRunnerTopologyChangeFailureTest.testVerifyCompleteCoverage_GapBetweenSegments
+func TestRepairRunnerTopologyChangeFailure_testVerifyCompleteCoverage_GapBetweenSegments(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	f := newTopologyFailureFixture(t)
+	runID := f.topologyFailureCreateRun(t, f.unitID)
+	f.topologyFailureRunner(t, runID)
+
+	originalSegment := topologySegment(t, core.NewTimeUUID(), runID, f.unitID, topologyRange(1, 10))
+	// Gap: [1,5) and [6,10) - missing 5-6
+	replacements := []core.RepairSegment{
+		f.topologyFailureBuildReplacementSegment(t, runID, 1, 5),
+		f.topologyFailureBuildReplacementSegment(t, runID, 6, 10),
+	}
+	if verifyCompleteCoverage(originalSegment, replacements) {
+		t.Error("Should return false when gap exists")
+	}
+}
+
+// Java: RepairRunnerTopologyChangeFailureTest.testRetireOriginalSegment_ExceptionHandling
+//
+// The segment is of another run and not stored: Go's conditional update finds nothing and
+// answers false, nil, so retireOriginalSegment answers false as Java's.
+func TestRepairRunnerTopologyChangeFailure_testRetireOriginalSegment_ExceptionHandling(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	f := newTopologyFailureFixture(t)
+	runID := f.topologyFailureCreateRun(t, f.unitID)
+	runner := f.topologyFailureRunner(t, runID)
+
+	// Different run ID will cause issues
+	originalSegment := topologySegment(t, core.NewTimeUUID(), core.NewTimeUUID(), f.unitID, topologyRange(1, 10))
+	if runner.retireOriginalSegment(context.Background(), originalSegment) {
+		t.Error("Should return false when exception occurs")
+	}
+}
+
+// Java: RepairRunnerTopologyChangeFailureTest.testIsTokenInRange_WrapAround
+func TestRepairRunnerTopologyChangeFailure_testIsTokenInRange_WrapAround(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	f := newTopologyFailureFixture(t)
+	runID := f.topologyFailureCreateRun(t, f.unitID)
+	f.topologyFailureRunner(t, runID)
+
+	// Wrap-around range: start > end
+	start, end := big.NewInt(90), big.NewInt(10)
+	if !isTokenInRange(big.NewInt(95), start, end) {
+		t.Error("Token 95 should be in wrap-around range [90, 10)")
+	}
+	if !isTokenInRange(big.NewInt(5), start, end) {
+		t.Error("Token 5 should be in wrap-around range [90, 10)")
+	}
+	if isTokenInRange(big.NewInt(50), start, end) {
+		t.Error("Token 50 should NOT be in wrap-around range [90, 10)")
+	}
+}
+
+// Java: RepairRunnerTopologyChangeFailureTest.testIsTokenInRange_NormalRange
+func TestRepairRunnerTopologyChangeFailure_testIsTokenInRange_NormalRange(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	f := newTopologyFailureFixture(t)
+	runID := f.topologyFailureCreateRun(t, f.unitID)
+	f.topologyFailureRunner(t, runID)
+
+	// Normal range: start < end
+	start, end := big.NewInt(10), big.NewInt(90)
+	if !isTokenInRange(big.NewInt(50), start, end) {
+		t.Error("Token 50 should be in range [10, 90)")
+	}
+	if isTokenInRange(big.NewInt(5), start, end) {
+		t.Error("Token 5 should NOT be in range [10, 90)")
+	}
+	if isTokenInRange(big.NewInt(95), start, end) {
+		t.Error("Token 95 should NOT be in range [10, 90)")
+	}
+}
+
+// topologyFailureSplitByRange sorts result into the replacements enclosed by each of ranges,
+// as Java's loops with RingRange.encloses do (first enclosing range wins).
+func topologyFailureSplitByRange(result []core.RepairSegment, ranges ...core.RingRange) [][]core.RepairSegment {
+	out := make([][]core.RepairSegment, len(ranges))
+	for _, seg := range result {
+		segRange := core.NewRingRange(seg.StartToken(), seg.EndToken())
+		for i, r := range ranges {
+			if r.Encloses(segRange) {
+				out[i] = append(out[i], seg)
+				break
+			}
+		}
+	}
+	return out
+}
+
+// Java: RepairRunnerTopologyChangeFailureTest.testComputeReplacementSegments_MultipleNonWrapRanges
+func TestRepairRunnerTopologyChangeFailure_testComputeReplacementSegments_MultipleNonWrapRanges(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	f := newTopologyFailureFixture(t)
+	runID := f.topologyFailureCreateRun(t, f.unitID)
+	runner := f.topologyFailureRunner(t, runID)
+
+	range1, range2 := topologyRange(1, 10), topologyRange(20, 30)
+	segmentTokenRange := topologyFailureSegmentRange(t, range1, range2)
+	originalSegment := topologySegment(t, core.NewTimeUUID(), runID, f.unitID, range1, range2)
+
+	// Ring tokens split each original range once.
+	f.topologyFailureTokens(5, 25)
+
+	result := runner.computeReplacementSegments(context.Background(), originalSegment, segmentTokenRange)
+	if len(result) != 4 {
+		t.Fatalf("Should produce 4 replacement segments across both ranges: %v", topologyKeys(result))
+	}
+	for _, seg := range result {
+		if n := len(seg.TokenRange.TokenRanges); n != 1 {
+			t.Errorf("Replacement segments must not be coalesced: %d ranges", n)
+		}
+	}
+	byRange := topologyFailureSplitByRange(result, range1, range2)
+	if len(byRange[0]) != 2 {
+		t.Errorf("First range should be split into 2 replacements: %v", topologyKeys(byRange[0]))
+	}
+	if len(byRange[1]) != 2 {
+		t.Errorf("Second range should be split into 2 replacements: %v", topologyKeys(byRange[1]))
+	}
+}
+
+// Java: RepairRunnerTopologyChangeFailureTest.testComputeReplacementSegments_MultiRangeWithOneWrapping
+//
+// Review Focus 2: the exact replacement ranges are asserted too, the wrapping one across MIN
+// included.
+func TestRepairRunnerTopologyChangeFailure_testComputeReplacementSegments_MultiRangeWithOneWrapping(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	f := newTopologyFailureFixture(t)
+	runID := f.topologyFailureCreateRun(t, f.unitID)
+	runner := f.topologyFailureRunner(t, runID)
+
+	normalRange := topologyRange(100, 500)
+	wrapRange := topologyRange(9_000_000_000_000_000_000, -5_000_000_000_000_000_000)
+	segmentTokenRange := topologyFailureSegmentRange(t, normalRange, wrapRange)
+	originalSegment := topologySegment(t, core.NewTimeUUID(), runID, f.unitID, normalRange, wrapRange)
+
+	f.topologyFailureTokens(300, -8_000_000_000_000_000_000)
+
+	result := runner.computeReplacementSegments(context.Background(), originalSegment, segmentTokenRange)
+	if len(result) != 4 {
+		t.Fatalf("Should produce 4 replacement segments across both ranges: %v", topologyKeys(result))
+	}
+	byRange := topologyFailureSplitByRange(result, normalRange, wrapRange)
+	if len(byRange[0]) != 2 {
+		t.Errorf("Normal range should be split into 2 replacements: %v", topologyKeys(byRange[0]))
+	}
+	if len(byRange[1]) != 2 {
+		t.Errorf("Wrapping range should be split into 2 replacements: %v", topologyKeys(byRange[1]))
+	}
+	want := []string{"100:300", "300:500", "9000000000000000000:-8000000000000000000",
+		"-8000000000000000000:-5000000000000000000"}
+	if got := topologyKeys(result); !slices.Equal(got, want) {
+		t.Errorf("replacements = %v, want %v", got, want)
+	}
+	if !verifyCompleteCoverage(originalSegment, result) {
+		t.Error("replacements must cover both original ranges")
+	}
+}
+
+// Java: RepairRunnerTopologyChangeFailureTest.testComputeReplacementSegments_SingleRangeNoRegression
+func TestRepairRunnerTopologyChangeFailure_testComputeReplacementSegments_SingleRangeNoRegression(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	f := newTopologyFailureFixture(t)
+	runID := f.topologyFailureCreateRun(t, f.unitID)
+	runner := f.topologyFailureRunner(t, runID)
+
+	segmentTokenRange := topologyFailureSegmentRange(t, topologyRange(1, 10))
+	originalSegment := topologySegment(t, core.NewTimeUUID(), runID, f.unitID, topologyRange(1, 10))
+	f.topologyFailureTokens(5)
+
+	result := runner.computeReplacementSegments(context.Background(), originalSegment, segmentTokenRange)
+	if len(result) != 2 {
+		t.Fatalf("Single range should still split into 2 replacements: %v", topologyKeys(result))
+	}
+	for i, want := range [][2]int64{{1, 5}, {5, 10}} {
+		if result[i].StartToken().Int64() != want[0] || result[i].EndToken().Int64() != want[1] {
+			t.Errorf("replacement %d = (%s, %s], want (%d, %d]", i, result[i].StartToken(), result[i].EndToken(),
+				want[0], want[1])
+		}
+	}
+}
+
+// Java: RepairRunnerTopologyChangeFailureTest.testVerifyCompleteCoverage_MultipleRanges_CompleteCoverage
+func TestRepairRunnerTopologyChangeFailure_testVerifyCompleteCoverage_MultipleRanges_CompleteCoverage(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	f := newTopologyFailureFixture(t)
+	runID := f.topologyFailureCreateRun(t, f.unitID)
+	f.topologyFailureRunner(t, runID)
+
+	originalSegment := topologySegment(t, core.NewTimeUUID(), runID, f.unitID, topologyRange(1, 10), topologyRange(20, 30))
+	replacements := []core.RepairSegment{
+		f.topologyFailureBuildReplacementSegment(t, runID, 1, 5),
+		f.topologyFailureBuildReplacementSegment(t, runID, 5, 10),
+		f.topologyFailureBuildReplacementSegment(t, runID, 20, 25),
+		f.topologyFailureBuildReplacementSegment(t, runID, 25, 30),
+	}
+	if !verifyCompleteCoverage(originalSegment, replacements) {
+		t.Error("Coverage should be complete across both coalesced ranges")
+	}
+}
+
+// Java: RepairRunnerTopologyChangeFailureTest.testVerifyCompleteCoverage_MultipleRanges_OneRangeNotCovered
+func TestRepairRunnerTopologyChangeFailure_testVerifyCompleteCoverage_MultipleRanges_OneRangeNotCovered(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	f := newTopologyFailureFixture(t)
+	runID := f.topologyFailureCreateRun(t, f.unitID)
+	f.topologyFailureRunner(t, runID)
+
+	originalSegment := topologySegment(t, core.NewTimeUUID(), runID, f.unitID, topologyRange(1, 10), topologyRange(20, 30))
+	// range1 is fully covered, range2 (the second coalesced range) has no replacements at all.
+	replacements := []core.RepairSegment{
+		f.topologyFailureBuildReplacementSegment(t, runID, 1, 5),
+		f.topologyFailureBuildReplacementSegment(t, runID, 5, 10),
+	}
+	if verifyCompleteCoverage(originalSegment, replacements) {
+		t.Error("Coverage must be incomplete when one coalesced range has no replacement coverage")
+	}
+}
+
+// Java: RepairRunnerTopologyChangeFailureTest.testRangesUnchanged_MultiRangeIdentical
+func TestRepairRunnerTopologyChangeFailure_testRangesUnchanged_MultiRangeIdentical(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	f := newTopologyFailureFixture(t)
+	runID := f.topologyFailureCreateRun(t, f.unitID)
+	f.topologyFailureRunner(t, runID)
+
+	range1, range2 := topologyRange(1, 10), topologyRange(20, 30)
+	replacements := []core.RepairSegment{
+		f.topologyFailureBuildReplacementSegment(t, runID, 1, 10),
+		f.topologyFailureBuildReplacementSegment(t, runID, 20, 30),
+	}
+	if !rangesUnchanged([]core.RingRange{range1, range2}, replacements) {
+		t.Error("Ranges should be considered unchanged when they match exactly")
+	}
+}
+
+// Java: RepairRunnerTopologyChangeFailureTest.testRangesUnchanged_MultiRangeChanged
+func TestRepairRunnerTopologyChangeFailure_testRangesUnchanged_MultiRangeChanged(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	f := newTopologyFailureFixture(t)
+	runID := f.topologyFailureCreateRun(t, f.unitID)
+	f.topologyFailureRunner(t, runID)
+
+	range1, range2 := topologyRange(1, 10), topologyRange(20, 30)
+	// range2 is split into two replacements instead of staying whole.
+	replacements := []core.RepairSegment{
+		f.topologyFailureBuildReplacementSegment(t, runID, 1, 10),
+		f.topologyFailureBuildReplacementSegment(t, runID, 20, 25),
+		f.topologyFailureBuildReplacementSegment(t, runID, 25, 30),
+	}
+	if rangesUnchanged([]core.RingRange{range1, range2}, replacements) {
+		t.Error("Ranges should be considered changed when a range was split")
+	}
+}
+
+// topologyFailureAssertCoalescedRecovery is the shared tail of Java's two coalesced recovery
+// cases: the original is DONE and exactly the three single-range replacements are NOT_STARTED.
+func (f *topologyFailureFixture) topologyFailureAssertCoalescedRecovery(t *testing.T, runID, originalID core.UUID) {
+	t.Helper()
+	if s := f.topologyFailureSegmentState(t, runID, originalID); s != core.SegmentStateDone {
+		t.Errorf("Original must be retired: %s", s)
+	}
+	notStarted := f.topologyFailureWithState(t, runID, core.SegmentStateNotStarted)
+	for _, seg := range notStarted {
+		if seg.ID == originalID {
+			t.Error("Original must not be reused as a replacement")
+		}
+		if n := len(seg.TokenRange.TokenRanges); n != 1 {
+			t.Errorf("Replacements must be single-range: %d", n)
+		}
+	}
+	if len(notStarted) != 3 {
+		t.Errorf("Exactly three NOT_STARTED replacements expected: %v", topologyKeys(notStarted))
+	}
+	got := topologyKeys(notStarted)
+	slices.Sort(got)
+	if want := []string{"0:100", "200:250", "250:300"}; !slices.Equal(got, want) {
+		t.Errorf("replacements = %v, want %v", got, want)
+	}
+}
+
+// Java: RepairRunnerTopologyChangeFailureTest.testCoalescedOriginalWithUnchangedBaseRange_OriginalNotReusedAsReplacement
+func TestRepairRunnerTopologyChangeFailure_testCoalescedOriginalWithUnchangedBaseRange_OriginalNotReusedAsReplacement(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	f := newTopologyFailureFixture(t)
+	runID := f.topologyFailureCreateRun(t, f.unitID)
+	range1, range2 := topologyRange(0, 100), topologyRange(200, 300)
+	original := f.topologyFailureAddSegment(t, runID, f.unitID, nil, range1, range2)
+	runner := f.topologyFailureRunner(t, runID)
+
+	// A single new ring token inside the second range; the base range (0,100) is untouched.
+	f.topologyFailureTokens(250)
+	f.topologyFailureTopology(map[string]string{"127.0.0.1": "dc1"})
+
+	coalesced := topologyFailureSegmentRange(t, range1, range2)
+	if !runner.detectAndHandleTopologyChange(context.Background(), original.ID, coalesced) {
+		t.Fatal("Topology change should be handled")
+	}
+	f.topologyFailureAssertCoalescedRecovery(t, runID, original.ID)
+}
+
+// Java: RepairRunnerTopologyChangeFailureTest.testRecoverySucceedsWithReadOnlyRingTokens_jmxProxy
+//
+// Java's bug (sorting JmxCassandraManagementProxy's read-only token list in place) cannot exist
+// in Go; its hazard is sorting the facade's slice in place. The facade answers an unsorted
+// slice ({250, -500}: -500 lies in neither range, so Java's expected replacements hold) and the
+// slice must be unchanged afterwards. The behavior is not JMX-specific, so the case is kept.
+func TestRepairRunnerTopologyChangeFailure_testRecoverySucceedsWithReadOnlyRingTokens_jmxProxy(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	f := newTopologyFailureFixture(t)
+	runID := f.topologyFailureCreateRun(t, f.unitID)
+	range1, range2 := topologyRange(0, 100), topologyRange(200, 300)
+	original := f.topologyFailureAddSegment(t, runID, f.unitID, nil, range1, range2)
+	runner := f.topologyFailureRunner(t, runID)
+
+	ringTokens := topologyTokens(250, -500)
+	f.facade.GetTokensFn = func(context.Context, core.Cluster) ([]*big.Int, error) { return ringTokens, nil }
+	f.topologyFailureTopology(map[string]string{"127.0.0.1": "dc1"})
+
+	coalesced := topologyFailureSegmentRange(t, range1, range2)
+	if !runner.detectAndHandleTopologyChange(context.Background(), original.ID, coalesced) {
+		t.Fatal("Topology change should be handled")
+	}
+	f.topologyFailureAssertCoalescedRecovery(t, runID, original.ID)
+	if ringTokens[0].Int64() != 250 || ringTokens[1].Int64() != -500 {
+		t.Errorf("the facade's ring tokens were changed: %v", ringTokens)
+	}
+}
+
+// Java: RepairRunnerTopologyChangeFailureTest.testVerifyCompleteCoverage_RejectsReplacementWithOriginalId
+func TestRepairRunnerTopologyChangeFailure_testVerifyCompleteCoverage_RejectsReplacementWithOriginalId(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	f := newTopologyFailureFixture(t)
+	runID := f.topologyFailureCreateRun(t, f.unitID)
+	f.topologyFailureRunner(t, runID)
+
+	original := f.topologyFailureBuildReplacementSegment(t, runID, 1, 10)
+	if verifyCompleteCoverage(original, []core.RepairSegment{original}) {
+		t.Error("A replacement with the original's id must not count as coverage")
+	}
+}
+
+// Java: RepairRunnerTopologyChangeFailureTest.testVerifyCompleteCoverage_RejectsMultiRangeReplacement
+func TestRepairRunnerTopologyChangeFailure_testVerifyCompleteCoverage_RejectsMultiRangeReplacement(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	f := newTopologyFailureFixture(t)
+	runID := f.topologyFailureCreateRun(t, f.unitID)
+	f.topologyFailureRunner(t, runID)
+
+	original := f.topologyFailureBuildReplacementSegment(t, runID, 1, 10)
+	multiReplacement := topologySegment(t, core.NewTimeUUID(), runID, f.unitID, topologyRange(1, 10), topologyRange(20, 30))
+	if verifyCompleteCoverage(original, []core.RepairSegment{multiReplacement}) {
+		t.Error("A multi-range replacement must not count as coverage")
+	}
+}
+
+// Java: RepairRunnerTopologyChangeFailureTest.testReplacementSegmentsPersistReplicasFromTopology
+func TestRepairRunnerTopologyChangeFailure_testReplacementSegmentsPersistReplicasFromTopology(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	f := newTopologyFailureFixture(t)
+	runID := f.topologyFailureCreateRun(t, f.unitID)
+	stored := f.topologyFailureAddSegment(t, runID, f.unitID, nil, topologyRange(0, 100))
+	runner := f.topologyFailureRunner(t, runID)
+
+	f.topologyFailureTokens(40)
+	// Distinct topology per range, so a copy of "some" topology cannot pass by accident.
+	topologyLow := map[string]string{"127.0.0.1": "dc1", "127.0.0.2": "dc1"}
+	topologyHigh := map[string]string{"127.0.0.2": "dc1", "127.0.0.3": "dc1"}
+	f.svc.fn = func(seg core.Segment) (map[string]string, error) {
+		if seg.BaseRange.Start.Sign() == 0 {
+			return maps.Clone(topologyLow), nil
+		}
+		return maps.Clone(topologyHigh), nil
+	}
+
+	original := topologyFailureSegmentRange(t, topologyRange(0, 100))
+	if !runner.detectAndHandleTopologyChange(context.Background(), stored.ID, original) {
+		t.Fatal("detectAndHandleTopologyChange = false")
+	}
+	notStarted := f.topologyFailureWithState(t, runID, core.SegmentStateNotStarted)
+	if len(notStarted) != 2 {
+		t.Fatalf("NOT_STARTED = %v, want 2", topologyKeys(notStarted))
+	}
+	for _, seg := range notStarted {
+		expected := topologyHigh
+		if seg.StartToken().Sign() == 0 {
+			expected = topologyLow
+		}
+		if len(seg.Replicas) == 0 {
+			t.Error("Replicas must be persisted")
+		}
+		if !maps.Equal(seg.Replicas, expected) {
+			t.Errorf("replicas of %s = %v, want %v", topologyKeys([]core.RepairSegment{seg}), seg.Replicas, expected)
+		}
+	}
+}
+
+// Java: RepairRunnerTopologyChangeFailureTest.testIncrementalRunSkipsTopologyRecovery
+func TestRepairRunnerTopologyChangeFailure_testIncrementalRunSkipsTopologyRecovery(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	f := newTopologyFailureFixture(t)
+	incrementalUnit := enginetest.AddRepairUnit(t, f.ctx.Storage, f.cluster, "test_keyspace",
+		enginetest.UnitTables("table1"), enginetest.UnitIncremental(true), enginetest.UnitSubrangeIncremental(false),
+		enginetest.UnitNodes("127.0.0.1"), enginetest.UnitRepairThreadCount(1), enginetest.UnitTimeout(30))
+	runID := f.topologyFailureCreateRun(t, incrementalUnit.ID)
+	stored := f.topologyFailureAddSegment(t, runID, incrementalUnit.ID, nil, topologyRange(0, 100))
+	runner := f.topologyFailureRunner(t, runID)
+
+	f.topologyFailureTokens(40)
+	f.topologyFailureTopology(map[string]string{"127.0.0.1": "dc1"})
+
+	original := topologyFailureSegmentRange(t, topologyRange(0, 100))
+	if runner.detectAndHandleTopologyChange(context.Background(), stored.ID, original) {
+		t.Error("detectAndHandleTopologyChange = true, want false")
+	}
+	if n := f.topologyFailureCount(t, runID); n != 1 {
+		t.Errorf("segments = %d, want 1", n)
+	}
+	if s := f.topologyFailureSegmentState(t, runID, stored.ID); s != core.SegmentStateNotStarted {
+		t.Errorf("original = %s, want NOT_STARTED", s)
+	}
 }
