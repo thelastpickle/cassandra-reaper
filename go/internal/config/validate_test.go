@@ -198,6 +198,7 @@ func TestIgnoredVarWarnings(t *testing.T) {
 		{"REAPER_TMP_DIRECTORY", "/tmp", "there is no JVM"},
 		{"REAPER_LOGGING_APPENDERS_CONSOLE_LOG_FORMAT", "%msg", "log lines use Go's text format"},
 		{"REAPER_SKIP_SCHEMA_MIGRATION", "true", "schema migrations always run on SQLite"},
+		{"REAPER_REPAIR_RUN_THREADS", "4", "Go runs one goroutine per repair and segment runner; concurrency is limited by REAPER_MAX_PARALLEL_REPAIRS and one segment per node"},
 	}
 	for _, tc := range warns {
 		got := IgnoredVarWarnings([]string{tc.name + "=" + tc.value}, memory)
@@ -216,6 +217,7 @@ func TestIgnoredVarWarnings(t *testing.T) {
 		{"JMX at default", []string{"REAPER_JMX_PORTS={}"}, memory},
 		{"METRICS at default", []string{"REAPER_METRICS_FREQUENCY=1 minute"}, memory},
 		{"TMP at default", []string{"REAPER_TMP_DIRECTORY=/var/tmp/cassandra-reaper"}, memory},
+		{"RUN_THREADS at default", []string{"REAPER_REPAIR_RUN_THREADS=15"}, memory},
 		{"empty with no default", []string{"REAPER_HEAP_SIZE=", "REAPER_CASS_LOCAL_DC="}, memory},
 		{"CASS with cassandra storage", []string{"REAPER_CASS_KEYSPACE=other"}, cassandra},
 		{"supported variable", []string{"REAPER_SEGMENT_COUNT_PER_NODE=10"}, memory},

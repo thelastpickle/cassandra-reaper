@@ -21,7 +21,7 @@ func TestNewTestContext_wiring(t *testing.T) {
 	if !ctx.IsRunning.Load() {
 		t.Error("IsRunning = false")
 	}
-	if ctx.Config.RepairRunThreadCount != 15 {
+	if ctx.Config.ScheduleDaysBetween != 1 {
 		t.Error("Config is not enginetest.TestConfig()")
 	}
 	clock := testClock(t, ctx)

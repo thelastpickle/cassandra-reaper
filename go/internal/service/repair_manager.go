@@ -7,7 +7,7 @@ package service
 // executor (ListeningScheduledExecutorService) | ctx, cancel, timers, wg | No pool (concurrency-caps decision, 2026-12-15): submit starts a tracked goroutine, schedule arms a timer that starts one. No executor metrics.
 // retryDelayMillis                     | retryDelay                    | time.Duration. Wiring passes RepairManagerSchedulingIntervalSeconds, as Java.
 // maxParallelRepairs, repairRunDao     | same                          |
-// create (@VisibleForTesting overload)  | NewRepairManager              | Takes no executor; Config.RepairRunThreadCount is not read.
+// create (@VisibleForTesting overload)  | NewRepairManager              | Takes no executor and no thread count: REAPER_REPAIR_RUN_THREADS is an ignored variable.
 // create (public overload)             | NewRepairManagerFromContext   | Uses appCtx.ClusterFacade (Java: ClusterFacade.create(context)). No executor, no thread count.
 // scheduleRetry                        | scheduleRetry                 | After Close: Debug log, nothing armed.
 // submitSegment                        | submitSegment                 | The channel closes when the runner returns (ListenableFuture). After Close: ErrRepairManagerClosed (RejectedExecutionException).

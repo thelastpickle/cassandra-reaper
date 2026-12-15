@@ -16,7 +16,6 @@ const (
 	envRepairIntensity                = "REAPER_REPAIR_INTENSITY"
 	envMaxPendingCompactions          = "REAPER_MAX_PENDING_COMPACTIONS"
 	envScheduleDaysBetween            = "REAPER_SCHEDULE_DAYS_BETWEEN"
-	envRepairRunThreads               = "REAPER_REPAIR_RUN_THREADS"
 	envHangingRepairTimeoutMins       = "REAPER_HANGING_REPAIR_TIMEOUT_MINS"
 	envStorageType                    = "REAPER_STORAGE_TYPE"
 	envEnableCrossOrigin              = "REAPER_ENABLE_CROSS_ORIGIN"
@@ -85,7 +84,6 @@ var SupportedVars = []VarSpec{
 	{Name: envRepairIntensity, Default: "0.9"},
 	{Name: envMaxPendingCompactions, Default: "20"},
 	{Name: envScheduleDaysBetween, Default: "7"},
-	{Name: envRepairRunThreads, Default: "15"},
 	{Name: envHangingRepairTimeoutMins, Default: "30"},
 	{Name: envStorageType, Default: "memory"},
 	{Name: envEnableCrossOrigin, Default: "true"},
@@ -144,7 +142,8 @@ var SupportedVars = []VarSpec{
 }
 
 // IgnoredVars lists the variables the Java image reads that Go accepts but does not use:
-// Cassandra storage, JMX, the JDBC remnants, Dropwizard metrics reporters and JVM settings.
+// Cassandra storage, JMX, the JDBC remnants, Dropwizard metrics reporters, JVM settings and the
+// repair run thread pool size.
 // RGO-03 warns about them when they differ from Default.
 var IgnoredVars = []VarSpec{
 	{Name: "REAPER_CASS_", Prefix: true},
@@ -155,7 +154,8 @@ var IgnoredVars = []VarSpec{
 	{Name: "JAVA_OPTS"},
 	{Name: "REAPER_TMP_DIRECTORY", Default: "/var/tmp/cassandra-reaper"},
 	{Name: "REAPER_LOGGING_APPENDERS_CONSOLE_LOG_FORMAT", Default: `"%-6level [%d] [%t] %logger{5} - %msg %n"`},
-	{Name: "REAPER_SKIP_SCHEMA_MIGRATION"}, // set by the operator; Java reads it only for Cassandra storage
+	{Name: "REAPER_SKIP_SCHEMA_MIGRATION"},             // set by the operator; Java reads it only for Cassandra storage
+	{Name: "REAPER_REPAIR_RUN_THREADS", Default: "15"}, // concurrency-caps decision, 2026-12-15
 }
 
 // IsKnownVar reports whether name is supported, or matched by an ignored name or prefix.

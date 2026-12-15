@@ -29,7 +29,6 @@ type Config struct {
 	ScheduleDaysBetween                    int                    // scheduleDaysBetween
 	RepairParallelism                      core.RepairParallelism // repairParallelism
 	RepairIntensity                        float64                // repairIntensity
-	RepairRunThreadCount                   int                    // repairRunThreadCount
 	HangingRepairTimeoutMins               int                    // hangingRepairTimeoutMins
 	StorageType                            string                 // storageType (validated by RGO-03)
 	EnableCrossOrigin                      bool                   // enableCrossOrigin (a String in Java; isEnableCrossOrigin)
@@ -144,7 +143,6 @@ func Load(env func(string) (string, bool)) (*Config, []Warning, error) {
 	c.RepairIntensity = l.repairIntensity()
 	c.MaxPendingCompactions = l.int(envMaxPendingCompactions, 20)
 	c.ScheduleDaysBetween = l.int(envScheduleDaysBetween, 7)
-	c.RepairRunThreadCount = l.requiredInt(envRepairRunThreads)
 	c.HangingRepairTimeoutMins = l.requiredInt(envHangingRepairTimeoutMins)
 	c.StorageType = l.requiredString(envStorageType)
 	c.EnableCrossOrigin = strings.EqualFold(l.string(envEnableCrossOrigin), "true")

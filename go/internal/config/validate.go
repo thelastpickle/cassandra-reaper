@@ -92,6 +92,7 @@ var ignoredReasons = map[string]string{
 	"REAPER_TMP_DIRECTORY": "there is no JVM",
 	"REAPER_LOGGING_APPENDERS_CONSOLE_LOG_FORMAT": "log lines use Go's text format",
 	"REAPER_SKIP_SCHEMA_MIGRATION":                "schema migrations always run on SQLite",
+	"REAPER_REPAIR_RUN_THREADS":                   "Go runs one goroutine per repair and segment runner; concurrency is limited by REAPER_MAX_PARALLEL_REPAIRS and one segment per node",
 }
 
 // IgnoredVarWarnings returns one Warning, in name order, for each variable in environ

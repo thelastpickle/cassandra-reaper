@@ -21,9 +21,6 @@ func TestTestConfig_portsDefaultConfig(t *testing.T) {
 	if c.RepairParallelism != core.RepairParallelismDatacenterAware {
 		t.Errorf("RepairParallelism = %v, want DATACENTER_AWARE", c.RepairParallelism)
 	}
-	if c.RepairRunThreadCount != 15 {
-		t.Errorf("RepairRunThreadCount = %d, want 15", c.RepairRunThreadCount)
-	}
 	if c.ScheduleDaysBetween != 1 {
 		t.Errorf("ScheduleDaysBetween = %d, want 1", c.ScheduleDaysBetween)
 	}
@@ -52,8 +49,8 @@ func TestTestConfig_otherFieldsKeepTheirDefaults(t *testing.T) {
 
 func TestTestConfig_freshCopyEachCall(t *testing.T) {
 	a, b := TestConfig(), TestConfig()
-	a.RepairRunThreadCount = 1
-	if b.RepairRunThreadCount != 15 {
+	a.ScheduleDaysBetween = 2
+	if b.ScheduleDaysBetween != 1 {
 		t.Fatal("TestConfig returned a shared config")
 	}
 }

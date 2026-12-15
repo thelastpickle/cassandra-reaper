@@ -25,7 +25,6 @@ func defaultConfig() *Config {
 		RepairIntensity:                        0.9,
 		MaxPendingCompactions:                  20,
 		ScheduleDaysBetween:                    7,
-		RepairRunThreadCount:                   15,
 		HangingRepairTimeoutMins:               30,
 		StorageType:                            "memory",
 		EnableCrossOrigin:                      true,
@@ -77,6 +76,14 @@ func defaultConfig() *Config {
 	}
 }
 
+// REAPER_REPAIR_RUN_THREADS is ignored (concurrency-caps decision): an invalid value loads.
+func TestLoad_repairRunThreadsIgnored(t *testing.T) {
+	c, _ := mustLoad(t, map[string]string{"REAPER_REPAIR_RUN_THREADS": "x"})
+	if !reflect.DeepEqual(c, defaultConfig()) {
+		t.Errorf("got\n%+v\nwant defaults", c)
+	}
+}
+
 func mustLoad(t *testing.T, env map[string]string) (*Config, []Warning) {
 	t.Helper()
 	c, w, err := Load(envOf(env))
@@ -118,7 +125,6 @@ func TestLoad_eachVariable(t *testing.T) {
 		{"REAPER_REPAIR_INTENSITY", "1", func(c *Config) { c.RepairIntensity = 1 }},
 		{"REAPER_MAX_PENDING_COMPACTIONS", "5", func(c *Config) { c.MaxPendingCompactions = 5 }},
 		{"REAPER_SCHEDULE_DAYS_BETWEEN", "1", func(c *Config) { c.ScheduleDaysBetween = 1 }},
-		{"REAPER_REPAIR_RUN_THREADS", "4", func(c *Config) { c.RepairRunThreadCount = 4 }},
 		{"REAPER_HANGING_REPAIR_TIMEOUT_MINS", "90", func(c *Config) { c.HangingRepairTimeoutMins = 90 }},
 		{"REAPER_STORAGE_TYPE", "cassandra", func(c *Config) { c.StorageType = "cassandra"; c.PersistenceStoragePath = "" }},
 		{"REAPER_STORAGE_TYPE", "SQLite", func(c *Config) { c.StorageType = "SQLite" }}, // Go-only alias (RGO-03) keeps the directory
@@ -190,7 +196,6 @@ func TestLoad_eachVariable(t *testing.T) {
 		{"REAPER_REPAIR_INTENSITY", "high"},
 		{"REAPER_MAX_PENDING_COMPACTIONS", "1.5"},
 		{"REAPER_SCHEDULE_DAYS_BETWEEN", "0x7"},
-		{"REAPER_REPAIR_RUN_THREADS", "x"},
 		{"REAPER_HANGING_REPAIR_TIMEOUT_MINS", "30m"},
 		{"REAPER_INCREMENTAL_REPAIR", "yes"},
 		{"REAPER_SUBRANGE_INCREMENTAL", "1"},
@@ -295,7 +300,7 @@ func TestLoad_emptyValues(t *testing.T) {
 	}
 
 	required := []string{
-		"REAPER_REPAIR_PARALELLISM", "REAPER_REPAIR_INTENSITY", "REAPER_REPAIR_RUN_THREADS",
+		"REAPER_REPAIR_PARALELLISM", "REAPER_REPAIR_INTENSITY",
 		"REAPER_HANGING_REPAIR_TIMEOUT_MINS", "REAPER_STORAGE_TYPE", "REAPER_INCREMENTAL_REPAIR",
 		"REAPER_AUTO_SCHEDULING_INITIAL_DELAY_PERIOD", "REAPER_AUTO_SCHEDULING_PERIOD_BETWEEN_POLLS",
 		"REAPER_AUTO_SCHEDULING_TIME_BEFORE_FIRST_SCHEDULE", "REAPER_AUTO_SCHEDULING_SCHEDULE_SPREAD_PERIOD",

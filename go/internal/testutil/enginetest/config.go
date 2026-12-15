@@ -22,7 +22,6 @@ func TestConfig() *config.Config {
 	c.HangingRepairTimeoutMins = 30
 	c.RepairIntensity = 0.9
 	c.RepairParallelism = core.RepairParallelismDatacenterAware
-	c.RepairRunThreadCount = 15
 	c.ScheduleDaysBetween = 1
 	c.StorageType = "memory"         // Go storage is always SQLite whatever this says.
 	c.AutoScheduling.Enabled = false // defaultAutoSchedulingConfigBuilder().thatIsDisabled()
