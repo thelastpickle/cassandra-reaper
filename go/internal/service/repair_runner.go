@@ -32,6 +32,7 @@ package service
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"math"
@@ -39,6 +40,7 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"github.com/thelastpickle/cassandra-reaper/go/internal/config"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/core"
@@ -48,6 +50,18 @@ import (
 
 // repairRunnerClass is the Java class name RepairRunner's metric names start with.
 const repairRunnerClass = "io.cassandrareaper.service.RepairRunner"
+
+// repairManagerClass is the Java class name of the repairDone counters.
+const repairManagerClass = "io.cassandrareaper.service.RepairManager"
+
+const (
+	// Threshold over which adaptive schedules will get tuned for more segments.
+	percentExtendedThreshold = 20
+	// Minimun number of segments per nodes for adaptive schedule auto-tune.
+	minSegmentsPerNodeReduction = 16
+	// Segment duration under which adaptive schedules will get a reduction in segments per node.
+	segmentDurationForReductionThreshold = 5
+)
 
 // RepairRunner drives one repair run: each Run call does one step of it and asks the
 // RepairManager to run it again later.
@@ -419,6 +433,295 @@ func mapsEqual(a, b map[string]bool) bool {
 	return true
 }
 
+// endRepairRun marks the run DONE, publishes the time since the last repair, tunes an adaptive
+// schedule, tells the SchedulingManager, and unregisters the runner.
+//
+// Java: RepairRunner.endRepairRun
+func (r *RepairRunner) endRepairRun(ctx context.Context) error {
+	slog.Default().Info(fmt.Sprintf("Repairs for repair run #%s done", r.repairRunID))
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	// if the segment has been removed ignore. should only happen in tests on backends that delete
+	// repair segments.
+	if _, ok, err := r.repairRunDao.GetRepairRun(ctx, r.repairRunID); err != nil || !ok {
+		return err
+	}
+	defer r.killAndCleanupRunner() // Java: finally
+	repairRunCompleted := r.appCtx.Clock.Now()
+
+	// Recompute the segment count before marking DONE so that any topology-change recovery
+	// that ran during this repair (and may have been clobbered by a racing stale-copy write
+	// from a concurrent pause/intensity update on another Reaper instance) is reflected in
+	// the final DONE row.  updateRunSegmentCount() re-reads from the segment DAO, so it is
+	// safe to call unconditionally; it is a no-op when the count is already correct.
+	if err := r.updateRunSegmentCount(ctx); err != nil {
+		return err
+	}
+	// Re-read after the count update so the DONE write carries the fresh value.
+	repairRun, ok, err := r.repairRunDao.GetRepairRun(ctx, r.repairRunID)
+	if err != nil || !ok {
+		return err
+	}
+
+	done, err := repairRun.With().
+		WithRunState(core.RunStateDone).
+		WithEndTime(repairRunCompleted).
+		WithLastEvent("All done").
+		Build(repairRun.ID)
+	if err != nil {
+		return err
+	}
+	if _, err := r.repairRunDao.UpdateRepairRun(ctx, done); err != nil {
+		return err
+	}
+
+	reg := r.appCtx.Metrics
+	reg.Remove(r.metricNameForMillisSinceLastRepairPerKeyspace)
+	reg.Remove(r.metricNameForMillisSinceLastRepair)
+	reg.Unignore(r.metricNameForMillisSinceLastRepair)
+
+	millisSince := func() float64 {
+		return float64(r.appCtx.Clock.Now().UnixMilli() - repairRunCompleted.UnixMilli())
+	}
+	if err := reg.Gauge(r.metricNameForMillisSinceLastRepairPerKeyspace, millisSince); err != nil {
+		return err
+	}
+	if err := reg.Gauge(r.metricNameForMillisSinceLastRepair, millisSince); err != nil {
+		return err
+	}
+	reg.Ignore(r.metricNameForMillisSinceLastRepair)
+	reg.Counter(metrics.Name(repairManagerClass, "repairDone", core.RunStateDone.String())).Inc()
+
+	// Update schedule metrics if this repair was triggered by a schedule
+	r.updateScheduleMetricsIfScheduled(ctx, repairRun, repairRunCompleted)
+
+	if err := r.maybeAdaptRepairSchedule(ctx); err != nil {
+		return err
+	}
+	if r.appCtx.SchedulingManager != nil {
+		return r.appCtx.SchedulingManager.MaybeRegisterRepairRunCompleted(ctx, repairRun)
+	}
+	return nil
+}
+
+// schedulesForUnit returns the schedules of the runner's unit: those of its cluster and
+// keyspace with its unit id.
+func (r *RepairRunner) schedulesForUnit(ctx context.Context) ([]core.RepairSchedule, error) {
+	schedulesForKeyspace, err := r.appCtx.Storage.RepairScheduleDao().
+		GetRepairSchedulesForClusterAndKeyspace(ctx, r.clusterName, r.repairUnit.KeyspaceName)
+	if err != nil {
+		return nil, err
+	}
+	var schedules []core.RepairSchedule
+	for _, s := range schedulesForKeyspace {
+		if s.RepairUnitID == r.repairUnit.ID {
+			schedules = append(schedules, s)
+		}
+	}
+	return schedules, nil
+}
+
+// singleScheduleError is the Preconditions.checkArgument failure when n schedules match.
+func (r *RepairRunner) singleScheduleError(n int) error {
+	return &IllegalArgumentError{Message: fmt.Sprintf(
+		"Update for repair run %s and unit %s should impact a single schedule. %d were found",
+		r.repairRunID, r.repairUnit.ID, n)}
+}
+
+// maybeScheduleRetryOnError brings the unit's schedule forward to now plus the retry delay,
+// when scheduleRetryOnError is on and that is sooner than its next activation.
+//
+// Java: RepairRunner.maybeScheduleRetryOnError
+func (r *RepairRunner) maybeScheduleRetryOnError(ctx context.Context) error {
+	if !r.appCtx.Config.ScheduleRetryOnError {
+		return nil
+	}
+	// Check if a schedule exists for this keyspace and cluster before rescheduling
+	repairSchedules, err := r.schedulesForUnit(ctx)
+	if err != nil || len(repairSchedules) == 0 {
+		return err
+	}
+	// Set precondition that only a single schedule should match
+	if len(repairSchedules) != 1 {
+		return r.singleScheduleError(len(repairSchedules))
+	}
+	scheduleToTune := repairSchedules[0]
+
+	minuteRetryDelay := int(r.appCtx.Config.ScheduleRetryDelay / time.Minute)
+	nextRepairRun := r.appCtx.Clock.Now().Add(time.Duration(minuteRetryDelay) * time.Minute)
+
+	if nextRepairRun.Before(scheduleToTune.NextActivation) {
+		slog.Default().Debug(fmt.Sprintf("Scheduling next repair run at %s for repair schedule %s",
+			javaDateTime(nextRepairRun), scheduleToTune.ID))
+		newSchedule, err := scheduleToTune.With().WithNextActivation(nextRepairRun).Build(scheduleToTune.ID)
+		if err != nil {
+			return err
+		}
+		_, err = r.appCtx.Storage.RepairScheduleDao().UpdateRepairSchedule(ctx, newSchedule)
+		return err
+	}
+	return nil
+}
+
+// errNoSuchElement is Java's NoSuchElementException from an empty stream's
+// max().orElseThrow().
+var errNoSuchElement = errors.New("java.util.NoSuchElementException")
+
+// maybeAdaptRepairSchedule tunes segment timeout and number of segments for adaptive
+// schedules: it checks that the run was triggered by an adaptive schedule and gathers info on
+// the run to apply tunings.
+//
+// Java: RepairRunner.maybeAdaptRepairSchedule
+func (r *RepairRunner) maybeAdaptRepairSchedule(ctx context.Context) error {
+	repairRun, ok, err := r.repairRunDao.GetRepairRun(ctx, r.repairRunID)
+	if err != nil {
+		return err
+	}
+	if !ok || !repairRun.AdaptiveSchedule {
+		return nil
+	}
+	segments, err := r.appCtx.Storage.RepairSegmentDao().GetSegmentsWithState(ctx, r.repairRunID, core.SegmentStateDone)
+	if err != nil {
+		return err
+	}
+	if len(segments) == 0 {
+		return errNoSuchElement
+	}
+	maxSegmentDurationInMins := math.MinInt
+	extendedSegments := 0
+	for _, segment := range segments {
+		// Java: (int) (end millis - start millis) / 60_000, the cast before the division
+		d := int(int32(segment.EndTime.UnixMilli()-segment.StartTime.UnixMilli())) / 60_000
+		maxSegmentDurationInMins = max(maxSegmentDurationInMins, d)
+		if segment.FailCount > 0 {
+			extendedSegments++
+		}
+	}
+	// Java divides floats, then multiplies by a double.
+	percentExtendedSegments := float64(float32(extendedSegments)/float32(repairRun.SegmentCount)) * 100.0
+	slog.Default().Info(fmt.Sprintf("extendedSegments = %d, total segments = %d, percent extended = %v",
+		extendedSegments, repairRun.SegmentCount, percentExtendedSegments))
+	return r.tuneAdaptiveRepair(ctx, percentExtendedSegments, maxSegmentDurationInMins)
+}
+
+// Java: RepairRunner.tuneAdaptiveRepair
+func (r *RepairRunner) tuneAdaptiveRepair(ctx context.Context, percentExtendedSegments float64, maxSegmentDuration int) error {
+	slog.Default().Info(fmt.Sprintf("Percent extended segments: %v", percentExtendedSegments))
+	switch {
+	case percentExtendedSegments > percentExtendedThreshold:
+		// Too many segments were extended, meaning that the number of segments is too low
+		return r.addSegmentsPerNodeToScheduleForUnit(ctx)
+	case javaLong(percentExtendedSegments) <= percentExtendedThreshold && percentExtendedSegments >= 1:
+		// The number of extended segments is moderate and timeout should be extended
+		return r.raiseTimeoutOfUnit(ctx)
+	case percentExtendedSegments == 0 && maxSegmentDuration < segmentDurationForReductionThreshold:
+		// Segments are being executed very fast so segment count could be lowered
+		return r.reduceSegmentsPerNodeToScheduleForUnit(ctx)
+	}
+	return nil
+}
+
+// Java: RepairRunner.reduceSegmentsPerNodeToScheduleForUnit
+func (r *RepairRunner) reduceSegmentsPerNodeToScheduleForUnit(ctx context.Context) error {
+	slog.Default().Debug(fmt.Sprintf("Reducing segments per node for adaptive schedule on repair unit %s", r.repairUnit.ID))
+	scheduleToTune, err := r.getScheduleForRun(ctx)
+	if err != nil {
+		return err
+	}
+
+	// Reduce segments by decrements of 10%
+	newSegmentCountPerNode := int(math.Max(minSegmentsPerNodeReduction, float64(scheduleToTune.SegmentCountPerNode)/1.1))
+
+	// update schedule with new segment per node value
+	return r.updateSegmentCountPerNode(ctx, scheduleToTune, newSegmentCountPerNode)
+}
+
+func (r *RepairRunner) updateSegmentCountPerNode(ctx context.Context, scheduleToTune core.RepairSchedule, n int) error {
+	newSchedule, err := scheduleToTune.With().WithSegmentCountPerNode(n).Build(scheduleToTune.ID)
+	if err != nil {
+		return err
+	}
+	_, err = r.appCtx.Storage.RepairScheduleDao().UpdateRepairSchedule(ctx, newSchedule)
+	return err
+}
+
+// Java: RepairRunner.raiseTimeoutOfUnit
+func (r *RepairRunner) raiseTimeoutOfUnit(ctx context.Context) error {
+	// Build updated repair unit
+	updatedUnit, err := r.repairUnit.With().WithTimeout(r.repairUnit.Timeout * 2).Build(r.repairUnit.ID)
+	if err != nil {
+		return err
+	}
+
+	// update unit with new timeout
+	return r.appCtx.Storage.RepairUnitDao().UpdateRepairUnit(ctx, updatedUnit)
+}
+
+// Java: RepairRunner.addSegmentsPerNodeToScheduleForUnit
+func (r *RepairRunner) addSegmentsPerNodeToScheduleForUnit(ctx context.Context) error {
+	slog.Default().Debug(fmt.Sprintf("Adding segments per node for adaptive schedule on repair unit %s", r.repairUnit.ID))
+	scheduleToTune, err := r.getScheduleForRun(ctx)
+	if err != nil {
+		return err
+	}
+
+	// Reduce segments by increments of 20%
+	newSegmentCountPerNode := int(math.Max(minSegmentsPerNodeReduction, float64(scheduleToTune.SegmentCountPerNode)*1.2))
+
+	// update schedule with new segment per node value
+	return r.updateSegmentCountPerNode(ctx, scheduleToTune, newSegmentCountPerNode)
+}
+
+// getScheduleForRun returns the single schedule of the runner's unit; any other count is an
+// *IllegalArgumentError.
+//
+// Java: RepairRunner.getScheduleForRun
+func (r *RepairRunner) getScheduleForRun(ctx context.Context) (core.RepairSchedule, error) {
+	// find schedule
+	schedulesToTune, err := r.schedulesForUnit(ctx)
+	if err != nil {
+		return core.RepairSchedule{}, err
+	}
+	// Set precondition that only a single schedule should match
+	if len(schedulesToTune) != 1 {
+		return core.RepairSchedule{}, r.singleScheduleError(len(schedulesToTune))
+	}
+	return schedulesToTune[0], nil
+}
+
+// updateRunSegmentCount stores the run's actual number of segments when its segment count
+// differs.
+//
+// Java: RepairRunner.updateRunSegmentCount
+func (r *RepairRunner) updateRunSegmentCount(ctx context.Context) error {
+	log := slog.Default()
+	actualCount, err := r.appCtx.Storage.RepairSegmentDao().GetSegmentAmountForRepairRun(ctx, r.repairRunID)
+	if err != nil {
+		return err
+	}
+	run, ok, err := r.repairRunDao.GetRepairRun(ctx, r.repairRunID)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		log.Warn(fmt.Sprintf("Cannot update segment count: repair run %s not found", r.repairRunID))
+		return nil
+	}
+	if run.SegmentCount == actualCount {
+		log.Debug(fmt.Sprintf("Repair run %s segment count already correct (%d), no update needed",
+			r.repairRunID, actualCount))
+		return nil
+	}
+	log.Info(fmt.Sprintf("Updating repair run %s segment count from %d to %d after topology change recovery",
+		r.repairRunID, run.SegmentCount, actualCount))
+	updated, err := run.With().WithSegmentCount(actualCount).Build(r.repairRunID)
+	if err != nil {
+		return err
+	}
+	_, err = r.repairRunDao.UpdateRepairRun(ctx, updated)
+	return err
+}
+
 // startNextSegment gets the next segment and repairs it; when there is none, the run is done.
 //
 // Java: RepairRunner.startNextSegment
@@ -506,6 +809,54 @@ func (r *RepairRunner) killAndCleanupRunner() {
 	if r.cancelRun != nil {
 		r.cancelRun()
 	}
+}
+
+// scheduledRunCausePrefix starts the cause of a run a schedule triggered.
+const scheduledRunCausePrefix = "scheduled run (schedule id "
+
+// updateScheduleMetricsIfScheduled updates the schedule's metrics when the run was triggered
+// by a schedule, reading the schedule id from the run's cause. Any failure is logged at Warn.
+//
+// Java: RepairRunner.updateScheduleMetricsIfScheduled
+func (r *RepairRunner) updateScheduleMetricsIfScheduled(ctx context.Context, repairRun core.RepairRun, repairRunCompleted time.Time) {
+	cause := repairRun.Cause
+	if !strings.HasPrefix(cause, scheduledRunCausePrefix) {
+		return
+	}
+	err := func() (err error) {
+		defer func() { // Java: catch (Exception e) takes runtime exceptions too
+			if p := recover(); p != nil {
+				err = fmt.Errorf("%v", p)
+			}
+		}()
+		// Extract schedule ID from cause string: "scheduled run (schedule id <UUID>)"
+		startIdx := strings.Index(cause, "schedule id ") + len("schedule id ")
+		endIdx := strings.IndexByte(cause[startIdx:], ')')
+		if endIdx >= 0 {
+			endIdx += startIdx
+		}
+		if startIdx > 0 && endIdx > startIdx {
+			scheduleID, err := core.ParseUUID(cause[startIdx:endIdx])
+			if err != nil {
+				return err
+			}
+			if err := updateScheduleMetricsAfterRepair(ctx, r.appCtx, r.repairRunDao, scheduleID, repairRunCompleted); err != nil {
+				return err
+			}
+			slog.Default().Debug(fmt.Sprintf("Updated schedule metrics for schedule %s after repair run %s completed",
+				scheduleID, repairRun.ID))
+		}
+		return nil
+	}()
+	if err != nil {
+		slog.Default().Warn(fmt.Sprintf("Failed to update schedule metrics for repair run %s: %s", repairRun.ID, err))
+	}
+}
+
+// updateScheduleMetricsAfterRepair is RepairScheduleService.create(context, repairRunDao)
+// .updateScheduleMetricsAfterRepair(scheduleId, repairRunCompleted).
+func updateScheduleMetricsAfterRepair(_ context.Context, _ *AppContext, _ storage.RepairRunDAO, _ core.UUID, _ time.Time) error {
+	return nil // TODO(RGO-31)
 }
 
 // Java: RepairRunner.metricName(String, String, String, UUID)

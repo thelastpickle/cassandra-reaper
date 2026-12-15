@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
+	"math/big"
 	"slices"
 	"strings"
 	"sync"
@@ -663,5 +665,442 @@ func TestRepairRunner_handleResultGoExtra(t *testing.T) {
 	}
 	if err := r.handleResult(bg, core.NewTimeUUID()); err != nil {
 		t.Errorf("handleResult(missing) = %v", err)
+	}
+}
+
+// generateRepairSegments ports RepairRunnerTest.generateRepairSegments: nbSegments DONE
+// segments starting now and lasting segmentDuration minutes, the first extendedSegments with
+// a fail count of 1. Like Java, the run id is the unit id.
+func generateRepairSegments(t *testing.T, now time.Time, nbSegments, extendedSegments, segmentDuration int, repairUnitID core.UUID) []core.RepairSegment {
+	t.Helper()
+	tokens, err := core.NewSegmentBuilder().WithTokenRange(core.NewRingRange(big.NewInt(0), big.NewInt(1))).Build()
+	if err != nil {
+		t.Fatal(err)
+	}
+	segments := make([]core.RepairSegment, 0, nbSegments)
+	for i := range nbSegments {
+		failCount := 0
+		if extendedSegments > i {
+			failCount = 1
+		}
+		startTime := now
+		segment, err := core.NewRepairSegmentBuilder(tokens, repairUnitID).
+			WithStartTime(startTime).
+			WithEndTime(startTime.Add(time.Duration(segmentDuration) * time.Minute)).
+			WithFailCount(failCount).
+			WithID(core.NewTimeUUID()).
+			WithRunID(repairUnitID).
+			WithState(core.SegmentStateDone).
+			Build()
+		if err != nil {
+			t.Fatal(err)
+		}
+		segments = append(segments, segment)
+	}
+	return segments
+}
+
+// repairRunnerDoneSegmentsDao answers GetSegmentsWithState with fixed segments (Java's
+// mockedRepairSegmentDao.getSegmentsWithState).
+type repairRunnerDoneSegmentsDao struct {
+	storage.RepairSegmentDAO
+	segments []core.RepairSegment
+}
+
+func (d repairRunnerDoneSegmentsDao) GetSegmentsWithState(context.Context, core.UUID, core.SegmentState) ([]core.RepairSegment, error) {
+	return d.segments, nil
+}
+
+// repairRunnerAdaptiveFixture is the adaptive tests' setup: a run of segmentCount segments
+// (adaptiveSchedule as given), an adaptive schedule on its unit (64 segments per node,
+// ACTIVE, next activation now, DATACENTER_AWARE, owner reaper, every day, intensity 1), and a
+// segment DAO whose DONE segments are segments.
+func repairRunnerAdaptiveFixture(t *testing.T, segmentCount int, adaptive bool,
+	segments func(unitID core.UUID) []core.RepairSegment) (*repairRunnerFixture, core.RepairSchedule) {
+	t.Helper()
+	f := newRepairRunnerFixture(t, "test", 1, enginetest.UnitTables("reaper"),
+		enginetest.UnitNodes("127.0.0.1", "127.0.0.2", "127.0.0.3"))
+	f.run = f.setRun(t, func(b core.RepairRunBuilder) core.RepairRunBuilder {
+		return b.WithSegmentCount(segmentCount).WithAdaptiveSchedule(adaptive)
+	})
+	schedule := repairRunnerAddSchedule(t, f, f.ctx.Clock.Now())
+	if segments != nil {
+		done := segments(f.unit.ID)
+		storage.WithFaults(f.ctx.Storage, storage.Faults{
+			RepairSegmentDao: func(real storage.RepairSegmentDAO) storage.RepairSegmentDAO {
+				return repairRunnerDoneSegmentsDao{real, done}
+			},
+		})
+	}
+	return f, schedule
+}
+
+// repairRunnerAddSchedule stores Java's adaptive test schedule on the fixture's unit.
+func repairRunnerAddSchedule(t *testing.T, f *repairRunnerFixture, nextActivation time.Time) core.RepairSchedule {
+	t.Helper()
+	s, err := f.ctx.Storage.RepairScheduleDao().AddRepairSchedule(context.Background(),
+		core.NewRepairScheduleBuilder(f.unit.ID).
+			WithAdaptive(true).
+			WithDaysBetween(1).
+			WithIntensity(1).
+			WithOwner("reaper").
+			WithSegmentCountPerNode(64).
+			WithState(core.ScheduleStateActive).
+			WithNextActivation(nextActivation).
+			WithRepairParallelism(core.RepairParallelismDatacenterAware))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+
+func (f *repairRunnerFixture) schedule(t *testing.T, id core.UUID) core.RepairSchedule {
+	t.Helper()
+	s, ok, err := f.ctx.Storage.RepairScheduleDao().GetRepairSchedule(context.Background(), id)
+	if err != nil || !ok {
+		t.Fatalf("GetRepairSchedule = %v, %v", ok, err)
+	}
+	return s
+}
+
+func (f *repairRunnerFixture) unitTimeout(t *testing.T) int {
+	t.Helper()
+	u, err := f.ctx.Storage.RepairUnitDao().GetRepairUnit(context.Background(), f.unit.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return u.Timeout
+}
+
+// assertTuning checks what the tuning methods write: the schedule's segments per node and the
+// unit's timeout (Java verifies the spy's calls instead).
+func (f *repairRunnerFixture) assertTuning(t *testing.T, scheduleID core.UUID, segmentsPerNode, timeout int) {
+	t.Helper()
+	if got := f.schedule(t, scheduleID).SegmentCountPerNode; got != segmentsPerNode {
+		t.Errorf("segmentCountPerNode = %d, want %d", got, segmentsPerNode)
+	}
+	if got := f.unitTimeout(t); got != timeout {
+		t.Errorf("unit timeout = %d, want %d", got, timeout)
+	}
+}
+
+// Java: verify(spy, times(1)).reduceSegmentsPerNodeToScheduleForUnit(): 64 / 1.1 → 58.
+func TestRepairRunner_adaptiveRepairReduceSegmentsTest(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	f, schedule := repairRunnerAdaptiveFixture(t, 64, true, func(unitID core.UUID) []core.RepairSegment {
+		return generateRepairSegments(t, time.Now(), 10, 0, 1, unitID)
+	})
+	if err := f.newRunner(t).maybeAdaptRepairSchedule(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	f.assertTuning(t, schedule.ID, 58, 30)
+}
+
+// Java: verify(spy, times(1)).addSegmentsPerNodeToScheduleForUnit(): 64 * 1.2 → 76.
+func TestRepairRunner_adaptiveRepairAddSegmentsTest(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	f, schedule := repairRunnerAdaptiveFixture(t, 100, true, func(unitID core.UUID) []core.RepairSegment {
+		return generateRepairSegments(t, time.Now(), 100, 35, 10, unitID)
+	})
+	if err := f.newRunner(t).maybeAdaptRepairSchedule(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	f.assertTuning(t, schedule.ID, 76, 30)
+}
+
+// Java: verify(spy, times(1)).raiseTimeoutOfUnit(): timeout 30 → 60.
+func TestRepairRunner_adaptiveRepairRaiseTimeoutTest(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	f, schedule := repairRunnerAdaptiveFixture(t, 100, true, func(unitID core.UUID) []core.RepairSegment {
+		return generateRepairSegments(t, time.Now(), 100, 10, 10, unitID)
+	})
+	if err := f.newRunner(t).maybeAdaptRepairSchedule(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	f.assertTuning(t, schedule.ID, 64, 60)
+}
+
+// Java: verify(spy, never()).tuneAdaptiveRepair(..): schedule and unit unchanged.
+func TestRepairRunner_notAdaptiveScheduleTest(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	f, schedule := repairRunnerAdaptiveFixture(t, 100, false, func(unitID core.UUID) []core.RepairSegment {
+		return generateRepairSegments(t, time.Now(), 100, 30, 10, unitID)
+	})
+	if err := f.newRunner(t).maybeAdaptRepairSchedule(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	f.assertTuning(t, schedule.ID, 64, 30)
+}
+
+// Review Focus 5: the tuning thresholds, and no DONE segment (Java's NoSuchElementException).
+func TestRepairRunner_tuneAdaptiveRepairBoundariesGoExtra(t *testing.T) {
+	cases := []struct {
+		name            string
+		percent         float64
+		maxDuration     int
+		segmentsPerNode int
+		timeout         int
+	}{
+		{"20% raises the timeout", 20, 10, 64, 60},
+		{"20.5% adds segments", 20.5, 10, 76, 30},
+		{"0.5% does nothing", 0.5, 10, 64, 30},
+		{"0% in 4 min reduces segments", 0, 4, 58, 30},
+		{"0% in 5 min does nothing", 0, 5, 64, 30},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			checkNoGoroutineLeak(t)
+			f, schedule := repairRunnerAdaptiveFixture(t, 100, true, nil)
+			if err := f.newRunner(t).tuneAdaptiveRepair(context.Background(), c.percent, c.maxDuration); err != nil {
+				t.Fatal(err)
+			}
+			f.assertTuning(t, schedule.ID, c.segmentsPerNode, c.timeout)
+		})
+	}
+
+	t.Run("no DONE segment", func(t *testing.T) {
+		checkNoGoroutineLeak(t)
+		f, schedule := repairRunnerAdaptiveFixture(t, 100, true, func(core.UUID) []core.RepairSegment { return nil })
+		if err := f.newRunner(t).maybeAdaptRepairSchedule(context.Background()); err == nil {
+			t.Error("maybeAdaptRepairSchedule without DONE segments returned nil")
+		}
+		f.assertTuning(t, schedule.ID, 64, 30)
+	})
+
+	// 1 extended of 5 is float32 0.2 * 100.0 = 20.000000298…: more than 20, as in Java.
+	t.Run("1 of 5 extended adds segments", func(t *testing.T) {
+		checkNoGoroutineLeak(t)
+		f, schedule := repairRunnerAdaptiveFixture(t, 5, true, func(unitID core.UUID) []core.RepairSegment {
+			return generateRepairSegments(t, time.Now(), 5, 1, 10, unitID)
+		})
+		if err := f.newRunner(t).maybeAdaptRepairSchedule(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		f.assertTuning(t, schedule.ID, 76, 30)
+	})
+}
+
+// repairRunnerSchedulingManager records MaybeRegisterRepairRunCompleted calls.
+type repairRunnerSchedulingManager struct {
+	mu   sync.Mutex
+	runs []core.RepairRun
+}
+
+func (m *repairRunnerSchedulingManager) MaybeRegisterRepairRunCompleted(_ context.Context, run core.RepairRun) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.runs = append(m.runs, run)
+	return nil
+}
+
+func TestRepairRunner_endRepairRunGoExtra(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	f := newRepairRunnerFixture(t, "test.cluster", 3)
+	sm := &repairRunnerSchedulingManager{}
+	f.ctx.SchedulingManager = sm
+	f.setRunState(t, core.RunStateRunning)
+	f.setRun(t, func(b core.RepairRunBuilder) core.RepairRunBuilder { return b.WithSegmentCount(5) })
+	r := f.newRunner(t)
+	f.manager.addRunner(r)
+	clock := testClock(t, f.ctx)
+	clock.Advance(time.Hour)
+
+	if err := r.endRepairRun(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+
+	run := f.getRun(t)
+	if run.RunState != core.RunStateDone || !run.EndTime.Equal(clock.Now()) || run.LastEvent != "All done" {
+		t.Errorf("run = %s ended %v %q; want DONE ended %v \"All done\"", run.RunState, run.EndTime, run.LastEvent, clock.Now())
+	}
+	if run.SegmentCount != 3 {
+		t.Errorf("segment count = %d, want 3 (corrected by updateRunSegmentCount)", run.SegmentCount)
+	}
+	reg := testMetrics(t, f.ctx)
+	if got := reg.CounterValue("io.cassandrareaper.service.RepairManager.repairDone.DONE"); got != 1 {
+		t.Errorf("repairDone.DONE = %d, want 1", got)
+	}
+	perKeyspace := "io.cassandrareaper.service.RepairRunner.millisSinceLastRepair.testcluster.reaper." + f.unit.ID.String()
+	perCluster := "io.cassandrareaper.service.RepairRunner.millisSinceLastRepair.testcluster." + f.unit.ID.String()
+	for _, step := range []struct {
+		advance time.Duration
+		want    float64
+	}{{0, 0}, {time.Minute, 60000}} {
+		clock.Advance(step.advance)
+		for _, n := range []string{perKeyspace, perCluster} {
+			if got, ok := reg.GaugeValue(n); !ok || got != step.want {
+				t.Errorf("%s = %v, %v; want %v", n, got, ok, step.want)
+			}
+		}
+	}
+	if !reg.Ignored(perCluster) || reg.Ignored(perKeyspace) {
+		t.Errorf("Ignored per cluster, per keyspace = %v, %v; want true, false", reg.Ignored(perCluster), reg.Ignored(perKeyspace))
+	}
+	if _, ok := f.manager.repairRunnersSnapshot()[f.run.ID]; ok {
+		t.Error("runner still registered")
+	}
+	sm.mu.Lock()
+	calls := slices.Clone(sm.runs)
+	sm.mu.Unlock()
+	if len(calls) != 1 || calls[0].ID != f.run.ID || calls[0].RunState != core.RunStateRunning {
+		t.Errorf("MaybeRegisterRepairRunCompleted calls = %v (Java passes the run read before the DONE write)", calls)
+	}
+
+	// A second end of the same run (a new runner, as after a restart) re-registers the gauges.
+	r2 := f.newRunner(t)
+	if err := r2.endRepairRun(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if got := reg.CounterValue("io.cassandrareaper.service.RepairManager.repairDone.DONE"); got != 2 {
+		t.Errorf("repairDone.DONE = %d, want 2", got)
+	}
+}
+
+// endRepairRun on a deleted run does nothing, and without a SchedulingManager skips the call.
+func TestRepairRunner_endRepairRunMissingGoExtra(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	f := newRepairRunnerFixture(t, "test", 1)
+	r := f.newRunner(t)
+	f.manager.addRunner(r)
+	if _, _, err := f.ctx.Storage.RepairRunDao().DeleteRepairRun(context.Background(), f.run.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.endRepairRun(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := f.manager.repairRunnersSnapshot()[f.run.ID]; !ok {
+		t.Error("runner of a missing run was removed (Java only cleans up when the run exists)")
+	}
+	if got := testMetrics(t, f.ctx).CounterValue("io.cassandrareaper.service.RepairManager.repairDone.DONE"); got != 0 {
+		t.Errorf("repairDone.DONE = %d, want 0", got)
+	}
+}
+
+func TestRepairRunner_maybeScheduleRetryOnErrorGoExtra(t *testing.T) {
+	cases := []struct {
+		name     string
+		on       bool
+		next     time.Duration
+		wantNext time.Duration
+	}{
+		{"on, next activation later than the retry", true, 2 * time.Hour, time.Hour},
+		{"on, next activation sooner than the retry", true, 30 * time.Minute, 30 * time.Minute},
+		{"off", false, 2 * time.Hour, 2 * time.Hour},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			checkNoGoroutineLeak(t)
+			f := newRepairRunnerFixture(t, "test", 1)
+			f.ctx.Config.ScheduleRetryOnError = c.on
+			f.ctx.Config.ScheduleRetryDelay = time.Hour + 59*time.Second // toMinutes truncates
+			now := f.ctx.Clock.Now()
+			s := repairRunnerAddSchedule(t, f, now.Add(c.next))
+			if err := f.newRunner(t).maybeScheduleRetryOnError(context.Background()); err != nil {
+				t.Fatal(err)
+			}
+			if got := f.schedule(t, s.ID).NextActivation; !got.Equal(now.Add(c.wantNext)) {
+				t.Errorf("next activation = %v, want %v", got, now.Add(c.wantNext))
+			}
+		})
+	}
+
+	t.Run("no schedule", func(t *testing.T) {
+		checkNoGoroutineLeak(t)
+		f := newRepairRunnerFixture(t, "test", 1)
+		f.ctx.Config.ScheduleRetryOnError = true
+		if err := f.newRunner(t).maybeScheduleRetryOnError(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+	})
+
+	t.Run("two schedules", func(t *testing.T) {
+		checkNoGoroutineLeak(t)
+		f := newRepairRunnerFixture(t, "test", 1)
+		f.ctx.Config.ScheduleRetryOnError = true
+		repairRunnerAddSchedule(t, f, f.ctx.Clock.Now())
+		repairRunnerAddSchedule(t, f, f.ctx.Clock.Now())
+		err := f.newRunner(t).maybeScheduleRetryOnError(context.Background())
+		assertIllegalArgumentMsg(t, err, "Update for repair run "+f.run.ID.String()+" and unit "+f.unit.ID.String()+
+			" should impact a single schedule. 2 were found")
+	})
+}
+
+func TestRepairRunner_getScheduleForRunGoExtra(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	f := newRepairRunnerFixture(t, "test", 1)
+	// a schedule of another unit of the keyspace is not counted
+	other := enginetest.AddRepairUnit(t, f.ctx.Storage, f.cluster, "reaper", enginetest.UnitTables("other"))
+	if _, err := f.ctx.Storage.RepairScheduleDao().AddRepairSchedule(context.Background(),
+		core.NewRepairScheduleBuilder(other.ID).WithDaysBetween(1).WithIntensity(1).WithSegmentCountPerNode(1).
+			WithNextActivation(f.ctx.Clock.Now()).WithRepairParallelism(core.RepairParallelismParallel)); err != nil {
+		t.Fatal(err)
+	}
+	r := f.newRunner(t)
+	_, err := r.getScheduleForRun(context.Background())
+	assertIllegalArgumentMsg(t, err, "Update for repair run "+f.run.ID.String()+" and unit "+f.unit.ID.String()+
+		" should impact a single schedule. 0 were found")
+
+	s := repairRunnerAddSchedule(t, f, f.ctx.Clock.Now())
+	got, err := r.getScheduleForRun(context.Background())
+	if err != nil || got.ID != s.ID {
+		t.Fatalf("getScheduleForRun = %v, %v; want %s", got.ID, err, s.ID)
+	}
+
+	repairRunnerAddSchedule(t, f, f.ctx.Clock.Now())
+	_, err = r.getScheduleForRun(context.Background())
+	assertIllegalArgumentMsg(t, err, "Update for repair run "+f.run.ID.String()+" and unit "+f.unit.ID.String()+
+		" should impact a single schedule. 2 were found")
+}
+
+// A cause that is not "scheduled run (schedule id <uuid>)" is skipped or logged at Warn; it
+// never fails the run's end.
+func TestRepairRunner_updateScheduleMetricsIfScheduledGoExtra(t *testing.T) {
+	scheduleID := core.NewTimeUUID()
+	cases := []struct {
+		cause, wantLog string
+	}{
+		{"scheduled run (schedule id not-a-uuid)", "level=WARN msg=\"Failed to update schedule metrics for repair run %s: "},
+		{"scheduled run (schedule id " + scheduleID.String() + ")", "Updated schedule metrics for schedule " + scheduleID.String() + " after repair run %s completed"},
+		{"scheduled run (schedule id " + scheduleID.String(), ""},
+		{"manual run", ""},
+		{"", ""},
+	}
+	for _, c := range cases {
+		t.Run(c.cause, func(t *testing.T) {
+			checkNoGoroutineLeak(t)
+			logs := repairRunnerLogs(t)
+			f := newRepairRunnerFixture(t, "test", 1)
+			run := f.setRun(t, func(b core.RepairRunBuilder) core.RepairRunBuilder { return b.WithCause(c.cause) })
+			f.newRunner(t).updateScheduleMetricsIfScheduled(context.Background(), run, f.ctx.Clock.Now())
+			if c.wantLog == "" {
+				if strings.Contains(logs.String(), "schedule metrics") {
+					t.Errorf("unexpected log:\n%s", logs)
+				}
+				return
+			}
+			if want := fmt.Sprintf(c.wantLog, f.run.ID); !strings.Contains(logs.String(), want) {
+				t.Errorf("missing %q in:\n%s", want, logs)
+			}
+		})
+	}
+}
+
+// updateRunSegmentCount writes the actual number of segments only when it differs.
+func TestRepairRunner_updateRunSegmentCountGoExtra(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	f := newRepairRunnerFixture(t, "test", 4)
+	r := f.newRunner(t)
+	if err := r.updateRunSegmentCount(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.getRun(t).SegmentCount; got != 4 {
+		t.Errorf("segment count = %d, want 4", got)
+	}
+	f.setRun(t, func(b core.RepairRunBuilder) core.RepairRunBuilder { return b.WithSegmentCount(9) })
+	if err := r.updateRunSegmentCount(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.getRun(t).SegmentCount; got != 4 {
+		t.Errorf("segment count = %d, want 4", got)
 	}
 }
