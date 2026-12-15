@@ -1,8 +1,8 @@
 package metrics
 
 // Registry is the small slice of Dropwizard's MetricRegistry that the Management API connection
-// factory (RGO-18) registers through. RGO-41's Prometheus facade implements it; until then
-// NewNoop stands in.
+// factory (RGO-18) and SegmentRunner (RGO-23) register through. RGO-41's Prometheus facade
+// implements it; until then NewNoop stands in.
 
 // Counter is a Dropwizard Counter: a value moved up and down by one.
 type Counter interface {
@@ -17,6 +17,22 @@ type Registry interface {
 	// Gauge registers f under name. It errors if the name is already taken
 	// (MetricRegistry.register's IllegalArgumentException).
 	Gauge(name string, f func() float64) error
+	// Timer returns the timer named name, creating it on first use (MetricRegistry.timer).
+	Timer(name string) Timer
+	// Histogram returns the histogram named name, creating it on first use
+	// (MetricRegistry.histogram).
+	Histogram(name string) Histogram
+}
+
+// Timer is a Dropwizard Timer: Time starts a measurement, and calling the returned func ends
+// it (Timer.time() and Timer.Context.close()).
+type Timer interface {
+	Time() (stop func())
+}
+
+// Histogram is a Dropwizard Histogram.
+type Histogram interface {
+	Update(v int64)
 }
 
 // NewNoop returns a Registry that records nothing and accepts every name.
@@ -32,3 +48,15 @@ func (noopCounter) Dec() {}
 func (noopRegistry) Counter(string) Counter { return noopCounter{} }
 
 func (noopRegistry) Gauge(string, func() float64) error { return nil }
+
+type noopTimer struct{}
+
+func (noopTimer) Time() func() { return func() {} }
+
+type noopHistogram struct{}
+
+func (noopHistogram) Update(int64) {}
+
+func (noopRegistry) Timer(string) Timer { return noopTimer{} }
+
+func (noopRegistry) Histogram(string) Histogram { return noopHistogram{} }

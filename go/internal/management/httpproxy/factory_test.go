@@ -35,9 +35,10 @@ const (
 // ---- recording registry ----
 
 type factoryRegistry struct {
-	mu       sync.Mutex
-	counters map[string]int
-	gauges   map[string]func() float64
+	metrics.Registry // no-op Timer and Histogram, which the factory doesn't use
+	mu               sync.Mutex
+	counters         map[string]int
+	gauges           map[string]func() float64
 }
 
 type factoryCounter struct {
@@ -49,7 +50,7 @@ func (c factoryCounter) Inc() { c.r.mu.Lock(); c.r.counters[c.name]++; c.r.mu.Un
 func (c factoryCounter) Dec() { c.r.mu.Lock(); c.r.counters[c.name]--; c.r.mu.Unlock() }
 
 func newFactoryRegistry() *factoryRegistry {
-	return &factoryRegistry{counters: map[string]int{}, gauges: map[string]func() float64{}}
+	return &factoryRegistry{Registry: metrics.NewNoop(), counters: map[string]int{}, gauges: map[string]func() float64{}}
 }
 
 func (r *factoryRegistry) Counter(name string) metrics.Counter {

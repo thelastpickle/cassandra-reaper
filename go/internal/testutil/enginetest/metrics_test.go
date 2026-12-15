@@ -79,3 +79,34 @@ func TestMetricsRegistry_concurrentUse(t *testing.T) {
 		t.Fatalf("CounterValue(c) = %d, want 800", got)
 	}
 }
+
+func TestMetricsRegistry_timers(t *testing.T) {
+	r := NewMetricsRegistry()
+	stop := r.Timer("t").Time()
+	if got := r.TimerCount("t"); got != 0 {
+		t.Fatalf("TimerCount before stop = %d, want 0", got)
+	}
+	stop()
+	r.Timer("t").Time()()
+	if got := r.TimerCount("t"); got != 2 {
+		t.Fatalf("TimerCount(t) = %d, want 2", got)
+	}
+	if got := r.TimerCount("missing"); got != 0 {
+		t.Fatalf("TimerCount(missing) = %d, want 0", got)
+	}
+	if got, want := r.Names(), []string{"t"}; !slices.Equal(got, want) {
+		t.Fatalf("Names() = %v, want %v", got, want)
+	}
+}
+
+func TestMetricsRegistry_histograms(t *testing.T) {
+	r := NewMetricsRegistry()
+	r.Histogram("h").Update(3)
+	r.Histogram("h").Update(-1)
+	if got, want := r.HistogramValues("h"), []int64{3, -1}; !slices.Equal(got, want) {
+		t.Fatalf("HistogramValues(h) = %v, want %v", got, want)
+	}
+	if got := r.HistogramValues("missing"); got != nil {
+		t.Fatalf("HistogramValues(missing) = %v, want nil", got)
+	}
+}

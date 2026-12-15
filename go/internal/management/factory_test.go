@@ -9,8 +9,9 @@ import (
 
 // recordingRegistry records counter values by name.
 type recordingRegistry struct {
-	mu       sync.Mutex
-	counters map[string]*recordingCounter
+	metrics.Registry // no-op Timer and Histogram, which the factory doesn't use
+	mu               sync.Mutex
+	counters         map[string]*recordingCounter
 }
 
 type recordingCounter struct {
@@ -27,7 +28,7 @@ func (c *recordingCounter) value() int {
 }
 
 func newRecordingRegistry() *recordingRegistry {
-	return &recordingRegistry{counters: map[string]*recordingCounter{}}
+	return &recordingRegistry{Registry: metrics.NewNoop(), counters: map[string]*recordingCounter{}}
 }
 
 func (r *recordingRegistry) Counter(name string) metrics.Counter {
