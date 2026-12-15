@@ -42,6 +42,7 @@ type Config struct {
 	ScheduleRetryOnError                   bool                   // scheduleRetryOnError
 	ScheduleRetryDelay                     time.Duration          // scheduleRetryDelay
 	PurgeRecordsAfterInDays                int                    // purgeRecordsAfterInDays
+	PercentRepairedCheckIntervalMinutes    int                    // percentRepairedCheckIntervalMinutes (no env var in the image: always 30)
 	DatacenterAvailability                 DatacenterAvailability // datacenterAvailability
 	PersistenceStoragePath                 string                 // persistenceStoragePath
 	AutoScheduling                         AutoScheduling         // autoScheduling
@@ -156,6 +157,9 @@ func Load(env func(string) (string, bool)) (*Config, []Warning, error) {
 	c.ScheduleRetryOnError = l.bool(envScheduleRetryOnError, false)
 	c.ScheduleRetryDelay = l.duration(envScheduleRetryDelay, time.Hour)
 	c.PurgeRecordsAfterInDays = l.int(envPurgeRecordsAfterInDays, 30)
+	// The Java image's YAML never sets percentRepairedCheckIntervalMinutes and no REAPER_* variable
+	// maps to it, so getPercentRepairedCheckIntervalMinutes() always answers its fallback, 30.
+	c.PercentRepairedCheckIntervalMinutes = 30
 	c.DatacenterAvailability = l.datacenterAvailability()
 	// configure-persistence.sh writes persistenceStoragePath only for storage type "memory".
 	// "sqlite" (any case) is the Go-only alias from RGO-03 and gets the directory too.

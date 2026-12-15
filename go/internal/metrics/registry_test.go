@@ -21,3 +21,11 @@ func TestNoopRegistry_removeIgnoreUnignore(t *testing.T) {
 	r.Ignore("io.cassandrareaper.g")
 	r.Unignore("io.cassandrareaper.g")
 }
+
+func TestNoopRegistry_namesEmpty(t *testing.T) {
+	r := NewNoop()
+	_ = r.Gauge("io.cassandrareaper.g", func() float64 { return 1 })
+	if got := r.Names(); len(got) != 0 {
+		t.Fatalf("Names() = %v, want none", got)
+	}
+}

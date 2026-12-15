@@ -38,6 +38,7 @@ func defaultConfig() *Config {
 		ScheduleRetryOnError:                   false,
 		ScheduleRetryDelay:                     time.Hour,
 		PurgeRecordsAfterInDays:                30,
+		PercentRepairedCheckIntervalMinutes:    30,
 		DatacenterAvailability:                 DatacenterAvailabilityAll,
 		PersistenceStoragePath:                 "/var/lib/cassandra-reaper/storage",
 		AutoScheduling: AutoScheduling{

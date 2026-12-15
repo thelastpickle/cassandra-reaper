@@ -8,7 +8,7 @@ package service
 // isDistributed                        | (none)                       | dropped: distributed-only.
 // storage                              | Storage                      | *storage.Storage.
 // repairManager                        | RepairManager                | *RepairManager; RGO-25 ports the part RepairRunner calls, RGO-30 the rest.
-// schedulingManager                    | SchedulingManager            | Interface of what the engine calls; RGO-32's type satisfies it. Nil: calls skipped.
+// schedulingManager                    | SchedulingManager            | RepairRunCompletionListener, what the engine calls; *SchedulingManager satisfies it. Nil: calls skipped.
 // managementConnectionFactory          | ManagementConnectionFactory  |
 // config                               | Config                       |
 // metricRegistry (new MetricRegistry)  | Metrics                      | metrics.NewNoop() until RGO-41's registry.
@@ -55,14 +55,15 @@ type AppContext struct {
 	Metrics                     metrics.Registry
 	Clock                       Clock
 	RepairManager               *RepairManager
-	SchedulingManager           SchedulingManager
+	SchedulingManager           RepairRunCompletionListener
 }
 
-// SchedulingManager is what the engine calls on Java's SchedulingManager. RGO-32's concrete
-// type satisfies it.
+// RepairRunCompletionListener is what the engine calls on Java's SchedulingManager;
+// *SchedulingManager satisfies it. The interface is not named SchedulingManager because the
+// concrete type carries Java's class name.
 //
 // Java: SchedulingManager (consumer-side interface)
-type SchedulingManager interface {
+type RepairRunCompletionListener interface {
 	MaybeRegisterRepairRunCompleted(ctx context.Context, run core.RepairRun) error
 }
 

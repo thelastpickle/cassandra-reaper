@@ -30,6 +30,8 @@ type Registry interface {
 	Ignore(name string)
 	// Unignore takes name out of that set (PrometheusMetricsFilter.removeIgnoredMetric).
 	Unignore(name string)
+	// Names returns the name of every registered metric (MetricRegistry.getMetrics().keySet()).
+	Names() []string
 }
 
 // Timer is a Dropwizard Timer: Time starts a measurement, and calling the returned func ends
@@ -74,3 +76,5 @@ func (noopRegistry) Remove(string) {}
 func (noopRegistry) Ignore(string) {}
 
 func (noopRegistry) Unignore(string) {}
+
+func (noopRegistry) Names() []string { return nil }

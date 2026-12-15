@@ -1,0 +1,246 @@
+package service
+
+// Java member                          | Go member                         | Notes
+// LOG                                  | slog.Default()                    | Java's message texts, rendered with fmt.Sprintf.
+// extends TimerTask                    | Start / Stop                      | One goroutine with a fixed-delay timer; Stop is Go-only (Java's Timer is never cancelled).
+// context                              | appCtx                            |
+// repairRunService                     | repairRunService                  | repairRunRegistrar: the one RepairRunService method used, so tests can stand in for Java's mock.
+// nextActivatedSchedule                | nextActivatedSchedule             | Touched only from Run's goroutine.
+// repairRunDao                         | repairRunDao                      |
+// create(context, repairRunDao)        | NewSchedulingManager              |
+// create(context, supplier, dao)       | newSchedulingManagerWith          | @VisibleForTesting.
+// repairRunComesFromSchedule           | repairRunComesFromSchedule        |
+// repairRunBlocksSchedule              | repairRunBlocksSchedule           |
+// getCauseName                         | getCauseName                      |
+// start                                | Start                             | period_seconds system property → unexported period (no env var).
+// pauseRepairSchedule                  | PauseRepairSchedule               | IllegalStateException → *IllegalStateError; DAO errors returned.
+// resumeRepairSchedule                 | ResumeRepairSchedule              | As PauseRepairSchedule.
+// run                                  | Run                               | Exceptions are returned errors (and recovered panics), logged as Java logs them.
+// cleanupMetricsRegistry               | cleanupMetricsRegistry            | Java's filter kept as is (matches no real gauge name); a short name is an error (Java's ArrayIndexOutOfBoundsException).
+// manageSchedule                       | ManageSchedule                    | AssertionError and RuntimeExceptions → returned errors; ReaperException logged, as Java.
+// repairRunAlreadyScheduled            | repairRunAlreadyScheduled         |
+// createNewRunForUnit                  | createNewRunForUnit               |
+// currentReaperIsSchedulingLeader      | currentReaperIsSchedulingLeader   | Always true: the distributed branch is dropped.
+// lastRepairRunIsOldEnough             | lastRepairRunIsOldEnough          | A last run without end time is an error (Java's NullPointerException).
+// maybeRegisterRepairRunCompleted      | MaybeRegisterRepairRunCompleted   | RepairRunCompletionListener; DAO errors returned.
+
+import (
+	"context"
+	"fmt"
+	"math/rand/v2"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/thelastpickle/cassandra-reaper/go/internal/core"
+	"github.com/thelastpickle/cassandra-reaper/go/internal/storage"
+)
+
+// repairRunRegistrar is what SchedulingManager needs of RepairRunService.
+type repairRunRegistrar interface {
+	RegisterRepairRun(ctx context.Context, cluster core.Cluster, unit core.RepairUnit, cause *string,
+		owner string, segmentsPerNode int, repairParallelism core.RepairParallelism, intensity float64,
+		adaptiveSchedule bool) (core.RepairRun, error)
+}
+
+// SchedulingManager starts the repair runs of due repair schedules, every period.
+//
+// Java: SchedulingManager
+type SchedulingManager struct {
+	appCtx           *AppContext
+	repairRunService repairRunRegistrar
+	repairRunDao     storage.RepairRunDAO
+
+	// nextActivatedSchedule is used for nicer logging only. Only Run's goroutine touches it
+	// (Java's single Timer thread), so it needs no lock.
+	nextActivatedSchedule *core.RepairSchedule
+
+	// period is Java's io.cassandrareaper.service.SchedulingManager.period_seconds (default 60).
+	period time.Duration
+	// initialDelay picks the delay before the first Run.
+	initialDelay func() time.Duration
+
+	mu     sync.Mutex
+	cancel context.CancelFunc
+	done   chan struct{}
+}
+
+var _ RepairRunCompletionListener = (*SchedulingManager)(nil)
+
+// NewSchedulingManager returns a SchedulingManager that registers runs through a new
+// RepairRunService.
+//
+// Java: SchedulingManager.create(context, repairRunDao)
+func NewSchedulingManager(appCtx *AppContext, repairRunDao storage.RepairRunDAO) *SchedulingManager {
+	return newSchedulingManagerWith(appCtx, NewRepairRunService(appCtx, repairRunDao), repairRunDao)
+}
+
+// Java: SchedulingManager.create(context, repairRunServiceSupplier, repairRunDao)
+func newSchedulingManagerWith(appCtx *AppContext, repairRunService repairRunRegistrar, repairRunDao storage.RepairRunDAO) *SchedulingManager {
+	return &SchedulingManager{
+		appCtx:           appCtx,
+		repairRunService: repairRunService,
+		repairRunDao:     repairRunDao,
+		period:           60 * time.Second,
+		initialDelay:     randomInitialDelay,
+	}
+}
+
+// Java: SchedulingManager.repairRunComesFromSchedule
+func repairRunComesFromSchedule(repairRun core.RepairRun, schedule core.RepairSchedule) bool {
+	return repairRun.Cause == getCauseName(schedule)
+}
+
+// repairRunBlocksSchedule postpones a schedule only while one of its own runs is still in
+// flight: an active or not-yet-started run that comes from this schedule. Terminated runs must
+// not block it, else the schedule stays stuck until the completed run is purged.
+//
+// Java: SchedulingManager.repairRunBlocksSchedule
+func repairRunBlocksSchedule(repairRun core.RepairRun, schedule core.RepairSchedule) bool {
+	return (repairRun.RunState.IsActive() || repairRun.RunState == core.RunStateNotStarted) &&
+		repairRunComesFromSchedule(repairRun, schedule)
+}
+
+// Java: SchedulingManager.getCauseName
+func getCauseName(schedule core.RepairSchedule) string {
+	return "scheduled run (schedule id " + schedule.ID.String() + ")"
+}
+
+// PauseRepairSchedule stores schedule as PAUSED since now and returns it.
+//
+// Java: SchedulingManager.pauseRepairSchedule
+func (m *SchedulingManager) PauseRepairSchedule(ctx context.Context, schedule core.RepairSchedule) (core.RepairSchedule, error) {
+	updatedSchedule, err := schedule.With().
+		WithState(core.ScheduleStatePaused).
+		WithPauseTime(m.appCtx.Clock.Now()).
+		Build(schedule.ID)
+	if err != nil {
+		return core.RepairSchedule{}, err
+	}
+	return updatedSchedule, m.updateOrFail(ctx, updatedSchedule)
+}
+
+// ResumeRepairSchedule stores schedule as ACTIVE without pause time and returns it.
+//
+// Java: SchedulingManager.resumeRepairSchedule
+func (m *SchedulingManager) ResumeRepairSchedule(ctx context.Context, schedule core.RepairSchedule) (core.RepairSchedule, error) {
+	updatedSchedule, err := schedule.With().
+		WithState(core.ScheduleStateActive).
+		WithPauseTime(time.Time{}).
+		Build(schedule.ID)
+	if err != nil {
+		return core.RepairSchedule{}, err
+	}
+	return updatedSchedule, m.updateOrFail(ctx, updatedSchedule)
+}
+
+// updateOrFail stores the schedule; Java's false answer is an *IllegalStateError.
+func (m *SchedulingManager) updateOrFail(ctx context.Context, updatedSchedule core.RepairSchedule) error {
+	ok, err := m.appCtx.Storage.RepairScheduleDao().UpdateRepairSchedule(ctx, updatedSchedule)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return &IllegalStateError{Message: fmt.Sprintf("failed updating repair schedule %s", updatedSchedule.ID)}
+	}
+	return nil
+}
+
+// cleanupMetricsRegistry removes the gauges of deleted schedules. Such metrics are named after
+// the pattern "millisSinceLastRepairForSchedule.<cluster>.<keyspace>.<schedule id>".
+//
+// Java bug kept: the gauges RepairScheduleService registers are named
+// "io.cassandrareaper.service.RepairScheduleService.millisSinceLastRepairForSchedule...", which
+// do not start with the metric name, so in production this removes nothing.
+//
+// Java: SchedulingManager.cleanupMetricsRegistry
+func (m *SchedulingManager) cleanupMetricsRegistry(schedules []core.RepairSchedule) error {
+	// Cycle through the metrics registry and delete any metrics that are not in the current
+	// schedules
+	for _, key := range m.appCtx.Metrics.Names() {
+		if !strings.HasPrefix(key, MillisSinceLastRepairMetricName) {
+			continue
+		}
+		parts := strings.Split(key, ".")
+		if len(parts) < 4 {
+			// Java: key.split("\\.")[3] throws ArrayIndexOutOfBoundsException
+			return fmt.Errorf("index 3 out of bounds for length %d", len(parts))
+		}
+		found := false
+		for _, schedule := range schedules {
+			if schedule.ID.String() == parts[3] {
+				found = true
+				break
+			}
+		}
+		if !found {
+			m.appCtx.Metrics.Remove(key)
+		}
+	}
+	return nil
+}
+
+// currentReaperIsSchedulingLeader tells whether this Reaper may start schedules. When multiple
+// Reapers are running, only the older one can start schedules; single instance, so always true.
+//
+// Java: SchedulingManager.currentReaperIsSchedulingLeader
+func (m *SchedulingManager) currentReaperIsSchedulingLeader() bool {
+	// dropped: distributed-only (the eldest of getRunningReapers() leads; none → false)
+	return true
+}
+
+// lastRepairRunIsOldEnough tells whether a schedule triggered by percent repaired metrics may
+// run again: it must wait for those metrics to refresh between runs, so two metrics refresh
+// cycles must pass after the last run ended.
+//
+// Java: SchedulingManager.lastRepairRunIsOldEnough
+func (m *SchedulingManager) lastRepairRunIsOldEnough(ctx context.Context, schedule core.RepairSchedule) (bool, error) {
+	if schedule.PercentUnrepairedThreshold > 0 && !schedule.LastRun.IsZero() {
+		lastRun, ok, err := m.repairRunDao.GetRepairRun(ctx, schedule.LastRun)
+		if err != nil {
+			return false, err
+		}
+		if ok {
+			lastRunEndTime := lastRun.EndTime
+			if lastRunEndTime.IsZero() {
+				// Java: lastRunEndTime.plusMinutes(..) throws NullPointerException
+				return false, fmt.Errorf("last run %s has no end time", lastRun.ID)
+			}
+			nextAllowedRunTime := lastRunEndTime.Add(
+				time.Duration(m.appCtx.Config.PercentRepairedCheckIntervalMinutes*2) * time.Minute)
+			currentTime := m.appCtx.Clock.Now()
+			canRun := currentTime.After(nextAllowedRunTime)
+			return canRun, nil
+		}
+	}
+	return true, nil
+}
+
+// MaybeRegisterRepairRunCompleted records repairRun as the last run of the schedule it comes
+// from, if any.
+//
+// Java: SchedulingManager.maybeRegisterRepairRunCompleted
+func (m *SchedulingManager) MaybeRegisterRepairRunCompleted(ctx context.Context, repairRun core.RepairRun) error {
+	dao := m.appCtx.Storage.RepairScheduleDao()
+	repairSchedulesForCluster, err := dao.GetRepairSchedulesForCluster(ctx, repairRun.ClusterName)
+	if err != nil {
+		return err
+	}
+	for _, schedule := range repairSchedulesForCluster {
+		if !repairRunComesFromSchedule(repairRun, schedule) {
+			continue
+		}
+		updated, err := schedule.With().WithLastRun(repairRun.ID).Build(schedule.ID)
+		if err != nil {
+			return err
+		}
+		_, err = dao.UpdateRepairSchedule(ctx, updated)
+		return err
+	}
+	return nil
+}
+
+// randomInitialDelay is Java's ThreadLocalRandom.current().nextLong(1000, 2000) milliseconds.
+func randomInitialDelay() time.Duration {
+	return time.Duration(1000+rand.Int64N(1000)) * time.Millisecond
+}
