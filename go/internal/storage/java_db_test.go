@@ -578,3 +578,172 @@ func TestJavaDB_fixtureUntouched(t *testing.T) {
 		t.Fatal("the copy was not written to, so this test proves nothing")
 	}
 }
+
+// TestJavaDB_roundTrip writes to a copy of the Java database through Go storage, reads the
+// writes back through a fresh Storage, and checks that the columns Go does not model stay
+// byte-identical. With REAPER_JAVA_DB_KEEP set to a directory, the modified reaper.db is copied
+// there so JavaDbReadBack can open it (generate.sh verify).
+func TestJavaDB_roundTrip(t *testing.T) {
+	g := loadGolden(t)
+	ctx := context.Background()
+	dir := copyJavaDB(t)
+	s, err := NewStorage(dir, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Cluster state changes.
+	lastContact := time.Date(2026, 12, 15, 0, 0, 0, 0, time.UTC)
+	newStates := map[string]core.ClusterState{"seeds": core.ClusterStateUnreachable, "jmx": core.ClusterStateActive}
+	for name, state := range newStates {
+		c, err := s.ClusterDao().GetCluster(ctx, name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		c.State, c.LastContact = state, lastContact
+		if ok, err := s.ClusterDao().UpdateCluster(ctx, c); err != nil || !ok {
+			t.Fatalf("UpdateCluster %s: ok=%v err=%v", name, ok, err)
+		}
+	}
+
+	// The RUNNING run is paused, and its RUNNING segment finishes.
+	runningID := core.MustParseUUID(g.RepairRuns["RUNNING"].ID)
+	run, ok, err := s.RepairRunDao().GetRepairRun(ctx, runningID)
+	if err != nil || !ok {
+		t.Fatalf("GetRepairRun: ok=%v err=%v", ok, err)
+	}
+	pauseTime := time.UnixMilli(1796130000456).UTC()
+	run.RunState, run.PauseTime, run.LastEvent = core.RunStatePaused, pauseTime, "paused by Go"
+	if ok, err := s.RepairRunDao().UpdateRepairRun(ctx, run); err != nil || !ok {
+		t.Fatalf("UpdateRepairRun: ok=%v err=%v", ok, err)
+	}
+	var segmentID core.UUID
+	for _, sg := range g.RepairRuns["RUNNING"].Segments {
+		if sg.State == "RUNNING" {
+			segmentID = core.MustParseUUID(sg.ID)
+		}
+	}
+	seg, ok, err := s.RepairSegmentDao().GetRepairSegment(ctx, runningID, segmentID)
+	if err != nil || !ok {
+		t.Fatalf("GetRepairSegment: ok=%v err=%v", ok, err)
+	}
+	segEnd := time.UnixMilli(1796130000789).UTC()
+	seg.State, seg.EndTime = core.SegmentStateDone, segEnd
+	if ok, err := s.RepairSegmentDao().UpdateRepairSegment(ctx, seg); err != nil || !ok {
+		t.Fatalf("UpdateRepairSegment: ok=%v err=%v", ok, err)
+	}
+
+	// A new run with three segments on unit "full".
+	unitID := core.MustParseUUID(g.RepairUnits["full"].ID)
+	newRun, err := s.RepairRunDao().AddRepairRun(ctx,
+		core.NewRepairRunBuilder("seeds", unitID).
+			WithCreationTime(time.UnixMilli(1796130000001).UTC()).
+			WithIntensity(0.9).
+			WithSegmentCount(3).
+			WithRepairParallelism(core.RepairParallelismParallel).
+			WithTables([]string{"ta", "tb"}).
+			WithCause("written by Go").
+			WithOwner("go"),
+		[]core.RepairSegmentBuilder{
+			goSegment(t, unitID, "100000", "100100"),
+			goSegment(t, unitID, "100100", "100200"),
+			goSegment(t, unitID, "100200", "100300"),
+		})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// The ACTIVE schedule records the new run.
+	activeID := core.MustParseUUID(g.RepairSchedules["active"].ID)
+	sched, ok, err := s.RepairScheduleDao().GetRepairSchedule(ctx, activeID)
+	if err != nil || !ok {
+		t.Fatalf("GetRepairSchedule: ok=%v err=%v", ok, err)
+	}
+	sched.RunHistory = append(slices.Clone(sched.RunHistory), newRun.ID)
+	sched.LastRun = newRun.ID
+	if ok, err := s.RepairScheduleDao().UpdateRepairSchedule(ctx, sched); err != nil || !ok {
+		t.Fatalf("UpdateRepairSchedule: ok=%v err=%v", ok, err)
+	}
+	if err := s.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	// Read everything back through a fresh Storage.
+	r := openJavaDB(t, dir)
+	clusters, err := r.ClusterDao().GetClusters(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range clusters {
+		if c.State != newStates[c.Name] || !c.LastContact.Equal(lastContact) {
+			t.Errorf("cluster %s: state %s, last contact %s; want %s, %s", c.Name, c.State, c.LastContact, newStates[c.Name], lastContact)
+		}
+	}
+	run, _, err = r.RepairRunDao().GetRepairRun(ctx, runningID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if run.RunState != core.RunStatePaused || !run.PauseTime.Equal(pauseTime) || run.LastEvent != "paused by Go" {
+		t.Errorf("run: state %s, pause time %s, last event %q", run.RunState, run.PauseTime, run.LastEvent)
+	}
+	seg, _, err = r.RepairSegmentDao().GetRepairSegment(ctx, runningID, segmentID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if seg.State != core.SegmentStateDone || !seg.EndTime.Equal(segEnd) {
+		t.Errorf("segment: state %s, end time %s", seg.State, seg.EndTime)
+	}
+	got, ok, err := r.RepairRunDao().GetRepairRun(ctx, newRun.ID)
+	if err != nil || !ok {
+		t.Fatalf("new run: ok=%v err=%v", ok, err)
+	}
+	diffFields(t, "new run", goldenOfRun(newRun), goldenOfRun(got))
+	segments, err := r.RepairSegmentDao().GetRepairSegmentsForRun(ctx, newRun.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(segments) != 3 {
+		t.Errorf("new run has %d segments, want 3", len(segments))
+	}
+	sched, _, err = r.RepairScheduleDao().GetRepairSchedule(ctx, activeID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantHistory := slices.Clone(g.RepairSchedules["active"].RunHistory)
+	wantHistory = append(wantHistory, newRun.ID.String())
+	diffFields(t, "schedule active", goldenSchedule{RunHistory: wantHistory, LastRun: newRun.ID.String()},
+		goldenSchedule{RunHistory: goldenOfSchedule(sched).RunHistory, LastRun: goldenOfSchedule(sched).LastRun})
+
+	// The columns Go does not model are untouched.
+	sameRawRows(t, "cluster JMX columns", g.ClusterJmxRows,
+		rawRows(t, dir, "cluster", colNames(g.ClusterJmxRows[0]), "name"))
+	sameRawRows(t, "diag_event_subscription", g.DiagEventSubscriptionRows,
+		rawRows(t, dir, "diag_event_subscription", colNames(g.DiagEventSubscriptionRows[0]), "rowid"))
+
+	if keep := os.Getenv("REAPER_JAVA_DB_KEEP"); keep != "" {
+		if err := r.Close(); err != nil {
+			t.Fatal(err)
+		}
+		b, err := os.ReadFile(filepath.Join(dir, "reaper.db"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(keep, "reaper.db"), b, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		t.Logf("modified reaper.db kept in %s", keep)
+	}
+}
+
+func goSegment(t *testing.T, unitID core.UUID, start, end string) core.RepairSegmentBuilder {
+	t.Helper()
+	rr, err := core.ParseRingRange(start, end)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sg, err := core.NewSegmentBuilder().WithTokenRange(rr).WithReplicas(map[string]string{"10.0.0.1": "dc1"}).Build()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return core.NewRepairSegmentBuilder(sg, unitID)
+}

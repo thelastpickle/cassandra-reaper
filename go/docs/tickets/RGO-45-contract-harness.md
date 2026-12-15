@@ -31,3 +31,12 @@
 ## Acceptance criteria
 - `make contract` runs locally with Docker and in CI (nightly plus on PRs touching `go/internal/api/**`).
 - The smoke cases pass.
+
+## Note from RGO-12
+A DAO-level version of item 4 exists: `go/internal/storage/testdata/java-db/generate.sh verify` runs
+`TestJavaDB_roundTrip` with `REAPER_JAVA_DB_KEEP` set, so Go leaves its modified copy of the
+fixture in a temporary directory, then runs `JavaDbReadBack.java` on it against the shaded jar.
+It exits non-zero if Java cannot read every entity or the run Go added is missing. It does not start
+Java Reaper or call its HTTP API; item 4 can run this command as is and add the HTTP part by
+starting Java Reaper on the kept `reaper.db`. It needs Java 17 and the shaded jar (or Maven to
+build it). See the README in the same directory.

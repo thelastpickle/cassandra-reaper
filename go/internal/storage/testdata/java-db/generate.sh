@@ -27,6 +27,7 @@ case "${1:-}" in
     ;;
   verify)
     KEEP=$(mktemp -d)
+    trap 'rm -rf "$CLASSES" "$KEEP"' EXIT
     (cd "$ROOT/go" && REAPER_JAVA_DB_KEEP="$KEEP" go test ./internal/storage -run '^TestJavaDB_roundTrip$' -count=1)
     java -cp "$CLASSES:$JAR" io.cassandrareaper.storage.JavaDbReadBack "$KEEP"
     ;;
