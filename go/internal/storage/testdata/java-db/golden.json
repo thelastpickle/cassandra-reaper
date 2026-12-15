@@ -1,0 +1,846 @@
+{
+  "clusters" : [ {
+    "Name" : "seeds",
+    "Partitioner" : "org.apache.cassandra.dht.Murmur3Partitioner",
+    "SeedHosts" : [ "10.0.0.2", "10.0.0.1" ],
+    "State" : "ACTIVE",
+    "LastContact" : "2026-12-14",
+    "jmxPort" : 7199,
+    "jmxUsername" : null
+  }, {
+    "Name" : "jmx",
+    "Partitioner" : null,
+    "SeedHosts" : [ "10.1.0.1" ],
+    "State" : "UNREACHABLE",
+    "LastContact" : "2026-11-30",
+    "jmxPort" : 7100,
+    "jmxUsername" : "admin"
+  } ],
+  "repair_units" : {
+    "full" : {
+      "ID" : "19eccb10-f85a-11f1-8599-ed38c9c85ce5",
+      "ClusterName" : "seeds",
+      "KeyspaceName" : "ks_full",
+      "ColumnFamilies" : [ "ta", "tb" ],
+      "IncrementalRepair" : false,
+      "SubrangeIncrementalRepair" : false,
+      "Nodes" : [ ],
+      "Datacenters" : [ ],
+      "BlacklistedTables" : [ ],
+      "RepairThreadCount" : 2,
+      "Timeout" : 30
+    },
+    "incremental" : {
+      "ID" : "1a4cec70-f85a-11f1-8599-ed38c9c85ce5",
+      "ClusterName" : "seeds",
+      "KeyspaceName" : "ks_inc",
+      "ColumnFamilies" : [ ],
+      "IncrementalRepair" : true,
+      "SubrangeIncrementalRepair" : false,
+      "Nodes" : [ ],
+      "Datacenters" : [ ],
+      "BlacklistedTables" : [ ],
+      "RepairThreadCount" : 1,
+      "Timeout" : 60
+    },
+    "subrange_incremental" : {
+      "ID" : "1a4d1380-f85a-11f1-8599-ed38c9c85ce5",
+      "ClusterName" : "seeds",
+      "KeyspaceName" : "ks_subinc",
+      "ColumnFamilies" : [ ],
+      "IncrementalRepair" : true,
+      "SubrangeIncrementalRepair" : true,
+      "Nodes" : [ ],
+      "Datacenters" : [ ],
+      "BlacklistedTables" : [ ],
+      "RepairThreadCount" : 1,
+      "Timeout" : 60
+    },
+    "nodes" : {
+      "ID" : "1a4d61a0-f85a-11f1-8599-ed38c9c85ce5",
+      "ClusterName" : "seeds",
+      "KeyspaceName" : "ks_nodes",
+      "ColumnFamilies" : [ ],
+      "IncrementalRepair" : false,
+      "SubrangeIncrementalRepair" : false,
+      "Nodes" : [ "10.0.0.2", "10.0.0.1" ],
+      "Datacenters" : [ ],
+      "BlacklistedTables" : [ ],
+      "RepairThreadCount" : 1,
+      "Timeout" : 60
+    },
+    "datacenters" : {
+      "ID" : "1a4dafc0-f85a-11f1-8599-ed38c9c85ce5",
+      "ClusterName" : "seeds",
+      "KeyspaceName" : "ks_dcs",
+      "ColumnFamilies" : [ ],
+      "IncrementalRepair" : false,
+      "SubrangeIncrementalRepair" : false,
+      "Nodes" : [ ],
+      "Datacenters" : [ "dc2", "dc1" ],
+      "BlacklistedTables" : [ ],
+      "RepairThreadCount" : 1,
+      "Timeout" : 60
+    },
+    "blacklist" : {
+      "ID" : "1a4dfde0-f85a-11f1-8599-ed38c9c85ce5",
+      "ClusterName" : "seeds",
+      "KeyspaceName" : "ks_bl",
+      "ColumnFamilies" : [ ],
+      "IncrementalRepair" : false,
+      "SubrangeIncrementalRepair" : false,
+      "Nodes" : [ ],
+      "Datacenters" : [ ],
+      "BlacklistedTables" : [ "bt2", "bt1" ],
+      "RepairThreadCount" : 1,
+      "Timeout" : 60
+    },
+    "jmx_unit" : {
+      "ID" : "1a4e24f0-f85a-11f1-8599-ed38c9c85ce5",
+      "ClusterName" : "jmx",
+      "KeyspaceName" : "ks_jmx",
+      "ColumnFamilies" : [ "t1" ],
+      "IncrementalRepair" : false,
+      "SubrangeIncrementalRepair" : false,
+      "Nodes" : [ ],
+      "Datacenters" : [ ],
+      "BlacklistedTables" : [ ],
+      "RepairThreadCount" : 1,
+      "Timeout" : 90
+    }
+  },
+  "repair_runs" : {
+    "RUNNING" : {
+      "ID" : "1a515940-f85a-11f1-8599-ed38c9c85ce5",
+      "RepairUnitID" : "19eccb10-f85a-11f1-8599-ed38c9c85ce5",
+      "ClusterName" : "seeds",
+      "Cause" : "cause RUNNING",
+      "Owner" : "owner-0",
+      "RunState" : "RUNNING",
+      "CreationTime" : 1796119200123,
+      "StartTime" : 1796119230124,
+      "EndTime" : null,
+      "PauseTime" : null,
+      "Intensity" : 0.25,
+      "LastEvent" : "event RUNNING",
+      "SegmentCount" : 4,
+      "RepairParallelism" : "SEQUENTIAL",
+      "Tables" : [ "t1", "t2" ],
+      "AdaptiveSchedule" : false,
+      "segments" : [ {
+        "ID" : "1a518050-f85a-11f1-8599-ed38c9c85ce5",
+        "RunID" : "1a515940-f85a-11f1-8599-ed38c9c85ce5",
+        "RepairUnitID" : "19eccb10-f85a-11f1-8599-ed38c9c85ce5",
+        "TokenRange" : {
+          "BaseRange" : [ "-9223372036854775808", "50" ],
+          "TokenRanges" : [ [ "-9223372036854775808", "50" ] ],
+          "Replicas" : {
+            "10.0.0.3" : "dc2",
+            "10.0.0.2" : "dc1",
+            "10.0.0.1" : "dc1"
+          }
+        },
+        "FailCount" : 0,
+        "State" : "NOT_STARTED",
+        "CoordinatorHost" : null,
+        "StartTime" : null,
+        "EndTime" : null,
+        "Replicas" : {
+          "10.0.0.3" : "dc2",
+          "10.0.0.2" : "dc1",
+          "10.0.0.1" : "dc1"
+        },
+        "HostID" : null
+      }, {
+        "ID" : "1a57e8f0-f85a-11f1-8599-ed38c9c85ce5",
+        "RunID" : "1a515940-f85a-11f1-8599-ed38c9c85ce5",
+        "RepairUnitID" : "19eccb10-f85a-11f1-8599-ed38c9c85ce5",
+        "TokenRange" : {
+          "BaseRange" : [ "100", "150" ],
+          "TokenRanges" : [ [ "100", "150" ] ],
+          "Replicas" : {
+            "10.0.0.3" : "dc2",
+            "10.0.0.2" : "dc1",
+            "10.0.0.1" : "dc1"
+          }
+        },
+        "FailCount" : 2,
+        "State" : "RUNNING",
+        "CoordinatorHost" : "10.0.0.1",
+        "StartTime" : 1796119320141,
+        "EndTime" : null,
+        "Replicas" : {
+          "10.0.0.3" : "dc2",
+          "10.0.0.2" : "dc1",
+          "10.0.0.1" : "dc1"
+        },
+        "HostID" : "5f1c4e2a-8d3b-4c7e-9a10-2b3c4d5e6f70"
+      }, {
+        "ID" : "1a583710-f85a-11f1-8599-ed38c9c85ce5",
+        "RunID" : "1a515940-f85a-11f1-8599-ed38c9c85ce5",
+        "RepairUnitID" : "19eccb10-f85a-11f1-8599-ed38c9c85ce5",
+        "TokenRange" : {
+          "BaseRange" : [ "200", "250" ],
+          "TokenRanges" : [ [ "200", "250" ], [ "250", "275" ] ],
+          "Replicas" : {
+            "10.0.0.3" : "dc2",
+            "10.0.0.2" : "dc1",
+            "10.0.0.1" : "dc1"
+          }
+        },
+        "FailCount" : 1,
+        "State" : "DONE",
+        "CoordinatorHost" : "10.0.0.2",
+        "StartTime" : 1796119380158,
+        "EndTime" : 1796119500167,
+        "Replicas" : {
+          "10.0.0.3" : "dc2",
+          "10.0.0.2" : "dc1",
+          "10.0.0.1" : "dc1"
+        },
+        "HostID" : "5f1c4e2a-8d3b-4c7e-9a10-2b3c4d5e6f70"
+      }, {
+        "ID" : "1a588530-f85a-11f1-8599-ed38c9c85ce5",
+        "RunID" : "1a515940-f85a-11f1-8599-ed38c9c85ce5",
+        "RepairUnitID" : "19eccb10-f85a-11f1-8599-ed38c9c85ce5",
+        "TokenRange" : {
+          "BaseRange" : [ "300", "170141183460469231731687303715884105727" ],
+          "TokenRanges" : [ [ "300", "170141183460469231731687303715884105727" ] ],
+          "Replicas" : {
+            "10.0.0.3" : "dc2",
+            "10.0.0.2" : "dc1",
+            "10.0.0.1" : "dc1"
+          }
+        },
+        "FailCount" : 0,
+        "State" : "STARTED",
+        "CoordinatorHost" : null,
+        "StartTime" : 1796119440175,
+        "EndTime" : null,
+        "Replicas" : {
+          "10.0.0.3" : "dc2",
+          "10.0.0.2" : "dc1",
+          "10.0.0.1" : "dc1"
+        },
+        "HostID" : null
+      } ]
+    },
+    "PAUSED" : {
+      "ID" : "1a58ac40-f85a-11f1-8599-ed38c9c85ce5",
+      "RepairUnitID" : "1a4cec70-f85a-11f1-8599-ed38c9c85ce5",
+      "ClusterName" : "seeds",
+      "Cause" : "cause PAUSED",
+      "Owner" : "owner-1",
+      "RunState" : "PAUSED",
+      "CreationTime" : 1796119260130,
+      "StartTime" : 1796119290131,
+      "EndTime" : null,
+      "PauseTime" : 1796119560132,
+      "Intensity" : 0.375,
+      "LastEvent" : "event PAUSED",
+      "SegmentCount" : 4,
+      "RepairParallelism" : "PARALLEL",
+      "Tables" : [ ],
+      "AdaptiveSchedule" : true,
+      "segments" : [ {
+        "ID" : "1a58fa60-f85a-11f1-8599-ed38c9c85ce5",
+        "RunID" : "1a58ac40-f85a-11f1-8599-ed38c9c85ce5",
+        "RepairUnitID" : "1a4cec70-f85a-11f1-8599-ed38c9c85ce5",
+        "TokenRange" : {
+          "BaseRange" : [ "1000", "1050" ],
+          "TokenRanges" : [ [ "1000", "1050" ] ],
+          "Replicas" : { }
+        },
+        "FailCount" : 0,
+        "State" : "NOT_STARTED",
+        "CoordinatorHost" : null,
+        "StartTime" : null,
+        "EndTime" : null,
+        "Replicas" : { },
+        "HostID" : null
+      }, {
+        "ID" : "1a594880-f85a-11f1-8599-ed38c9c85ce5",
+        "RunID" : "1a58ac40-f85a-11f1-8599-ed38c9c85ce5",
+        "RepairUnitID" : "1a4cec70-f85a-11f1-8599-ed38c9c85ce5",
+        "TokenRange" : {
+          "BaseRange" : [ "1100", "1150" ],
+          "TokenRanges" : [ [ "1100", "1150" ] ],
+          "Replicas" : { }
+        },
+        "FailCount" : 0,
+        "State" : "RUNNING",
+        "CoordinatorHost" : "10.0.0.1",
+        "StartTime" : 1796119380148,
+        "EndTime" : null,
+        "Replicas" : { },
+        "HostID" : null
+      }, {
+        "ID" : "1a5996a0-f85a-11f1-8599-ed38c9c85ce5",
+        "RunID" : "1a58ac40-f85a-11f1-8599-ed38c9c85ce5",
+        "RepairUnitID" : "1a4cec70-f85a-11f1-8599-ed38c9c85ce5",
+        "TokenRange" : {
+          "BaseRange" : [ "1200", "1250" ],
+          "TokenRanges" : [ [ "1200", "1250" ] ],
+          "Replicas" : { }
+        },
+        "FailCount" : 0,
+        "State" : "DONE",
+        "CoordinatorHost" : null,
+        "StartTime" : 1796119440165,
+        "EndTime" : 1796119560174,
+        "Replicas" : { },
+        "HostID" : null
+      }, {
+        "ID" : "1a59bdb0-f85a-11f1-8599-ed38c9c85ce5",
+        "RunID" : "1a58ac40-f85a-11f1-8599-ed38c9c85ce5",
+        "RepairUnitID" : "1a4cec70-f85a-11f1-8599-ed38c9c85ce5",
+        "TokenRange" : {
+          "BaseRange" : [ "1300", "1350" ],
+          "TokenRanges" : [ [ "1300", "1350" ] ],
+          "Replicas" : { }
+        },
+        "FailCount" : 0,
+        "State" : "STARTED",
+        "CoordinatorHost" : null,
+        "StartTime" : 1796119500182,
+        "EndTime" : null,
+        "Replicas" : { },
+        "HostID" : null
+      } ]
+    },
+    "NOT_STARTED" : {
+      "ID" : "1a5a0bd0-f85a-11f1-8599-ed38c9c85ce5",
+      "RepairUnitID" : "1a4d1380-f85a-11f1-8599-ed38c9c85ce5",
+      "ClusterName" : "seeds",
+      "Cause" : "cause NOT_STARTED",
+      "Owner" : "owner-2",
+      "RunState" : "NOT_STARTED",
+      "CreationTime" : 1796119320137,
+      "StartTime" : null,
+      "EndTime" : null,
+      "PauseTime" : null,
+      "Intensity" : 0.5,
+      "LastEvent" : "event NOT_STARTED",
+      "SegmentCount" : 4,
+      "RepairParallelism" : "DATACENTER_AWARE",
+      "Tables" : [ "t1", "t2" ],
+      "AdaptiveSchedule" : false,
+      "segments" : [ {
+        "ID" : "1a5a32e0-f85a-11f1-8599-ed38c9c85ce5",
+        "RunID" : "1a5a0bd0-f85a-11f1-8599-ed38c9c85ce5",
+        "RepairUnitID" : "1a4d1380-f85a-11f1-8599-ed38c9c85ce5",
+        "TokenRange" : {
+          "BaseRange" : [ "2000", "2050" ],
+          "TokenRanges" : [ [ "2000", "2050" ] ],
+          "Replicas" : { }
+        },
+        "FailCount" : 0,
+        "State" : "NOT_STARTED",
+        "CoordinatorHost" : null,
+        "StartTime" : null,
+        "EndTime" : null,
+        "Replicas" : { },
+        "HostID" : null
+      }, {
+        "ID" : "1a5a8100-f85a-11f1-8599-ed38c9c85ce5",
+        "RunID" : "1a5a0bd0-f85a-11f1-8599-ed38c9c85ce5",
+        "RepairUnitID" : "1a4d1380-f85a-11f1-8599-ed38c9c85ce5",
+        "TokenRange" : {
+          "BaseRange" : [ "2100", "2150" ],
+          "TokenRanges" : [ [ "2100", "2150" ] ],
+          "Replicas" : { }
+        },
+        "FailCount" : 0,
+        "State" : "RUNNING",
+        "CoordinatorHost" : "10.0.0.1",
+        "StartTime" : 1796119440155,
+        "EndTime" : null,
+        "Replicas" : { },
+        "HostID" : null
+      }, {
+        "ID" : "1a5aa810-f85a-11f1-8599-ed38c9c85ce5",
+        "RunID" : "1a5a0bd0-f85a-11f1-8599-ed38c9c85ce5",
+        "RepairUnitID" : "1a4d1380-f85a-11f1-8599-ed38c9c85ce5",
+        "TokenRange" : {
+          "BaseRange" : [ "2200", "2250" ],
+          "TokenRanges" : [ [ "2200", "2250" ] ],
+          "Replicas" : { }
+        },
+        "FailCount" : 0,
+        "State" : "DONE",
+        "CoordinatorHost" : null,
+        "StartTime" : 1796119500172,
+        "EndTime" : 1796119620181,
+        "Replicas" : { },
+        "HostID" : null
+      }, {
+        "ID" : "1a5af630-f85a-11f1-8599-ed38c9c85ce5",
+        "RunID" : "1a5a0bd0-f85a-11f1-8599-ed38c9c85ce5",
+        "RepairUnitID" : "1a4d1380-f85a-11f1-8599-ed38c9c85ce5",
+        "TokenRange" : {
+          "BaseRange" : [ "2300", "2350" ],
+          "TokenRanges" : [ [ "2300", "2350" ] ],
+          "Replicas" : { }
+        },
+        "FailCount" : 0,
+        "State" : "STARTED",
+        "CoordinatorHost" : null,
+        "StartTime" : 1796119560189,
+        "EndTime" : null,
+        "Replicas" : { },
+        "HostID" : null
+      } ]
+    },
+    "ERROR" : {
+      "ID" : "1a5b4450-f85a-11f1-8599-ed38c9c85ce5",
+      "RepairUnitID" : "1a4d61a0-f85a-11f1-8599-ed38c9c85ce5",
+      "ClusterName" : "seeds",
+      "Cause" : null,
+      "Owner" : null,
+      "RunState" : "ERROR",
+      "CreationTime" : 1796119380144,
+      "StartTime" : 1796119410145,
+      "EndTime" : 1796122980147,
+      "PauseTime" : null,
+      "Intensity" : 0.625,
+      "LastEvent" : null,
+      "SegmentCount" : 4,
+      "RepairParallelism" : "SEQUENTIAL",
+      "Tables" : [ ],
+      "AdaptiveSchedule" : false,
+      "segments" : [ {
+        "ID" : "1a5b6b60-f85a-11f1-8599-ed38c9c85ce5",
+        "RunID" : "1a5b4450-f85a-11f1-8599-ed38c9c85ce5",
+        "RepairUnitID" : "1a4d61a0-f85a-11f1-8599-ed38c9c85ce5",
+        "TokenRange" : {
+          "BaseRange" : [ "3000", "3050" ],
+          "TokenRanges" : [ [ "3000", "3050" ] ],
+          "Replicas" : { }
+        },
+        "FailCount" : 0,
+        "State" : "NOT_STARTED",
+        "CoordinatorHost" : null,
+        "StartTime" : null,
+        "EndTime" : null,
+        "Replicas" : { },
+        "HostID" : null
+      }, {
+        "ID" : "1a5bb980-f85a-11f1-8599-ed38c9c85ce5",
+        "RunID" : "1a5b4450-f85a-11f1-8599-ed38c9c85ce5",
+        "RepairUnitID" : "1a4d61a0-f85a-11f1-8599-ed38c9c85ce5",
+        "TokenRange" : {
+          "BaseRange" : [ "3100", "3150" ],
+          "TokenRanges" : [ [ "3100", "3150" ] ],
+          "Replicas" : { }
+        },
+        "FailCount" : 0,
+        "State" : "RUNNING",
+        "CoordinatorHost" : "10.0.0.1",
+        "StartTime" : 1796119500162,
+        "EndTime" : null,
+        "Replicas" : { },
+        "HostID" : null
+      }, {
+        "ID" : "1a5be090-f85a-11f1-8599-ed38c9c85ce5",
+        "RunID" : "1a5b4450-f85a-11f1-8599-ed38c9c85ce5",
+        "RepairUnitID" : "1a4d61a0-f85a-11f1-8599-ed38c9c85ce5",
+        "TokenRange" : {
+          "BaseRange" : [ "3200", "3250" ],
+          "TokenRanges" : [ [ "3200", "3250" ] ],
+          "Replicas" : { }
+        },
+        "FailCount" : 0,
+        "State" : "DONE",
+        "CoordinatorHost" : null,
+        "StartTime" : 1796119560179,
+        "EndTime" : 1796119680188,
+        "Replicas" : { },
+        "HostID" : null
+      }, {
+        "ID" : "1a5c55c0-f85a-11f1-8599-ed38c9c85ce5",
+        "RunID" : "1a5b4450-f85a-11f1-8599-ed38c9c85ce5",
+        "RepairUnitID" : "1a4d61a0-f85a-11f1-8599-ed38c9c85ce5",
+        "TokenRange" : {
+          "BaseRange" : [ "3300", "3350" ],
+          "TokenRanges" : [ [ "3300", "3350" ] ],
+          "Replicas" : { }
+        },
+        "FailCount" : 0,
+        "State" : "STARTED",
+        "CoordinatorHost" : null,
+        "StartTime" : 1796119620196,
+        "EndTime" : null,
+        "Replicas" : { },
+        "HostID" : null
+      } ]
+    },
+    "DONE" : {
+      "ID" : "1a5ca3e0-f85a-11f1-8599-ed38c9c85ce5",
+      "RepairUnitID" : "1a4dafc0-f85a-11f1-8599-ed38c9c85ce5",
+      "ClusterName" : "seeds",
+      "Cause" : "",
+      "Owner" : "",
+      "RunState" : "DONE",
+      "CreationTime" : 1796119440151,
+      "StartTime" : 1796119470152,
+      "EndTime" : 1796123040154,
+      "PauseTime" : null,
+      "Intensity" : 0.75,
+      "LastEvent" : "event DONE",
+      "SegmentCount" : 4,
+      "RepairParallelism" : "PARALLEL",
+      "Tables" : [ "t1", "t2" ],
+      "AdaptiveSchedule" : true,
+      "segments" : [ {
+        "ID" : "1a5ccaf0-f85a-11f1-8599-ed38c9c85ce5",
+        "RunID" : "1a5ca3e0-f85a-11f1-8599-ed38c9c85ce5",
+        "RepairUnitID" : "1a4dafc0-f85a-11f1-8599-ed38c9c85ce5",
+        "TokenRange" : {
+          "BaseRange" : [ "4000", "4050" ],
+          "TokenRanges" : [ [ "4000", "4050" ] ],
+          "Replicas" : { }
+        },
+        "FailCount" : 0,
+        "State" : "NOT_STARTED",
+        "CoordinatorHost" : null,
+        "StartTime" : null,
+        "EndTime" : null,
+        "Replicas" : { },
+        "HostID" : null
+      }, {
+        "ID" : "1a5d1910-f85a-11f1-8599-ed38c9c85ce5",
+        "RunID" : "1a5ca3e0-f85a-11f1-8599-ed38c9c85ce5",
+        "RepairUnitID" : "1a4dafc0-f85a-11f1-8599-ed38c9c85ce5",
+        "TokenRange" : {
+          "BaseRange" : [ "4100", "4150" ],
+          "TokenRanges" : [ [ "4100", "4150" ] ],
+          "Replicas" : { }
+        },
+        "FailCount" : 0,
+        "State" : "RUNNING",
+        "CoordinatorHost" : "10.0.0.1",
+        "StartTime" : 1796119560169,
+        "EndTime" : null,
+        "Replicas" : { },
+        "HostID" : null
+      }, {
+        "ID" : "1a5d4020-f85a-11f1-8599-ed38c9c85ce5",
+        "RunID" : "1a5ca3e0-f85a-11f1-8599-ed38c9c85ce5",
+        "RepairUnitID" : "1a4dafc0-f85a-11f1-8599-ed38c9c85ce5",
+        "TokenRange" : {
+          "BaseRange" : [ "4200", "4250" ],
+          "TokenRanges" : [ [ "4200", "4250" ] ],
+          "Replicas" : { }
+        },
+        "FailCount" : 0,
+        "State" : "DONE",
+        "CoordinatorHost" : null,
+        "StartTime" : 1796119620186,
+        "EndTime" : 1796119740195,
+        "Replicas" : { },
+        "HostID" : null
+      }, {
+        "ID" : "1a5d6730-f85a-11f1-8599-ed38c9c85ce5",
+        "RunID" : "1a5ca3e0-f85a-11f1-8599-ed38c9c85ce5",
+        "RepairUnitID" : "1a4dafc0-f85a-11f1-8599-ed38c9c85ce5",
+        "TokenRange" : {
+          "BaseRange" : [ "4300", "4350" ],
+          "TokenRanges" : [ [ "4300", "4350" ] ],
+          "Replicas" : { }
+        },
+        "FailCount" : 0,
+        "State" : "STARTED",
+        "CoordinatorHost" : null,
+        "StartTime" : 1796119680203,
+        "EndTime" : null,
+        "Replicas" : { },
+        "HostID" : null
+      } ]
+    },
+    "ABORTED" : {
+      "ID" : "1a5db550-f85a-11f1-8599-ed38c9c85ce5",
+      "RepairUnitID" : "1a4dfde0-f85a-11f1-8599-ed38c9c85ce5",
+      "ClusterName" : "seeds",
+      "Cause" : "cause ABORTED",
+      "Owner" : "owner-5",
+      "RunState" : "ABORTED",
+      "CreationTime" : 1796119500158,
+      "StartTime" : 1796119530159,
+      "EndTime" : 1796123100161,
+      "PauseTime" : null,
+      "Intensity" : 0.875,
+      "LastEvent" : "event ABORTED",
+      "SegmentCount" : 4,
+      "RepairParallelism" : "DATACENTER_AWARE",
+      "Tables" : [ ],
+      "AdaptiveSchedule" : false,
+      "segments" : [ {
+        "ID" : "1a5ddc60-f85a-11f1-8599-ed38c9c85ce5",
+        "RunID" : "1a5db550-f85a-11f1-8599-ed38c9c85ce5",
+        "RepairUnitID" : "1a4dfde0-f85a-11f1-8599-ed38c9c85ce5",
+        "TokenRange" : {
+          "BaseRange" : [ "5000", "5050" ],
+          "TokenRanges" : [ [ "5000", "5050" ] ],
+          "Replicas" : { }
+        },
+        "FailCount" : 0,
+        "State" : "NOT_STARTED",
+        "CoordinatorHost" : null,
+        "StartTime" : null,
+        "EndTime" : null,
+        "Replicas" : { },
+        "HostID" : null
+      }, {
+        "ID" : "1a5e0370-f85a-11f1-8599-ed38c9c85ce5",
+        "RunID" : "1a5db550-f85a-11f1-8599-ed38c9c85ce5",
+        "RepairUnitID" : "1a4dfde0-f85a-11f1-8599-ed38c9c85ce5",
+        "TokenRange" : {
+          "BaseRange" : [ "5100", "5150" ],
+          "TokenRanges" : [ [ "5100", "5150" ] ],
+          "Replicas" : { }
+        },
+        "FailCount" : 0,
+        "State" : "RUNNING",
+        "CoordinatorHost" : "10.0.0.1",
+        "StartTime" : 1796119620176,
+        "EndTime" : null,
+        "Replicas" : { },
+        "HostID" : null
+      }, {
+        "ID" : "1a5e5190-f85a-11f1-8599-ed38c9c85ce5",
+        "RunID" : "1a5db550-f85a-11f1-8599-ed38c9c85ce5",
+        "RepairUnitID" : "1a4dfde0-f85a-11f1-8599-ed38c9c85ce5",
+        "TokenRange" : {
+          "BaseRange" : [ "5200", "5250" ],
+          "TokenRanges" : [ [ "5200", "5250" ] ],
+          "Replicas" : { }
+        },
+        "FailCount" : 0,
+        "State" : "DONE",
+        "CoordinatorHost" : null,
+        "StartTime" : 1796119680193,
+        "EndTime" : 1796119800202,
+        "Replicas" : { },
+        "HostID" : null
+      }, {
+        "ID" : "1a5e9fb0-f85a-11f1-8599-ed38c9c85ce5",
+        "RunID" : "1a5db550-f85a-11f1-8599-ed38c9c85ce5",
+        "RepairUnitID" : "1a4dfde0-f85a-11f1-8599-ed38c9c85ce5",
+        "TokenRange" : {
+          "BaseRange" : [ "5300", "5350" ],
+          "TokenRanges" : [ [ "5300", "5350" ] ],
+          "Replicas" : { }
+        },
+        "FailCount" : 0,
+        "State" : "STARTED",
+        "CoordinatorHost" : null,
+        "StartTime" : 1796119740210,
+        "EndTime" : null,
+        "Replicas" : { },
+        "HostID" : null
+      } ]
+    },
+    "DELETED" : {
+      "ID" : "1a5ec6c0-f85a-11f1-8599-ed38c9c85ce5",
+      "RepairUnitID" : "1a4e24f0-f85a-11f1-8599-ed38c9c85ce5",
+      "ClusterName" : "jmx",
+      "Cause" : "cause DELETED",
+      "Owner" : "owner-6",
+      "RunState" : "DELETED",
+      "CreationTime" : 1796119560165,
+      "StartTime" : 1796119590166,
+      "EndTime" : 1796123160168,
+      "PauseTime" : null,
+      "Intensity" : 1.0,
+      "LastEvent" : "event DELETED",
+      "SegmentCount" : 4,
+      "RepairParallelism" : "SEQUENTIAL",
+      "Tables" : [ "t1", "t2" ],
+      "AdaptiveSchedule" : false,
+      "segments" : [ {
+        "ID" : "1a5f14e0-f85a-11f1-8599-ed38c9c85ce5",
+        "RunID" : "1a5ec6c0-f85a-11f1-8599-ed38c9c85ce5",
+        "RepairUnitID" : "1a4e24f0-f85a-11f1-8599-ed38c9c85ce5",
+        "TokenRange" : {
+          "BaseRange" : [ "6000", "6050" ],
+          "TokenRanges" : [ [ "6000", "6050" ] ],
+          "Replicas" : { }
+        },
+        "FailCount" : 0,
+        "State" : "NOT_STARTED",
+        "CoordinatorHost" : null,
+        "StartTime" : null,
+        "EndTime" : null,
+        "Replicas" : { },
+        "HostID" : null
+      }, {
+        "ID" : "1a5f3bf0-f85a-11f1-8599-ed38c9c85ce5",
+        "RunID" : "1a5ec6c0-f85a-11f1-8599-ed38c9c85ce5",
+        "RepairUnitID" : "1a4e24f0-f85a-11f1-8599-ed38c9c85ce5",
+        "TokenRange" : {
+          "BaseRange" : [ "6100", "6150" ],
+          "TokenRanges" : [ [ "6100", "6150" ] ],
+          "Replicas" : { }
+        },
+        "FailCount" : 0,
+        "State" : "RUNNING",
+        "CoordinatorHost" : "10.0.0.1",
+        "StartTime" : 1796119680183,
+        "EndTime" : null,
+        "Replicas" : { },
+        "HostID" : null
+      }, {
+        "ID" : "1a5f6300-f85a-11f1-8599-ed38c9c85ce5",
+        "RunID" : "1a5ec6c0-f85a-11f1-8599-ed38c9c85ce5",
+        "RepairUnitID" : "1a4e24f0-f85a-11f1-8599-ed38c9c85ce5",
+        "TokenRange" : {
+          "BaseRange" : [ "6200", "6250" ],
+          "TokenRanges" : [ [ "6200", "6250" ] ],
+          "Replicas" : { }
+        },
+        "FailCount" : 0,
+        "State" : "DONE",
+        "CoordinatorHost" : null,
+        "StartTime" : 1796119740200,
+        "EndTime" : 1796119860209,
+        "Replicas" : { },
+        "HostID" : null
+      }, {
+        "ID" : "1a5fb120-f85a-11f1-8599-ed38c9c85ce5",
+        "RunID" : "1a5ec6c0-f85a-11f1-8599-ed38c9c85ce5",
+        "RepairUnitID" : "1a4e24f0-f85a-11f1-8599-ed38c9c85ce5",
+        "TokenRange" : {
+          "BaseRange" : [ "6300", "6350" ],
+          "TokenRanges" : [ [ "6300", "6350" ] ],
+          "Replicas" : { }
+        },
+        "FailCount" : 0,
+        "State" : "STARTED",
+        "CoordinatorHost" : null,
+        "StartTime" : 1796119800217,
+        "EndTime" : null,
+        "Replicas" : { },
+        "HostID" : null
+      } ]
+    }
+  },
+  "repair_schedules" : {
+    "active" : {
+      "ID" : "1a60c290-f85a-11f1-8599-ed38c9c85ce5",
+      "RepairUnitID" : "19eccb10-f85a-11f1-8599-ed38c9c85ce5",
+      "State" : "ACTIVE",
+      "DaysBetween" : 7,
+      "NextActivation" : 1796724000134,
+      "RunHistory" : [ "1a5ca3e0-f85a-11f1-8599-ed38c9c85ce5", "1a5b4450-f85a-11f1-8599-ed38c9c85ce5" ],
+      "RepairParallelism" : "PARALLEL",
+      "Intensity" : 0.8,
+      "CreationTime" : 1793527200128,
+      "Owner" : "alice",
+      "PauseTime" : null,
+      "SegmentCountPerNode" : 64,
+      "Adaptive" : false,
+      "PercentUnrepairedThreshold" : -1,
+      "LastRun" : "1a5ca3e0-f85a-11f1-8599-ed38c9c85ce5"
+    },
+    "paused" : {
+      "ID" : "1a61fb10-f85a-11f1-8599-ed38c9c85ce5",
+      "RepairUnitID" : "1a4d61a0-f85a-11f1-8599-ed38c9c85ce5",
+      "State" : "PAUSED",
+      "DaysBetween" : 1,
+      "NextActivation" : 1796205600123,
+      "RunHistory" : [ ],
+      "RepairParallelism" : "SEQUENTIAL",
+      "Intensity" : 1.0,
+      "CreationTime" : 1795860000123,
+      "Owner" : null,
+      "PauseTime" : 1796126401122,
+      "SegmentCountPerNode" : 16,
+      "Adaptive" : false,
+      "PercentUnrepairedThreshold" : -1,
+      "LastRun" : null
+    },
+    "adaptive" : {
+      "ID" : "1a624930-f85a-11f1-8599-ed38c9c85ce5",
+      "RepairUnitID" : "1a4dafc0-f85a-11f1-8599-ed38c9c85ce5",
+      "State" : "ACTIVE",
+      "DaysBetween" : 3,
+      "NextActivation" : 1796378400165,
+      "RunHistory" : [ ],
+      "RepairParallelism" : "DATACENTER_AWARE",
+      "Intensity" : 0.5,
+      "CreationTime" : 1795255200123,
+      "Owner" : "bob",
+      "PauseTime" : null,
+      "SegmentCountPerNode" : 32,
+      "Adaptive" : true,
+      "PercentUnrepairedThreshold" : 10,
+      "LastRun" : null
+    }
+  },
+  "cluster_jmx_rows" : [ [ {
+    "name" : "name",
+    "type" : "text",
+    "value" : "jmx"
+  }, {
+    "name" : "properties",
+    "type" : "text",
+    "value" : "{\"jmxPort\":7100,\"jmxCredentials\":{\"username\":\"admin\",\"password\":\"s3cret\"}}"
+  }, {
+    "name" : "jmx_username",
+    "type" : "text",
+    "value" : "admin"
+  }, {
+    "name" : "jmx_password",
+    "type" : "text",
+    "value" : "s3cret"
+  } ], [ {
+    "name" : "name",
+    "type" : "text",
+    "value" : "seeds"
+  }, {
+    "name" : "properties",
+    "type" : "text",
+    "value" : "{\"jmxPort\":7199,\"jmxCredentials\":null}"
+  }, {
+    "name" : "jmx_username",
+    "type" : "null",
+    "value" : null
+  }, {
+    "name" : "jmx_password",
+    "type" : "null",
+    "value" : null
+  } ] ],
+  "diag_event_subscription_rows" : [ [ {
+    "name" : "id",
+    "type" : "blob",
+    "value" : "1a629750f85a11f18599ed38c9c85ce5"
+  }, {
+    "name" : "cluster",
+    "type" : "text",
+    "value" : "seeds"
+  }, {
+    "name" : "description",
+    "type" : "text",
+    "value" : "compaction and repair events"
+  }, {
+    "name" : "nodes",
+    "type" : "text",
+    "value" : "[\"10.0.0.2\",\"10.0.0.1\"]"
+  }, {
+    "name" : "events",
+    "type" : "text",
+    "value" : "[\"RepairEvent\",\"CompactionEvent\"]"
+  }, {
+    "name" : "export_sse",
+    "type" : "integer",
+    "value" : 1
+  }, {
+    "name" : "export_file_logger",
+    "type" : "text",
+    "value" : "/var/log/reaper/diag.log"
+  }, {
+    "name" : "export_http_endpoint",
+    "type" : "text",
+    "value" : "http://collector.example:8080/events"
+  } ] ]
+}
