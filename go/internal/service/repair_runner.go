@@ -35,7 +35,9 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"math"
+	"math/rand/v2"
 	"slices"
 	"strings"
 	"sync"
@@ -44,6 +46,7 @@ import (
 
 	"github.com/thelastpickle/cassandra-reaper/go/internal/config"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/core"
+	"github.com/thelastpickle/cassandra-reaper/go/internal/management"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/metrics"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/storage"
 )
@@ -70,7 +73,7 @@ const (
 type RepairRunner struct {
 	appCtx                                        *AppContext
 	clusterFacade                                 ClusterFacade
-	repairRunService                              *RepairRunService
+	repairRunService                              repairRunServiceForRunner
 	repairRunID                                   core.UUID
 	clusterName                                   string
 	metricNameForMillisSinceLastRepairPerKeyspace string
@@ -93,6 +96,21 @@ type RepairRunner struct {
 
 var _ segmentRunnerParent = (*RepairRunner)(nil)
 
+// repairRunServiceForRunner is what RepairRunner calls on RepairRunService; Java's test
+// constructor takes a mock RepairRunService.
+type repairRunServiceForRunner interface {
+	getDCsByNodeForRepairSegment(ctx context.Context, cluster core.Cluster, segment core.Segment, keyspace string,
+		unit core.RepairUnit) (map[string]string, error)
+}
+
+var _ repairRunServiceForRunner = (*RepairRunService)(nil)
+
+// incrementalCoordinatorSleep is the random sleep of repairSegment's incremental branch, Java's
+// ThreadLocalRandom.current().nextInt(10, 100) * 100 ms. Tests replace it.
+var incrementalCoordinatorSleep = func() time.Duration {
+	return time.Duration(10+rand.IntN(90)) * 100 * time.Millisecond
+}
+
 func loadFloat32(a *atomic.Uint32) float32     { return math.Float32frombits(a.Load()) }
 func storeFloat32(a *atomic.Uint32, v float32) { a.Store(math.Float32bits(v)) }
 
@@ -110,7 +128,7 @@ func NewRepairRunner(ctx context.Context, appCtx *AppContext, repairRunID core.U
 //
 // Java: RepairRunner.<init>(AppContext, UUID, ClusterFacade, IRepairRunDao, RepairRunService)
 func newRepairRunnerWithService(ctx context.Context, appCtx *AppContext, repairRunID core.UUID,
-	clusterFacade ClusterFacade, repairRunDao storage.RepairRunDAO, repairRunService *RepairRunService) (*RepairRunner, error) {
+	clusterFacade ClusterFacade, repairRunDao storage.RepairRunDAO, repairRunService repairRunServiceForRunner) (*RepairRunner, error) {
 	slog.Default().Debug(fmt.Sprintf("Creating RepairRunner for run with ID %s", repairRunID))
 	r := &RepairRunner{
 		appCtx:           appCtx,
@@ -722,11 +740,344 @@ func (r *RepairRunner) updateRunSegmentCount(ctx context.Context) error {
 	return err
 }
 
-// startNextSegment gets the next segment and repairs it; when there is none, the run is done.
+// startNextSegment gets the next segment and repairs it. If there is none, we're done.
+//
+// The bookkeeping after the segment choice reads storage with context.WithoutCancel(ctx):
+// failRepairDueToOutdatedSegment and endRepairRun cancel ctx (Java interrupts the thread), and
+// Java's storage calls after that interrupt still run.
 //
 // Java: RepairRunner.startNextSegment
 func (r *RepairRunner) startNextSegment(ctx context.Context) error {
-	return nil // TODO(RGO-26)
+	log := slog.Default()
+	segmentDao := r.appCtx.Storage.RepairSegmentDao()
+	scheduleRetry := true
+
+	// We want to know whether a repair was started,
+	// so that a rescheduling of this runner will happen.
+	repairStarted := false
+
+	// We have an empty slot, so let's start new segment runner if possible.
+	log.Info("Attempting to run new segment...")
+	// dropped: SIDECAR only, refused at startup (RGO-03) (getNextFreeSegmentsForRanges)
+	nextRepairSegments, err := segmentDao.GetNextFreeSegments(ctx, r.repairRunID)
+	if err != nil {
+		return err
+	}
+	// Shuffle the list of segments
+	rand.Shuffle(len(nextRepairSegments), func(i, j int) {
+		nextRepairSegments[i], nextRepairSegments[j] = nextRepairSegments[j], nextRepairSegments[i]
+	})
+	log.Debug(fmt.Sprintf("Next repair segments: %d", len(nextRepairSegments)))
+	var nextRepairSegment *core.RepairSegment
+	// Java declares potentialReplicas before the loop: it accumulates across candidates.
+	potentialReplicas := map[string]bool{}
+	for _, segment := range nextRepairSegments {
+		nonSubrangeIncremental := r.repairUnit.IncrementalRepair && !r.repairUnit.SubrangeIncrementalRepair
+		// Non-subrange incremental segments hold all of a node's ranges, which have different
+		// replica sets and cannot be validated as one; only the base range's replicas are used.
+		segmentForReplicas := segment.TokenRange
+		if nonSubrangeIncremental {
+			if segmentForReplicas, err = core.NewSegmentBuilder().WithTokenRange(segment.TokenRange.BaseRange).Build(); err != nil {
+				return err
+			}
+		}
+		potentialReplicaMap, err := r.repairRunService.getDCsByNodeForRepairSegment(
+			ctx, r.cluster, segmentForReplicas, r.repairUnit.KeyspaceName, r.repairUnit)
+		if err != nil {
+			return err
+		}
+		if nonSubrangeIncremental {
+			endpointHostIDMap, err := r.clusterFacade.GetEndpointToHostID(ctx, r.cluster)
+			if err != nil {
+				return err
+			}
+			if segment.HostID.IsZero() {
+				return &core.ReaperError{Message: fmt.Sprintf("No host ID for repair segment %s", segment.ID)}
+			}
+			for endpoint, hostID := range endpointHostIDMap {
+				if hostID == segment.HostID.String() {
+					potentialReplicas[endpoint] = true
+				}
+			}
+		} else {
+			for node := range potentialReplicaMap {
+				potentialReplicas[node] = true
+			}
+		}
+		replicas := javaHashSetOrder(slices.Sorted(maps.Keys(potentialReplicas)))
+		if len(potentialReplicas) == 0 {
+			log.Debug(fmt.Sprintf("No potential replicas for segment %s: %s", segment.ID, javaList(replicas)))
+			// Java goes on after this call, with no replica to connect to.
+			if err := r.failRepairDueToOutdatedSegment(ctx, segment.ID, segment.TokenRange); err != nil {
+				return err
+			}
+		}
+		log.Debug(fmt.Sprintf("Potential replicas for segment %s: %s", segment.ID, javaList(replicas)))
+		coordinator, err := r.clusterFacade.ConnectEndpoints(ctx, r.cluster, slices.Sorted(maps.Keys(potentialReplicas)))
+		if err != nil {
+			return err
+		}
+		ready, err := r.nodesReadyForNewRepair(ctx, coordinator, segment, potentialReplicaMap, r.repairRunID)
+		if err != nil {
+			return err
+		}
+		if ready {
+			log.Debug(fmt.Sprintf("Ready for segment %s: %s", segment.ID, javaList(replicas)))
+			nextRepairSegment = &segment
+			break
+		}
+		log.Debug(fmt.Sprintf("Not ready for segment %s: %s", segment.ID, javaList(replicas)))
+		lockedSegments := r.appCtx.Storage.GetLockedSegmentsForRun(r.repairRunID)
+		log.Debug(fmt.Sprintf("Locked segments for run %s: %s", r.repairRunID, javaList(lockedSegments)))
+	}
+	if nextRepairSegment == nil {
+		msg := "All nodes are busy or have too many pending compactions for the remaining candidate segments."
+		log.Info(msg)
+		r.UpdateLastEvent(msg)
+	} else {
+		log.Info(fmt.Sprintf("Next segment to run : %s", nextRepairSegment.ID))
+		if scheduleRetry, err = r.repairSegment(ctx, nextRepairSegment.ID, nextRepairSegment.TokenRange,
+			slices.Sorted(maps.Keys(potentialReplicas))); err != nil {
+			return err
+		}
+		if scheduleRetry {
+			total, err := segmentDao.GetSegmentAmountForRepairRun(context.WithoutCancel(ctx), r.repairRunID)
+			if err != nil {
+				return err
+			}
+			storeFloat32(&r.segmentsTotal, float32(total))
+			repairStarted = true
+		}
+	}
+
+	bookkeeping := context.WithoutCancel(ctx)
+	done, err := segmentDao.GetSegmentAmountForRepairRunWithState(bookkeeping, r.repairRunID, core.SegmentStateDone)
+	if err != nil {
+		return err
+	}
+	storeFloat32(&r.segmentsDone, float32(done))
+	if !repairStarted {
+		total, err := segmentDao.GetSegmentAmountForRepairRun(bookkeeping, r.repairRunID)
+		if err != nil {
+			return err
+		}
+		storeFloat32(&r.segmentsTotal, float32(total))
+
+		log.Info(fmt.Sprintf("Repair amount done %v", javaFloat(float32(done))))
+		// float32 division as Java: 0/0 is NaN.
+		storeFloat32(&r.repairProgress, loadFloat32(&r.segmentsDone)/loadFloat32(&r.segmentsTotal))
+
+		if loadFloat32(&r.segmentsDone) == loadFloat32(&r.segmentsTotal) {
+			if err := r.endRepairRun(bookkeeping); err != nil {
+				return err
+			}
+			scheduleRetry = false
+		}
+	}
+
+	if scheduleRetry {
+		r.appCtx.RepairManager.scheduleRetry(r)
+	}
+	return nil
+}
+
+// javaFloat formats f as Java's Float.toString does for whole numbers ("3.0").
+func javaFloat(f float32) string {
+	if f == float32(int64(f)) {
+		return fmt.Sprintf("%.1f", f)
+	}
+	return fmt.Sprint(f)
+}
+
+// getNodeMetrics returns node and a func reading its compactions. The func's error is Java's
+// absent result: Go's ListActiveCompactions has no null answer.
+//
+// Java: RepairRunner.getNodeMetrics
+func (r *RepairRunner) getNodeMetrics(node, localDc, nodeDc string) (string, func(ctx context.Context) (core.CompactionStats, error)) {
+	return node, func(ctx context.Context) (core.CompactionStats, error) {
+		slog.Default().Debug(fmt.Sprintf("getMetricsForHost %s / %s / %s", node, localDc, nodeDc))
+		return r.clusterFacade.ListActiveCompactions(ctx, r.cluster,
+			core.Node{ClusterName: r.cluster.Name, Hostname: node})
+	}
+}
+
+// nodesReadyForNewRepair reports whether every node of the segment (or, with LOCAL
+// availability, of the coordinator's datacenter) answered its metrics without too many pending
+// compactions. Otherwise it updates the last event and returns false.
+//
+// METRICS_GRABBER_EXECUTOR is gone (concurrency-caps decision): one goroutine per node, all
+// awaited before deciding, results read in node order as Java reads its futures.
+//
+// Java: RepairRunner.nodesReadyForNewRepair
+func (r *RepairRunner) nodesReadyForNewRepair(ctx context.Context, coordinator management.CassandraManagementProxy,
+	segment core.RepairSegment, dcByNode map[string]string, segmentID core.UUID) (bool, error) {
+	log := slog.Default()
+	nodes := r.getNodesInvolvedInSegment(dcByNode)
+	log.Debug(fmt.Sprintf("Nodes involved in segment %s: %s", segmentID, javaList(nodes)))
+	dc, err := r.clusterFacade.SnitchInfo().GetDataCenterOfProxy(ctx, coordinator)
+	if err != nil {
+		// Java's getDataCenter() answers null when the lookup fails.
+		log.Debug("Couldn't get the datacenter of the coordinator", "error", err)
+		dc = ""
+	}
+	maxPendingCompactions := r.appCtx.Config.MaxPendingCompactions
+	requireAllHostMetrics := config.DatacenterAvailabilityLocal != r.appCtx.Config.DatacenterAvailability
+	allLocalDcHostsChecked := true
+	allHostsChecked := true
+	unreachableNodes := []string{}
+
+	type nodeMetrics struct {
+		stats core.CompactionStats
+		err   error
+	}
+	results := make([]nodeMetrics, len(nodes))
+	var wg sync.WaitGroup
+	for i, node := range nodes {
+		_, call := r.getNodeMetrics(node, dc, dcByNode[node])
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			results[i].stats, results[i].err = call(ctx)
+		}()
+	}
+	wg.Wait()
+
+	for i, node := range nodes {
+		if results[i].err == nil {
+			pendingCompactions := results[i].stats.PendingCompactions
+			if pendingCompactions != nil && *pendingCompactions > maxPendingCompactions {
+				msg := fmt.Sprintf(
+					"postponed repair segment %s because of too many pending compactions (Optional[%d] > %d) on host %s",
+					segmentID, *pendingCompactions, maxPendingCompactions, node)
+				r.UpdateLastEvent(msg)
+				return false, nil
+			}
+			continue
+		}
+		// Java's absent result and its ExecutionException both end here.
+		log.Info(fmt.Sprintf("Failed grabbing metrics from %s", node), "error", results[i].err)
+		allHostsChecked = false
+		if dcByNode[node] == dc {
+			allLocalDcHostsChecked = false
+		}
+		if requireAllHostMetrics || dcByNode[node] == dc {
+			if !slices.Contains(unreachableNodes, node) {
+				unreachableNodes = append(unreachableNodes, node)
+			}
+		}
+	}
+
+	if okToRepairSegment(allHostsChecked, allLocalDcHostsChecked, r.appCtx.Config.DatacenterAvailability) {
+		log.Debug(fmt.Sprintf("Ok to repair segment '%s' on repair run with id '%s'", segment.ID, segment.RunID))
+		return true, nil
+	}
+	unreachable := javaHashSetOrder(unreachableNodes) // Java: a HashSet
+	log.Debug(fmt.Sprintf("Couldn't get metrics for hosts %s, will retry later", javaList(unreachable)))
+	datacenter := "datacenter "
+	if requireAllHostMetrics {
+		datacenter = ""
+	}
+	msg := fmt.Sprintf(
+		"Postponed repair segment %s on repair run with id %s because we couldn't get %shosts metrics on %s",
+		segment.ID, segment.RunID, datacenter, strings.Join(unreachable, " "))
+	r.UpdateLastEvent(msg)
+	return false, nil
+}
+
+// getNodesInvolvedInSegment returns the nodes of dcByNode in the unit's datacenters (all of them
+// when the unit names none), in Java's HashMap key order.
+//
+// Java: RepairRunner.getNodesInvolvedInSegment
+func (r *RepairRunner) getNodesInvolvedInSegment(dcByNode map[string]string) []string {
+	datacenters := r.repairUnit.Datacenters
+	var nodes []string
+	for _, node := range javaHashSetOrder(slices.Sorted(maps.Keys(dcByNode))) {
+		if len(datacenters) == 0 || slices.Contains(datacenters, dcByNode[node]) {
+			nodes = append(nodes, node)
+		}
+	}
+	return nodes
+}
+
+// repairSegment starts the repair of a segment. It returns whether the next run must be
+// scheduled.
+//
+// Java: RepairRunner.repairSegment
+func (r *RepairRunner) repairSegment(ctx context.Context, segmentID core.UUID, segment core.Segment,
+	segmentReplicas []string) (bool, error) {
+	log := slog.Default()
+	repairRun, ok, err := r.repairRunDao.GetRepairRun(ctx, r.repairRunID)
+	if err != nil {
+		return false, err
+	}
+	if !ok {
+		return false, &core.ReaperError{Message: "No value present"} // Java: Optional.get()
+	}
+	unitID := repairRun.RepairUnitID
+	intensity := repairRun.Intensity
+	validationParallelism := repairRun.RepairParallelism
+
+	amountDone, err := r.appCtx.Storage.RepairSegmentDao().
+		GetSegmentAmountForRepairRunWithState(ctx, r.repairRunID, core.SegmentStateDone)
+	if err != nil {
+		return false, err
+	}
+	storeFloat32(&r.repairProgress, float32(amountDone)/float32(repairRun.SegmentCount))
+
+	repairUnit, err := r.appCtx.Storage.RepairUnitDao().GetRepairUnit(ctx, unitID)
+	if err != nil {
+		return false, err
+	}
+	// TODO(RGO-26 task 2): fixMissingRepairRunTables
+	log.Debug(fmt.Sprintf("preparing to repair segment %s on run with id %s", segmentID, r.repairRunID))
+
+	var potentialCoordinators []string
+	if !repairUnit.IncrementalRepair || repairUnit.SubrangeIncrementalRepair {
+		// full repair or subrange incremental
+		// TODO(RGO-26 task 2): filterPotentialCoordinatorsByDatacenters
+		potentialCoordinators = r.clusterFacade.TokenRangeToEndpoint(ctx, r.cluster, repairUnit.KeyspaceName, segment)
+	} else {
+		// Add random sleep time to avoid one Reaper instance locking all others during multi DC
+		// incremental repairs
+		if !sleepCtx(ctx, incrementalCoordinatorSleep()) {
+			return false, ctx.Err() // Java: InterruptedException
+		}
+		_, ok, err := r.appCtx.Storage.RepairSegmentDao().GetRepairSegment(ctx, r.repairRunID, segmentID)
+		if err != nil {
+			return false, err
+		}
+		if !ok {
+			// the segment has been removed. should only happen in tests on backends that delete
+			// repair segments.
+			return false, nil
+		}
+		potentialCoordinators = append(potentialCoordinators, segmentReplicas...)
+	}
+
+	segmentRunner, err := NewSegmentRunner(r.appCtx, r.clusterFacade, segmentID, potentialCoordinators,
+		time.Duration(repairUnit.Timeout)*time.Minute, intensity, validationParallelism, r.clusterName,
+		repairUnit, repairRun.Tables, r)
+	if err != nil {
+		log.Error("Executing SegmentRunner failed", "error", err)
+		return true, nil
+	}
+	segmentResult, err := r.appCtx.RepairManager.submitSegment(segmentRunner)
+	if err != nil {
+		log.Error("Executing SegmentRunner failed", "error", err)
+		return true, nil
+	}
+	// Java: Futures.addCallback(segmentResult, onSuccess → handleResult(segmentId))
+	r.appCtx.RepairManager.onSegmentDone(segmentResult, func(ctx context.Context) {
+		if err := r.handleResult(ctx, segmentID); err != nil {
+			log.Error("Executing SegmentRunner failed", "error", err)
+		}
+	})
+	return true, nil
+}
+
+// failRepairDueToOutdatedSegment is ported in task 2.
+func (r *RepairRunner) failRepairDueToOutdatedSegment(_ context.Context, _ core.UUID, _ core.Segment) error {
+	return nil // TODO(RGO-26 task 2)
 }
 
 // handleResult checks the state a segment was left in after its SegmentRunner returned. A

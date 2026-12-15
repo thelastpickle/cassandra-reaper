@@ -54,6 +54,10 @@ type RepairManager struct {
 	closed bool
 	timers map[*time.Timer]struct{}
 	wg     sync.WaitGroup
+
+	// submitSegmentHook, when set, replaces what submitSegment does. Tests only (Java mocks
+	// repairManager.submitSegment).
+	submitSegmentHook func(*SegmentRunner) (<-chan struct{}, error)
 }
 
 // NewRepairManager returns a RepairManager with no runner.
@@ -120,6 +124,9 @@ func (m *RepairManager) pendingRetries() int {
 //
 // Java: RepairManager.submitSegment
 func (m *RepairManager) submitSegment(runner *SegmentRunner) (<-chan struct{}, error) {
+	if m.submitSegmentHook != nil {
+		return m.submitSegmentHook(runner)
+	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.closed {
@@ -131,6 +138,30 @@ func (m *RepairManager) submitSegment(runner *SegmentRunner) (<-chan struct{}, e
 		runner.Run(ctx)
 	})
 	return done, nil
+}
+
+// onSegmentDone runs callback in a goroutine Close waits for, once done closes: Java's
+// Futures.addCallback(segmentResult, onSuccess) with a direct executor. The callback's context
+// is not cancelled by Close, as Java's callback runs after shutdownNow too; when Close comes
+// first and done is still open, the callback does not run. After Close it does nothing.
+func (m *RepairManager) onSegmentDone(done <-chan struct{}, callback func(ctx context.Context)) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.closed {
+		return
+	}
+	m.startTrackedLocked(func(ctx context.Context) {
+		select {
+		case <-done:
+		case <-ctx.Done():
+			select {
+			case <-done:
+			default:
+				return
+			}
+		}
+		callback(context.WithoutCancel(ctx))
+	})
 }
 
 // Java: RepairManager.removeRunner

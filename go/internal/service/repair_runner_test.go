@@ -15,7 +15,9 @@ import (
 
 	"github.com/thelastpickle/cassandra-reaper/go/internal/config"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/core"
+	"github.com/thelastpickle/cassandra-reaper/go/internal/management"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/storage"
+	"github.com/thelastpickle/cassandra-reaper/go/internal/testutil"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/testutil/enginetest"
 )
 
@@ -345,6 +347,7 @@ func TestRepairRunner_startGoExtra(t *testing.T) {
 	checkNoGoroutineLeak(t)
 	logs := repairRunnerLogs(t)
 	f := newRepairRunnerFixture(t, "test", 1)
+	segmentsBusyCluster(t, f.ctx)
 	r := f.newRunner(t)
 	f.manager.addRunner(r)
 	testClock(t, f.ctx).Advance(time.Minute)
@@ -358,8 +361,9 @@ func TestRepairRunner_startGoExtra(t *testing.T) {
 	if n := logs.Count("Repairs for repair run #" + f.run.ID.String() + " starting"); n != 1 {
 		t.Errorf("start log lines = %d, want 1", n)
 	}
-	if strings.Contains(logs.String(), "FAILURE") || f.manager.pendingRetries() != 0 {
-		t.Errorf("start failed or armed a retry:\n%s", logs)
+	// startNextSegment found the node busy and armed its retry.
+	if strings.Contains(logs.String(), "FAILURE") || f.manager.pendingRetries() != 1 {
+		t.Errorf("start failed or armed no retry:\n%s", logs)
 	}
 }
 
@@ -576,6 +580,7 @@ func TestRepairRunner_runRunningGoExtra(t *testing.T) {
 	logs := repairRunnerLogs(t)
 	f := newRepairRunnerFixture(t, "test", 1)
 	f.setRunState(t, core.RunStateRunning)
+	segmentsBusyCluster(t, f.ctx)
 	testFacade(t, f.ctx).GetLiveNodesFn = func(context.Context, core.Cluster) ([]string, error) {
 		return []string{"127.0.0.9"}, nil
 	}
@@ -591,8 +596,9 @@ func TestRepairRunner_runRunningGoExtra(t *testing.T) {
 	if !slices.Equal(got.SeedHosts, []string{"127.0.0.9"}) {
 		t.Errorf("seed hosts = %v", got.SeedHosts)
 	}
-	if strings.Contains(logs.String(), "FAILURE") || f.manager.pendingRetries() != 0 {
-		t.Errorf("unexpected failure or retry:\n%s", logs)
+	// The one retry is startNextSegment's (node busy).
+	if strings.Contains(logs.String(), "FAILURE") || f.manager.pendingRetries() != 1 {
+		t.Errorf("unexpected failure or retry count:\n%s", logs)
 	}
 }
 
@@ -601,6 +607,7 @@ func TestRepairRunner_killAndCleanupRunnerGoExtra(t *testing.T) {
 	checkNoGoroutineLeak(t)
 	f := newRepairRunnerFixture(t, "test", 1)
 	f.setRunState(t, core.RunStateRunning)
+	segmentsBusyCluster(t, f.ctx)
 	r := f.newRunner(t)
 	f.manager.addRunner(r)
 	var seen context.Context
@@ -1102,5 +1109,351 @@ func TestRepairRunner_updateRunSegmentCountGoExtra(t *testing.T) {
 	}
 	if got := f.getRun(t).SegmentCount; got != 4 {
 		t.Errorf("segment count = %d, want 4", got)
+	}
+}
+
+// segmentsNoIncrementalSleep zeroes the random sleep of the incremental branch of repairSegment
+// until cleanup.
+func segmentsNoIncrementalSleep(t *testing.T) {
+	t.Helper()
+	prev := incrementalCoordinatorSleep
+	incrementalCoordinatorSleep = func() time.Duration { return 0 }
+	t.Cleanup(func() { incrementalCoordinatorSleep = prev })
+}
+
+// segmentsSubmitRecorder is a submitSegmentHook: it records the SegmentRunners and returns a
+// channel that never closes (Java: SettableFuture.create()).
+type segmentsSubmitRecorder struct {
+	mu      sync.Mutex
+	runners []*SegmentRunner
+}
+
+func (s *segmentsSubmitRecorder) hook(sr *SegmentRunner) (<-chan struct{}, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.runners = append(s.runners, sr)
+	return make(chan struct{}), nil
+}
+
+func (s *segmentsSubmitRecorder) count() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return len(s.runners)
+}
+
+// segmentsBusyCluster makes startNextSegment find every segment's node (127.0.0.1, dc1) busy
+// with 100 pending compactions: no segment starts and a retry is armed.
+func segmentsBusyCluster(t *testing.T, ctx *AppContext) {
+	t.Helper()
+	facade := testFacade(t, ctx)
+	facade.TokenRangeToEndpointFn = func(context.Context, core.Cluster, string, core.Segment) []string {
+		return []string{"127.0.0.1"}
+	}
+	facade.ListActiveCompactionsFn = segmentsCompactions(100)
+	p := testFactory(t, ctx).Proxy("127.0.0.1")
+	p.GetUntranslatedHostFn = func(context.Context) (string, error) { return "127.0.0.1", nil }
+	p.GetDatacenterFn = func(context.Context, string) (string, error) { return "dc1", nil }
+}
+
+// segmentsCompactions returns a ListActiveCompactionsFn answering pending for every node.
+func segmentsCompactions(pending int) func(context.Context, core.Cluster, core.Node) (core.CompactionStats, error) {
+	return func(context.Context, core.Cluster, core.Node) (core.CompactionStats, error) {
+		return core.CompactionStats{PendingCompactions: &pending, ActiveCompactions: []core.Compaction{}}, nil
+	}
+}
+
+// segmentsLocalAvailability switches f to LOCAL datacenter availability, as Java's
+// context.config.setDatacenterAvailability(LOCAL) with a facade whose factory reaches dc1 only:
+// the spied facade is rebuilt with that availability.
+func segmentsLocalAvailability(t *testing.T, ctx *AppContext) {
+	t.Helper()
+	ctx.Config.DatacenterAvailability = config.DatacenterAvailabilityLocal
+	factory := testFactory(t, ctx)
+	factory.AccessibleDatacenters = []string{"dc1"}
+	real := management.NewClusterFacade(
+		management.ClusterFacadeConfig{DatacenterAvailability: config.DatacenterAvailabilityLocal},
+		factory, ctx.Storage.ClusterDao(), testClock(t, ctx))
+	real.SetAsync(func(fn func()) { fn() })
+	ctx.ClusterFacade = &enginetest.FakeClusterFacade{Real: real}
+	if ctx.RepairManager != nil {
+		ctx.RepairManager.clusterFacade = ctx.ClusterFacade
+	}
+}
+
+func TestRepairRunner_isItOkToRepairTest(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	cases := []struct {
+		all, local bool
+		dc         config.DatacenterAvailability
+		want       bool
+	}{
+		{false, true, config.DatacenterAvailabilityAll, false},
+		{false, false, config.DatacenterAvailabilityAll, false},
+		{true, true, config.DatacenterAvailabilityAll, true},
+
+		{false, true, config.DatacenterAvailabilityLocal, true},
+		{false, false, config.DatacenterAvailabilityLocal, false},
+		{true, true, config.DatacenterAvailabilityLocal, true},
+
+		{false, true, config.DatacenterAvailabilityEach, false},
+		{false, false, config.DatacenterAvailabilityEach, false},
+		{true, true, config.DatacenterAvailabilityEach, true},
+	}
+	for _, c := range cases {
+		if got := okToRepairSegment(c.all, c.local, c.dc); got != c.want {
+			t.Errorf("okToRepairSegment(%v, %v, %s) = %v, want %v", c.all, c.local, c.dc, got, c.want)
+		}
+	}
+}
+
+// segmentsCoalescingCount is the body of the two coalescing tests: SegmentGenerator(0, 299),
+// tokens 0..250 by 25, sixNodeCluster, 6 segments per node, on version.
+func segmentsCoalescingCount(t *testing.T, version string) int {
+	t.Helper()
+	g := forRange(t, 0, 299)
+	tokens := bigs(t, "0", "25", "50", "75", "100", "125", "150", "175", "200", "225", "250")
+	rtr, err := buildReplicasToRangeMap(enginetest.SixNodeCluster())
+	if err != nil {
+		t.Fatal(err)
+	}
+	segments, err := g.GenerateSegments(6, tokens, false, rtr, version)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return len(segments)
+}
+
+func TestRepairRunner_getNoSegmentCoalescingTest(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	if n := segmentsCoalescingCount(t, "2.1.17"); n != 11 {
+		t.Errorf("segments = %d, want 11", n)
+	}
+}
+
+func TestRepairRunner_getSegmentCoalescingTest(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	if n := segmentsCoalescingCount(t, "2.2.17"); n != 6 {
+		t.Errorf("segments = %d, want 6", n)
+	}
+}
+
+// Java mocks ClusterFacade.listActiveCompactions to return null. Here the facade is the spy on
+// the real one with LOCAL availability: node-some is in dc2, which the factory can't reach, so
+// ListActiveCompactions errors (Java's absent result) without connecting to node-some.
+func TestRepairRunner_getNodeMetricsInLocalDcAvailabilityForRemoteDcNodeTest(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	f := newRepairRunnerFixture(t, "test", 1, enginetest.UnitNodes("127.0.0.1", "127.0.0.2", "127.0.0.3"))
+	segmentsLocalAvailability(t, f.ctx)
+	factory := testFactory(t, f.ctx)
+	factory.Proxy("127.0.0.1").GetDatacenterFn = func(_ context.Context, host string) (string, error) {
+		if host == "node-some" {
+			return "dc2", nil
+		}
+		return "dc1", nil
+	}
+	repairRunner := f.newRunner(t)
+
+	node, call := repairRunner.getNodeMetrics("node-some", "dc1", "dc2")
+	if node != "node-some" {
+		t.Errorf("node = %q", node)
+	}
+	if _, err := call(context.Background()); err == nil {
+		t.Error("metrics of a node in a remote DC were read, want an error (Java: absent)")
+	}
+	for _, c := range factory.Calls("ConnectAny") {
+		for _, n := range c.Args[0].([]core.Node) {
+			if n.Hostname == "node-some" {
+				t.Errorf("connected to node-some: %v", c.Args)
+			}
+		}
+	}
+}
+
+func TestRepairRunner_getNodeMetricsInLocalDcAvailabilityForLocalDcNodeTest(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	f := newRepairRunnerFixture(t, "test", 1, enginetest.UnitNodes("127.0.0.1", "127.0.0.2", "127.0.0.3"))
+	segmentsLocalAvailability(t, f.ctx)
+	testFacade(t, f.ctx).ListActiveCompactionsFn = segmentsCompactions(3)
+	repairRunner := f.newRunner(t)
+
+	_, call := repairRunner.getNodeMetrics("node-some", "dc1", "dc1")
+	metrics, err := call(context.Background())
+	if err != nil {
+		t.Fatalf("metrics: %v", err)
+	}
+	if metrics.PendingCompactions == nil || *metrics.PendingCompactions != 3 {
+		t.Errorf("pending compactions = %v, want 3", metrics.PendingCompactions)
+	}
+}
+
+// segmentsReplicaService is Java's mock(RepairRunService.class) of
+// RepairRunnerIncrementalReplicasTest: it captures the segments and answers per base range.
+type segmentsReplicaService struct {
+	mu        sync.Mutex
+	requested []core.Segment
+}
+
+func (s *segmentsReplicaService) getDCsByNodeForRepairSegment(_ context.Context, _ core.Cluster, seg core.Segment,
+	_ string, _ core.RepairUnit) (map[string]string, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.requested = append(s.requested, seg)
+	replicas := map[string]string{}
+	if len(seg.TokenRanges) > 1 {
+		return replicas, nil
+	}
+	if seg.BaseRange.Start.Sign() == 0 {
+		replicas["127.0.0.1"] = "dc1"
+		replicas["127.0.0.2"] = "dc1"
+	} else {
+		replicas["127.0.0.3"] = "dc1"
+	}
+	return replicas, nil
+}
+
+func TestRepairRunnerIncrementalReplicas_testNonSubrangeIncrementalUsesBaseRangeReplicas(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	resetSegmentRunners(t)
+	segmentsNoIncrementalSleep(t)
+	ctx := newTestContext(t)
+	m := newRepairManagerForTest(t, ctx, time.Hour)
+	submits := &segmentsSubmitRecorder{}
+	m.submitSegmentHook = submits.hook
+	cluster := enginetest.AddCluster(t, ctx.Storage, "test_incremental")
+	unit := enginetest.AddRepairUnit(t, ctx.Storage, cluster, "test_keyspace",
+		enginetest.UnitIncremental(true), enginetest.UnitSubrangeIncremental(false),
+		enginetest.UnitNodes("127.0.0.1", "127.0.0.2", "127.0.0.3"))
+
+	// Two ranges of one node with different replica sets; the first one is the base range.
+	baseRange := core.NewRingRange(big.NewInt(0), big.NewInt(100))
+	otherRange := core.NewRingRange(big.NewInt(100), big.NewInt(200))
+	hostID := core.NewTimeUUID()
+	multiRange, err := core.NewSegmentBuilder().WithTokenRanges([]core.RingRange{baseRange, otherRange}).Build()
+	if err != nil {
+		t.Fatal(err)
+	}
+	bg := context.Background()
+	run, err := ctx.Storage.RepairRunDao().AddRepairRun(bg, core.NewRepairRunBuilder(cluster.Name, unit.ID).
+		WithIntensity(0.5).WithSegmentCount(1).WithRepairParallelism(core.RepairParallelismParallel).
+		WithTables([]string{"table1"}),
+		[]core.RepairSegmentBuilder{core.NewRepairSegmentBuilder(multiRange, unit.ID).WithHostID(hostID)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	running, err := run.With().WithRunState(core.RunStateRunning).WithStartTime(ctx.Clock.Now()).Build(run.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ctx.Storage.RepairRunDao().UpdateRepairRun(bg, running); err != nil {
+		t.Fatal(err)
+	}
+
+	service := &segmentsReplicaService{}
+	coordinator := enginetest.NewFakeProxy("127.0.0.1")
+	coordinator.GetUntranslatedHostFn = func(context.Context) (string, error) { return "127.0.0.1", nil }
+	coordinator.GetDatacenterFn = func(context.Context, string) (string, error) { return "dc1", nil }
+	facade := testFacade(t, ctx)
+	facade.ConnectEndpointsFn = func(context.Context, core.Cluster, []string) (management.CassandraManagementProxy, error) {
+		return coordinator, nil
+	}
+	facade.GetEndpointToHostIDFn = func(context.Context, core.Cluster) (map[string]string, error) {
+		return map[string]string{"127.0.0.1": hostID.String()}, nil
+	}
+	facade.ListActiveCompactionsFn = segmentsCompactions(0)
+
+	runner, err := newRepairRunnerWithService(bg, ctx, run.ID, facade, ctx.Storage.RepairRunDao(), service)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := runner.startNextSegment(bg); err != nil {
+		t.Fatalf("startNextSegment: %v", err)
+	}
+
+	// Replicas were resolved from a single-range Segment built from the base range only.
+	service.mu.Lock()
+	requested := slices.Clone(service.requested)
+	service.mu.Unlock()
+	if len(requested) != 1 {
+		t.Fatalf("getDCsByNodeForRepairSegment calls = %d, want 1", len(requested))
+	}
+	if len(requested[0].TokenRanges) != 1 || requested[0].BaseRange.Start.Cmp(baseRange.Start) != 0 ||
+		requested[0].BaseRange.End.Cmp(baseRange.End) != 0 {
+		t.Errorf("requested segment = %v, want the base range %v only", requested[0].TokenRanges, baseRange)
+	}
+
+	// The base range replicas reached nodesReadyForNewRepair, which checks compactions on exactly
+	// those nodes.
+	checkedHosts := map[string]bool{}
+	for _, c := range facade.Calls("ListActiveCompactions") {
+		checkedHosts[c.Args[1].(core.Node).Hostname] = true
+	}
+	if len(checkedHosts) != 2 || !checkedHosts["127.0.0.1"] || !checkedHosts["127.0.0.2"] {
+		t.Errorf("checked hosts = %v, want 127.0.0.1 and 127.0.0.2", checkedHosts)
+	}
+
+	// The segment is startable: it was handed to the segment executor.
+	testutil.Eventually(t, func() bool { return submits.count() == 1 }, 30*time.Second, "submitSegment called once")
+}
+
+// Review Focus 2: a node's metrics call erroring, with ALL and LOCAL availability, and a node
+// with too many pending compactions.
+func TestRepairRunner_nodesReadyMetricsErrorGoExtra(t *testing.T) {
+	cases := []struct {
+		name      string
+		avail     config.DatacenterAvailability
+		failing   string // node whose metrics call errors
+		pending   int
+		want      bool
+		lastEvent string // %[1]s segment id, %[2]s run id
+	}{
+		{"ALL, remote node fails", config.DatacenterAvailabilityAll, "127.0.0.2", 0, false,
+			"Postponed repair segment %[1]s on repair run with id %[2]s because we couldn't get hosts metrics on 127.0.0.2"},
+		{"LOCAL, remote node fails", config.DatacenterAvailabilityLocal, "127.0.0.2", 0, true, ""},
+		{"LOCAL, local node fails", config.DatacenterAvailabilityLocal, "127.0.0.1", 0, false,
+			"Postponed repair segment %[1]s on repair run with id %[2]s because we couldn't get datacenter hosts metrics on 127.0.0.1"},
+		{"too many pending compactions", config.DatacenterAvailabilityAll, "", 100, false,
+			"postponed repair segment %[2]s because of too many pending compactions (Optional[100] > 20) on host 127.0.0.1"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			checkNoGoroutineLeak(t)
+			f := newRepairRunnerFixture(t, "test", 1)
+			f.setRunState(t, core.RunStateRunning)
+			f.ctx.Config.DatacenterAvailability = c.avail
+			testFacade(t, f.ctx).ListActiveCompactionsFn = func(_ context.Context, _ core.Cluster, n core.Node) (core.CompactionStats, error) {
+				if n.Hostname == c.failing {
+					return core.CompactionStats{}, errors.New("unreachable")
+				}
+				p := c.pending
+				return core.CompactionStats{PendingCompactions: &p}, nil
+			}
+			coordinator := enginetest.NewFakeProxy("127.0.0.1")
+			coordinator.GetUntranslatedHostFn = func(context.Context) (string, error) { return "127.0.0.1", nil }
+			coordinator.GetDatacenterFn = func(context.Context, string) (string, error) { return "dc1", nil }
+			r := f.newRunner(t)
+			segment, err := f.ctx.Storage.RepairSegmentDao().GetNextFreeSegments(context.Background(), f.run.ID)
+			if err != nil || len(segment) != 1 {
+				t.Fatalf("segments = %v, %v", segment, err)
+			}
+			dcByNode := map[string]string{"127.0.0.1": "dc1", "127.0.0.2": "dc2"}
+			if c.pending > 0 {
+				dcByNode = map[string]string{"127.0.0.1": "dc1"}
+			}
+
+			got, err := r.nodesReadyForNewRepair(context.Background(), coordinator, segment[0], dcByNode, f.run.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got != c.want {
+				t.Errorf("nodesReadyForNewRepair = %v, want %v", got, c.want)
+			}
+			want := ""
+			if c.lastEvent != "" {
+				want = fmt.Sprintf(c.lastEvent, segment[0].ID, f.run.ID)
+			}
+			if ev := f.getRun(t).LastEvent; ev != want && !(want == "" && !strings.Contains(ev, "ostponed")) {
+				t.Errorf("lastEvent = %q, want %q", ev, want)
+			}
+		})
 	}
 }
