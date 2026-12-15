@@ -4,8 +4,9 @@ package management
 // (repair engine, ClusterFacade, HTTP API).
 //
 // Dropped members, and why:
-//   - clearSnapshot, listSnapshots, takeSnapshot, takeColumnFamilySnapshot: snapshots are a
-//     dropped feature.
+//   - listSnapshots, takeSnapshot, takeColumnFamilySnapshot: snapshots are a dropped feature.
+//     clearSnapshot stays: SegmentRunner.tryClearSnapshots removes the snapshots a failed repair
+//     session left behind.
 //   - forceKeyspaceCompaction: forced compaction is a dropped feature.
 //   - parseHumanReadableSize and KB_FACTOR, KIB_FACTOR, MB_FACTOR, GB_FACTOR, MIB_FACTOR,
 //     GIB_FACTOR: only snapshot sizes use them.
@@ -62,6 +63,9 @@ type CassandraManagementProxy interface {
 		columnFamilies []string, repairType core.RepairType, datacenters []string,
 		handler RepairStatusHandler, associatedTokens []core.RingRange, repairThreadCount int) (int, error)
 	RemoveRepairStatusHandler(repairNo int)
+	// ClearSnapshot removes the snapshot snapshotName in keyspaces (Java:
+	// clearSnapshot(String, String...) throws IOException).
+	ClearSnapshot(ctx context.Context, snapshotName string, keyspaces ...string) error
 }
 
 // RangeEndpoints is one entry of Java's Map<List<String>, List<String>>: a token range (its

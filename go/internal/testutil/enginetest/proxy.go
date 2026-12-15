@@ -50,6 +50,7 @@ type FakeProxy struct {
 	GetCompactionsFn            func(ctx context.Context) []map[string]string
 	IsRepairRunningFn           func(ctx context.Context) (bool, error)
 	CancelAllRepairsFn          func(ctx context.Context)
+	ClearSnapshotFn             func(ctx context.Context, snapshotName string, keyspaces ...string) error
 	TriggerRepairFn             func(ctx context.Context, keyspace string, repairParallelism core.RepairParallelism, columnFamilies []string, repairType core.RepairType, datacenters []string, handler management.RepairStatusHandler, associatedTokens []core.RingRange, repairThreadCount int) (int, error)
 	RemoveRepairStatusHandlerFn func(repairNo int)
 	// MetricsProxyFn answers MetricsProxy; nil answers an empty FakeMetricsProxy.
@@ -343,6 +344,18 @@ func (p *FakeProxy) CancelAllRepairs(ctx context.Context) {
 	if fn != nil {
 		fn(ctx)
 	}
+}
+
+// ClearSnapshot answers ClearSnapshotFn, else nil. The recorded args are snapshotName, then
+// keyspaces as one []string.
+func (p *FakeProxy) ClearSnapshot(ctx context.Context, snapshotName string, keyspaces ...string) error {
+	p.begin("ClearSnapshot", snapshotName, keyspaces)
+	fn := p.ClearSnapshotFn
+	p.mu.Unlock()
+	if fn != nil {
+		return fn(ctx, snapshotName, keyspaces...)
+	}
+	return nil
 }
 
 // TriggerRepair answers TriggerRepairFn, else 1, 2, 3… for successive calls on this proxy. On

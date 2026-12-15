@@ -420,6 +420,47 @@
         "summary": "List the keyspaces existing in the cluster"
       }
     },
+    "/api/v0/ops/node/snapshots": {
+      "delete": {
+        "operationId": "clearSnapshots",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "snapshotNames",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "keyspaces",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/plain": {
+                "example": "OK",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Snapshots cleared successfully"
+          }
+        },
+        "summary": "Clear snapshots"
+      }
+    },
     "/api/v0/ops/tables": {
       "get": {
         "operationId": "listTables",

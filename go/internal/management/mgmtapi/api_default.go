@@ -16,9 +16,22 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"reflect"
 )
 
 type DefaultAPI interface {
+
+	/*
+		ClearSnapshots Clear snapshots
+
+		@param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
+		@return ApiClearSnapshotsRequest
+	*/
+	ClearSnapshots(ctx context.Context) ApiClearSnapshotsRequest
+
+	// ClearSnapshotsExecute executes the request
+	//  @return string
+	ClearSnapshotsExecute(r ApiClearSnapshotsRequest) (string, *http.Response, error)
 
 	/*
 		DeleteRepairsV2 Cancel all repairs
@@ -143,6 +156,138 @@ type DefaultAPI interface {
 
 // DefaultAPIService DefaultAPI service
 type DefaultAPIService service
+
+type ApiClearSnapshotsRequest struct {
+	ctx           context.Context
+	ApiService    DefaultAPI
+	snapshotNames *[]string
+	keyspaces     *[]string
+}
+
+func (r ApiClearSnapshotsRequest) SnapshotNames(snapshotNames []string) ApiClearSnapshotsRequest {
+	r.snapshotNames = &snapshotNames
+	return r
+}
+
+func (r ApiClearSnapshotsRequest) Keyspaces(keyspaces []string) ApiClearSnapshotsRequest {
+	r.keyspaces = &keyspaces
+	return r
+}
+
+func (r ApiClearSnapshotsRequest) Execute() (string, *http.Response, error) {
+	return r.ApiService.ClearSnapshotsExecute(r)
+}
+
+/*
+ClearSnapshots Clear snapshots
+
+	@param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
+	@return ApiClearSnapshotsRequest
+*/
+func (a *DefaultAPIService) ClearSnapshots(ctx context.Context) ApiClearSnapshotsRequest {
+	return ApiClearSnapshotsRequest{
+		ApiService: a,
+		ctx:        ctx,
+	}
+}
+
+// Execute executes the request
+//
+//	@return string
+func (a *DefaultAPIService) ClearSnapshotsExecute(r ApiClearSnapshotsRequest) (string, *http.Response, error) {
+	var (
+		localVarHTTPMethod  = http.MethodDelete
+		localVarPostBody    interface{}
+		formFiles           []formFile
+		localVarReturnValue string
+	)
+
+	localBasePath, err := a.client.cfg.ServerURLWithContext(r.ctx, "DefaultAPIService.ClearSnapshots")
+	if err != nil {
+		return localVarReturnValue, nil, &GenericOpenAPIError{error: err.Error()}
+	}
+
+	localVarPath := localBasePath + "/api/v0/ops/node/snapshots"
+
+	localVarHeaderParams := make(map[string]string)
+	localVarQueryParams := url.Values{}
+	localVarFormParams := url.Values{}
+
+	if r.snapshotNames != nil {
+		t := *r.snapshotNames
+		if reflect.TypeOf(t).Kind() == reflect.Slice {
+			s := reflect.ValueOf(t)
+			for i := 0; i < s.Len(); i++ {
+				parameterAddToHeaderOrQuery(localVarQueryParams, "snapshotNames", s.Index(i).Interface(), "form", "multi")
+			}
+		} else {
+			parameterAddToHeaderOrQuery(localVarQueryParams, "snapshotNames", t, "form", "multi")
+		}
+	}
+	if r.keyspaces != nil {
+		t := *r.keyspaces
+		if reflect.TypeOf(t).Kind() == reflect.Slice {
+			s := reflect.ValueOf(t)
+			for i := 0; i < s.Len(); i++ {
+				parameterAddToHeaderOrQuery(localVarQueryParams, "keyspaces", s.Index(i).Interface(), "form", "multi")
+			}
+		} else {
+			parameterAddToHeaderOrQuery(localVarQueryParams, "keyspaces", t, "form", "multi")
+		}
+	}
+	// to determine the Content-Type header
+	localVarHTTPContentTypes := []string{}
+
+	// set Content-Type header
+	localVarHTTPContentType := selectHeaderContentType(localVarHTTPContentTypes)
+	if localVarHTTPContentType != "" {
+		localVarHeaderParams["Content-Type"] = localVarHTTPContentType
+	}
+
+	// to determine the Accept header
+	localVarHTTPHeaderAccepts := []string{"text/plain"}
+
+	// set Accept header
+	localVarHTTPHeaderAccept := selectHeaderAccept(localVarHTTPHeaderAccepts)
+	if localVarHTTPHeaderAccept != "" {
+		localVarHeaderParams["Accept"] = localVarHTTPHeaderAccept
+	}
+	req, err := a.client.prepareRequest(r.ctx, localVarPath, localVarHTTPMethod, localVarPostBody, localVarHeaderParams, localVarQueryParams, localVarFormParams, formFiles)
+	if err != nil {
+		return localVarReturnValue, nil, err
+	}
+
+	localVarHTTPResponse, err := a.client.callAPI(req)
+	if err != nil || localVarHTTPResponse == nil {
+		return localVarReturnValue, localVarHTTPResponse, err
+	}
+
+	localVarBody, err := io.ReadAll(localVarHTTPResponse.Body)
+	localVarHTTPResponse.Body.Close()
+	localVarHTTPResponse.Body = io.NopCloser(bytes.NewBuffer(localVarBody))
+	if err != nil {
+		return localVarReturnValue, localVarHTTPResponse, err
+	}
+
+	if localVarHTTPResponse.StatusCode >= 300 {
+		newErr := &GenericOpenAPIError{
+			body:  localVarBody,
+			error: localVarHTTPResponse.Status,
+		}
+		return localVarReturnValue, localVarHTTPResponse, newErr
+	}
+
+	err = a.client.decode(&localVarReturnValue, localVarBody, localVarHTTPResponse.Header.Get("Content-Type"))
+	if err != nil {
+		newErr := &GenericOpenAPIError{
+			body:  localVarBody,
+			error: err.Error(),
+		}
+		return localVarReturnValue, localVarHTTPResponse, newErr
+	}
+
+	return localVarReturnValue, localVarHTTPResponse, nil
+}
 
 type ApiDeleteRepairsV2Request struct {
 	ctx        context.Context

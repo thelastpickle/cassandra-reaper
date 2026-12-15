@@ -318,6 +318,15 @@ func (p *Proxy) CancelAllRepairs(ctx context.Context) {
 	}
 }
 
+// Java: HttpCassandraManagementProxy.clearSnapshot
+func (p *Proxy) ClearSnapshot(ctx context.Context, snapshotName string, keyspaces ...string) error {
+	if _, _, err := p.api().ClearSnapshots(ctx).SnapshotNames([]string{snapshotName}).Keyspaces(keyspaces).Execute(); err != nil {
+		slog.Default().Error("Failed to clear snapshots", "error", err)
+		return fmt.Errorf("clear snapshots: %w", err)
+	}
+	return nil
+}
+
 // ListTablesByKeyspace fails as a whole if any call fails: no partial map.
 //
 // Java: HttpCassandraManagementProxy.listTablesByKeyspace

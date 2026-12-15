@@ -26,6 +26,7 @@ Kept (`gen/operations.txt`):
 
 | operationId | Endpoint |
 |---|---|
+| `clearSnapshots` | `DELETE /api/v0/ops/node/snapshots` |
 | `deleteRepairsV2` | `DELETE /api/v2/repairs` |
 | `getCompactions` | `GET /api/v1/ops/tables/compactions` |
 | `getEndpointStates` | `GET /api/v0/metadata/endpoints` |
@@ -42,8 +43,13 @@ it through `RepairRunner.getNodeMetrics` → `ClusterFacade.listActiveCompaction
 `listCompactionStatsDirect` → `CompactionProxy.listActiveCompactions` →
 `proxy.getCompactions()`.
 
-Dropped (`gen/dropped.txt`): `clearSnapshots`, `getSnapshotDetails`, `takeSnapshot`
-(snapshots) and `compact` (forced compaction). Only dropped features use them.
+`clearSnapshots` is kept (RGO-24) although snapshots are a dropped feature: the repair engine
+reaches it after a failed repair session through `SegmentRunner.tryClearSnapshots` →
+`SnapshotProxy.clearSnapshot(repairId, keyspace)` → `HttpCassandraManagementProxy.clearSnapshot`
+→ `apiClient.clearSnapshots(...)`.
+
+Dropped (`gen/dropped.txt`): `getSnapshotDetails`, `takeSnapshot` (snapshots) and `compact`
+(forced compaction). Only dropped features use them.
 
 ## Version fallbacks
 
@@ -65,6 +71,7 @@ older operation.
 | `deleteRepairsV2` | logs, continues |
 | `getJobStatus` | throws `RuntimeException` |
 | `getCompactions` | logs, returns empty list |
+| `clearSnapshots` | logs, throws `IOException` |
 
 ## Wire-type overrides
 

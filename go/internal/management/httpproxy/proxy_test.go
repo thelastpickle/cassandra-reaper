@@ -244,6 +244,28 @@ func TestHttpCassandraManagementProxy_testCancelAllRepairs(t *testing.T) {
 	f.verifyCalls(reqDeleteRep)
 }
 
+// Java has no HttpCassandraManagementProxyTest case for clearSnapshot: the request carries the
+// snapshot name and every keyspace as repeated query parameters, and an ApiException (500) is an
+// error (Java's IOException).
+func TestProxy_ClearSnapshot(t *testing.T) {
+	const req = "DELETE /api/v0/ops/node/snapshots?keyspaces=ks1&keyspaces=ks2&snapshotNames=snap"
+	f := newFakeAPI(t)
+	f.routes[req] = response{status: http.StatusOK, contentType: "text/plain", body: []byte("OK")}
+
+	if err := f.mockProxy().ClearSnapshot(ctx, "snap", "ks1", "ks2"); err != nil {
+		t.Fatalf("ClearSnapshot = %v", err)
+	}
+	f.verifyCalls(req)
+
+	f = newFakeAPI(t)
+	const req1 = "DELETE /api/v0/ops/node/snapshots?keyspaces=reaper&snapshotNames=snap"
+	f.fail(req1)
+	if err := f.mockProxy().ClearSnapshot(ctx, "snap", "reaper"); err == nil {
+		t.Fatal("ClearSnapshot on a 500 returned no error")
+	}
+	f.verifyCalls(req1)
+}
+
 func TestHttpCassandraManagementProxy_testForceKeyspaceCompaction(t *testing.T) {
 	t.Skip("dropped: forced compaction (forceKeyspaceCompaction is not in the Go interface)")
 }

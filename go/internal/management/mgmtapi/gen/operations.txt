@@ -1,3 +1,4 @@
+clearSnapshots
 deleteRepairsV2
 getCompactions
 getEndpointStates

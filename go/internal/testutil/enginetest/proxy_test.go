@@ -175,6 +175,7 @@ func TestFakeProxy_everyMethodIsRecorded(t *testing.T) {
 	p.GetCompactions(ctx)
 	_, _ = p.IsRepairRunning(ctx)
 	p.CancelAllRepairs(ctx)
+	_ = p.ClearSnapshot(ctx, "snap", "ks")
 	_, _ = p.TriggerRepair(ctx, "ks", core.RepairParallelismParallel, nil, core.RepairTypeSubrangeFull, nil, noHandler, nil, 1)
 	p.RemoveRepairStatusHandler(1)
 	p.MetricsProxy(core.Node{})
@@ -182,7 +183,7 @@ func TestFakeProxy_everyMethodIsRecorded(t *testing.T) {
 		"GetLocalEndpoint", "GetEndpointToHostID", "GetPartitioner", "GetClusterName", "GetKeyspaces",
 		"GetTablesForKeyspace", "ListTablesByKeyspace", "GetCassandraVersion", "GetLiveNodes",
 		"GetNodesStatus", "GetDatacenter", "GetTokenToEndpointMap", "GetPendingCompactions",
-		"GetCompactions", "IsRepairRunning", "CancelAllRepairs", "TriggerRepair",
+		"GetCompactions", "IsRepairRunning", "CancelAllRepairs", "ClearSnapshot", "TriggerRepair",
 		"RemoveRepairStatusHandler", "MetricsProxy"} {
 		if p.CallCount(m) != 1 {
 			t.Errorf("CallCount(%s) = %d, want 1", m, p.CallCount(m))
@@ -217,6 +218,12 @@ func TestFakeProxy_everyFnIsUsed(t *testing.T) {
 	p.IsRepairRunningFn = func(context.Context) (bool, error) { return true, nil }
 	var cancelled atomic.Bool
 	p.CancelAllRepairsFn = func(context.Context) { cancelled.Store(true) }
+	p.ClearSnapshotFn = func(_ context.Context, name string, keyspaces ...string) error {
+		if name != "snap" || len(keyspaces) != 1 || keyspaces[0] != "ks" {
+			t.Errorf("ClearSnapshotFn(%q, %q)", name, keyspaces)
+		}
+		return boom
+	}
 	var removed atomic.Int32
 	p.RemoveRepairStatusHandlerFn = func(n int) { removed.Store(int32(n)) }
 	mp := &FakeMetricsProxy{
@@ -277,6 +284,9 @@ func TestFakeProxy_everyFnIsUsed(t *testing.T) {
 	p.CancelAllRepairs(ctx)
 	if !cancelled.Load() {
 		t.Error("CancelAllRepairsFn not used")
+	}
+	if err := p.ClearSnapshot(ctx, "snap", "ks"); err != boom {
+		t.Error("ClearSnapshotFn not used")
 	}
 	p.RemoveRepairStatusHandler(9)
 	if removed.Load() != 9 {
