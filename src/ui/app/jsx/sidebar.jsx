@@ -17,7 +17,7 @@
 import React from "react";
 import CreateReactClass from 'create-react-class';
 import PropTypes from 'prop-types';
-import { clusterSelected } from '../observable.js';
+import { clusterSelected, featuresSubject } from '../observable.js';
 
 const sidebar = CreateReactClass({
   propTypes: {
@@ -26,7 +26,7 @@ const sidebar = CreateReactClass({
   },
 
   getInitialState: function () {
-    return {logoutResultMsg: null, currentCluster: null};
+    return {logoutResultMsg: null, currentCluster: null, features: null};
   },
 
   UNSAFE_componentWillMount: function () {
@@ -42,11 +42,18 @@ const sidebar = CreateReactClass({
         )
     );
     this.selectClusterSubjectSubscription = clusterSelected.map(cluster => this.setState({currentCluster: cluster}));
+    this._featuresSubscription = featuresSubject.subscribe(features => this.setState({features: features}));
   },
 
   componentWillUnmount: function () {
     this._logoutResultSubscription.dispose();
     this.selectClusterSubjectSubscription.dispose();
+    this._featuresSubscription.dispose();
+  },
+
+  // Whether the server has a feature; false until GET /reaper/features has answered.
+  _has: function(feature) {
+    return this.state.features != null && this.state.features[feature];
   },
 
   _onLogout: function(e) {
@@ -77,12 +84,16 @@ const sidebar = CreateReactClass({
                   <li>
                       <a href={'repair.html?currentCluster=' + this.state.currentCluster}><i className="fa fa-wrench fa-fw"></i> Repairs</a>
                   </li>
+                  {this._has('snapshots') &&
                   <li>
                       <a href={'snapshot.html?currentCluster=' + this.state.currentCluster}><i className="fa fa-camera fa-fw"></i> Snapshots</a>
                   </li>
+                  }
+                  {this._has('diagEvents') &&
                   <li>
                       <a href={'events.html?currentCluster=' + this.state.currentCluster}><i className="fa fa-search fa-fw"></i> Live Diagnostic <span className="text-danger" style={{verticalAlign: "super"}}>beta</span></a>
                   </li>
+                  }
                   <li>
                       <a href="#" onClick={this._onLogout}><i className="fa fa-sign-out fa-fw"></i> Logout</a>
                   </li>

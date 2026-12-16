@@ -21,8 +21,18 @@ import snapshotScreen from "jsx/snapshot-screen";
 import {
   statusObservableTimer,
   clusterNames,
-  logoutSubject, logoutResult
+  logoutSubject, logoutResult, featuresSubject
 } from "observable";
+
+// Shown instead of the page when the server lacks the feature (GET /reaper/features).
+function renderUnavailable() {
+  ReactDOM.render(
+    React.createElement('div', {className: 'alert alert-info', role: 'alert', style: {margin: '20px'}},
+      'Snapshots are not available on this server. ',
+      React.createElement('a', {href: 'index.html'}, 'Back to clusters')),
+    document.getElementById('wrapper')
+  );
+}
 
 jQuery(document).ready(function($){
   document.documentElement.setAttribute('data-theme', Cookies.get('reaper-theme'));
@@ -61,6 +71,11 @@ jQuery(document).ready(function($){
     currentCluster = 'all';
   }
 
+  featuresSubject.take(1).subscribe(features => {
+  if (!features.snapshots) {
+    renderUnavailable();
+    return;
+  }
   ReactDOM.render(
     React.createElement(snapshotScreen, {clusterNames, currentCluster, logoutSubject: logoutSubject, logoutResult: logoutResult,
     statusObservableTimer,
@@ -70,6 +85,7 @@ jQuery(document).ready(function($){
     }}),
     document.getElementById('wrapper')
   );
+  });
 
 
 });

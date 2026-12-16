@@ -25,6 +25,24 @@ const POLLING_INTERVAL = 2000;
 // use reaper server url for ajax calls if running on dev server (will be run in iframe)
 const URL_PREFIX = getUrlPrefix(window.top.location.pathname);
 
+// ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+// Server features
+// ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+// The features the server has. The Go server answers GET /reaper/features with the ones it
+// dropped set to false; the Java server has no such endpoint, so any error means every
+// feature is on and the UI behaves as it always has. Emits once; late subscribers get the
+// value too.
+const ALL_FEATURES = {snapshots: true, diagEvents: true, nodeStats: true, jmx: true};
+export const featuresSubject = new Rx.ReplaySubject(1);
+$.ajax({
+  url: `${URL_PREFIX}/reaper/features`,
+  dataType: 'json'
+}).then(
+  features => featuresSubject.onNext(Object.assign({}, ALL_FEATURES, features)),
+  () => featuresSubject.onNext(ALL_FEATURES)
+);
+
 export const statusObservableTimer = Rx.Observable.timer(0, POLLING_INTERVAL).map(t => {
   console.debug("Pinging reaper server..");
   return Rx.Observable.fromPromise($.ajax({
@@ -123,13 +141,17 @@ export const selectClusterSubject = new Rx.Subject();
 
 export const addClusterResult = addClusterSubject.map(addCluster => {
   console.info("Adding new cluster with seed node: " + addCluster.seed_node);
+  let data = { seedHost: addCluster.seed_node };
+  // The JMX fields are sent as before unless the form left them out (no JMX on the server).
+  if ('jmx_port' in addCluster) {
+    data.jmxPort = addCluster.jmx_port;
+    data.jmxUsername = addCluster.jmx_username;
+    data.jmxPassword = addCluster.jmx_password;
+  }
   return Rx.Observable.fromPromise($.ajax({
     url: `${URL_PREFIX}/cluster/auth`,
     method: 'POST',
-    data: { seedHost: addCluster.seed_node,
-            jmxPort: addCluster.jmx_port,
-            jmxUsername: addCluster.jmx_username,
-            jmxPassword: addCluster.jmx_password}
+    data: data
   }).promise());
 }).share();
 

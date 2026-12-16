@@ -23,8 +23,18 @@ import {
   clusterNames, statusObservableTimer, getClusterStatusSubject, clusterStatusResult, clusterSelected,
   logoutSubject, logoutResult, addSubscriptionSubject, addSubscriptionResult,
   eventSubscriptions, deleteSubscriptionSubject, deleteSubscriptionResult,
-  listenSubscriptionSubject, unlistenSubscriptionSubject, diagnosticEvents
+  listenSubscriptionSubject, unlistenSubscriptionSubject, diagnosticEvents, featuresSubject
 } from "observable";
+
+// Shown instead of the page when the server lacks the feature (GET /reaper/features).
+function renderUnavailable() {
+  ReactDOM.render(
+    React.createElement('div', {className: 'alert alert-info', role: 'alert', style: {margin: '20px'}},
+      'Diagnostic events are not available on this server. ',
+      React.createElement('a', {href: 'index.html'}, 'Back to clusters')),
+    document.getElementById('wrapper')
+  );
+}
 
 jQuery(document).ready(function($){
   document.documentElement.setAttribute('data-theme', Cookies.get('reaper-theme'));
@@ -63,6 +73,11 @@ jQuery(document).ready(function($){
     currentCluster = 'all';
   }
 
+  featuresSubject.take(1).subscribe(features => {
+  if (!features.diagEvents) {
+    renderUnavailable();
+    return;
+  }
   ReactDOM.render(
     React.createElement(eventScreen, {clusterNames, currentCluster, statusObservableTimer, diagnosticEvents,
       addSubscriptionSubject, addSubscriptionResult, eventSubscriptions,
@@ -75,4 +90,5 @@ jQuery(document).ready(function($){
       }}),
     document.getElementById('wrapper')
   );
+  });
 });

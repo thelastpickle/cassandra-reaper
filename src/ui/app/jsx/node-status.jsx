@@ -21,6 +21,7 @@ import TpStats from "jsx/tpstats";
 import DroppedMessages from "jsx/dropped-messages";
 import ClientRequestLatency from "jsx/client-request-latency";
 import ActiveCompactions from "jsx/active-compactions";
+import { featuresSubject } from "observable";
 import { DeleteStatusMessageMixin, humanFileSize, getUrlPrefix, toast, toastPermanent } from "jsx/mixin";
 import Modal from 'react-bootstrap/lib/Modal';
 import Button from 'react-bootstrap/lib/Button';
@@ -51,12 +52,22 @@ const NodeStatus = CreateReactClass({
       showModal: false, snapshots: [], urlPrefix: URL_PREFIX,
       snapshotsSizeOnDisk: {}, snapshotsTrueSize: {},
       totalSnapshotSizeOnDisk: 0, totalSnapshotTrueSize: 0,
-      communicating: false, tokens: []
+      communicating: false, tokens: [], features: null
     };
   },
 
   UNSAFE_componentWillMount: function () {
+    this._featuresSubscription = featuresSubject.subscribe(features => this.setState({ features: features }));
     this._getNodeTokens();
+  },
+
+  componentWillUnmount: function () {
+    this._featuresSubscription.dispose();
+  },
+
+  // Whether the server has a feature; false until GET /reaper/features has answered.
+  _has: function (feature) {
+    return this.state.features != null && this.state.features[feature];
   },
 
   componentDidMount: function () {
@@ -104,7 +115,9 @@ const NodeStatus = CreateReactClass({
 
   open() {
     this.setState({ showModal: true });
-    this._listSnapshots();
+    if (this._has('snapshots')) {
+      this._listSnapshots();
+    }
   },
 
   _listSnapshots: function () {
@@ -294,6 +307,10 @@ const NodeStatus = CreateReactClass({
       </Popover>
     );
 
+    // Node stats other than tokens, and snapshots, are shown only when the server has them.
+    const nodeStatsOn = this._has('nodeStats');
+    const snapshotsOn = this._has('snapshots');
+
     return (
       <span style={displayNodeStyle}>
         <OverlayTrigger placement="top" overlay={tooltip}><button type="button" style={btStyle} className={buttonStyle} onClick={this.open}>&nbsp;</button></OverlayTrigger>
@@ -344,26 +361,35 @@ const NodeStatus = CreateReactClass({
                 </div>
               }
             </div>
-            {!isStargate &&
+            {!isStargate && (nodeStatsOn || snapshotsOn) &&
               <div className="row">
                 <div className="col-lg-12">
-                  <Tabs defaultActiveKey={1} id="node-tab">
+                  <Tabs defaultActiveKey={nodeStatsOn ? 1 : 5} id="node-tab">
+                    {nodeStatsOn &&
                     <Tab eventKey={1} title="Thread pool stats">
                       <TpStats endpoint={this.props.endpointStatus.endpoint}
                         clusterName={this.props.clusterName} />
                     </Tab>
+                    }
+                    {nodeStatsOn &&
                     <Tab eventKey={2} title="Dropped messages">
                       <DroppedMessages endpoint={this.props.endpointStatus.endpoint}
                         clusterName={this.props.clusterName} />
                     </Tab>
+                    }
+                    {nodeStatsOn &&
                     <Tab eventKey={3} title="Client Latency">
                       <ClientRequestLatency endpoint={this.props.endpointStatus.endpoint}
                         clusterName={this.props.clusterName} />
                     </Tab>
+                    }
+                    {nodeStatsOn &&
                     <Tab eventKey={4} title="Compactions">
                       <ActiveCompactions endpoint={this.props.endpointStatus.endpoint}
                         clusterName={this.props.clusterName} />
                     </Tab>
+                    }
+                    {snapshotsOn &&
                     <Tab eventKey={5} title="Snapshots">
                       <div className="panel panel-success">
                         <div className="panel-heading">
@@ -392,6 +418,7 @@ const NodeStatus = CreateReactClass({
                         </div>
                       </div>
                     </Tab>
+                    }
                   </Tabs>
                 </div>
               </div>

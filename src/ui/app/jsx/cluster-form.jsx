@@ -17,6 +17,7 @@
 import React from "react";
 import CreateReactClass from 'create-react-class';
 import PropTypes from 'prop-types';
+import { featuresSubject } from "observable";
 
 
 const clusterForm = CreateReactClass({
@@ -27,10 +28,11 @@ const clusterForm = CreateReactClass({
   },
 
   getInitialState: function() {
-    return {addClusterResultMsg: null, seed_node:"", jmx_port:"7199", submitEnabled: false};
+    return {addClusterResultMsg: null, seed_node:"", jmx_port:"7199", submitEnabled: false, features: null};
   },
 
   UNSAFE_componentWillMount: function() {
+    this._featuresSubscription = featuresSubject.subscribe(features => this.setState({features: features}));
     this._clusterResultSubscription = this.props.addClusterResult.subscribeOnNext(obs =>
       obs.subscribe(
         r => this.setState({addClusterResultMsg: null}),
@@ -41,6 +43,12 @@ const clusterForm = CreateReactClass({
 
   componentWillUnmount: function() {
     this._clusterResultSubscription.dispose();
+    this._featuresSubscription.dispose();
+  },
+
+  // Whether the server has JMX. Until GET /reaper/features answers, the fields show, as before.
+  _hasJmx: function() {
+    return this.state.features == null || this.state.features.jmx;
   },
 
   _handleChange: function(e) {
@@ -71,11 +79,12 @@ const clusterForm = CreateReactClass({
   },
 
   _onAdd: function(e) {
-    let addClusterObj = {
-        'seed_node':this.state.seed_node,
-        'jmx_port':this.state.jmx_port,
-        'jmx_username':this.state.jmx_username,
-        'jmx_password':this.state.jmx_password};
+    let addClusterObj = {'seed_node':this.state.seed_node};
+    if (this._hasJmx()) {
+      addClusterObj['jmx_port'] = this.state.jmx_port;
+      addClusterObj['jmx_username'] = this.state.jmx_username;
+      addClusterObj['jmx_password'] = this.state.jmx_password;
+    }
     this.props.addClusterSubject.onNext(addClusterObj);
   },
 
@@ -100,6 +109,7 @@ const clusterForm = CreateReactClass({
                </div>
              </div>
 
+             {this._hasJmx() &&
              <div className="form-group">
                <label htmlFor="in_jmx_port" className="col-sm-3 control-label">JMX port</label>
                <div className="col-sm-9 col-md-7 col-lg-5">
@@ -108,7 +118,9 @@ const clusterForm = CreateReactClass({
                      placeholder="7199"></input>
                </div>
              </div>
+             }
 
+             {this._hasJmx() &&
              <div className="form-group">
                <label htmlFor="in_jmx_username" className="col-sm-3 control-label">JMX username</label>
                <div className="col-sm-9 col-md-7 col-lg-5">
@@ -117,7 +129,9 @@ const clusterForm = CreateReactClass({
                    placeholder="JMX username of cluster (optional)"></input>
                </div>
              </div>
+             }
 
+             {this._hasJmx() &&
              <div className="form-group">
                <label htmlFor="in_jmx_username" className="col-sm-3 control-label">JMX password</label>
                <div className="col-sm-9 col-md-7 col-lg-5">
@@ -126,6 +140,7 @@ const clusterForm = CreateReactClass({
                    placeholder="JMX password of cluster (optional)"></input>
                </div>
              </div>
+             }
              <div className="form-group">
                <div className="col-sm-offset-3 col-sm-9">
                  <button type="button" className="btn btn-warning" disabled={!this.state.submitEnabled}
