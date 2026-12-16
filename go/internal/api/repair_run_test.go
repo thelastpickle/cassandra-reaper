@@ -625,3 +625,183 @@ func TestRepairRunResource_addRepairRunGoExtra(t *testing.T) {
 		}
 	})
 }
+
+// addDefaultRun adds the default run and returns its id.
+func (e *resourceEnv) addDefaultRun(t *testing.T) string {
+	t.Helper()
+	got := e.addDefaultRepairRun()
+	if got.StatusCode != 201 {
+		t.Fatalf("add: %d %s", got.StatusCode, got.Body)
+	}
+	return runStatus(t, got).ID
+}
+
+func (e *resourceEnv) modifyRunState(id, state string) capturedResponse {
+	return e.do("PUT", "/repair_run/"+id+"/state/"+state, nil)
+}
+
+func (e *resourceEnv) storedRun(t *testing.T, id string) core.RepairRun {
+	t.Helper()
+	uuid, err := core.ParseUUID(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	run, ok, err := e.app.Storage.RepairRunDao().GetRepairRun(context.Background(), uuid)
+	if err != nil || !ok {
+		t.Fatalf("run %s: %v %v", id, ok, err)
+	}
+	return run
+}
+
+func TestRepairRunResource_testTriggerNotExistingRun(t *testing.T) {
+	e := newRepairRunEnv(t)
+	id := core.NewTimeUUID().String()
+	got := e.modifyRunState(id, "RUNNING")
+	if got.StatusCode != 404 || string(got.Body) != "repair run "+id+" doesn't exist" {
+		t.Errorf("%d %s", got.StatusCode, got.Body)
+	}
+}
+
+func TestRepairRunResource_testTriggerAlreadyRunningRun(t *testing.T) {
+	e := newRepairRunEnv(t)
+	id := e.addDefaultRun(t)
+	e.clock.Advance(time.Millisecond)
+	if got := e.modifyRunState(id, "RUNNING"); got.StatusCode != 200 {
+		t.Fatalf("start: %d %s", got.StatusCode, got.Body)
+	}
+	got := e.modifyRunState(id, "RUNNING")
+	if got.StatusCode != 204 {
+		t.Errorf("again: %d %s", got.StatusCode, got.Body)
+	}
+}
+
+func TestRepairRunResource_testTriggerNewRunAlreadyRunningRun(t *testing.T) {
+	e := newRepairRunEnv(t)
+	id := e.addDefaultRun(t)
+	e.clock.Advance(time.Millisecond)
+	if got := e.modifyRunState(id, "RUNNING"); got.StatusCode != 200 {
+		t.Fatalf("start: %d %s", got.StatusCode, got.Body)
+	}
+	if got := e.modifyRunState(id, "RUNNING"); got.StatusCode != 204 {
+		t.Fatalf("again: %d %s", got.StatusCode, got.Body)
+	}
+	// Adding a second run that we'll try to set to RUNNING status
+	newID := e.addDefaultRun(t)
+	got := e.modifyRunState(newID, "RUNNING")
+	// We expect it to fail as we cannot have 2 running runs for the same repair unit at once
+	if want := "repair unit already has run " + e.storedRun(t, newID).RepairUnitID.String() + " in RUNNING state"; got.StatusCode != 409 || string(got.Body) != want {
+		t.Errorf("%d %s", got.StatusCode, got.Body)
+	}
+}
+
+func TestRepairRunResource_testPauseNotRunningRun(t *testing.T) {
+	e := newRepairRunEnv(t)
+	id := e.addDefaultRun(t)
+	got := e.modifyRunState(id, "PAUSED")
+	if got.StatusCode != 409 || string(got.Body) != "Transition NOT_STARTED->PAUSED not supported." {
+		t.Errorf("%d %s", got.StatusCode, got.Body)
+	}
+	if run := e.storedRun(t, id); run.RunState != core.RunStateNotStarted {
+		t.Errorf("state = %v", run.RunState)
+	}
+	n, err := e.app.Storage.RepairSegmentDao().GetSegmentAmountForRepairRunWithState(context.Background(), e.storedRun(t, id).ID, core.SegmentStateRunning)
+	if err != nil || n != 0 {
+		t.Errorf("running segments = %d %v", n, err)
+	}
+}
+
+func TestRepairRunResource_testPauseNotExistingRun(t *testing.T) {
+	e := newRepairRunEnv(t)
+	if got := e.modifyRunState(core.NewTimeUUID().String(), "PAUSED"); got.StatusCode != 404 {
+		t.Errorf("%d %s", got.StatusCode, got.Body)
+	}
+	runs, err := e.app.Storage.RepairRunDao().GetRepairRunsWithState(context.Background(), core.RunStateRunning)
+	if err != nil || len(runs) != 0 {
+		t.Errorf("running = %d %v", len(runs), err)
+	}
+}
+
+func TestRepairRunResource_testModifyIntensity(t *testing.T) {
+	e := newRepairRunEnv(t)
+	id := e.addDefaultRun(t)
+	if got := e.modifyRunState(id, "RUNNING"); got.StatusCode != 200 {
+		t.Fatalf("start: %d %s", got.StatusCode, got.Body)
+	}
+	if got := e.modifyRunState(id, "PAUSED"); got.StatusCode != 200 {
+		t.Fatalf("pause: %d %s", got.StatusCode, got.Body)
+	}
+	got := e.do("PUT", "/repair_run/"+id+"/intensity/0.1", nil)
+	if got.StatusCode != 200 || len(got.Body) != 0 || got.Header.Get("Location") != "http://example.com/repair_run/"+id {
+		t.Errorf("%d %q %v", got.StatusCode, got.Body, got.Header)
+	}
+	if run := e.storedRun(t, id); run.Intensity != 0.1 {
+		t.Errorf("intensity = %v", run.Intensity)
+	}
+}
+
+func TestRepairRunResource_modifyRunStateGoExtra(t *testing.T) {
+	e := newRepairRunEnv(t)
+	id := e.addDefaultRun(t)
+	loc := "http://example.com/repair_run/" + id
+
+	got := e.modifyRunState(id, "not_started")
+	if got.StatusCode != 204 || len(got.Body) != 0 || got.Header.Get("Location") != loc || got.Header.Get("Content-Type") != "application/json" {
+		t.Errorf("same state: %d %q %v", got.StatusCode, got.Body, got.Header)
+	}
+	if got := e.modifyRunState(id, "foo"); got.StatusCode != 400 || string(got.Body) != `invalid "state" argument: foo` {
+		t.Errorf("bad state: %d %s", got.StatusCode, got.Body)
+	}
+	if got := e.modifyRunState("notauuid", "RUNNING"); got.StatusCode != 404 || string(got.Body) != `{"code":404,"message":"HTTP 404 Not Found"}` {
+		t.Errorf("bad uuid: %d %s", got.StatusCode, got.Body)
+	}
+	if got := e.modifyRunState(core.NewTimeUUID().String(), "foo"); got.StatusCode != 404 {
+		t.Errorf("the run is read before the state is parsed: %d %s", got.StatusCode, got.Body)
+	}
+	// Java's RepairRun.Builder refuses ABORTED without a start time: an uncaught exception.
+	if got := e.modifyRunState(id, "aborted"); got.StatusCode != 500 || !internalErrorBody.Match(got.Body) {
+		t.Errorf("abort NOT_STARTED: %d %s", got.StatusCode, got.Body)
+	}
+
+	for _, step := range []struct{ state, want string }{{"running", "RUNNING"}, {"PAUSED", "PAUSED"}, {"RUNNING", "RUNNING"}, {"ABORTED", "ABORTED"}} {
+		got := e.modifyRunState(id, step.state)
+		if got.StatusCode != 200 || len(got.Body) != 0 || got.Header.Get("Location") != loc {
+			t.Errorf("%s: %d %q", step.state, got.StatusCode, got.Body)
+		}
+		if run := e.storedRun(t, id); run.RunState.String() != step.want {
+			t.Errorf("%s: stored %v", step.state, run.RunState)
+		}
+	}
+	if got := e.modifyRunState(id, "RUNNING"); got.StatusCode != 409 || string(got.Body) != "Transition ABORTED->RUNNING not supported." {
+		t.Errorf("from ABORTED: %d %s", got.StatusCode, got.Body)
+	}
+}
+
+func TestRepairRunResource_modifyRunIntensityGoExtra(t *testing.T) {
+	e := newRepairRunEnv(t)
+	id := e.addDefaultRun(t)
+	intensity := func(id, v string) capturedResponse { return e.do("PUT", "/repair_run/"+id+"/intensity/"+v, nil) }
+
+	if got := intensity(id, "0.7"); got.StatusCode != 200 || len(got.Body) != 0 || got.Header.Get("Location") != "http://example.com/repair_run/"+id {
+		t.Errorf("NOT_STARTED: %d %q", got.StatusCode, got.Body)
+	}
+	if run := e.storedRun(t, id); float32(run.Intensity) != 0.7 {
+		t.Errorf("intensity = %v", run.Intensity)
+	}
+	// The intensity is parsed before the run is read.
+	if got := intensity(core.NewTimeUUID().String(), "2"); got.StatusCode != 400 || string(got.Body) != `query parameter "intensity" must be in range (0.0, 1.0]: 2` {
+		t.Errorf("bad value: %d %s", got.StatusCode, got.Body)
+	}
+	missing := core.NewTimeUUID().String()
+	if got := intensity(missing, "0.5"); got.StatusCode != 404 || string(got.Body) != "repair run "+missing+" doesn't exist" {
+		t.Errorf("unknown run: %d %s", got.StatusCode, got.Body)
+	}
+	if got := intensity("notauuid", "0.5"); got.StatusCode != 404 || string(got.Body) != `{"code":404,"message":"HTTP 404 Not Found"}` {
+		t.Errorf("bad uuid: %d %s", got.StatusCode, got.Body)
+	}
+	if got := e.modifyRunState(id, "RUNNING"); got.StatusCode != 200 {
+		t.Fatalf("start: %d %s", got.StatusCode, got.Body)
+	}
+	if got := intensity(id, "0.5"); got.StatusCode != 409 || string(got.Body) != "repair run must first be paused" {
+		t.Errorf("RUNNING: %d %s", got.StatusCode, got.Body)
+	}
+}

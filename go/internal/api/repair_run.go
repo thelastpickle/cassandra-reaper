@@ -22,6 +22,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -371,6 +372,8 @@ func (r *repairRunResource) getIntensity(intensityStr string, present bool) floa
 func registerRepairRunResource(s *Server, r *repairRunResource) {
 	write := s.Auth().RolesAllowed("operator")
 	s.HandleApp("POST /repair_run", write(http.HandlerFunc(r.addRepairRun)))
+	s.HandleApp("PUT /repair_run/{id}/state/{state}", write(http.HandlerFunc(r.modifyRunState)))
+	s.HandleApp("PUT /repair_run/{id}/intensity/{intensity}", write(http.HandlerFunc(r.modifyRunIntensity)))
 }
 
 // repairRunURI is the Location of a run: <base>/repair_run/<id>.
@@ -539,4 +542,140 @@ func (r *repairRunResource) addRepairRun(w http.ResponseWriter, req *http.Reques
 	}
 	w.Header().Set("Location", repairRunURI(req, newRepairRun.ID))
 	_ = writeJSON(w, http.StatusCreated, view.NewRepairRunStatus(newRepairRun, theRepairUnit, 0, r.appCtx.Clock.Now()))
+}
+
+// getRun reads the path's run. It answers Jersey's 404 for a bad UUID, Java's 404 text for an
+// unknown run and Dropwizard's 500 for a storage error; ok is then false.
+func (r *repairRunResource) getRun(w http.ResponseWriter, req *http.Request, id core.UUID) (core.RepairRun, bool) {
+	run, found, err := r.repairRunDao.GetRepairRun(req.Context(), id)
+	if err != nil {
+		writeInternalError(w, r.logger, err)
+		return core.RepairRun{}, false
+	}
+	if !found {
+		writeJSONText(w, http.StatusNotFound, "repair run "+id.String()+" doesn't exist")
+		return core.RepairRun{}, false
+	}
+	return run, true
+}
+
+// modifyRunState starts, pauses, resumes, retries or aborts a run. The same state is 204, an
+// unsupported transition 409.
+//
+// Java: RepairRunResource.modifyRunState
+func (r *repairRunResource) modifyRunState(w http.ResponseWriter, req *http.Request) {
+	repairRunID, ok := pathUUID(w, req, "id")
+	if !ok {
+		return
+	}
+	stateStr := req.PathValue("state")
+	r.logger.Info(fmt.Sprintf("modify repair run state called with: id = %s, state = Optional[%s]", repairRunID, stateStr))
+	// Java's missing-state branch cannot happen: the route needs a non-empty segment.
+	repairRun, ok := r.getRun(w, req, repairRunID)
+	if !ok {
+		return
+	}
+	newState, msg := parseRunState(stateStr)
+	if msg != "" {
+		writeJSONText(w, http.StatusBadRequest, msg)
+		return
+	}
+	oldState := repairRun.RunState
+	location := repairRunURI(req, repairRun.ID)
+	if oldState == newState {
+		// Java sets the entity `given "state" … is same as the current run state` on a 204,
+		// which Jersey drops; the Content-Type stays.
+		w.Header().Set("Content-Type", "application/json")
+		writeLocation(w, http.StatusNoContent, location)
+		return
+	}
+	if isStarting(oldState, newState) || isResuming(oldState, newState) || isRetrying(oldState, newState) {
+		repairing, err := r.isUnitAlreadyRepairing(req.Context(), repairRun)
+		if err != nil {
+			writeInternalError(w, r.logger, err)
+			return
+		}
+		if repairing {
+			errMsg := "repair unit already has run " + repairRun.RepairUnitID.String() + " in RUNNING state"
+			r.logger.Error(errMsg)
+			writeJSONText(w, http.StatusConflict, errMsg)
+			return
+		}
+	}
+
+	var transition func(context.Context, core.RepairRun) (core.RepairRun, error)
+	manager := r.appCtx.RepairManager
+	switch {
+	case isStarting(oldState, newState):
+		r.logger.Info(fmt.Sprintf("Starting run %s", repairRun.ID))
+		transition = manager.StartRepairRun
+	case isPausing(oldState, newState):
+		r.logger.Info(fmt.Sprintf("Pausing run %s", repairRun.ID))
+		transition = manager.PauseRepairRun
+	case isResuming(oldState, newState) || isRetrying(oldState, newState):
+		r.logger.Info(fmt.Sprintf("Resuming run %s", repairRun.ID))
+		transition = manager.StartRepairRun
+	case isAborting(oldState, newState):
+		r.logger.Info(fmt.Sprintf("Aborting run %s", repairRun.ID))
+		transition = manager.AbortRepairRun
+	default:
+		errMsg := fmt.Sprintf("Transition %s->%s not supported.", oldState, newState)
+		r.logger.Error(errMsg)
+		writeJSONText(w, http.StatusConflict, errMsg)
+		return
+	}
+	// Java: startRun, pauseRun, resumeRun, abortRun. A ReaperException (or the builder's
+	// IllegalStateException, e.g. aborting a NOT_STARTED run) is not caught.
+	newRun, err := transition(req.Context(), repairRun)
+	if err != nil {
+		writeInternalError(w, r.logger, err)
+		return
+	}
+	writeLocation(w, http.StatusOK, repairRunURI(req, newRun.ID))
+}
+
+// modifyRunIntensity changes the intensity of a PAUSED or NOT_STARTED run.
+//
+// Java: RepairRunResource.modifyRunIntensity
+func (r *repairRunResource) modifyRunIntensity(w http.ResponseWriter, req *http.Request) {
+	repairRunID, ok := pathUUID(w, req, "id")
+	if !ok {
+		return
+	}
+	intensityStr := req.PathValue("intensity")
+	r.logger.Info(fmt.Sprintf("modify repair run intensity called with: id = %s, state = Optional[%s]", repairRunID, intensityStr))
+	intensity, msg := parseIntensity(intensityStr)
+	if msg != "" {
+		writeJSONText(w, http.StatusBadRequest, msg)
+		return
+	}
+	repairRun, ok := r.getRun(w, req, repairRunID)
+	if !ok {
+		return
+	}
+	if repairRun.RunState != core.RunStatePaused && repairRun.RunState != core.RunStateNotStarted {
+		writeJSONText(w, http.StatusConflict, "repair run must first be paused")
+		return
+	}
+	// Java: updateRunIntensity
+	r.logger.Info(fmt.Sprintf("Editing run %s", repairRun.ID))
+	newRun, err := r.appCtx.RepairManager.UpdateRepairRunIntensity(req.Context(), repairRun, intensity)
+	if err != nil {
+		writeInternalError(w, r.logger, err)
+		return
+	}
+	writeLocation(w, http.StatusOK, repairRunURI(req, newRun.ID))
+}
+
+// isUnitAlreadyRepairing reports whether another run of repairRun's unit is RUNNING.
+//
+// Java: RepairRunResource.isUnitAlreadyRepairing
+func (r *repairRunResource) isUnitAlreadyRepairing(ctx context.Context, repairRun core.RepairRun) (bool, error) {
+	runs, err := r.repairRunDao.GetRepairRunsForUnit(ctx, repairRun.RepairUnitID)
+	if err != nil {
+		return false, err
+	}
+	return slices.ContainsFunc(runs, func(run core.RepairRun) bool {
+		return run.ID != repairRun.ID && run.RunState == core.RunStateRunning
+	}), nil
 }
