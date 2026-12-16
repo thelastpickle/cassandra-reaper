@@ -38,6 +38,7 @@ before it.
 - **Batch 4 (engine start):** RGO-12 → 21 → 22 → 23 → 24
 - **Batch 5 (RepairRunner):** RGO-25 → 26 → 27 → 28 → 29
 - **Batch 6 (engine end):** RGO-30 → 31 → 32 → 33 → 34
+- **Batch 7 (HTTP track):** RGO-35 → 36 → 37 → 41 → 42
 
 *Order is my call:* storage first because it leads to RGO-19/20 and the engine, the longest pole.
 Batch 2's tickets depend only on work that is already done or in batch 1.
@@ -56,7 +57,8 @@ Batches 5 and 6 finish the engine (RGO-25 to 34, exactly ten tickets) before the
 ports (RGO-28, 29) a batch behind the code they test. RGO-28 and 29 follow RGO-27 directly
 because they are its proof. Batch 6's order follows the dependencies: 30 needs 26; 31 needs
 only 22; 32 needs 30 and 31; 33 needs 32; 34 needs 30. The HTTP track (RGO-35, 36, 37, 41, 42)
-is the natural batch 7; it is not designed here.
+is batch 7. *The user approved* (2026-12-16) running it like batches 1 to 6, in the order
+35 → 36 → 37 → 41 → 42: 36 needs 35; 37 needs only RGO-04; 41 needs 35, 30 and 31; 42 needs 36.
 
 *The user decided* the concurrency-caps question (rewrite spec "Open question", README "Open
 decisions"): keep `REAPER_MAX_PARALLEL_REPAIRS` and the scheduling interval; remove the
@@ -164,4 +166,4 @@ notification, and reports what happened and what's needed.
   README to describe the practice actually used. Each ticket branch is fast-forward merged
   locally and pushed, and there's no per-ticket PR.
 - Approving this design covers pushing `go-rewrite` to `fork` after each green ticket during
-  batches 1 to 6. Nothing is pushed to `origin` or `master`.
+  batches 1 to 7 (batch 7 approved by the user on 2026-12-16). Nothing is pushed to `origin` or `master`.
