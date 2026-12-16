@@ -1,0 +1,321 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"io"
+	"math/big"
+	"net"
+	"net/http"
+	"net/url"
+	"os"
+	"runtime"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/thelastpickle/cassandra-reaper/go/internal/core"
+	"github.com/thelastpickle/cassandra-reaper/go/internal/management"
+	"github.com/thelastpickle/cassandra-reaper/go/internal/testutil/enginetest"
+)
+
+// syncBuffer is a bytes.Buffer safe for the logger and the test at once.
+type syncBuffer struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+func (b *syncBuffer) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.Write(p)
+}
+
+func (b *syncBuffer) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.String()
+}
+
+const seed = "127.0.0.1"
+
+// fakeCluster is a one-node cluster "testcluster" behind seed, with one keyspace and table.
+func fakeCluster() *enginetest.FakeConnectionFactory {
+	f := enginetest.NewFakeConnectionFactory()
+	f.Proxy(seed).Stub(func(p *enginetest.FakeProxy) {
+		p.GetClusterNameFn = func(context.Context) string { return "testcluster" }
+		p.GetPartitionerFn = func(context.Context) (string, error) { return "org.apache.cassandra.dht.Murmur3Partitioner", nil }
+		p.GetLiveNodesFn = func(context.Context) ([]string, error) { return []string{seed}, nil }
+		p.GetCassandraVersionFn = func(context.Context) string { return "4.1.0" }
+		p.GetKeyspacesFn = func(context.Context) []string { return []string{"ks"} }
+		p.GetTablesForKeyspaceFn = func(context.Context, string) ([]core.Table, error) {
+			return []core.Table{{Name: "t", CompactionStrategy: "org.apache.cassandra.db.compaction.SizeTieredCompactionStrategy"}}, nil
+		}
+		p.GetEndpointToHostIDFn = func(context.Context) map[string]string { return map[string]string{seed: "host-1"} }
+		p.GetDatacenterFn = func(context.Context, string) (string, error) { return "dc1", nil }
+	})
+	return f
+}
+
+type started struct {
+	app, admin string // base URLs
+	out        *syncBuffer
+	cancel     context.CancelFunc
+	done       chan int // the exit code
+}
+
+// startServer runs runServer in-process with environ and the fake cluster, and waits for it
+// to be ready.
+func startServer(t *testing.T, environ []string) *started {
+	t.Helper()
+	return startServerWith(t, environ, nil)
+}
+
+// startServerWith is startServer with stub changing the fake cluster first.
+func startServerWith(t *testing.T, environ []string, stub func(*enginetest.FakeConnectionFactory)) *started {
+	t.Helper()
+	factory := fakeCluster()
+	if stub != nil {
+		stub(factory)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	s := &started{out: &syncBuffer{}, cancel: cancel, done: make(chan int, 1)}
+	ready := make(chan [2]net.Addr, 1)
+	deps := appDeps{
+		factory: factory,
+		ready:   func(app, admin net.Addr) { ready <- [2]net.Addr{app, admin} },
+	}
+	var errOut syncBuffer
+	go func() { s.done <- runServer(ctx, environ, s.out, &errOut, deps) }()
+	select {
+	case addrs := <-ready:
+		s.app, s.admin = "http://"+addrs[0].String(), "http://"+addrs[1].String()
+	case code := <-s.done:
+		t.Fatalf("runServer returned %d before ready; stderr %q; log %s", code, errOut.String(), s.out)
+	case <-time.After(10 * time.Second):
+		cancel()
+		t.Fatalf("not ready after 10s; log %s", s.out)
+	}
+	t.Cleanup(func() {
+		cancel()
+		select {
+		case <-s.done:
+		case <-time.After(40 * time.Second):
+		}
+	})
+	return s
+}
+
+// stop cancels the server's context, standing in for SIGTERM, and returns the exit code.
+func (s *started) stop(t *testing.T, within time.Duration) int {
+	t.Helper()
+	start := time.Now()
+	s.cancel()
+	select {
+	case code := <-s.done:
+		s.done <- code // for the cleanup
+		if d := time.Since(start); d > within {
+			t.Errorf("shutdown took %v, want under %v", d, within)
+		}
+		return code
+	case <-time.After(within):
+		t.Fatalf("still running %v after cancel; log %s", within, s.out)
+		return -1
+	}
+}
+
+var client = &http.Client{Transport: &http.Transport{DisableKeepAlives: true}, Timeout: 10 * time.Second}
+
+func do(t *testing.T, method, target string, form url.Values) (int, string, http.Header) {
+	t.Helper()
+	var body io.Reader
+	if form != nil {
+		body = strings.NewReader(form.Encode())
+	}
+	req, err := http.NewRequest(method, target, body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if form != nil {
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	}
+	resp, err := client.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	b, _ := io.ReadAll(resp.Body)
+	return resp.StatusCode, string(b), resp.Header
+}
+
+// TestMain sets the process zone to Europe/Paris before any test, standing in for TZ: the
+// first command must switch it to UTC. Setting it here, before any server runs, keeps the race
+// detector quiet; time.Local is never restored, as every command sets UTC.
+func TestMain(m *testing.M) {
+	if paris, err := time.LoadLocation("Europe/Paris"); err == nil {
+		time.Local = paris
+	}
+	os.Exit(m.Run())
+}
+
+func TestServer_startServeAndStop(t *testing.T) {
+	goroutinesBefore := runtime.NumGoroutine()
+
+	s := startServer(t, validEnviron(t))
+	log := s.out.String()
+	for _, want := range []string{"reaper dev", "Effective configuration", "Initialization complete!", "Reaper is ready to get things done!"} {
+		if !strings.Contains(log, want) {
+			t.Errorf("log lacks %q", want)
+		}
+	}
+	if i, j := strings.Index(log, "Initialization complete!"), strings.Index(log, "Started application connector"); i < j {
+		t.Errorf("Initialization complete! logged before the HTTP servers started")
+	}
+	if time.Local != time.UTC {
+		t.Errorf("time.Local = %v, want UTC", time.Local)
+	}
+
+	if code, body, _ := do(t, "GET", s.app+"/ping", nil); code != 204 {
+		t.Errorf("GET /ping = %d %s, want 204", code, body)
+	}
+	if code, body, _ := do(t, "GET", s.admin+"/healthcheck", nil); code != 200 {
+		t.Errorf("GET /healthcheck = %d %s, want 200", code, body)
+	}
+	if code, body, _ := do(t, "GET", s.admin+"/prometheusMetrics", nil); code != 200 {
+		t.Errorf("GET /prometheusMetrics = %d %s, want 200", code, body)
+	}
+	if code, body, _ := do(t, "POST", s.app+"/cluster?seedHost="+seed, nil); code != 201 {
+		t.Fatalf("POST /cluster = %d %s, want 201", code, body)
+	}
+
+	// A trigger time without an offset is read in the process zone: UTC, whatever TZ says.
+	code, body, hdr := do(t, "POST", s.app+"/repair_schedule?"+url.Values{
+		"clusterName": {"testcluster"}, "keyspace": {"ks"}, "owner": {"me"},
+		"scheduleDaysBetween": {"1"}, "scheduleTriggerTime": {"2100-01-02T03:04:05"},
+	}.Encode(), nil)
+	if code != 201 {
+		t.Fatalf("POST /repair_schedule = %d %s, want 201", code, body)
+	}
+	_, body, _ = do(t, "GET", hdr.Get("Location"), nil)
+	var sched struct {
+		NextActivation string `json:"next_activation"`
+	}
+	if err := json.Unmarshal([]byte(body), &sched); err != nil {
+		t.Fatalf("%v: %s", err, body)
+	}
+	if want := "2100-01-02T03:04:05Z"; sched.NextActivation != want {
+		t.Errorf("next_activation = %q, want %q", sched.NextActivation, want)
+	}
+
+	if code := s.stop(t, 5*time.Second); code != 0 {
+		t.Errorf("exit code = %d, want 0", code)
+	}
+	log = s.out.String()
+	for _, want := range []string{"Reaper is shutting down", "SQLite connection closed", "Reaper stopped"} {
+		if !strings.Contains(log, want) {
+			t.Errorf("log lacks %q", want)
+		}
+	}
+	if _, err := net.DialTimeout("tcp", strings.TrimPrefix(s.app, "http://"), time.Second); err == nil {
+		t.Errorf("app port still accepts connections after shutdown")
+	}
+	waitGoroutines(t, goroutinesBefore)
+}
+
+// waitGoroutines fails if more goroutines than before remain once shutdown is over.
+func waitGoroutines(t *testing.T, before int) {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for runtime.NumGoroutine() > before {
+		if time.Now().After(deadline) {
+			buf := make([]byte, 1<<20)
+			t.Fatalf("%d goroutines after shutdown, %d before:\n%s", runtime.NumGoroutine(), before, buf[:runtime.Stack(buf, true)])
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+}
+
+func TestServer_startupErrorExits1(t *testing.T) {
+	env := append([]string{"REAPER_AUTH_ENABLED=true"}, validEnviron(t)...) // no user: auth.New refuses (the first value wins)
+	var out, errOut syncBuffer
+	code := runServer(context.Background(), env, &out, &errOut, appDeps{factory: fakeCluster()})
+	if code != 1 {
+		t.Fatalf("exit code = %d, want 1", code)
+	}
+	if !strings.Contains(out.String(), `msg="Reaper failed to start" error="ACCESS CONTROL: User configuration missing username.`) {
+		t.Errorf("log lacks auth.New's error: %s", out.String())
+	}
+	if !strings.Contains(out.String(), "SQLite connection closed") {
+		t.Errorf("storage not closed after the failed start: %s", out.String())
+	}
+}
+
+func TestServer_portInUseExits1(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	_, port, _ := net.SplitHostPort(ln.Addr().String())
+	env := append([]string{"REAPER_SERVER_APP_PORT=" + port}, validEnviron(t)...)
+	var out, errOut syncBuffer
+	if code := runServer(context.Background(), env, &out, &errOut, appDeps{factory: fakeCluster()}); code != 1 {
+		t.Fatalf("exit code = %d, want 1", code)
+	}
+	if !strings.Contains(out.String(), "listen on") {
+		t.Errorf("log lacks the bind error: %s", out.String())
+	}
+}
+
+func TestServer_autoSchedulingStartsAndStops(t *testing.T) {
+	s := startServer(t, append([]string{"REAPER_AUTO_SCHEDULING_ENABLED=true"}, validEnviron(t)...))
+	if !strings.Contains(s.out.String(), "Starting new AutoSchedulingManager instance") {
+		t.Errorf("auto-scheduling not started: %s", s.out)
+	}
+	if code := s.stop(t, 5*time.Second); code != 0 {
+		t.Errorf("exit code = %d, want 0", code)
+	}
+}
+
+// TestServer_stopsWithARunningRepair starts a repair whose segment never finishes and checks
+// that shutdown still ends within 5 s.
+func TestServer_stopsWithARunningRepair(t *testing.T) {
+	goroutinesBefore := runtime.NumGoroutine()
+	triggered := make(chan struct{}, 16)
+	stub := func(f *enginetest.FakeConnectionFactory) {
+		f.Proxy(seed).Stub(func(p *enginetest.FakeProxy) {
+			p.GetTokensFn = func(context.Context) []*big.Int { return []*big.Int{big.NewInt(0)} }
+			p.GetRangeToEndpointMapFn = func(context.Context, string) (management.RangeToEndpoints, error) {
+				return management.RangeToEndpoints{{Range: []string{"0", "0"}, Endpoints: []string{seed}}}, nil
+			}
+			p.GetTokenToEndpointMapFn = func(context.Context) map[string]string { return map[string]string{"0": seed} }
+			p.TriggerRepairFn = func(context.Context, string, core.RepairParallelism, []string, core.RepairType,
+				[]string, management.RepairStatusHandler, []core.RingRange, int) (int, error) {
+				triggered <- struct{}{}
+				return 1, nil // no notification follows: the segment stays RUNNING
+			}
+		})
+	}
+	s := startServerWith(t, validEnviron(t), stub)
+	if code, body, _ := do(t, "POST", s.app+"/cluster?seedHost="+seed, nil); code != 201 {
+		t.Fatalf("POST /cluster = %d %s", code, body)
+	}
+	code, body, hdr := do(t, "POST", s.app+"/repair_run?clusterName=testcluster&keyspace=ks&owner=me", nil)
+	if code != 201 {
+		t.Fatalf("POST /repair_run = %d %s", code, body)
+	}
+	if code, body, _ := do(t, "PUT", hdr.Get("Location")+"/state/RUNNING", nil); code != 200 {
+		t.Fatalf("PUT state RUNNING = %d %s", code, body)
+	}
+	select {
+	case <-triggered:
+	case <-time.After(15 * time.Second):
+		t.Fatalf("no repair triggered; log %s", s.out)
+	}
+	if code := s.stop(t, 5*time.Second); code != 0 {
+		t.Errorf("exit code = %d, want 0", code)
+	}
+	waitGoroutines(t, goroutinesBefore)
+}

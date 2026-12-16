@@ -61,7 +61,11 @@ func startup(environ []string, stdout, stderr io.Writer) (*config.Config, *slog.
 	// Java: DateTimeZone.setDefault(DateTimeZone.UTC) ("Using UTC times everywhere as default").
 	// Joda dates are UTC whatever TZ says; time.Local is what Go's parsing and formatting of
 	// zone-less times uses (RGO-40's scheduleTriggerTime and first activation).
-	time.Local = time.UTC
+	// Written only when it changes, so that tests running several servers in one process do
+	// not write it while an earlier server's last goroutines read it.
+	if time.Local != time.UTC {
+		time.Local = time.UTC
+	}
 	// Java: checkConfiguration(config), plus RGO-03's guards.
 	cfg, logger, err := config.Startup(environ, stdout)
 	if err != nil {
@@ -93,9 +97,18 @@ func runSchemaMigration(environ []string, stdout, stderr io.Writer) int {
 	return 0
 }
 
+// main runs the command with a context that the first SIGTERM or SIGINT ends. A second signal
+// during the shutdown exits 1 at once.
 func main() {
-	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
-	code := run(ctx, os.Args[1:], os.Environ(), os.Stdout, os.Stderr)
-	stop()
-	os.Exit(code)
+	ctx, cancel := context.WithCancel(context.Background())
+	sigs := make(chan os.Signal, 2)
+	signal.Notify(sigs, syscall.SIGTERM, syscall.SIGINT)
+	go func() {
+		<-sigs
+		cancel()
+		<-sigs
+		fmt.Fprintln(os.Stderr, "reaper: second signal, exiting now")
+		os.Exit(1)
+	}()
+	os.Exit(run(ctx, os.Args[1:], os.Environ(), os.Stdout, os.Stderr))
 }

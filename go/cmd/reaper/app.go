@@ -2,16 +2,314 @@ package main
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"io"
+	"log/slog"
+	"net"
+	"sync"
+	"time"
+
+	"github.com/thelastpickle/cassandra-reaper/go/internal/api"
+	"github.com/thelastpickle/cassandra-reaper/go/internal/auth"
+	"github.com/thelastpickle/cassandra-reaper/go/internal/config"
+	"github.com/thelastpickle/cassandra-reaper/go/internal/management"
+	"github.com/thelastpickle/cassandra-reaper/go/internal/management/httpproxy"
+	"github.com/thelastpickle/cassandra-reaper/go/internal/metrics"
+	"github.com/thelastpickle/cassandra-reaper/go/internal/service"
+	"github.com/thelastpickle/cassandra-reaper/go/internal/storage"
 )
 
-// appDeps are the parts tests replace; zero values are the real ones.
-type appDeps struct{}
+const (
+	// heartbeatPeriod is ReaperApplication.scheduleHeartbeat's scheduleAtFixedRate(..., 0, 10, SECONDS).
+	heartbeatPeriod = 10 * time.Second
+	// purgePeriod is ReaperApplication.schedulePurge's scheduleWithFixedDelay(..., 0, 1, HOURS).
+	purgePeriod = time.Hour
+	// shutdownTimeout is Kubernetes' default termination grace period (and Dropwizard's
+	// shutdownGracePeriod): the whole shutdown finishes within it.
+	shutdownTimeout = 30 * time.Second
+)
 
-// runServer runs the server until ctx ends. Filled in by the wiring task.
-func runServer(_ context.Context, environ []string, stdout, stderr io.Writer, _ appDeps) int {
-	if cfg, _ := startup(environ, stdout, stderr); cfg == nil {
+// appDeps are the parts tests replace; a zero field is the real one.
+type appDeps struct {
+	factory management.ConnectionFactory // nil: the Management API factory (httpproxy)
+	clock   service.Clock                // nil: the wall clock
+	// ready, when set, is called with the bound addresses once the servers listen.
+	ready func(app, admin net.Addr)
+}
+
+// wallClock is the process clock, shared by every component.
+type wallClock struct{}
+
+func (wallClock) Now() time.Time { return time.Now() }
+
+// app holds every component of a running server, so that shutdown can stop them in order.
+// Every field is nil until start has built it.
+type app struct {
+	cfg    *config.Config
+	logger *slog.Logger
+	deps   appDeps
+
+	store         *storage.Storage
+	stopFactory   context.CancelFunc // ends the Management API factory's TLS watcher and job pollers
+	appCtx        *service.AppContext
+	repairManager *service.RepairManager
+	srv           *api.Server
+	sm            *service.SchedulingManager
+	asm           *service.AutoSchedulingManager
+	heart         *service.Heart
+	stopLoops     context.CancelFunc // ends the heartbeat and purge loops
+	loops         sync.WaitGroup
+}
+
+// runServer runs the server until ctx ends, then shuts it down. It returns the exit code: 1
+// when the configuration is refused, startup fails, or shutdown overruns shutdownTimeout.
+//
+// Java: ReaperApplication.run, then Dropwizard's lifecycle at shutdown
+func runServer(ctx context.Context, environ []string, stdout, stderr io.Writer, deps appDeps) int {
+	cfg, logger := startup(environ, stdout, stderr)
+	if cfg == nil {
 		return 1
 	}
+	a := &app{cfg: cfg, logger: logger, deps: deps}
+	if err := a.start(); err != nil {
+		logger.Error("Reaper failed to start", "error", err)
+		return 1
+	}
+	<-ctx.Done()
+	logger.Info("Reaper is shutting down") // Go only
+	sctx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
+	defer cancel()
+	if err := a.shutdown(sctx); err != nil {
+		logger.Error("Reaper did not stop cleanly", "error", err)
+		return 1
+	}
+	logger.Info("Reaper stopped") // Go only
 	return 0
+}
+
+// start builds and starts every component in ReaperApplication.run's order. On error it stops
+// what it started, in reverse order, before returning.
+//
+// Java: ReaperApplication.run
+func (a *app) start() (err error) {
+	defer func() {
+		if err != nil {
+			sctx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
+			defer cancel()
+			_ = a.shutdown(sctx)
+		}
+	}()
+	cfg, logger := a.cfg, a.logger
+	clock := a.deps.clock
+	if clock == nil {
+		clock = wallClock{}
+	}
+	// Java logs the configuration field by field at Debug in checkConfiguration; Go logs it once,
+	// with the JWT secret and the passwords redacted (Config.LogValue).
+	logger.Info("Effective configuration", "config", cfg)
+
+	// Java: context.metricRegistry = environment.metrics(), plus the DropwizardExports and the
+	// /prometheusMetrics servlet (served by api.New below).
+	reg := metrics.NewDropwizardRegistry()
+	// Java: "initializing runner thread pool with {} threads and {} repair runners" is not
+	// logged: the RepairRunner pool is gone (REAPER_REPAIR_RUN_THREADS is ignored).
+
+	// Java: tryInitializeStorage. SQLite opens at once or fails; there is no retry loop for a
+	// remote backend to come up. NewStorage migrates.
+	logger.Info("initializing storage of type: " + cfg.StorageType)
+	a.store, err = storage.NewStorage(cfg.PersistenceStoragePath, storage.Options{Clock: clock})
+	if err != nil {
+		return err
+	}
+	a.appCtx = service.NewAppContext()
+	a.appCtx.Config = cfg
+	a.appCtx.Storage = a.store
+	a.appCtx.Metrics = reg
+	a.appCtx.Clock = clock
+
+	// Java: initializeManagement. Only the HTTP factory exists (RGO-03 refuses JMX).
+	factory := a.deps.factory
+	if factory == nil {
+		logger.Info("no management connection factory given in context, creating default")
+		var fctx context.Context
+		fctx, a.stopFactory = context.WithCancel(context.Background())
+		factory = httpproxy.NewFactory(fctx, cfg.HTTPManagement, reg)
+	}
+	a.appCtx.ManagementConnectionFactory = factory
+	// Java builds a ClusterFacade per caller (ClusterFacade.create(context)); one per process
+	// shares its caches, as Java's static ones are.
+	a.appCtx.ClusterFacade = management.NewClusterFacade(management.ClusterFacadeConfig{
+		DatacenterAvailability: cfg.DatacenterAvailability,
+	}, factory, a.store.ClusterDao(), clock)
+
+	// Java: context.repairManager = RepairManager.create(...)
+	a.repairManager = service.NewRepairManagerFromContext(a.appCtx,
+		time.Duration(cfg.RepairManagerSchedulingIntervalSeconds)*time.Second, cfg.MaxParallelRepairs,
+		a.store.RepairRunDao())
+	a.appCtx.RepairManager = a.repairManager
+
+	// Java: the accessControl block (UserStore, JWT, AuthLoginResource, WebuiAuthenticationFilter).
+	authn, err := auth.New(cfg.AccessControl, clock, logger)
+	if err != nil {
+		return err
+	}
+
+	// Java: CORS, health check, PingResource, ClusterResource, RepairRunResource,
+	// RepairScheduleResource, ReaperResource... Building the resources registers the gauges of
+	// the stored schedules (RepairScheduleService.create). The scheduling manager is built here
+	// because the schedule resource needs it; it starts below, at Java's place.
+	logger.Info("creating resources and registering endpoints")
+	a.sm = service.NewSchedulingManager(a.appCtx, a.store.RepairRunDao())
+	a.srv, err = api.New(api.Options{
+		Config:            cfg,
+		Storage:           a.store,
+		Clock:             clock,
+		Logger:            logger,
+		Auth:              authn,
+		Metrics:           metrics.Handler(reg, logger),
+		App:               a.appCtx,
+		SchedulingManager: a.sm,
+	})
+	if err != nil {
+		return err
+	}
+
+	// Java: Thread.sleep(1000). Skipped: it waits for nothing Go starts asynchronously.
+
+	// Java: context.schedulingManager = SchedulingManager.create(...); schedulingManager.start()
+	a.appCtx.SchedulingManager = a.sm
+	a.sm.Start(context.Background())
+
+	// Java: if (config.hasAutoSchedulingEnabled()) AutoSchedulingManager.start(...)
+	if cfg.AutoScheduling.Enabled {
+		logger.Debug(fmt.Sprintf("using specified configuration for auto scheduling: %+v", cfg.AutoScheduling))
+		a.asm, err = service.NewAutoSchedulingManagerForContext(context.Background(), a.appCtx, a.store.RepairRunDao())
+		if err != nil {
+			return err
+		}
+		a.asm.Start(context.Background())
+	}
+
+	// Java: maybeInitializeSidecarMode, and the two checkStates refusing SIDECAR and EACH
+	// without distributed storage: config.Validate (RGO-03) already refused both at startup.
+	logger.Info("resuming pending repair runs")
+
+	loopCtx, stopLoops := context.WithCancel(context.Background())
+	a.stopLoops = stopLoops
+	// Java: scheduleRepairManager resumes the runs every 10 s only when distributed. Dropped:
+	// distributed-only (one instance resumes once, below).
+	// Java: scheduleHeartbeat.
+	a.heart = service.NewHeart(a.appCtx)
+	a.loops.Go(func() { a.heartbeatLoop(loopCtx) })
+
+	// Java: context.repairManager.resumeRunningRepairRuns(); its exception fails run().
+	if err := a.repairManager.ResumeRunningRepairRuns(context.Background()); err != nil {
+		return err
+	}
+	// Java: schedulePurge.
+	a.loops.Go(func() { a.purgeLoop(loopCtx) })
+
+	// Java's Jetty starts after run() returns, so after the steps above.
+	if err := a.srv.Start(); err != nil {
+		return err
+	}
+	logger.Info("Initialization complete!")
+	logger.Warn("Reaper is ready to get things done!")
+	if a.deps.ready != nil {
+		a.deps.ready(a.srv.AppAddr(), a.srv.AdminAddr())
+	}
+	return nil
+}
+
+// heartbeatLoop beats at once, then every heartbeatPeriod until ctx ends. Beat returns at once
+// and skips a beat while one is still running, so beats never overlap, as with Java's
+// single-scheduler fixed rate.
+//
+// Java: ReaperApplication.scheduleHeartbeat
+func (a *app) heartbeatLoop(ctx context.Context) {
+	t := time.NewTicker(heartbeatPeriod)
+	defer t.Stop()
+	for {
+		a.heart.Beat()
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		}
+	}
+}
+
+// purgeLoop purges at once, then purgePeriod after each purge ends, until ctx ends.
+//
+// Java: ReaperApplication.schedulePurge
+func (a *app) purgeLoop(ctx context.Context) {
+	purgeManager := service.NewPurgeService(a.appCtx, a.store.RepairRunDao())
+	for {
+		purgedRuns, err := purgeManager.PurgeDatabase(ctx)
+		switch {
+		case ctx.Err() != nil:
+			return
+		case err != nil:
+			a.logger.Error("Failed purging repair runs from history", "error", err)
+		default:
+			a.logger.Info(fmt.Sprintf("Purged %d repair runs from history", purgedRuns))
+		}
+		t := time.NewTimer(purgePeriod)
+		select {
+		case <-ctx.Done():
+			t.Stop()
+			return
+		case <-t.C:
+		}
+	}
+}
+
+// shutdown stops what start built, in order: the HTTP servers (draining requests), the
+// periodic loops, the schedulers, the repair runners, the heart, the Management API factory
+// and the storage. Running segments are left as they are, as Java does. It returns ctx's
+// error if the steps overrun ctx; they keep running in the background then.
+func (a *app) shutdown(ctx context.Context) error {
+	done := make(chan error, 1)
+	go func() { done <- a.stopAll(ctx) }()
+	select {
+	case err := <-done:
+		return err
+	case <-ctx.Done():
+		return fmt.Errorf("shutdown: %w", ctx.Err())
+	}
+}
+
+func (a *app) stopAll(ctx context.Context) error {
+	var errs []error
+	if a.srv != nil {
+		if err := a.srv.Shutdown(ctx); err != nil {
+			errs = append(errs, err)
+		}
+	}
+	if a.stopLoops != nil {
+		a.stopLoops()
+		a.loops.Wait()
+	}
+	if a.sm != nil {
+		a.sm.Stop()
+	}
+	if a.asm != nil {
+		a.asm.Stop()
+	}
+	if a.repairManager != nil {
+		a.repairManager.Close() // waits for the runners at most 30 s
+	}
+	if a.heart != nil {
+		a.heart.Close()
+	}
+	if a.stopFactory != nil {
+		a.stopFactory()
+	}
+	if a.store != nil {
+		if err := a.store.Close(); err != nil {
+			errs = append(errs, err)
+		}
+	}
+	return errors.Join(errs...)
 }
