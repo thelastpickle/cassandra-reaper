@@ -370,10 +370,21 @@ func (r *repairRunResource) getIntensity(intensityStr string, present bool) floa
 
 // registerRepairRunResource registers the routes of RepairRunResource with their @RolesAllowed.
 func registerRepairRunResource(s *Server, r *repairRunResource) {
+	read := s.Auth().RolesAllowed("user", "operator")
 	write := s.Auth().RolesAllowed("operator")
 	s.HandleApp("POST /repair_run", write(http.HandlerFunc(r.addRepairRun)))
 	s.HandleApp("PUT /repair_run/{id}/state/{state}", write(http.HandlerFunc(r.modifyRunState)))
 	s.HandleApp("PUT /repair_run/{id}/intensity/{intensity}", write(http.HandlerFunc(r.modifyRunIntensity)))
+	s.HandleApp("GET /repair_run", read(http.HandlerFunc(r.listRepairRuns)))
+	s.HandleApp("GET /repair_run/{id}", read(http.HandlerFunc(r.getRepairRun)))
+	s.HandleApp("GET /repair_run/{id}/segments", read(http.HandlerFunc(r.getRepairRunSegments)))
+	s.HandleApp("POST /repair_run/{id}/segments/abort/{segment_id}", write(http.HandlerFunc(r.abortRepairRunSegment)))
+	// Go's mux refuses "/repair_run/cluster/{clusterName}" next to "/repair_run/{id}/segments"
+	// (neither is more specific), so the cluster route takes any first segment and answers 404
+	// when it is not "cluster". Jersey also prefers /{id}/segments (more literal characters):
+	// GET /repair_run/cluster/segments is a bad UUID, 404, in both.
+	// Deviation: another method on /repair_run/<x>/<y> is 405 in Go, 404 in Java.
+	s.HandleApp("GET /repair_run/{cluster}/{clusterName}", read(http.HandlerFunc(r.getRepairRunsForCluster)))
 }
 
 // repairRunURI is the Location of a run: <base>/repair_run/<id>.
@@ -678,4 +689,275 @@ func (r *repairRunResource) isUnitAlreadyRepairing(ctx context.Context, repairRu
 	return slices.ContainsFunc(runs, func(run core.RepairRun) bool {
 		return run.ID != repairRun.ID && run.RunState == core.RunStateRunning
 	}), nil
+}
+
+// getRepairRun answers the run's RepairRunStatus.
+//
+// Java: RepairRunResource.getRepairRun
+func (r *repairRunResource) getRepairRun(w http.ResponseWriter, req *http.Request) {
+	repairRunID, ok := pathUUID(w, req, "id")
+	if !ok {
+		return
+	}
+	r.logger.Debug(fmt.Sprintf("get repair_run called with: id = %s", repairRunID))
+	repairRun, ok := r.getRun(w, req, repairRunID)
+	if !ok {
+		return
+	}
+	status, err := r.getRepairRunStatus(req.Context(), repairRun)
+	if err != nil {
+		writeInternalError(w, r.logger, err)
+		return
+	}
+	_ = writeJSON(w, http.StatusOK, status)
+}
+
+// getRepairRunSegments answers the run's segments, in storage order.
+//
+// Java: RepairRunResource.getRepairRunSegments
+func (r *repairRunResource) getRepairRunSegments(w http.ResponseWriter, req *http.Request) {
+	repairRunID, ok := pathUUID(w, req, "id")
+	if !ok {
+		return
+	}
+	r.logger.Debug(fmt.Sprintf("get repair_run called with: id = %s", repairRunID))
+	if _, ok := r.getRun(w, req, repairRunID); !ok {
+		return
+	}
+	segments, err := r.appCtx.Storage.RepairSegmentDao().GetRepairSegmentsForRun(req.Context(), repairRunID)
+	if err != nil {
+		writeInternalError(w, r.logger, err)
+		return
+	}
+	out := make([]view.RepairSegmentJSON, 0, len(segments))
+	for _, seg := range segments {
+		out = append(out, view.NewRepairSegmentJSON(seg))
+	}
+	_ = writeJSON(w, http.StatusOK, out)
+}
+
+// abortRepairRunSegment aborts a segment of a RUNNING or PAUSED run and answers it.
+//
+// Java: RepairRunResource.abortRepairRunSegment
+func (r *repairRunResource) abortRepairRunSegment(w http.ResponseWriter, req *http.Request) {
+	repairRunID, ok := pathUUID(w, req, "id")
+	if !ok {
+		return
+	}
+	segmentID, ok := pathUUID(w, req, "segment_id")
+	if !ok {
+		return
+	}
+	r.logger.Debug(fmt.Sprintf("abort segment called with: run id = %s and segment id = %s", repairRunID, segmentID))
+	repairRun, ok := r.getRun(w, req, repairRunID)
+	if !ok {
+		return
+	}
+	if repairRun.RunState != core.RunStateRunning && repairRun.RunState != core.RunStatePaused {
+		writeJSONText(w, http.StatusConflict, "Cannot abort segment on repair run with status "+repairRun.RunState.String())
+		return
+	}
+	segment, err := r.appCtx.RepairManager.AbortSegment(req.Context(), repairRunID, segmentID)
+	var re *core.ReaperError
+	switch {
+	case err == nil:
+		_ = writeJSON(w, http.StatusOK, view.NewRepairSegmentJSON(segment))
+	case errors.As(err, &re) && re.Message != noValuePresent:
+		writeJSONText(w, http.StatusConflict, "Cannot abort segment "+re.Message)
+	default:
+		// Java: Optional.get()'s NoSuchElementException (RGO-30 note) or a storage
+		// RuntimeException, neither caught.
+		writeInternalError(w, r.logger, err)
+	}
+}
+
+// noValuePresent is the message the engine gives Java's Optional.get() failures.
+const noValuePresent = "No value present"
+
+// getRepairRunsForCluster answers the cluster's runs, RUNNING, PAUSED and NOT_STARTED first,
+// at most limit.
+//
+// Java: RepairRunResource.getRepairRunsForCluster
+func (r *repairRunResource) getRepairRunsForCluster(w http.ResponseWriter, req *http.Request) {
+	if req.PathValue("cluster") != "cluster" {
+		writeStatusError(w, http.StatusNotFound) // no such route (see registerRepairRunResource)
+		return
+	}
+	clusterName := req.PathValue("clusterName")
+	limit, hasLimit, ok := optInt(req.URL.Query(), "limit")
+	if !ok {
+		writeStatusError(w, http.StatusNotFound) // Jersey: a @QueryParam that fails conversion
+		return
+	}
+	r.logger.Debug(fmt.Sprintf("get repair run for cluster called with: cluster_name = %s", clusterName))
+	repairRuns, err := r.prioritisedRuns(req.Context(), clusterName, limit, hasLimit)
+	if err != nil {
+		writeInternalError(w, r.logger, err)
+		return
+	}
+	repairRunViews := make([]view.RepairRunStatus, 0, len(repairRuns))
+	for _, repairRun := range repairRuns {
+		status, err := r.getRepairRunStatus(req.Context(), repairRun)
+		if err != nil {
+			writeInternalError(w, r.logger, err)
+			return
+		}
+		repairRunViews = append(repairRunViews, status)
+	}
+	_ = writeJSON(w, http.StatusOK, repairRunViews)
+}
+
+// errNegativeLimit is Java's subList(0, negative) failure in
+// getRepairRunsForClusterPrioritiseRunning (an IllegalArgumentException).
+var errNegativeLimit = errors.New("negative limit")
+
+// prioritisedRuns is repairRunDao.getRepairRunsForClusterPrioritiseRunning(name, limit) with
+// Java's Optional limit: absent is the DAO default (1000), 0 is none, negative fails. The Go DAO
+// maps every limit <= 0 to 1000, so 0 and negative are handled here (RGO-09 note).
+func (r *repairRunResource) prioritisedRuns(ctx context.Context, clusterName string, limit int, hasLimit bool) ([]core.RepairRun, error) {
+	switch {
+	case hasLimit && limit < 0:
+		return nil, errNegativeLimit
+	case hasLimit && limit == 0:
+		return nil, nil
+	case !hasLimit:
+		limit = 0 // the DAO default
+	}
+	return r.repairRunDao.GetRepairRunsForClusterPrioritiseRunning(ctx, clusterName, limit)
+}
+
+// getRepairRunStatus is the run's RepairRunStatus with its DONE segment count.
+//
+// Java: RepairRunResource.getRepairRunStatus
+func (r *repairRunResource) getRepairRunStatus(ctx context.Context, repairRun core.RepairRun) (view.RepairRunStatus, error) {
+	repairUnit, err := r.appCtx.Storage.RepairUnitDao().GetRepairUnit(ctx, repairRun.RepairUnitID)
+	if err != nil {
+		return view.RepairRunStatus{}, err
+	}
+	segmentsRepaired, err := r.getSegmentAmountForRepairRun(ctx, repairRun.ID)
+	if err != nil {
+		return view.RepairRunStatus{}, err
+	}
+	return view.NewRepairRunStatus(repairRun, repairUnit, segmentsRepaired, r.appCtx.Clock.Now()), nil
+}
+
+// getSegmentAmountForRepairRun is the run's DONE segment count.
+//
+// Java: RepairRunResource.getSegmentAmountForRepairRun
+func (r *repairRunResource) getSegmentAmountForRepairRun(ctx context.Context, repairRunID core.UUID) (int, error) {
+	return r.appCtx.Storage.RepairSegmentDao().GetSegmentAmountForRepairRunWithState(ctx, repairRunID, core.SegmentStateDone)
+}
+
+// listRepairRuns answers the runs of one cluster (cluster_name) or of all, filtered by state and
+// keyspace, not terminated first, at most limit before the state filter.
+//
+// Java: RepairRunResource.listRepairRuns
+func (r *repairRunResource) listRepairRuns(w http.ResponseWriter, req *http.Request) {
+	ctx := req.Context()
+	q := req.URL.Query()
+	limit, hasLimit, ok := optInt(q, "limit")
+	if !ok {
+		writeStatusError(w, http.StatusNotFound) // Jersey: a @QueryParam that fails conversion
+		return
+	}
+	state, hasState := optString(q, "state")
+	clusterParam, hasCluster := optString(q, "cluster_name")
+	keyspace, hasKeyspace := optString(q, "keyspace_name")
+
+	desiredStates, ok := splitStateParam(state, hasState)
+	if !ok {
+		// Deviation: Java's Response.status(BAD_REQUEST).build() has no entity, so Jetty writes
+		// its HTML error page (text/html); Go answers Jersey's JSON 400, as for the admin 404
+		// (RGO-35) and the 405s (RGO-42).
+		writeStatusError(w, http.StatusBadRequest)
+		return
+	}
+
+	var clusters []core.Cluster
+	if hasCluster && clusterParam != "all" {
+		foundCluster, err := r.appCtx.Storage.ClusterDao().GetCluster(ctx, clusterParam)
+		if errors.Is(err, storage.ErrNotFound) {
+			writeJSONText(w, http.StatusNotFound, `Cluster "`+clusterParam+`" not found`)
+			return
+		}
+		if err != nil {
+			r.failedFindCluster(w, clusterParam, hasCluster, err)
+			return
+		}
+		clusters = []core.Cluster{foundCluster}
+	} else {
+		var err error
+		if clusters, err = r.appCtx.Storage.ClusterDao().GetClusters(ctx); err != nil {
+			writeInternalError(w, r.logger, err)
+			return
+		}
+	}
+
+	var repairRuns []core.RepairRun
+	for _, clstr := range clusters {
+		runs, err := r.prioritisedRuns(ctx, clstr.Name, limit, hasLimit)
+		if err != nil {
+			r.failedFindCluster(w, clusterParam, hasCluster, err)
+			return
+		}
+		repairRuns = append(repairRuns, runs...)
+	}
+	service.SortByRunState(repairRuns)
+	if !hasLimit {
+		limit = 1000
+	}
+	if limit < 0 { // Java: subList(0, negative), even with no cluster
+		r.failedFindCluster(w, clusterParam, hasCluster, errNegativeLimit)
+		return
+	}
+	statuses, err := r.getRunStatuses(ctx, repairRuns[:min(len(repairRuns), limit)], desiredStates)
+	if err != nil {
+		writeInternalError(w, r.logger, err)
+		return
+	}
+	runStatuses := make([]view.RepairRunStatus, 0, len(statuses))
+	for _, s := range statuses {
+		if !hasKeyspace || (s.KeyspaceName != nil && *s.KeyspaceName == keyspace) {
+			runStatuses = append(runStatuses, s)
+		}
+	}
+	_ = writeJSON(w, http.StatusOK, runStatuses)
+}
+
+// failedFindCluster is listRepairRuns' catch of an IllegalArgumentException (a negative limit
+// or a storage failure): 500 "Failed find cluster <cluster_name>". Without cluster_name, Java's
+// cluster.get() in the catch throws NoSuchElementException: Dropwizard's 500.
+func (r *repairRunResource) failedFindCluster(w http.ResponseWriter, clusterParam string, hasCluster bool, err error) {
+	if !hasCluster {
+		writeInternalError(w, r.logger, err)
+		return
+	}
+	r.logger.Error("Failed find cluster "+clusterParam, "error", err)
+	writeJSONText(w, http.StatusInternalServerError, "Failed find cluster "+clusterParam)
+}
+
+// getRunStatuses is the RepairRunStatus of each run whose state name is desired (all when
+// desiredStates is empty); segmentsRepaired is the segment count of a DONE run, else its DONE
+// segment count.
+//
+// Java: RepairRunResource.getRunStatuses
+func (r *repairRunResource) getRunStatuses(ctx context.Context, runs []core.RepairRun, desiredStates map[string]struct{}) ([]view.RepairRunStatus, error) {
+	runStatuses := []view.RepairRunStatus{}
+	for _, run := range runs {
+		if _, desired := desiredStates[run.RunState.String()]; len(desiredStates) > 0 && !desired {
+			continue
+		}
+		runsUnit, err := r.appCtx.Storage.RepairUnitDao().GetRepairUnit(ctx, run.RepairUnitID)
+		if err != nil {
+			return nil, err
+		}
+		segmentsRepaired := run.SegmentCount
+		if run.RunState != core.RunStateDone {
+			if segmentsRepaired, err = r.getSegmentAmountForRepairRun(ctx, run.ID); err != nil {
+				return nil, err
+			}
+		}
+		runStatuses = append(runStatuses, view.NewRepairRunStatus(run, runsUnit, segmentsRepaired, r.appCtx.Clock.Now()))
+	}
+	return runStatuses, nil
 }

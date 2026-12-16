@@ -805,3 +805,298 @@ func TestRepairRunResource_modifyRunIntensityGoExtra(t *testing.T) {
 		t.Errorf("RUNNING: %d %s", got.StatusCode, got.Body)
 	}
 }
+
+func TestRepairRunResource_testGetSegments(t *testing.T) {
+	r := newRepairRunEnv(t).repairRunResource()
+	// subrange incremental
+	if got := r.getSegments(10, true, true, true); got != 10 {
+		t.Errorf("subrange incremental = %d", got)
+	}
+	// non-subrange incremental
+	if got := r.getSegments(10, true, false, true); got != -1 {
+		t.Errorf("incremental = %d", got)
+	}
+	// non-incremental
+	if got := r.getSegments(10, true, false, false); got != 10 {
+		t.Errorf("full = %d", got)
+	}
+	if got := r.getSegments(0, false, false, false); got != r.appCtx.Config.SegmentCountPerNode {
+		t.Errorf("absent = %d", got)
+	}
+}
+
+// setRunState stores run in state, with the times the builder needs.
+func (e *resourceEnv) setRunState(t *testing.T, run core.RepairRun, state core.RunState) core.RepairRun {
+	t.Helper()
+	now := e.clock.Now()
+	b := run.With().WithRunState(state)
+	if state != core.RunStateNotStarted {
+		b = b.WithStartTime(now)
+	}
+	switch state {
+	case core.RunStatePaused:
+		b = b.WithPauseTime(now)
+	case core.RunStateDone, core.RunStateError, core.RunStateAborted:
+		b = b.WithEndTime(now)
+	}
+	updated, err := b.Build(run.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.app.Storage.RepairRunDao().UpdateRepairRun(context.Background(), updated); err != nil {
+		t.Fatal(err)
+	}
+	return updated
+}
+
+// setSegmentState stores seg in state.
+func (e *resourceEnv) setSegmentState(t *testing.T, seg core.RepairSegment, state core.SegmentState) {
+	t.Helper()
+	b := seg.With().WithState(state)
+	if state != core.SegmentStateNotStarted {
+		b = b.WithStartTime(e.clock.Now()).WithCoordinatorHost("127.0.0.1")
+	}
+	if state == core.SegmentStateDone {
+		b = b.WithEndTime(e.clock.Now())
+	}
+	updated, err := b.Build()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.app.Storage.RepairSegmentDao().UpdateRepairSegment(context.Background(), updated); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestRepairRunResource_getRepairRunGoExtra(t *testing.T) {
+	e := newRepairRunEnv(t)
+	unit := enginetest.AddRepairUnit(t, e.app.Storage, e.cluster(t, rrCluster), rrKeyspace)
+	run, segs := enginetest.AddRunWithSegments(t, e.app.Storage, unit, 3)
+	e.setSegmentState(t, segs[0], core.SegmentStateDone)
+
+	got := e.do("GET", "/repair_run/"+run.ID.String(), nil)
+	s := runStatus(t, got)
+	if got.StatusCode != 200 || s.ID != run.ID.String() || s.SegmentsRepaired != 1 || s.TotalSegments != 3 || s.State != "NOT_STARTED" {
+		t.Errorf("%d %s", got.StatusCode, got.Body)
+	}
+	missing := core.NewTimeUUID().String()
+	if got := e.do("GET", "/repair_run/"+missing, nil); got.StatusCode != 404 || string(got.Body) != "repair run "+missing+" doesn't exist" {
+		t.Errorf("missing: %d %s", got.StatusCode, got.Body)
+	}
+	if got := e.do("GET", "/repair_run/notauuid", nil); got.StatusCode != 404 || string(got.Body) != `{"code":404,"message":"HTTP 404 Not Found"}` {
+		t.Errorf("bad uuid: %d %s", got.StatusCode, got.Body)
+	}
+}
+
+func TestRepairRunResource_getRepairRunSegmentsGoExtra(t *testing.T) {
+	e := newRepairRunEnv(t)
+	unit := enginetest.AddRepairUnit(t, e.app.Storage, e.cluster(t, rrCluster), rrKeyspace)
+	run, _ := enginetest.AddRunWithSegments(t, e.app.Storage, unit, 3)
+
+	got := e.do("GET", "/repair_run/"+run.ID.String()+"/segments", nil)
+	var segs []struct {
+		ID, RunID, State string
+		CoordinatorHost  *string
+	}
+	if err := json.Unmarshal(got.Body, &segs); err != nil || got.StatusCode != 200 || len(segs) != 3 {
+		t.Fatalf("%d %s %v", got.StatusCode, got.Body, err)
+	}
+	for _, s := range segs {
+		if s.RunID != run.ID.String() || s.State != "NOT_STARTED" || s.CoordinatorHost != nil {
+			t.Errorf("segment %+v", s)
+		}
+	}
+	missing := core.NewTimeUUID().String()
+	if got := e.do("GET", "/repair_run/"+missing+"/segments", nil); got.StatusCode != 404 || string(got.Body) != "repair run "+missing+" doesn't exist" {
+		t.Errorf("missing: %d %s", got.StatusCode, got.Body)
+	}
+
+	empty, _ := enginetest.AddRunWithSegments(t, e.app.Storage, unit, 0)
+	if got := e.do("GET", "/repair_run/"+empty.ID.String()+"/segments", nil); got.StatusCode != 200 || string(got.Body) != "[]" {
+		t.Errorf("no segments: %d %s", got.StatusCode, got.Body)
+	}
+}
+
+func TestRepairRunResource_abortRepairRunSegmentGoExtra(t *testing.T) {
+	e := newRepairRunEnv(t)
+	unit := enginetest.AddRepairUnit(t, e.app.Storage, e.cluster(t, rrCluster), rrKeyspace)
+	run, segs := enginetest.AddRunWithSegments(t, e.app.Storage, unit, 2)
+	abort := func(runID, segID string) capturedResponse {
+		return e.do("POST", "/repair_run/"+runID+"/segments/abort/"+segID, nil)
+	}
+	seg := segs[0].ID.String()
+
+	if got := abort(run.ID.String(), seg); got.StatusCode != 409 || string(got.Body) != "Cannot abort segment on repair run with status NOT_STARTED" {
+		t.Errorf("NOT_STARTED: %d %s", got.StatusCode, got.Body)
+	}
+	run = e.setRunState(t, run, core.RunStatePaused)
+	got := abort(run.ID.String(), seg)
+	var s struct{ ID, State string }
+	if err := json.Unmarshal(got.Body, &s); err != nil || got.StatusCode != 200 || s.ID != seg || s.State != "NOT_STARTED" {
+		t.Errorf("PAUSED: %d %s", got.StatusCode, got.Body)
+	}
+	// RGO-30 note: an unknown segment is Java's uncaught NoSuchElementException.
+	if got := abort(run.ID.String(), core.NewTimeUUID().String()); got.StatusCode != 500 || !internalErrorBody.Match(got.Body) {
+		t.Errorf("unknown segment: %d %s", got.StatusCode, got.Body)
+	}
+	missing := core.NewTimeUUID().String()
+	if got := abort(missing, seg); got.StatusCode != 404 || string(got.Body) != "repair run "+missing+" doesn't exist" {
+		t.Errorf("missing run: %d %s", got.StatusCode, got.Body)
+	}
+	for _, p := range [][2]string{{"notauuid", seg}, {run.ID.String(), "notauuid"}} {
+		if got := abort(p[0], p[1]); got.StatusCode != 404 || string(got.Body) != `{"code":404,"message":"HTTP 404 Not Found"}` {
+			t.Errorf("bad uuid %v: %d %s", p, got.StatusCode, got.Body)
+		}
+	}
+	run = e.setRunState(t, run, core.RunStateRunning)
+	e.setSegmentState(t, segs[1], core.SegmentStateRunning)
+	if got := abort(run.ID.String(), segs[1].ID.String()); got.StatusCode != 200 {
+		t.Errorf("RUNNING: %d %s", got.StatusCode, got.Body)
+	}
+}
+
+// listEnv stores runs on two clusters: testcluster (keyspace ks1) has NOT_STARTED r1, RUNNING
+// r2 and DONE r3 (one of two segments DONE each); other (keyspace ks2) has PAUSED r4.
+func listEnv(t *testing.T) (*resourceEnv, []core.RepairRun) {
+	t.Helper()
+	e := newResourceServer(t)
+	e.addCluster(t, "testcluster", core.ClusterStateActive, "127.0.0.1")
+	e.addCluster(t, "other", core.ClusterStateActive, "127.0.0.2")
+	u1 := enginetest.AddRepairUnit(t, e.app.Storage, e.cluster(t, "testcluster"), "ks1")
+	u2 := enginetest.AddRepairUnit(t, e.app.Storage, e.cluster(t, "other"), "ks2")
+	var runs []core.RepairRun
+	for i, tc := range []struct {
+		unit  core.RepairUnit
+		state core.RunState
+	}{{u1, core.RunStateNotStarted}, {u1, core.RunStateRunning}, {u1, core.RunStateDone}, {u2, core.RunStatePaused}} {
+		e.clock.Advance(time.Duration(i+1) * time.Second)
+		run, segs := enginetest.AddRunWithSegments(t, e.app.Storage, tc.unit, 2)
+		e.setSegmentState(t, segs[0], core.SegmentStateDone)
+		runs = append(runs, e.setRunState(t, run, tc.state))
+	}
+	return e, runs
+}
+
+// listIDs decodes a list of RepairRunStatus and returns the ids and the segments_repaired.
+func listIDs(t *testing.T, got capturedResponse) ([]string, []int) {
+	t.Helper()
+	var list []rrStatus
+	if err := json.Unmarshal(got.Body, &list); err != nil || got.StatusCode != 200 {
+		t.Fatalf("%d %s %v", got.StatusCode, got.Body, err)
+	}
+	var ids []string
+	var repaired []int
+	for _, s := range list {
+		ids = append(ids, s.ID)
+		repaired = append(repaired, s.SegmentsRepaired)
+	}
+	return ids, repaired
+}
+
+func TestRepairRunResource_getRepairRunsForClusterGoExtra(t *testing.T) {
+	e, runs := listEnv(t)
+	id := func(i int) string { return runs[i].ID.String() }
+
+	ids, repaired := listIDs(t, e.do("GET", "/repair_run/cluster/testcluster", nil))
+	// RUNNING, then NOT_STARTED, then the rest; segments_repaired is the DONE count, even for DONE.
+	if !slices.Equal(ids, []string{id(1), id(0), id(2)}) || !slices.Equal(repaired, []int{1, 1, 1}) {
+		t.Errorf("ids %v repaired %v", ids, repaired)
+	}
+	if ids, _ := listIDs(t, e.do("GET", "/repair_run/cluster/TestCluster?limit=1", nil)); !slices.Equal(ids, []string{id(1)}) {
+		t.Errorf("limit 1: %v", ids)
+	}
+	for target, want := range map[string]string{
+		"/repair_run/cluster/testcluster?limit=0": "[]",
+		"/repair_run/cluster/nope":                "[]",
+	} {
+		if got := e.do("GET", target, nil); got.StatusCode != 200 || string(got.Body) != want {
+			t.Errorf("%s: %d %s", target, got.StatusCode, got.Body)
+		}
+	}
+	if got := e.do("GET", "/repair_run/cluster/testcluster?limit=-1", nil); got.StatusCode != 500 || !internalErrorBody.Match(got.Body) {
+		t.Errorf("negative limit: %d %s", got.StatusCode, got.Body)
+	}
+	if got := e.do("GET", "/repair_run/cluster/testcluster?limit=x", nil); got.StatusCode != 404 || string(got.Body) != `{"code":404,"message":"HTTP 404 Not Found"}` {
+		t.Errorf("bad limit: %d %s", got.StatusCode, got.Body)
+	}
+}
+
+func TestRepairRunResource_listRepairRunsGoExtra(t *testing.T) {
+	e, runs := listEnv(t)
+	id := func(i int) string { return runs[i].ID.String() }
+
+	ids, repaired := listIDs(t, e.do("GET", "/repair_run", nil))
+	// Not terminated first, by id (time); DONE last with segments_repaired = its segment count.
+	if !slices.Equal(ids, []string{id(0), id(1), id(3), id(2)}) || !slices.Equal(repaired, []int{1, 1, 1, 2}) {
+		t.Errorf("all: ids %v repaired %v", ids, repaired)
+	}
+	for _, tc := range []struct {
+		query string
+		want  []int
+	}{
+		{"state=RUNNING,PAUSED", []int{1, 3}},
+		{"state=%5BRUNNING%5D", []int{1}},
+		{"state=running", nil}, // valid, but matched case-sensitively
+		{"cluster_name=testcluster", []int{0, 1, 2}},
+		{"cluster_name=all&limit=1", []int{1}},
+		{"cluster_name=TestCluster&limit=2", []int{0, 1}},
+		{"keyspace_name=ks2", []int{3}},
+		{"keyspace_name=nope", nil},
+		{"limit=0", nil},
+		{"state=DONE&limit=3", nil}, // the state filter applies after the limit
+		{"state=DONE&limit=4", []int{2}},
+	} {
+		ids, _ := listIDs(t, e.do("GET", "/repair_run?"+tc.query, nil))
+		var want []string
+		for _, i := range tc.want {
+			want = append(want, id(i))
+		}
+		if !slices.Equal(ids, want) {
+			t.Errorf("%s: %v, want %v", tc.query, ids, want)
+		}
+	}
+	for _, tc := range []struct{ query, body string }{
+		{"limit=0", "[]"},
+		{"keyspace_name=nope", "[]"},
+	} {
+		if got := e.do("GET", "/repair_run?"+tc.query, nil); string(got.Body) != tc.body {
+			t.Errorf("%s: %s", tc.query, got.Body)
+		}
+	}
+	for _, tc := range []struct {
+		query  string
+		status int
+		body   string
+	}{
+		// Deviation: Java answers Jetty's HTML 400 page (no entity); Go answers Jersey's JSON.
+		{"state=foo&limit=-1", 400, `{"code":400,"message":"HTTP 400 Bad Request"}`},
+		{"cluster_name=nope&limit=-1", 404, `Cluster "nope" not found`},
+		{"cluster_name=testcluster&limit=-1", 500, "Failed find cluster testcluster"},
+		{"cluster_name=all&limit=-1", 500, "Failed find cluster all"},
+		{"limit=x", 404, `{"code":404,"message":"HTTP 404 Not Found"}`},
+	} {
+		if got := e.do("GET", "/repair_run?"+tc.query, nil); got.StatusCode != tc.status || string(got.Body) != tc.body {
+			t.Errorf("%s: %d %s", tc.query, got.StatusCode, got.Body)
+		}
+	}
+	if got := e.do("GET", "/repair_run?limit=-1", nil); got.StatusCode != 500 || !internalErrorBody.Match(got.Body) {
+		t.Errorf("negative limit: %d %s", got.StatusCode, got.Body)
+	}
+
+	empty := newResourceServer(t)
+	if got := empty.do("GET", "/repair_run", nil); got.StatusCode != 200 || string(got.Body) != "[]" {
+		t.Errorf("empty: %d %s", got.StatusCode, got.Body)
+	}
+}
+
+func TestRepairRunResource_routesGoExtra(t *testing.T) {
+	e, _ := listEnv(t)
+	for _, target := range []string{"/repair_run/cluster/segments", "/repair_run/foo/testcluster", "/repair_run/cluster/testcluster/x"} {
+		if got := e.do("GET", target, nil); got.StatusCode != 404 || string(got.Body) != `{"code":404,"message":"HTTP 404 Not Found"}` {
+			t.Errorf("%s: %d %s", target, got.StatusCode, got.Body)
+		}
+	}
+	if got := e.do("POST", "/repair_run/cluster/testcluster", nil); got.StatusCode != 405 {
+		t.Errorf("POST cluster runs: %d %s", got.StatusCode, got.Body)
+	}
+}
