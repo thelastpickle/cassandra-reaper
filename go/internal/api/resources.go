@@ -36,5 +36,6 @@ func registerResources(s *Server, app *service.AppContext) error {
 		repairScheduleService:  scheduleService,
 		logger:                 s.logger,
 	})
+	registerReaperResource(s, app)
 	return nil
 }
