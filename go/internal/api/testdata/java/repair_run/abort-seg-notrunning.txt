@@ -1,0 +1,7 @@
+HTTP/1.1 409 Conflict
+Vary: Accept-Encoding
+Vary: Origin
+Content-Type: application/json
+Content-Length: 58
+
+Cannot abort segment on repair run with status NOT_STARTED

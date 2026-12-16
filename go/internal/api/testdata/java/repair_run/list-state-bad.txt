@@ -1,0 +1,20 @@
+HTTP/1.1 400 Bad Request
+Cache-Control: must-revalidate,no-cache,no-store
+Content-Type: text/html;charset=iso-8859-1
+Content-Length: 369
+
+<html>
+<head>
+<meta http-equiv="Content-Type" content="text/html;charset=ISO-8859-1"/>
+<title>Error 400 Bad Request</title>
+</head>
+<body>
+<h2>HTTP ERROR 400 Bad Request</h2>
+<table>
+<tr><th>URI:</th><td>http://127.0.0.1:18080/repair_run?state=foo</td></tr>
+<tr><th>STATUS:</th><td>400</td></tr>
+<tr><th>MESSAGE:</th><td>Bad Request</td></tr>
+</table>
+
+</body>
+</html>

@@ -1,0 +1,7 @@
+HTTP/1.1 400 Bad Request
+Vary: Accept-Encoding
+Vary: Origin
+Content-Type: application/json
+Content-Length: 91
+
+invalid repair parallelism given "foo", must be one of: [sequential, parallel, dc_parallel]

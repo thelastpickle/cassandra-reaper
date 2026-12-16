@@ -1,0 +1,8 @@
+HTTP/1.1 201 Created
+Vary: Accept-Encoding
+Vary: Origin
+Location: http://127.0.0.1:18080/repair_run/0bc9f100-f95b-11f1-8eb2-f95e190d5177
+Content-Type: application/json
+Content-Length: 755
+
+{"cause":"no cause specified","owner":"me","id":"0bc9f100-f95b-11f1-8eb2-f95e190d5177","state":"NOT_STARTED","intensity":0.8999999761581421,"duration":null,"cluster_name":"testcluster","column_families":["t_stcs"],"keyspace_name":"reaper_test","incremental_repair":false,"subrange_incremental_repair":false,"total_segments":16,"repair_parallelism":"DATACENTER_AWARE","segments_repaired":0,"last_event":"no events","nodes":[],"datacenters":[],"blacklisted_tables":[],"repair_thread_count":1,"repair_unit_id":"0b9b18d0-f95b-11f1-8eb2-f95e190d5177","segment_timeout":30,"adaptive_schedule":false,"creation_time":"2026-12-16T14:14:46Z","start_time":null,"end_time":null,"pause_time":null,"current_time":"2026-12-16T14:14:46Z","estimated_time_of_arrival":null}

@@ -1,0 +1,7 @@
+HTTP/1.1 200 OK
+Vary: Accept-Encoding
+Vary: Origin
+Content-Type: application/json
+Content-Length: 540
+
+{"id":"0ba8fb80-f95b-11f1-8eb2-f95e190d5177","runId":"0ba57910-f95b-11f1-8eb2-f95e190d5177","repairUnitId":"0b9b18d0-f95b-11f1-8eb2-f95e190d5177","tokenRange":{"baseRange":{"start":5560162301101593466,"end":6578013705844020481},"tokenRanges":[{"start":5560162301101593466,"end":6578013705844020481},{"start":8471441519681950815,"end":9207357212392844456}],"replicas":{"127.0.0.1":"datacenter1"}},"failCount":1,"state":"NOT_STARTED","coordinatorHost":null,"startTime":null,"endTime":null,"replicas":{"127.0.0.1":"datacenter1"},"hostID":null}

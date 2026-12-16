@@ -1,0 +1,7 @@
+HTTP/1.1 200 OK
+Vary: Accept-Encoding
+Vary: Origin
+Content-Type: application/json
+Content-Length: 782
+
+{"cause":"capture","owner":"me","id":"0ba57910-f95b-11f1-8eb2-f95e190d5177","state":"ABORTED","intensity":0.6000000238418579,"duration":"0 seconds","cluster_name":"testcluster","column_families":["t_stcs"],"keyspace_name":"reaper_test","incremental_repair":false,"subrange_incremental_repair":false,"total_segments":5,"repair_parallelism":"DATACENTER_AWARE","segments_repaired":1,"last_event":"no events","nodes":[],"datacenters":[],"blacklisted_tables":[],"repair_thread_count":1,"repair_unit_id":"0b9b18d0-f95b-11f1-8eb2-f95e190d5177","segment_timeout":30,"adaptive_schedule":false,"creation_time":"2026-12-16T14:14:45Z","start_time":"2026-12-16T14:15:24Z","end_time":"2026-12-16T14:15:25Z","pause_time":null,"current_time":"2026-12-16T14:15:25Z","estimated_time_of_arrival":null}

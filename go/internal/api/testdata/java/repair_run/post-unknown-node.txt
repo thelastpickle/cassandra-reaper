@@ -1,0 +1,7 @@
+HTTP/1.1 404 Not Found
+Vary: Accept-Encoding
+Vary: Origin
+Content-Type: application/json
+Content-Length: 61
+
+cluster "testcluster" doesn't contain a node named "10.9.9.9"
