@@ -38,3 +38,10 @@
 - The UI loads, logs in, and lists clusters, runs, and schedules on the Go server.
 - The UI's dropped-feature calls never fire against Go. Check in browser devtools that no 404s
   appear on the main screens.
+
+## Note from RGO-35
+Register the UI with `api.Server.HandleApp("GET /webui/", …)` (subtree pattern). The app's path
+normalisation strips one trailing slash only when the mux has no pattern for the path as is, so
+`/webui/` keeps its slash and the mux's own `/webui` → `/webui/` 301 does not loop
+(`TestRouter_registeredTrailingSlashKeptGoExtra`). Check that redirect against Dropwizard's
+AssetsBundle redirect (status and `Location`).

@@ -55,3 +55,18 @@ in RGO-04), plus validator tests.
   pause time. When the schedule is not stored (DAO answers false) both return
   `*IllegalStateError` `failed updating repair schedule <id>` (Java's IllegalStateException);
   DAO errors are returned as is.
+
+## Note from RGO-35
+- Register handlers with `api.Server.HandleApp("GET /cluster/{name}", …)`; path values come
+  from `r.PathValue`, already unescaped. A trailing slash is ignored and `%2F` / `//` are
+  rejected before routing.
+- Errors a resource returns as a String entity (`Response.status(…).entity("…")`, e.g.
+  `Cluster with name "x" not found`) are sent by Java as plain text with the resource's
+  `@Produces` type: use `writeText(w, status, "application/json", msg)`. Errors Dropwizard or
+  Jersey generate (bean validation, `WebApplicationException` without entity) use
+  `writeError(w, status, msg)` / `writeStatusError(w, status)` (`{"code":…,"message":…}`). JSON
+  bodies use `writeJSON` (Jackson-like: no HTML escaping, no trailing newline).
+- Unmatched routes (JSON 404), wrong methods (JSON 405 with `Allow`) and OPTIONS are handled by
+  the router; a handler's own 404 passes through untouched.
+- An uncaught panic becomes Dropwizard's 500 (`There was an error processing your request. It
+  has been logged (ID …).`).

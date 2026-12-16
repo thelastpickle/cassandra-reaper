@@ -42,3 +42,15 @@ Port `auth/JwtAuthenticatorTest`, `auth/WebuiAuthenticationFilterTest`,
 ## Acceptance criteria
 - Ported tests pass.
 - A JWT minted by Java with the default secret is accepted by Go, and the reverse.
+
+## Note from RGO-35
+- Routes go through `api.Server.HandleApp` (Go 1.22 patterns); wrap each route's handler for its
+  roles. The app chain is logging → panic recovery → CORS (when enabled) → path normalisation →
+  router.
+- CORS runs before routing and the router answers OPTIONS itself (Jersey's automatic OPTIONS
+  response), so preflights never reach a per-route auth wrapper. In Java the CORS filter and
+  Jersey's OPTIONS handling also run before the resource's `@RolesAllowed`; check Java's auth
+  filters (Shiro, the JWT filter) for how they treat OPTIONS and match. `isOptionsRequest` is in
+  `internal/api/request_utils.go`; `RequestUtils.sessionTimeout` was left for this ticket.
+- Auth errors that Dropwizard generates use `writeError` / `writeStatusError`
+  (`{"code":…,"message":…}`); string entities use `writeText` (see the RGO-38 note).

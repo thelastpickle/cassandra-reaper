@@ -145,3 +145,9 @@ kept) and Heart's thread-pool gauges (RGO-34).
   `io.cassandrareaper.service.Heart.runningThreadCount`, `activeThreadCount`,
   `queuedTaskCount`, `queuedSubmissionCount`. The `io.cassandrareaper.service.Heart.updatingNodeMetrics`
   timer is kept (registered through `appCtx.Metrics.Timer`).
+
+## Note from RGO-35
+Register `/prometheusMetrics` on the admin server with
+`api.Server.HandleAdmin("GET /prometheusMetrics", …)`. The admin chain is logging → panic
+recovery → mux (no CORS, no path normalisation: `/prometheusMetrics/` is a 404, as Dropwizard's
+admin servlet answers). `/metrics` (Dropwizard's JSON metrics) is not served.

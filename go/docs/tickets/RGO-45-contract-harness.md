@@ -40,3 +40,17 @@ It exits non-zero if Java cannot read every entity or the run Go added is missin
 Java Reaper or call its HTTP API; item 4 can run this command as is and add the HTTP part by
 starting Java Reaper on the kept `reaper.db`. It needs Java 17 and the shaded jar (or Maven to
 build it). See the README in the same directory.
+
+## Note from RGO-35
+Deviations the contract suite must tolerate (captures in `internal/api/testdata/java/`):
+- no gzip: Java gzips bodies ≥ 256 bytes when asked and sends `Vary: Accept-Encoding`; Go does
+  not;
+- `Allow` header and Jersey's OPTIONS body list the same methods in another order (compare as
+  sets);
+- Jetty's 400 for `//` and `%2F` in a path is an HTML page; Go sends
+  `{"code":400,"message":"Ambiguous URI …"}`;
+- admin 404 bodies are plain text in Go (Jetty HTML in Java); Dropwizard's admin menu (`/`),
+  `/threads`, `/metrics`, `/pprof` are not served;
+- the `/healthcheck` error object has the Go error type and an empty `stack`;
+- `disableSniHostCheck=false`: Jetty rejects a Host/SNI that does not match the certificate, Go
+  accepts it.

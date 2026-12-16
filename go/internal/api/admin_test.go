@@ -20,7 +20,7 @@ func adminMux(s *storage.Storage, clock Clock) *http.ServeMux {
 	return mux
 }
 
-func TestAdmin_healthcheckLikeJava(t *testing.T) {
+func TestServer_adminHealthcheckLikeJava(t *testing.T) {
 	got := serve(adminMux(newTestStorage(t), testutil.RealClock{}), httptest.NewRequest(http.MethodGet, "/healthcheck", nil))
 	want := loadJavaCapture(t, "admin-healthcheck.txt")
 	assertLikeCapture(t, got, capturedResponse{Response: want.Response}, "Content-Type", "Cache-Control")
@@ -64,7 +64,7 @@ func keys[V any](m map[string]V) []string {
 	return out
 }
 
-func TestAdmin_healthcheckExactBytes(t *testing.T) {
+func TestServer_adminHealthcheckExactBytes(t *testing.T) {
 	got := serve(adminMux(newTestStorage(t), testutil.NewFakeClock(healthTestStart)),
 		httptest.NewRequest(http.MethodGet, "/healthcheck", nil))
 	want := `{"deadlocks":{"healthy":true,"duration":0,"timestamp":"2026-12-16T10:20:48.644Z"},"reaper":{"healthy":true,"duration":0,"timestamp":"2026-12-16T10:20:48.644Z"}}`
@@ -73,7 +73,7 @@ func TestAdmin_healthcheckExactBytes(t *testing.T) {
 	}
 }
 
-func TestAdmin_healthcheckStorageClosed(t *testing.T) {
+func TestServer_adminHealthcheckStorageClosed(t *testing.T) {
 	s := newTestStorage(t)
 	mux := adminMux(s, testutil.NewFakeClock(healthTestStart))
 	_ = s.Close()
@@ -84,7 +84,7 @@ func TestAdmin_healthcheckStorageClosed(t *testing.T) {
 	}
 }
 
-func TestAdmin_healthcheckDaoErrorObject(t *testing.T) {
+func TestServer_adminHealthcheckDaoErrorObject(t *testing.T) {
 	s := newTestStorage(t)
 	_, fail := withCountingClusters(s)
 	boom := fmt.Errorf("wrap: %w", errors.New("boom"))
@@ -122,12 +122,12 @@ func TestAdmin_healthcheckDaoErrorObject(t *testing.T) {
 	}
 }
 
-func TestAdmin_ping(t *testing.T) {
+func TestServer_adminPing(t *testing.T) {
 	got := serve(adminMux(newTestStorage(t), testutil.RealClock{}), httptest.NewRequest(http.MethodGet, "/ping", nil))
 	assertLikeCapture(t, got, loadJavaCapture(t, "admin-ping.txt"), "Content-Type", "Cache-Control")
 }
 
-func TestAdmin_healthcheckTrailingSlashNotFound(t *testing.T) {
+func TestServer_adminHealthcheckTrailingSlashNotFound(t *testing.T) {
 	got := serve(adminMux(newTestStorage(t), testutil.RealClock{}), httptest.NewRequest(http.MethodGet, "/healthcheck/", nil))
 	if got.StatusCode != http.StatusNotFound {
 		t.Errorf("status = %d, want 404", got.StatusCode)

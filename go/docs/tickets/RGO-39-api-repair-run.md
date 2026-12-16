@@ -69,3 +69,18 @@ Port `resources/RepairRunResourceTest.java`.
 - `POST /repair_run/purge` calls `service.NewPurgeService(appCtx, repairRunDao).PurgeDatabase(ctx)`
   and answers with the returned count. Unlike Java, each run is counted once (the Java bug of
   counting a run deleted by date and again by depth was fixed, decision 2026-12-16).
+
+## Note from RGO-35
+- Register handlers with `api.Server.HandleApp("GET /cluster/{name}", …)`; path values come
+  from `r.PathValue`, already unescaped. A trailing slash is ignored and `%2F` / `//` are
+  rejected before routing.
+- Errors a resource returns as a String entity (`Response.status(…).entity("…")`, e.g.
+  `Cluster with name "x" not found`) are sent by Java as plain text with the resource's
+  `@Produces` type: use `writeText(w, status, "application/json", msg)`. Errors Dropwizard or
+  Jersey generate (bean validation, `WebApplicationException` without entity) use
+  `writeError(w, status, msg)` / `writeStatusError(w, status)` (`{"code":…,"message":…}`). JSON
+  bodies use `writeJSON` (Jackson-like: no HTML escaping, no trailing newline).
+- Unmatched routes (JSON 404), wrong methods (JSON 405 with `Allow`) and OPTIONS are handled by
+  the router; a handler's own 404 passes through untouched.
+- An uncaught panic becomes Dropwizard's 500 (`There was an error processing your request. It
+  has been logged (ID …).`).

@@ -90,3 +90,10 @@
   delay of 1 h starting at 0, logging `Purged <n> repair runs from history` (Java:
   `Purged {} repair runs from history`). It returns `(int, error)`; log the error and keep the
   schedule going.
+
+## Note from RGO-35
+Build the HTTP side with `api.New(api.Options{Config, Storage, Clock, Logger})` (it loads the
+server TLS stores, so store errors surface here, before any bind), register the resources
+(RGO-38–42) with `HandleApp` / `HandleAdmin`, call `Start()` after the repair runs resume
+(Java's order), and `Shutdown(ctx)` at shutdown. `Server.HealthCheck()` exposes the health check
+if startup wants to log it.
