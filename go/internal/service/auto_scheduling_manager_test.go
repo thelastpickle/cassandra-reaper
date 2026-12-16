@@ -160,8 +160,10 @@ func TestAutoSchedulingManager_startStopGoExtra(t *testing.T) {
 	m.Stop() // twice: a no-op
 }
 
-// Review focus 5: a GetClusters failure ends the loop for good, as it kills Java's Timer thread.
-func TestAutoSchedulingManager_getClustersFailureStopsGoExtra(t *testing.T) {
+// A GetClusters failure is logged and the loop polls again after the period. Java lets the
+// exception escape TimerTask.run, which kills the Timer thread and ends auto-scheduling until a
+// restart; Go does not carry that bug over (decision 2026-12-16).
+func TestAutoSchedulingManager_getClustersFailureRetriesGoExtra(t *testing.T) {
 	checkNoGoroutineLeak(t)
 	logs := repairRunnerLogs(t)
 	ctx, rec, m := newAutoSchedManagerFixture(t)
@@ -176,23 +178,19 @@ func TestAutoSchedulingManager_getClustersFailureStopsGoExtra(t *testing.T) {
 	}
 
 	m.Start(context.Background())
+	autoSchedWait(t, "three failed polls", func() bool {
+		return strings.Count(logs.String(), "Failed listing clusters for auto-scheduling") >= 3
+	})
 	m.mu.Lock()
 	done := m.done
 	m.mu.Unlock()
 	select {
 	case <-done:
-	case <-time.After(2 * time.Second):
-		t.Fatal("the loop did not end after GetClusters failed")
+		t.Fatal("the loop ended after GetClusters failed")
+	default:
 	}
 	if len(rec.calls()) != 0 {
 		t.Errorf("ScheduleRepairs called %v", rec.calls())
-	}
-	if !strings.Contains(logs.String(), "AutoSchedulingManager stopped") {
-		t.Errorf("log lacks the stop line:\n%s", logs)
-	}
-	m.Start(context.Background()) // Java's singleton stays set: warns, does not restart
-	if c := strings.Count(logs.String(), "there is already one instance of AutoSchedulingManager running"); c != 1 {
-		t.Errorf("second Start warned %d times, want 1", c)
 	}
 	m.Stop()
 }

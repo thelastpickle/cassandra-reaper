@@ -9,7 +9,7 @@ package service
 // AutoSchedulingManager(context, dao)      | NewAutoSchedulingManagerForContext | Java's private constructor; returns ClusterRepairScheduler's construction error.
 // AutoSchedulingManager(context, scheduler)| NewAutoSchedulingManager           |
 // start (static synchronized)              | Start                              | Instance method (see above).
-// run                                      | Run                                | Returns the GetClusters error, which is outside Java's try and kills the Timer thread: the loop stops.
+// run                                      | Run                                | Returns the GetClusters error; the loop logs it and polls again (Java bug fixed 2026-12-16: there it kills the Timer thread).
 
 import (
 	"context"
@@ -95,10 +95,10 @@ func (m *AutoSchedulingManager) Start(ctx context.Context) {
 				if ctx.Err() != nil {
 					return // stopping: the error is the cancellation's
 				}
-				// Java: the exception escapes TimerTask.run and kills the Timer thread, so
-				// auto-scheduling stops for good (the singleton stays set).
-				slog.Default().Error("AutoSchedulingManager stopped: failed listing clusters", "error", err)
-				return
+				// Deviation (decision 2026-12-16): in Java the exception escapes TimerTask.run
+				// and kills the Timer thread, ending auto-scheduling until a restart. Go logs it
+				// and polls again after the period.
+				slog.Default().Error("Failed listing clusters for auto-scheduling", "error", err)
 			}
 			timer.Reset(period)
 		}
