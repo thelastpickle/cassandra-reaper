@@ -67,5 +67,5 @@ Port `resources/RepairRunResourceTest.java`.
 ## Note from RGO-34
 
 - `POST /repair_run/purge` calls `service.NewPurgeService(appCtx, repairRunDao).PurgeDatabase(ctx)`
-  and answers with the returned count as Java does. The count includes runs deleted twice (by
-  date and again by depth), as in Java.
+  and answers with the returned count. Unlike Java, each run is counted once (the Java bug of
+  counting a run deleted by date and again by depth was fixed, decision 2026-12-16).

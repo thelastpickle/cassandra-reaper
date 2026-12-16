@@ -77,8 +77,8 @@
 - Create exactly one manager: Java's process-wide singleton is per instance in Go (a second
   `Start` on the same manager warns and does nothing). Call `asm.Stop()` at shutdown, before
   closing storage.
-- A `GetClusters` failure ends the auto-scheduling loop for good (Java's Timer thread dies), so
-  it only restarts with the process.
+- A `GetClusters` failure is logged and the loop polls again after the period (fixed Java bug,
+  decision 2026-12-16: in Java the Timer thread dies and auto-scheduling stops until a restart).
 
 ## Note from RGO-34
 

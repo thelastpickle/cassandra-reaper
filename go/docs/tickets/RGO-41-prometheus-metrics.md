@@ -121,20 +121,23 @@ kept) and Heart's thread-pool gauges (RGO-34).
   `IllegalArgumentException("Repair schedule not found")` from `getValue()`. Check what the Java
   Prometheus exporter does with that (failed scrape or skipped sample) and make the Go exporter
   either skip NaN samples of these gauges or export them, matching it.
-- Kept Java bug, visible in `unfulfilledRepairSchedule`: Java's "last repair within one year"
-  check uses `365 * 24 * 60 * 60 * 1000` as `int`, which overflows to 1471228928 ms (~17.03
-  days). A last repair older than ~17 days falls through to the `nextActivation` check. Go keeps
-  the overflowed value (`unfulfilledRecentRepairWindowMillis`); do not "fix" it in the exporter.
+- Fixed Java bug (decision 2026-12-16), visible in `unfulfilledRepairSchedule`: Java's "last
+  repair within one year" check uses `365 * 24 * 60 * 60 * 1000` as `int`, which overflows to
+  ~17 days. Go uses a real year (`unfulfilledRecentRepairWindowMillis`), so values differ from
+  Java when the last repair is between ~17 days and a year old. List this in the
+  intentionally-changed inventory; the contract suite must not expect Java's value there.
 
 ## Note from RGO-32
 
 - `metrics.Registry` gained `Names() []string` (Java's `MetricRegistry.getMetrics().keySet()`);
   the Prometheus registry must implement it with every registered name.
-- `SchedulingManager.cleanupMetricsRegistry` keeps a Java bug: it filters names starting with
-  `millisSinceLastRepairForSchedule` and compares the 4th dot-separated part with schedule ids,
-  but real gauges are named `io.cassandrareaper.service.RepairScheduleService.millisSince...`,
-  so in production it removes nothing. Deleted schedules' gauges are removed by
-  `RepairScheduleService.DeleteRepairSchedule` instead.
+- `SchedulingManager.cleanupMetricsRegistry` fixes a Java bug (decision 2026-12-16): Java
+  filters names starting with `millisSinceLastRepairForSchedule`, which no real gauge has, so it
+  removes nothing. Go removes both `RepairScheduleService` schedule gauges
+  (`millisSinceLastRepairForSchedule` and `unfulfilledRepairSchedule`) of schedules no longer
+  stored, matching on the full prefixed name and taking the schedule id from the last part. So
+  a deleted schedule's gauges disappear from the exporter within one scheduling period, which
+  Java never did: list it in the intentionally-changed inventory.
 
 ## Note from RGO-34
 
