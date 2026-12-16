@@ -46,7 +46,8 @@ func newResourceServer(t *testing.T, opts ...func(*Options)) *resourceEnv {
 	app.RepairManager = service.NewRepairManagerFromContext(app, 10*time.Second, 1, store.RepairRunDao())
 	t.Cleanup(app.RepairManager.Close)
 
-	o := Options{Config: testConfig(), Storage: store, App: app, Logger: slog.New(slog.DiscardHandler)}
+	o := Options{Config: testConfig(), Storage: store, App: app, Logger: slog.New(slog.DiscardHandler),
+		SchedulingManager: service.NewSchedulingManager(app, store.RepairRunDao())}
 	for _, opt := range opts {
 		opt(&o)
 	}

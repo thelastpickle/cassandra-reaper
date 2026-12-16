@@ -14,6 +14,7 @@ package api
 // getScheduleList                          | getScheduleList                    |
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -22,6 +23,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/thelastpickle/cassandra-reaper/go/internal/api/view"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/core"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/service"
 )
@@ -47,8 +49,16 @@ type repairScheduleResource struct {
 // registerRepairScheduleResource registers the routes of RepairScheduleResource with their
 // @RolesAllowed.
 func registerRepairScheduleResource(s *Server, r *repairScheduleResource) {
+	read := s.Auth().RolesAllowed("user", "operator")
 	write := s.Auth().RolesAllowed("operator")
 	s.HandleApp("POST /repair_schedule", write(http.HandlerFunc(r.addRepairSchedule)))
+	s.HandleApp("PUT /repair_schedule/{id}", write(http.HandlerFunc(r.modifyState)))
+	s.HandleApp("GET /repair_schedule/{id}", read(http.HandlerFunc(r.getRepairSchedule)))
+	s.HandleApp("POST /repair_schedule/start/{id}", write(http.HandlerFunc(r.startRepairSchedule)))
+	s.HandleApp("GET /repair_schedule/cluster/{cluster_name}", read(http.HandlerFunc(r.getRepairSchedulesForCluster)))
+	s.HandleApp("GET /repair_schedule", read(http.HandlerFunc(r.listSchedules)))
+	s.HandleApp("DELETE /repair_schedule/{id}", write(http.HandlerFunc(r.deleteRepairSchedule)))
+	s.HandleApp("GET /repair_schedule/{clusterName}/{id}/percent_repaired", read(http.HandlerFunc(r.getPercentRepairedMetricsForSchedule)))
 }
 
 // repairScheduleURI is the Location of a schedule: <base>/repair_schedule/<id>.
@@ -320,4 +330,285 @@ func (r *repairScheduleResource) getIntensity(intensityStr string, present bool)
 	intensity := r.appCtx.Config.RepairIntensity
 	r.logger.Debug(fmt.Sprintf("no intensity given, so using default value: %v", intensity))
 	return intensity
+}
+
+// isSchedulePausing reports ACTIVE → PAUSED.
+//
+// Java: RepairScheduleResource.isPausing
+func isSchedulePausing(oldState, newState core.ScheduleState) bool {
+	return oldState == core.ScheduleStateActive && newState == core.ScheduleStatePaused
+}
+
+// isScheduleResuming reports PAUSED → ACTIVE.
+//
+// Java: RepairScheduleResource.isResuming
+func isScheduleResuming(oldState, newState core.ScheduleState) bool {
+	return oldState == core.ScheduleStatePaused && newState == core.ScheduleStateActive
+}
+
+// getSchedule reads a schedule; found is false when it is not stored. A storage error is
+// answered with Dropwizard's 500 and gives ok false.
+func (r *repairScheduleResource) getSchedule(w http.ResponseWriter, req *http.Request, id core.UUID) (s core.RepairSchedule, found, ok bool) {
+	s, found, err := r.appCtx.Storage.RepairScheduleDao().GetRepairSchedule(req.Context(), id)
+	if err != nil {
+		writeInternalError(w, r.logger, err)
+		return core.RepairSchedule{}, false, false
+	}
+	return s, found, true
+}
+
+// modifyState pauses (ACTIVE → PAUSED) or resumes (PAUSED → ACTIVE) a schedule: 200 with its
+// Location; 204 for the same state; 400 for any other transition.
+//
+// Java: RepairScheduleResource.modifyState
+func (r *repairScheduleResource) modifyState(w http.ResponseWriter, req *http.Request) {
+	repairScheduleID, ok := pathUUID(w, req, "id")
+	if !ok {
+		return
+	}
+	state, hasState := optString(req.URL.Query(), "state")
+	r.logger.Info(fmt.Sprintf("modify repair schedule state called with: id = %s, state = %s", repairScheduleID, javaOptionalString(state, hasState)))
+	if !hasState {
+		writeJSONText(w, http.StatusBadRequest, `"state" argument missing`)
+		return
+	}
+	repairSchedule, found, ok := r.getSchedule(w, req, repairScheduleID)
+	if !ok {
+		return
+	}
+	if !found {
+		writeJSONText(w, http.StatusNotFound, "repair schedule with id "+repairScheduleID.String()+" not found")
+		return
+	}
+	// Java reads the unit and does not use it; a missing unit is its uncaught exception.
+	if _, err := r.appCtx.Storage.RepairUnitDao().GetRepairUnit(req.Context(), repairSchedule.RepairUnitID); err != nil {
+		writeInternalError(w, r.logger, err)
+		return
+	}
+	newState, err := core.ParseScheduleState(strings.ToUpper(state))
+	if err != nil {
+		r.logger.Error(err.Error(), "error", err)
+		writeJSONText(w, http.StatusBadRequest, `invalid "state" argument: `+state)
+		return
+	}
+	oldState := repairSchedule.State
+	location := repairScheduleURI(req, repairSchedule.ID)
+	if oldState == newState {
+		writeLocation(w, http.StatusNoContent, location)
+		return
+	}
+	var transition func(context.Context, core.RepairSchedule) (core.RepairSchedule, error)
+	switch {
+	case isSchedulePausing(oldState, newState):
+		r.logger.Info(fmt.Sprintf("Pausing schedule %s", repairSchedule.ID))
+		if r.schedulingManager != nil {
+			transition = r.schedulingManager.PauseRepairSchedule
+		}
+	case isScheduleResuming(oldState, newState):
+		r.logger.Info(fmt.Sprintf("Resuming schedule %s", repairSchedule.ID))
+		if r.schedulingManager != nil {
+			transition = r.schedulingManager.ResumeRepairSchedule
+		}
+	default:
+		errMsg := fmt.Sprintf("Transition %s->%s not supported.", oldState, newState)
+		r.logger.Error(errMsg)
+		writeJSONText(w, http.StatusBadRequest, errMsg)
+		return
+	}
+	if transition == nil {
+		writeInternalError(w, r.logger, errors.New("api: no scheduling manager (Options.SchedulingManager)"))
+		return
+	}
+	// Java ignores the returned schedule; its IllegalStateException is not caught.
+	if _, err := transition(req.Context(), repairSchedule); err != nil {
+		writeInternalError(w, r.logger, err)
+		return
+	}
+	writeLocation(w, http.StatusOK, location)
+}
+
+// javaOptionalString is Optional.toString in a log message: Optional[v] or Optional.empty.
+func javaOptionalString(v string, present bool) string {
+	if !present {
+		return "Optional.empty"
+	}
+	return "Optional[" + v + "]"
+}
+
+// repairScheduleStatus is the view of a schedule with its unit. A missing unit is Java's
+// uncaught exception, returned as err.
+//
+// Java: RepairScheduleResource.getRepairScheduleStatus
+func (r *repairScheduleResource) repairScheduleStatus(ctx context.Context, repairSchedule core.RepairSchedule) (view.RepairScheduleStatus, error) {
+	repairUnit, err := r.appCtx.Storage.RepairUnitDao().GetRepairUnit(ctx, repairSchedule.RepairUnitID)
+	if err != nil {
+		return view.RepairScheduleStatus{}, err
+	}
+	return view.NewRepairScheduleStatus(repairSchedule, repairUnit), nil
+}
+
+// writeScheduleStatuses answers 200 with the views of schedules ([] when none).
+func (r *repairScheduleResource) writeScheduleStatuses(w http.ResponseWriter, req *http.Request, schedules []core.RepairSchedule, err error) {
+	if err != nil {
+		writeInternalError(w, r.logger, err)
+		return
+	}
+	statuses := make([]view.RepairScheduleStatus, 0, len(schedules))
+	for _, s := range schedules {
+		status, err := r.repairScheduleStatus(req.Context(), s)
+		if err != nil {
+			writeInternalError(w, r.logger, err)
+			return
+		}
+		statuses = append(statuses, status)
+	}
+	_ = writeJSON(w, http.StatusOK, statuses)
+}
+
+// getRepairSchedule answers a schedule's status.
+//
+// Java: RepairScheduleResource.getRepairSchedule
+func (r *repairScheduleResource) getRepairSchedule(w http.ResponseWriter, req *http.Request) {
+	repairScheduleID, ok := pathUUID(w, req, "id")
+	if !ok {
+		return
+	}
+	r.logger.Debug(fmt.Sprintf("get repair_schedule called with: id = %s", repairScheduleID))
+	r.answerSchedule(w, req, repairScheduleID, nil)
+}
+
+// answerSchedule answers 200 with the status of the stored schedule id, changed by change when
+// not nil (and stored again), or Java's 404 text.
+func (r *repairScheduleResource) answerSchedule(w http.ResponseWriter, req *http.Request, id core.UUID,
+	change func(core.RepairSchedule) (core.RepairSchedule, error)) {
+	repairSchedule, found, ok := r.getSchedule(w, req, id)
+	if !ok {
+		return
+	}
+	if !found {
+		writeJSONText(w, http.StatusNotFound, "repair schedule with id "+id.String()+" doesn't exist")
+		return
+	}
+	if change != nil {
+		var err error
+		if repairSchedule, err = change(repairSchedule); err != nil {
+			writeInternalError(w, r.logger, err)
+			return
+		}
+	}
+	status, err := r.repairScheduleStatus(req.Context(), repairSchedule)
+	if err != nil {
+		writeInternalError(w, r.logger, err)
+		return
+	}
+	_ = writeJSON(w, http.StatusOK, status)
+}
+
+// startRepairSchedule sets the schedule's next activation to now and answers its status.
+//
+// Java: RepairScheduleResource.startRepairSchedule
+func (r *repairScheduleResource) startRepairSchedule(w http.ResponseWriter, req *http.Request) {
+	repairScheduleID, ok := pathUUID(w, req, "id")
+	if !ok {
+		return
+	}
+	r.logger.Debug(fmt.Sprintf("start repair_schedule called with: id = %s", repairScheduleID))
+	r.answerSchedule(w, req, repairScheduleID, func(s core.RepairSchedule) (core.RepairSchedule, error) {
+		newSchedule, err := s.With().WithNextActivation(r.appCtx.Clock.Now()).Build(repairScheduleID)
+		if err != nil {
+			return core.RepairSchedule{}, err
+		}
+		// Java ignores whether the update stored anything.
+		_, err = r.appCtx.Storage.RepairScheduleDao().UpdateRepairSchedule(req.Context(), newSchedule)
+		return newSchedule, err
+	})
+}
+
+// getRepairSchedulesForCluster answers the statuses of a cluster's schedules ([] for an
+// unknown cluster).
+//
+// Java: RepairScheduleResource.getRepairSchedulesForCluster
+func (r *repairScheduleResource) getRepairSchedulesForCluster(w http.ResponseWriter, req *http.Request) {
+	clusterName := req.PathValue("cluster_name")
+	r.logger.Debug(fmt.Sprintf("get repair schedules for cluster called with: cluster_name = %s", clusterName))
+	schedules, err := r.appCtx.Storage.RepairScheduleDao().GetRepairSchedulesForCluster(req.Context(), clusterName)
+	r.writeScheduleStatuses(w, req, schedules, err)
+}
+
+// listSchedules answers the statuses of the schedules of a cluster and/or keyspace, or of all.
+//
+// Java: RepairScheduleResource.listSchedules
+func (r *repairScheduleResource) listSchedules(w http.ResponseWriter, req *http.Request) {
+	q := req.URL.Query()
+	clusterName, hasCluster := optString(q, "clusterName")
+	keyspaceName, hasKeyspace := optString(q, "keyspace")
+	schedules, err := r.getScheduleList(req.Context(), clusterName, hasCluster, keyspaceName, hasKeyspace)
+	r.writeScheduleStatuses(w, req, schedules, err)
+}
+
+// Java: RepairScheduleResource.getScheduleList
+func (r *repairScheduleResource) getScheduleList(ctx context.Context, clusterName string, hasCluster bool, keyspaceName string, hasKeyspace bool) ([]core.RepairSchedule, error) {
+	dao := r.appCtx.Storage.RepairScheduleDao()
+	switch {
+	case hasCluster && hasKeyspace:
+		return dao.GetRepairSchedulesForClusterAndKeyspace(ctx, clusterName, keyspaceName)
+	case hasCluster:
+		return dao.GetRepairSchedulesForCluster(ctx, clusterName)
+	case hasKeyspace:
+		return dao.GetRepairSchedulesForKeyspace(ctx, keyspaceName)
+	default:
+		return dao.GetAllRepairSchedules(ctx)
+	}
+}
+
+// deleteRepairSchedule deletes a paused schedule of the given owner: 202 with no body.
+//
+// Java: RepairScheduleResource.deleteRepairSchedule
+func (r *repairScheduleResource) deleteRepairSchedule(w http.ResponseWriter, req *http.Request) {
+	repairScheduleID, ok := pathUUID(w, req, "id")
+	if !ok {
+		return
+	}
+	owner, hasOwner := optString(req.URL.Query(), "owner")
+	r.logger.Info(fmt.Sprintf("delete repair schedule called with repairScheduleId: %s, and owner: %s", repairScheduleID, javaOptionalString(owner, hasOwner)))
+	if !hasOwner {
+		writeJSONText(w, http.StatusBadRequest, `required query parameter "owner" is missing`)
+		return
+	}
+	scheduleToDelete, found, ok := r.getSchedule(w, req, repairScheduleID)
+	if !ok {
+		return
+	}
+	if !found {
+		writeJSONText(w, http.StatusNotFound, `Repair schedule with id "`+repairScheduleID.String()+`" not found`)
+		return
+	}
+	if scheduleToDelete.State == core.ScheduleStateActive {
+		writeJSONText(w, http.StatusConflict, fmt.Sprintf("Repair schedule %s currently running. Must be first stopped", repairScheduleID))
+		return
+	}
+	if !strings.EqualFold(scheduleToDelete.Owner, owner) {
+		writeJSONText(w, http.StatusConflict, fmt.Sprintf("Repair schedule %s is not owned by %s", repairScheduleID, owner))
+		return
+	}
+	if err := r.repairScheduleService.DeleteRepairSchedule(req.Context(), repairScheduleID); err != nil {
+		writeInternalError(w, r.logger, err)
+		return
+	}
+	w.Header().Set("Content-Length", "0")
+	w.WriteHeader(http.StatusAccepted)
+}
+
+// getPercentRepairedMetricsForSchedule answers the percent-repaired metrics of the last hour
+// for a cluster's schedule ([] when none).
+//
+// Java: RepairScheduleResource.getPercentRepairedMetricsForSchedule
+func (r *repairScheduleResource) getPercentRepairedMetricsForSchedule(w http.ResponseWriter, req *http.Request) {
+	repairScheduleID, ok := pathUUID(w, req, "id")
+	if !ok {
+		return
+	}
+	since := r.appCtx.Clock.Now().Add(-time.Hour).UnixMilli()
+	metrics := r.appCtx.Storage.GetPercentRepairedMetrics(req.PathValue("clusterName"), repairScheduleID, since)
+	_ = writeJSON(w, http.StatusOK, view.NewPercentRepairedMetrics(metrics))
 }

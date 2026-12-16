@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"encoding/json"
 	"slices"
 	"strings"
 	"testing"
@@ -306,4 +307,222 @@ func TestRepairScheduleResource_addRepairScheduleTriggerTimeGoExtra(t *testing.T
 	if s := e.scheduleFrom(t, got); !s.NextActivation.Equal(time.Date(n.Year(), n.Month(), n.Day()+1, 0, 0, 0, 0, time.Local)) {
 		t.Errorf("default: %v", s.NextActivation)
 	}
+}
+
+// addS1 posts the captured S1 (reaper_test, all tables, 7 days, intensity 0.75, 8 segments)
+// and returns it.
+func (e *resourceEnv) addS1(t *testing.T) core.RepairSchedule {
+	t.Helper()
+	got := e.postSchedule(scheduleQuery + "&scheduleDaysBetween=7&scheduleTriggerTime=2030-01-01T10:00:00Z&intensity=0.75&segmentCountPerNode=8")
+	if got.StatusCode != 201 {
+		t.Fatalf("S1: %d %s", got.StatusCode, got.Body)
+	}
+	return e.scheduleFrom(t, got)
+}
+
+// addS2 posts the captured S2 (reaper_inc, incremental, adaptive, threshold 10).
+func (e *resourceEnv) addS2(t *testing.T) core.RepairSchedule {
+	t.Helper()
+	got := e.postSchedule("clusterName=testcluster&keyspace=reaper_inc&owner=me&scheduleDaysBetween=7&incrementalRepair=true" +
+		"&repairParallelism=PARALLEL&percentUnrepairedThreshold=10&adaptive=true&scheduleTriggerTime=2030-01-01")
+	if got.StatusCode != 201 {
+		t.Fatalf("S2: %d %s", got.StatusCode, got.Body)
+	}
+	return e.scheduleFrom(t, got)
+}
+
+func (e *resourceEnv) scheduleDo(method, path string) capturedResponse {
+	return e.do(method, captureBase+path, nil)
+}
+
+// scheduleStatus decodes a RepairScheduleStatus body into a map.
+func scheduleStatus(t *testing.T, got capturedResponse) map[string]any {
+	t.Helper()
+	var m map[string]any
+	if err := json.Unmarshal(got.Body, &m); err != nil {
+		t.Fatalf("%d %s: %v", got.StatusCode, got.Body, err)
+	}
+	return m
+}
+
+func wantText(t *testing.T, got capturedResponse, status int, body string) {
+	t.Helper()
+	if got.StatusCode != status || string(got.Body) != body || got.Header.Get("Content-Type") != "application/json" {
+		t.Errorf("got %d %q %s, want %d %s", got.StatusCode, got.Header.Get("Content-Type"), got.Body, status, body)
+	}
+}
+
+func TestRepairScheduleResource_modifyStateGoExtra(t *testing.T) {
+	e := newScheduleEnv(t)
+	s1 := e.addS1(t)
+	path := "/repair_schedule/" + s1.ID.String()
+	location := captureBase + path
+
+	wantText(t, e.scheduleDo("PUT", path), 400, `"state" argument missing`)
+	wantText(t, e.scheduleDo("PUT", path+"?state="), 400, `"state" argument missing`)
+	// the schedule is read before the state is parsed
+	wantText(t, e.scheduleDo("PUT", "/repair_schedule/"+zeroUUID+"?state=foo"), 404, "repair schedule with id "+zeroUUID+" not found")
+	wantText(t, e.scheduleDo("PUT", path+"?state=foo"), 400, `invalid "state" argument: foo`)
+	wantText(t, e.scheduleDo("PUT", "/repair_schedule/notauuid?state=PAUSED"), 404, `{"code":404,"message":"HTTP 404 Not Found"}`)
+
+	got := e.scheduleDo("PUT", path+"?state=active")
+	if got.StatusCode != 204 || got.Header.Get("Location") != location || got.Header.Get("Content-Type") != "" || len(got.Body) != 0 {
+		t.Errorf("same: %d %v %s", got.StatusCode, got.Header, got.Body)
+	}
+	got = e.scheduleDo("PUT", path+"?state=Paused")
+	if got.StatusCode != 200 || got.Header.Get("Location") != location || got.Header.Get("Content-Type") != "" || len(got.Body) != 0 {
+		t.Errorf("pause: %d %v %s", got.StatusCode, got.Header, got.Body)
+	}
+	if s := e.storedSchedule(t, s1.ID.String()); s.State != core.ScheduleStatePaused || !s.PauseTime.Equal(e.clock.Now()) {
+		t.Errorf("paused: %v %v", s.State, s.PauseTime)
+	}
+	wantText(t, e.scheduleDo("PUT", path+"?state=DELETED"), 400, "Transition PAUSED->DELETED not supported.")
+	got = e.scheduleDo("PUT", path+"?state=ACTIVE")
+	if got.StatusCode != 200 || got.Header.Get("Location") != location || len(got.Body) != 0 {
+		t.Errorf("resume: %d %v %s", got.StatusCode, got.Header, got.Body)
+	}
+	if s := e.storedSchedule(t, s1.ID.String()); s.State != core.ScheduleStateActive || !s.PauseTime.IsZero() {
+		t.Errorf("resumed: %v %v", s.State, s.PauseTime)
+	}
+	wantText(t, e.scheduleDo("PUT", path+"?state=DELETED"), 400, "Transition ACTIVE->DELETED not supported.")
+}
+
+func TestRepairScheduleResource_modifyStateWithoutSchedulingManagerGoExtra(t *testing.T) {
+	e := newResourceServer(t, func(o *Options) { o.SchedulingManager = nil })
+	e.addCluster(t, "testcluster", core.ClusterStateActive, "127.0.0.1")
+	unit, err := e.app.Storage.RepairUnitDao().AddRepairUnit(context.Background(), core.NewRepairUnitBuilder().
+		WithClusterName("testcluster").WithKeyspaceName("ks").WithIncrementalRepair(false).WithSubrangeIncrementalRepair(false).
+		WithRepairThreadCount(1).WithTimeout(30))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := e.app.Storage.RepairScheduleDao().AddRepairSchedule(context.Background(), core.NewRepairScheduleBuilder(unit.ID).
+		WithDaysBetween(1).WithNextActivation(e.clock.Now()).WithRepairParallelism(core.RepairParallelismParallel).
+		WithIntensity(1).WithSegmentCountPerNode(0).WithOwner("me"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := e.do("PUT", "/repair_schedule/"+s.ID.String()+"?state=PAUSED", nil)
+	if got.StatusCode != 500 || !internalErrorBody.Match(got.Body) {
+		t.Errorf("%d %s", got.StatusCode, got.Body)
+	}
+}
+
+func TestRepairScheduleResource_getRepairScheduleGoExtra(t *testing.T) {
+	e := newScheduleEnv(t)
+	s2 := e.addS2(t)
+	got := e.scheduleDo("GET", "/repair_schedule/"+s2.ID.String())
+	if got.StatusCode != 200 || got.Header.Get("Content-Type") != "application/json" {
+		t.Fatalf("%d %s", got.StatusCode, got.Body)
+	}
+	want := `{"id":"` + s2.ID.String() + `","owner":"me","state":"ACTIVE","intensity":0.8999999761581421,"cluster_name":"testcluster",` +
+		`"keyspace_name":"reaper_inc","column_families":[],"incremental_repair":true,"subrange_incremental_repair":false,` +
+		`"repair_parallelism":"PARALLEL","scheduled_days_between":7,"nodes":[],"datacenters":[],"blacklisted_tables":[],` +
+		`"segment_count_per_node":0,"repair_thread_count":1,"repair_unit_id":"` + s2.RepairUnitID.String() + `","segment_timeout":30,` +
+		`"adaptive":true,"percent_unrepaired_threshold":10,"creation_time":"` + jodaDateTimeNoMillis(s2.CreationTime.UTC()) + `",` +
+		`"pause_time":null,"next_activation":"` + jodaDateTimeNoMillis(s2.NextActivation.UTC()) + `"}`
+	if string(got.Body) != want {
+		t.Errorf("got  %s\nwant %s", got.Body, want)
+	}
+	wantText(t, e.scheduleDo("GET", "/repair_schedule/"+zeroUUID), 404, "repair schedule with id "+zeroUUID+" doesn't exist")
+	wantText(t, e.scheduleDo("GET", "/repair_schedule/notauuid"), 404, `{"code":404,"message":"HTTP 404 Not Found"}`)
+}
+
+func TestRepairScheduleResource_startRepairScheduleGoExtra(t *testing.T) {
+	e := newScheduleEnv(t)
+	s1 := e.addS1(t)
+	e.clock.Advance(time.Hour)
+	got := e.scheduleDo("POST", "/repair_schedule/start/"+s1.ID.String())
+	if got.StatusCode != 200 || scheduleStatus(t, got)["next_activation"] != jodaDateTimeNoMillis(e.clock.Now().UTC()) {
+		t.Errorf("%d %s", got.StatusCode, got.Body)
+	}
+	if s := e.storedSchedule(t, s1.ID.String()); !s.NextActivation.Equal(e.clock.Now()) {
+		t.Errorf("stored next activation %v", s.NextActivation)
+	}
+	wantText(t, e.scheduleDo("POST", "/repair_schedule/start/"+zeroUUID), 404, "repair schedule with id "+zeroUUID+" doesn't exist")
+	wantText(t, e.scheduleDo("POST", "/repair_schedule/start/x"), 404, `{"code":404,"message":"HTTP 404 Not Found"}`)
+}
+
+// scheduleIDs reads the ids of a list of schedule statuses.
+func scheduleIDs(t *testing.T, got capturedResponse) []string {
+	t.Helper()
+	if got.StatusCode != 200 || got.Header.Get("Content-Type") != "application/json" {
+		t.Fatalf("%d %s", got.StatusCode, got.Body)
+	}
+	var l []map[string]any
+	if err := json.Unmarshal(got.Body, &l); err != nil {
+		t.Fatalf("%s: %v", got.Body, err)
+	}
+	ids := []string{}
+	for _, s := range l {
+		ids = append(ids, s["id"].(string))
+	}
+	slices.Sort(ids)
+	return ids
+}
+
+func TestRepairScheduleResource_listSchedulesGoExtra(t *testing.T) {
+	e := newScheduleEnv(t)
+	if got := e.scheduleDo("GET", "/repair_schedule"); string(got.Body) != "[]" {
+		t.Errorf("empty: %s", got.Body)
+	}
+	s1, s2 := e.addS1(t).ID.String(), e.addS2(t).ID.String()
+	both := []string{s1, s2}
+	slices.Sort(both)
+	for _, tc := range []struct {
+		path string
+		want []string
+	}{
+		{"/repair_schedule", both},
+		{"/repair_schedule?clusterName=&keyspace=", both},
+		{"/repair_schedule?clusterName=testcluster", both},
+		{"/repair_schedule?clusterName=testcluster&keyspace=reaper_inc", []string{s2}},
+		{"/repair_schedule?keyspace=reaper_test", []string{s1}},
+		{"/repair_schedule?clusterName=nope", []string{}},
+		{"/repair_schedule?clusterName=nope&keyspace=reaper_test", []string{}},
+		{"/repair_schedule/cluster/testcluster", both},
+		{"/repair_schedule/cluster/nope", []string{}},
+	} {
+		if got := scheduleIDs(t, e.scheduleDo("GET", tc.path)); !slices.Equal(got, tc.want) {
+			t.Errorf("%s: %v, want %v", tc.path, got, tc.want)
+		}
+	}
+}
+
+func TestRepairScheduleResource_deleteRepairScheduleGoExtra(t *testing.T) {
+	e := newScheduleEnv(t)
+	s1 := e.addS1(t)
+	path := "/repair_schedule/" + s1.ID.String()
+	// the owner is checked before the schedule is read
+	wantText(t, e.scheduleDo("DELETE", "/repair_schedule/"+zeroUUID), 400, `required query parameter "owner" is missing`)
+	wantText(t, e.scheduleDo("DELETE", path+"?owner="), 400, `required query parameter "owner" is missing`)
+	wantText(t, e.scheduleDo("DELETE", "/repair_schedule/"+zeroUUID+"?owner=me"), 404, `Repair schedule with id "`+zeroUUID+`" not found`)
+	wantText(t, e.scheduleDo("DELETE", path+"?owner=bob"), 409, "Repair schedule "+s1.ID.String()+" currently running. Must be first stopped")
+	if got := e.scheduleDo("PUT", path+"?state=PAUSED"); got.StatusCode != 200 {
+		t.Fatalf("pause: %d %s", got.StatusCode, got.Body)
+	}
+	wantText(t, e.scheduleDo("DELETE", path+"?owner=bob"), 409, "Repair schedule "+s1.ID.String()+" is not owned by bob")
+	got := e.scheduleDo("DELETE", path+"?owner=ME")
+	if got.StatusCode != 202 || len(got.Body) != 0 || got.Header.Get("Content-Type") != "" || got.Header.Get("Content-Length") != "0" {
+		t.Errorf("delete: %d %v %s", got.StatusCode, got.Header, got.Body)
+	}
+	if n := e.countSchedules(t); n != 0 {
+		t.Errorf("%d schedules left", n)
+	}
+	wantText(t, e.scheduleDo("DELETE", "/repair_schedule/x?owner=me"), 404, `{"code":404,"message":"HTTP 404 Not Found"}`)
+}
+
+func TestRepairScheduleResource_getPercentRepairedMetricsGoExtra(t *testing.T) {
+	e := newScheduleEnv(t)
+	id := core.NewTimeUUID()
+	e.app.Storage.StorePercentRepairedMetric(core.PercentRepairedMetric{
+		Cluster: "testcluster", Node: "127.0.0.1", RepairScheduleID: id, KeyspaceName: "reaper_inc", TableName: "t1", PercentRepaired: 42})
+	got := e.scheduleDo("GET", "/repair_schedule/testcluster/"+id.String()+"/percent_repaired")
+	want := `[{"cluster":"testcluster","node":"127.0.0.1","repairScheduleId":"` + id.String() + `","keyspaceName":"reaper_inc","tableName":"t1","percentRepaired":42}]`
+	if got.StatusCode != 200 || string(got.Body) != want || got.Header.Get("Content-Type") != "application/json" {
+		t.Errorf("%d %s", got.StatusCode, got.Body)
+	}
+	wantText(t, e.scheduleDo("GET", "/repair_schedule/other/"+id.String()+"/percent_repaired"), 200, "[]")
+	wantText(t, e.scheduleDo("GET", "/repair_schedule/testcluster/"+zeroUUID+"/percent_repaired"), 200, "[]")
+	wantText(t, e.scheduleDo("GET", "/repair_schedule/testcluster/x/percent_repaired"), 404, `{"code":404,"message":"HTTP 404 Not Found"}`)
 }
