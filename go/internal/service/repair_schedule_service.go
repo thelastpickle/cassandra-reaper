@@ -16,7 +16,7 @@ package service
 // getMillisSinceLastRepairForScheduleAsLong  | getMillisSinceLastRepairForScheduleAsLong    | orElseThrow → *IllegalArgumentError "Repair schedule not found". Time from appCtx.Clock.
 // getMillisSinceLastRepairForSchedule        | getMillisSinceLastRepairForSchedule          | Gauge<Long> → func() float64; an error is logged at Debug and reads NaN (Java throws from getValue()).
 // getUnfulfilledRepairSchedule               | getUnfulfilledRepairSchedule                 | Gauge<Integer> → func() (int, error); the registered gauge wraps it as above.
-// findLastCompletedRepairRun                 | findLastCompletedRepairRun                   | Optional<UUID> → (id, found, err). min(RepairRun::compareTo) → core.RepairRun.CompareAt with appCtx.Clock.Now().
+// findLastCompletedRepairRun                 | findLastCompletedRepairRun                   | Optional<UUID> → (id, found, err). min(RepairRun::compareTo) → core.RepairRun.CompareAt with appCtx.Clock.Now(). Only called when lastRun is not set (Java bug fixed, 2026-12-16).
 // updateScheduleMetricsAfterRepair           | UpdateScheduleMetricsAfterRepair             | Returns the DAO error or the Gauge error.
 // metricName                                 | scheduleMetricName                           | Renamed: repair_runner.go already declares metricName in this package.
 
@@ -42,9 +42,10 @@ const (
 
 	repairScheduleServiceClass = "io.cassandrareaper.service.RepairScheduleService"
 
-	// unfulfilledRecentRepairWindowMillis is Java's 365 * 24 * 60 * 60 * 1000, an int
-	// expression that overflows to 1471228928 ms (~17.03 days) rather than one year.
-	unfulfilledRecentRepairWindowMillis int64 = 1471228928 // Java: 365*24*60*60*1000 overflows int
+	// unfulfilledRecentRepairWindowMillis is one year. Java writes 365 * 24 * 60 * 60 * 1000 as an
+	// int expression, which overflows to 1471228928 ms (~17.03 days); Go uses the year Java meant
+	// (decision 2026-12-16, tickets README "Open decisions").
+	unfulfilledRecentRepairWindowMillis int64 = 365 * 24 * 60 * 60 * 1000
 )
 
 // RepairScheduleService stores and deletes repair schedules and keeps their gauges.
@@ -235,10 +236,15 @@ func (s *RepairScheduleService) registerScheduleMetrics(ctx context.Context, rep
 	// This ensures metrics are accurate after restart
 	slog.Default().Debug(fmt.Sprintf("Last run for schedule %s is %s", schedule.ID, javaUUID(schedule.LastRun)))
 
-	// Java: the comment says "if not set", the code overwrites lastRun whenever history has one.
-	lastCompletedRun, found, err := s.findLastCompletedRepairRun(ctx, repairUnit.ID)
-	if err != nil {
-		return err
+	// Deviation (decision 2026-12-16): Java overwrites lastRun whenever history has a DONE run,
+	// contrary to its own comment; Go only fills a lastRun that is not set.
+	var lastCompletedRun core.UUID
+	found := false
+	if schedule.LastRun.IsZero() {
+		lastCompletedRun, found, err = s.findLastCompletedRepairRun(ctx, repairUnit.ID)
+		if err != nil {
+			return err
+		}
 	}
 	if found {
 		updatedSchedule, err := schedule.With().WithLastRun(lastCompletedRun).Build(schedule.ID)

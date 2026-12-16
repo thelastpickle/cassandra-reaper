@@ -355,6 +355,9 @@ func TestRepairScheduleService_testMetricInitialization_doesNotOverwriteExisting
 	ctx, unit := scheduleSvcFixture(t)
 	now := ctx.Clock.Now()
 	existing := core.NewTimeUUID()
+	// A DONE run in the unit's history must not replace a lastRun that is already set (Java
+	// overwrites it; Go does what Java's comment says, decision 2026-12-16).
+	scheduleSvcAddRun(t, ctx, unit, scheduleSvcDone(t, ctx, scheduleSvcDay))
 	s := scheduleSvcAddSchedule(t, ctx, unit, func(b core.RepairScheduleBuilder) core.RepairScheduleBuilder {
 		return b.WithDaysBetween(7).WithNextActivation(now.Add(6 * scheduleSvcDay)).WithLastRun(existing)
 	})
@@ -370,14 +373,16 @@ func TestRepairScheduleService_testMetricInitialization_doesNotOverwriteExisting
 	}
 }
 
-// Decision 5: Java's 365*24*60*60*1000 overflows int to 1471228928 ms (~17.03 days); a last
-// repair older than that falls through to the nextActivation branch.
-func TestRepairScheduleService_unfulfilledYearOverflowGoExtra(t *testing.T) {
+// The recent-repair window is one real year. Java computes 365*24*60*60*1000 in int, which
+// overflows to ~17 days; Go fixes that (decision 2026-12-16, tickets README "Open decisions").
+func TestRepairScheduleService_unfulfilledYearWindowGoExtra(t *testing.T) {
 	checkNoGoroutineLeak(t)
 	ctx, s := scheduleSvcDoneAgo(t, 10, scheduleSvcDay, 20*scheduleSvcDay)
-	scheduleSvcAssert(t, scheduleSvcUnfulfilled(t, ctx, s.ID), 0, "20 days ago is past the overflowed window")
-	ctx, s = scheduleSvcDoneAgo(t, 10, scheduleSvcDay, 16*scheduleSvcDay)
-	scheduleSvcAssert(t, scheduleSvcUnfulfilled(t, ctx, s.ID), 1, "16 days ago is within the overflowed window")
+	scheduleSvcAssert(t, scheduleSvcUnfulfilled(t, ctx, s.ID), 1, "20 days ago is within a year and past 11 days")
+	ctx, s = scheduleSvcDoneAgo(t, 10, scheduleSvcDay, 300*scheduleSvcDay)
+	scheduleSvcAssert(t, scheduleSvcUnfulfilled(t, ctx, s.ID), 1, "300 days ago is within a year and past 11 days")
+	ctx, s = scheduleSvcDoneAgo(t, 10, scheduleSvcDay, 400*scheduleSvcDay)
+	scheduleSvcAssert(t, scheduleSvcUnfulfilled(t, ctx, s.ID), 0, "400 days ago falls to the nextActivation check")
 }
 
 // Review Focus 4: a gauge of a schedule deleted behind the service's back reads NaN.
