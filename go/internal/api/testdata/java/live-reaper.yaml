@@ -1,0 +1,42 @@
+segmentCountPerNode: 16
+repairParallelism: DATACENTER_AWARE
+repairIntensity: 0.9
+scheduleDaysBetween: 7
+hangingRepairTimeoutMins: 30
+repairRunThreadCount: 15
+jmxConnectionTimeoutInSeconds: 5
+storageType: memory
+persistenceStoragePath: /tmp/reaper-storage
+enableCrossOrigin: true
+incrementalRepair: false
+blacklistTwcsTables: true
+enableDynamicSeedList: true
+repairManagerSchedulingIntervalSeconds: 10
+useAddressTranslator: false
+maxParallelRepairs: 2
+datacenterAvailability: ALL
+httpManagement:
+  enabled: true
+  managementApiPort: 8080
+logging:
+  level: INFO
+  appenders:
+    - type: file
+      currentLogFilename: /tmp/reaper.log
+      archive: false
+server:
+  type: default
+  applicationConnectors:
+    - type: http
+      port: 18080
+      bindHost: 0.0.0.0
+  adminConnectors:
+    - type: http
+      port: 18081
+      bindHost: 0.0.0.0
+  requestLog:
+    appenders: []
+autoScheduling:
+  enabled: false
+accessControl:
+  enabled: false

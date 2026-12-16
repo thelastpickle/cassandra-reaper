@@ -1,0 +1,7 @@
+HTTP/1.1 200 OK
+Vary: Accept-Encoding
+Vary: Origin
+Content-Type: application/json
+Content-Length: 814
+
+{"system_traces":["events","sessions"],"reaper_test":["t_stcs","t_twcs"],"system":["IndexInfo","available_ranges","available_ranges_v2","batches","built_views","compaction_history","local","paxos","paxos_repair_history","peer_events","peer_events_v2","peers","peers_v2","prepared_statements","repairs","size_estimates","sstable_activity","sstable_activity_v2","table_estimates","top_partitions","transferred_ranges","transferred_ranges_v2","view_builds_in_progress"],"system_distributed":["parent_repair_history","partition_denylist","repair_history","view_build_status"],"system_schema":["aggregates","columns","dropped_columns","functions","indexes","keyspaces","tables","triggers","types","views"],"system_auth":["network_permissions","resource_role_permissons_index","role_members","role_permissions","roles"]}

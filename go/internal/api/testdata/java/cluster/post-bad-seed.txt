@@ -1,0 +1,6 @@
+HTTP/1.1 201 Created
+Vary: Accept-Encoding
+Vary: Origin
+Location: http://127.0.0.1:18080/cluster/testcluster
+Content-Length: 0
+

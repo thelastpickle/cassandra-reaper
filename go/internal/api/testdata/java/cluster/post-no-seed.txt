@@ -1,0 +1,7 @@
+HTTP/1.1 400 Bad Request
+Vary: Accept-Encoding
+Vary: Origin
+Content-Type: application/json
+Content-Length: 35
+
+query parameter "seedHost" required
