@@ -43,7 +43,7 @@ deviation, not something Go reproduces. The fixture therefore:
   `127.0.0.2` before `127.0.0.1`).
 
 `Double.MIN_VALUE` in `doubles.json` is written `4.9E-324` by Java 17, where the shortest form Go
-uses is `5E-324`; the Go test lists it as a known deviation. `intensities.json` shows the values the
+uses is `5.0E-324`; the Go test lists it as a known deviation. `intensities.json` shows the values the
 API produces are all written in their shortest form.
 
 ## Regenerating
