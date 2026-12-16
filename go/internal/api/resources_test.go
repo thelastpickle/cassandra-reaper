@@ -6,7 +6,10 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
+	"github.com/thelastpickle/cassandra-reaper/go/internal/auth"
+	"github.com/thelastpickle/cassandra-reaper/go/internal/config"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/service"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/storage"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/testutil"
@@ -78,5 +81,47 @@ func TestServer_resourcesNeedAppFieldsGoExtra(t *testing.T) {
 	app := service.NewAppContext() // no storage, config or facade
 	if _, err := New(Options{Config: testConfig(), Storage: newTestStorage(t), App: app}); err == nil {
 		t.Error("New accepted an AppContext without storage")
+	}
+}
+
+func TestServer_resourcesRolesGoExtra(t *testing.T) {
+	a, err := auth.New(config.AccessControl{
+		Enabled:        true,
+		SessionTimeout: 10 * time.Minute,
+		JWTSecret:      "MySecretKeyForJWTWhichMustBeLongEnoughForHS256Algorithm",
+		Users: []config.User{
+			{Username: "admin", Password: "adminpw", Roles: []string{"operator"}},
+			{Username: "reader", Password: "readerpw", Roles: []string{"user"}},
+		},
+	}, nil, slog.New(slog.DiscardHandler))
+	if err != nil {
+		t.Fatal(err)
+	}
+	e := newResourceServer(t, func(o *Options) { o.Auth = a })
+	admin := loginToken(t, e.server, "admin", "adminpw")
+	reader := loginToken(t, e.server, "reader", "readerpw")
+	h := e.server.AppHandler()
+
+	reads := []string{"/cluster", "/cluster/nope", "/cluster/nope/tables", "/reaper/datacenterAvailability", "/node/tokens/nope/h"}
+	for _, path := range reads {
+		if got := serve(h, httptest.NewRequest("GET", path, nil)); got.StatusCode != 401 {
+			t.Errorf("GET %s without a token: %d", path, got.StatusCode)
+		}
+		if got := serve(h, withBearer(httptest.NewRequest("GET", path, nil), reader)); got.StatusCode == 401 || got.StatusCode == 403 {
+			t.Errorf("GET %s as user: %d", path, got.StatusCode)
+		}
+	}
+	writes := [][2]string{{"POST", "/cluster"}, {"POST", "/cluster/auth"}, {"PUT", "/cluster/x"}, {"PUT", "/cluster/auth/x"}, {"DELETE", "/cluster/x"}}
+	for _, mp := range writes {
+		if got := serve(h, httptest.NewRequest(mp[0], mp[1], nil)); got.StatusCode != 401 {
+			t.Errorf("%s %s without a token: %d", mp[0], mp[1], got.StatusCode)
+		}
+		got := serve(h, withBearer(httptest.NewRequest(mp[0], mp[1], nil), reader))
+		if got.StatusCode != 403 || string(got.Body) != `{"code":403,"message":"User not authorized."}` {
+			t.Errorf("%s %s as user: %d %s", mp[0], mp[1], got.StatusCode, got.Body)
+		}
+		if got := serve(h, withBearer(httptest.NewRequest(mp[0], mp[1], nil), admin)); got.StatusCode == 401 || got.StatusCode == 403 {
+			t.Errorf("%s %s as operator: %d", mp[0], mp[1], got.StatusCode)
+		}
 	}
 }

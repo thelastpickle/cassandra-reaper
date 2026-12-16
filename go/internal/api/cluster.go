@@ -497,6 +497,7 @@ func (c *clusterResource) updateClusterSeeds(ctx context.Context, cluster core.C
 	previousNodes, liveNodes := sortedSet(previous), sortedSet(live)
 
 	if !slices.ContainsFunc(previousNodes, func(n string) bool { return slices.Contains(liveNodes, n) }) {
+		//lint:ignore ST1005 the text is Java's checkArgument message
 		return core.Cluster{}, fmt.Errorf("Trying to update a different cluster using the same name: %s. No nodes overlap between %s and %s",
 			cluster.Name, strings.Join(previousNodes, ","), strings.Join(liveNodes, ","))
 	}

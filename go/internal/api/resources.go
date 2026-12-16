@@ -31,7 +31,7 @@ func registerResources(s *Server, app *service.AppContext) error {
 		return err
 	}
 	registerClusterResource(s, &clusterResource{
-		appCtx:                app,
+		appCtx:                 app,
 		clusterRepairScheduler: scheduler,
 		repairScheduleService:  scheduleService,
 		logger:                 s.logger,

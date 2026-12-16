@@ -33,8 +33,8 @@ func TestParams_optIntGoExtra(t *testing.T) {
 	// Java's Integer.valueOf, checked against the live Java server: "+12" parses, " 12" and
 	// 2147483648 do not.
 	for _, tc := range []struct {
-		raw              string
-		want             int
+		raw             string
+		want            int
 		present, wantOK bool
 	}{
 		{"", 0, false, true},
