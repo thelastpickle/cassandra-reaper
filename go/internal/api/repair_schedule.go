@@ -17,7 +17,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
+	"mime"
 	"net/http"
 	"slices"
 	"strings"
@@ -26,6 +28,7 @@ import (
 	"github.com/thelastpickle/cassandra-reaper/go/internal/api/view"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/core"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/service"
+	"github.com/thelastpickle/cassandra-reaper/go/internal/storage"
 )
 
 // addScheduleIntParams are POST /repair_schedule's Optional<Integer> query parameters.
@@ -39,6 +42,7 @@ type repairScheduleResource struct {
 	repairUnitService     *service.RepairUnitService
 	repairScheduleService *service.RepairScheduleService
 	repairRunService      *service.RepairRunService
+	repairScheduleDao     storage.RepairScheduleDAO  // Java: context.storage.getRepairScheduleDao()
 	schedulingManager     *service.SchedulingManager // nil: PUT answers Dropwizard's 500
 	logger                *slog.Logger
 	// location is the zone of trigger times given without an offset and of the default next
@@ -53,6 +57,8 @@ func registerRepairScheduleResource(s *Server, r *repairScheduleResource) {
 	write := s.Auth().RolesAllowed("operator")
 	s.HandleApp("POST /repair_schedule", write(http.HandlerFunc(r.addRepairSchedule)))
 	s.HandleApp("PUT /repair_schedule/{id}", write(http.HandlerFunc(r.modifyState)))
+	// Jersey checks @Consumes while matching the resource, before the auth filters.
+	s.HandleApp("PATCH /repair_schedule/{id}", consumesJSON(write(http.HandlerFunc(r.patchRepairSchedule))))
 	s.HandleApp("GET /repair_schedule/{id}", read(http.HandlerFunc(r.getRepairSchedule)))
 	s.HandleApp("POST /repair_schedule/start/{id}", write(http.HandlerFunc(r.startRepairSchedule)))
 	s.HandleApp("GET /repair_schedule/cluster/{cluster_name}", read(http.HandlerFunc(r.getRepairSchedulesForCluster)))
@@ -349,7 +355,7 @@ func isScheduleResuming(oldState, newState core.ScheduleState) bool {
 // getSchedule reads a schedule; found is false when it is not stored. A storage error is
 // answered with Dropwizard's 500 and gives ok false.
 func (r *repairScheduleResource) getSchedule(w http.ResponseWriter, req *http.Request, id core.UUID) (s core.RepairSchedule, found, ok bool) {
-	s, found, err := r.appCtx.Storage.RepairScheduleDao().GetRepairSchedule(req.Context(), id)
+	s, found, err := r.repairScheduleDao.GetRepairSchedule(req.Context(), id)
 	if err != nil {
 		writeInternalError(w, r.logger, err)
 		return core.RepairSchedule{}, false, false
@@ -519,7 +525,7 @@ func (r *repairScheduleResource) startRepairSchedule(w http.ResponseWriter, req 
 			return core.RepairSchedule{}, err
 		}
 		// Java ignores whether the update stored anything.
-		_, err = r.appCtx.Storage.RepairScheduleDao().UpdateRepairSchedule(req.Context(), newSchedule)
+		_, err = r.repairScheduleDao.UpdateRepairSchedule(req.Context(), newSchedule)
 		return newSchedule, err
 	})
 }
@@ -531,7 +537,7 @@ func (r *repairScheduleResource) startRepairSchedule(w http.ResponseWriter, req 
 func (r *repairScheduleResource) getRepairSchedulesForCluster(w http.ResponseWriter, req *http.Request) {
 	clusterName := req.PathValue("cluster_name")
 	r.logger.Debug(fmt.Sprintf("get repair schedules for cluster called with: cluster_name = %s", clusterName))
-	schedules, err := r.appCtx.Storage.RepairScheduleDao().GetRepairSchedulesForCluster(req.Context(), clusterName)
+	schedules, err := r.repairScheduleDao.GetRepairSchedulesForCluster(req.Context(), clusterName)
 	r.writeScheduleStatuses(w, req, schedules, err)
 }
 
@@ -548,7 +554,7 @@ func (r *repairScheduleResource) listSchedules(w http.ResponseWriter, req *http.
 
 // Java: RepairScheduleResource.getScheduleList
 func (r *repairScheduleResource) getScheduleList(ctx context.Context, clusterName string, hasCluster bool, keyspaceName string, hasKeyspace bool) ([]core.RepairSchedule, error) {
-	dao := r.appCtx.Storage.RepairScheduleDao()
+	dao := r.repairScheduleDao
 	switch {
 	case hasCluster && hasKeyspace:
 		return dao.GetRepairSchedulesForClusterAndKeyspace(ctx, clusterName, keyspaceName)
@@ -611,4 +617,140 @@ func (r *repairScheduleResource) getPercentRepairedMetricsForSchedule(w http.Res
 	since := r.appCtx.Clock.Now().Add(-time.Hour).UnixMilli()
 	metrics := r.appCtx.Storage.GetPercentRepairedMetrics(req.PathValue("clusterName"), repairScheduleID, since)
 	_ = writeJSON(w, http.StatusOK, view.NewPercentRepairedMetrics(metrics))
+}
+
+// consumesJSON is @Consumes(APPLICATION_JSON): a request whose media type is not
+// application/json (in any case, parameters allowed) or has none is Jersey's 415; a Content-Type
+// header that does not parse is Jetty's bare 400.
+func consumesJSON(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		values, present := req.Header["Content-Type"]
+		if !present {
+			writeStatusError(w, http.StatusUnsupportedMediaType)
+			return
+		}
+		mediaType, _, err := mime.ParseMediaType(values[0])
+		if err != nil {
+			writeEmptyError(w, http.StatusBadRequest)
+			return
+		}
+		if mediaType != "application/json" {
+			writeStatusError(w, http.StatusUnsupportedMediaType)
+			return
+		}
+		next.ServeHTTP(w, req)
+	})
+}
+
+// writeEmptyError answers a Response.status(…).build() without an entity, which Jetty sends with
+// no body, no Content-Type and Cache-Control: must-revalidate,no-cache,no-store.
+func writeEmptyError(w http.ResponseWriter, status int) {
+	w.Header().Set("Cache-Control", "must-revalidate,no-cache,no-store")
+	w.Header().Set("Content-Length", "0")
+	w.WriteHeader(status)
+}
+
+// applyRepairPatchParams applies the supplied (non-nil) values to a copy of repairSchedule; the
+// owner is trimmed. A nil schedule gives nil.
+//
+// Deviation (decision 2026-12-16): Java sets adaptive to false and the threshold to -1 when the
+// body omits them (the threshold getter answers -1 for null), so a PATCH of the owner alone
+// turns off an incremental schedule's adaptive mode and threshold (patch-owner-only.txt). Go
+// keeps the stored values; an explicit value is applied.
+//
+// Java: RepairScheduleResource.applyRepairPatchParams
+func applyRepairPatchParams(repairSchedule *core.RepairSchedule, owner *string, repairParallelism *core.RepairParallelism,
+	intensity *float64, scheduleDaysBetween, segmentCountPerNode *int, adaptive *bool, percentUnrepairedThreshold *int) (*core.RepairSchedule, error) {
+	if repairSchedule == nil {
+		return nil, nil
+	}
+	b := repairSchedule.With()
+	if owner != nil {
+		b = b.WithOwner(javaTrim(*owner))
+	}
+	if repairParallelism != nil {
+		b = b.WithRepairParallelism(*repairParallelism)
+	}
+	if intensity != nil {
+		b = b.WithIntensity(*intensity)
+	}
+	if scheduleDaysBetween != nil {
+		b = b.WithDaysBetween(*scheduleDaysBetween)
+	}
+	if segmentCountPerNode != nil {
+		b = b.WithSegmentCountPerNode(*segmentCountPerNode)
+	}
+	if percentUnrepairedThreshold != nil {
+		b = b.WithPercentUnrepairedThreshold(*percentUnrepairedThreshold)
+	}
+	if adaptive != nil {
+		b = b.WithAdaptive(*adaptive)
+	}
+	patched, err := b.Build(repairSchedule.ID)
+	if err != nil {
+		return nil, err
+	}
+	return &patched, nil
+}
+
+// patchRepairSchedule changes the editable values of a schedule and answers its status.
+// consumesJSON has checked the Content-Type. Then, as Jersey and Dropwizard do before the
+// method runs: the id (404), the body (400 "Unable to process JSON"), @NotNull (422) and @Valid
+// (422).
+//
+// Java: RepairScheduleResource.patchRepairSchedule
+func (r *repairScheduleResource) patchRepairSchedule(w http.ResponseWriter, req *http.Request) {
+	repairScheduleID, ok := pathUUID(w, req, "id")
+	if !ok {
+		return
+	}
+	body, err := io.ReadAll(req.Body)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "Unable to process JSON")
+		return
+	}
+	editable, isNull, err := decodeEditableRepairSchedule(body)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "Unable to process JSON")
+		return
+	}
+	if isNull {
+		writeValidationErrors(w, []string{"The request body must not be null"})
+		return
+	}
+	if msgs := validateEditableRepairSchedule(editable); len(msgs) > 0 {
+		writeValidationErrors(w, msgs)
+		return
+	}
+	// Java's null-id and null-body 400s cannot happen past Jersey's checks.
+
+	repairSchedule, found, ok := r.getSchedule(w, req, repairScheduleID)
+	if !ok {
+		return
+	}
+	if !found {
+		writeEmptyError(w, http.StatusNotFound)
+		return
+	}
+	patchedRepairSchedule, err := applyRepairPatchParams(&repairSchedule, editable.Owner, editable.RepairParallelism,
+		editable.Intensity, editable.DaysBetween, editable.SegmentCountPerNode, editable.Adaptive, editable.PercentUnrepairedThreshold)
+	if err != nil {
+		writeInternalError(w, r.logger, err)
+		return
+	}
+	updated, err := r.repairScheduleDao.UpdateRepairSchedule(req.Context(), *patchedRepairSchedule)
+	if err != nil {
+		writeInternalError(w, r.logger, err)
+		return
+	}
+	if !updated {
+		writeEmptyError(w, http.StatusInternalServerError)
+		return
+	}
+	status, err := r.repairScheduleStatus(req.Context(), *patchedRepairSchedule)
+	if err != nil {
+		writeInternalError(w, r.logger, err)
+		return
+	}
+	_ = writeJSON(w, http.StatusOK, status)
 }

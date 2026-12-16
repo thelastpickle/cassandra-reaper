@@ -46,6 +46,7 @@ func registerResources(s *Server, app *service.AppContext, schedulingManager *se
 		repairUnitService:     service.NewRepairUnitService(app),
 		repairScheduleService: scheduleService,
 		repairRunService:      service.NewRepairRunService(app, app.Storage.RepairRunDao()),
+		repairScheduleDao:     app.Storage.RepairScheduleDao(),
 		schedulingManager:     schedulingManager,
 		logger:                s.logger,
 		location:              time.Local,

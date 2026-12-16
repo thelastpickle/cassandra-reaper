@@ -3,12 +3,18 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/thelastpickle/cassandra-reaper/go/internal/api/view"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/core"
+	"github.com/thelastpickle/cassandra-reaper/go/internal/storage"
 )
 
 // The accepted forms were checked on the live Java (RGO-40): each was sent as a past
@@ -525,4 +531,264 @@ func TestRepairScheduleResource_getPercentRepairedMetricsGoExtra(t *testing.T) {
 	wantText(t, e.scheduleDo("GET", "/repair_schedule/other/"+id.String()+"/percent_repaired"), 200, "[]")
 	wantText(t, e.scheduleDo("GET", "/repair_schedule/testcluster/"+zeroUUID+"/percent_repaired"), 200, "[]")
 	wantText(t, e.scheduleDo("GET", "/repair_schedule/testcluster/x/percent_repaired"), 404, `{"code":404,"message":"HTTP 404 Not Found"}`)
+}
+
+// Ports of RepairScheduleResourceTest. Java calls the resource method directly; Go sends the
+// request through the server, so Jersey's and Dropwizard's own answers apply where Java's direct
+// call hits the method's defensive branches (noted on each test).
+
+// buildBasicTestRepairSchedule is Java's helper.
+func buildBasicTestRepairSchedule(t *testing.T) core.RepairSchedule {
+	t.Helper()
+	s, err := core.NewRepairScheduleBuilder(core.NewTimeUUID()).
+		WithNextActivation(time.Now()).
+		WithOwner("test").
+		WithRepairParallelism(core.RepairParallelismParallel).
+		WithIntensity(1.0).
+		WithDaysBetween(1).
+		WithSegmentCountPerNode(2).
+		Build(core.NewTimeUUID())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+
+// basicTestEditableBody is Java's buildBasicTestEditableRepairSchedule as a PATCH body.
+const basicTestEditableBody = `{"intensity":1.0,"owner":"owner-test-2","scheduled_days_between":10,"segment_count_per_node":20,"repair_parallelism":"SEQUENTIAL"}`
+
+// initInMemoryMocks stores Java's unit (cluster-test/keyspace-test) and an ACTIVE schedule
+// (1 day, 2 segments, owner-test, PARALLEL, intensity 0.5).
+func initInMemoryMocks(t *testing.T) (*resourceEnv, core.RepairSchedule) {
+	t.Helper()
+	e := newResourceServer(t)
+	ctx := context.Background()
+	unit, err := e.app.Storage.RepairUnitDao().AddRepairUnit(ctx, core.NewRepairUnitBuilder().
+		WithIncrementalRepair(false).WithSubrangeIncrementalRepair(false).WithRepairThreadCount(1).
+		WithClusterName("cluster-test").WithKeyspaceName("keyspace-test").WithTimeout(30))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := e.app.Storage.RepairScheduleDao().AddRepairSchedule(ctx, core.NewRepairScheduleBuilder(unit.ID).
+		WithDaysBetween(1).WithNextActivation(time.Now()).WithSegmentCountPerNode(2).WithOwner("owner-test").
+		WithRepairParallelism(core.RepairParallelismParallel).WithCreationTime(time.Now()).WithIntensity(0.5).
+		WithState(core.ScheduleStateActive))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return e, s
+}
+
+func (e *resourceEnv) patchSchedule(id, body string) capturedResponse {
+	return e.do("PATCH", captureBase+"/repair_schedule/"+id, strings.NewReader(body), "Content-Type", "application/json")
+}
+
+// Java passes a null id and gets the method's 400; over HTTP an id that is not a UUID is
+// Jersey's 404 before the method runs (patch-baduuid.txt).
+func TestRepairScheduleResource_testPatchRepairScheduleBadPathParam(t *testing.T) {
+	e, _ := initInMemoryMocks(t)
+	wantText(t, e.patchSchedule("notauuid", basicTestEditableBody), 404, `{"code":404,"message":"HTTP 404 Not Found"}`)
+}
+
+// Java passes a null body and gets the method's 400; over HTTP @NotNull answers first: 422 with
+// a non-empty error list (patch-null-body.txt).
+func TestRepairScheduleResource_testPatchRepairScheduleEmptyBody(t *testing.T) {
+	e, s := initInMemoryMocks(t)
+	got := e.patchSchedule(s.ID.String(), "")
+	wantText(t, got, 422, `{"errors":["The request body must not be null"]}`)
+}
+
+// failingUpdateDAO is Java's mock whose updateRepairSchedule answers false.
+type failingUpdateDAO struct{ storage.RepairScheduleDAO }
+
+func (failingUpdateDAO) UpdateRepairSchedule(context.Context, core.RepairSchedule) (bool, error) {
+	return false, nil
+}
+
+// newPatchResource is the env's schedule resource on dao, served alone.
+func newPatchResource(e *resourceEnv, dao storage.RepairScheduleDAO) http.Handler {
+	r := &repairScheduleResource{appCtx: e.app, repairScheduleDao: dao, logger: slog.New(slog.DiscardHandler)}
+	mux := http.NewServeMux()
+	mux.HandleFunc("PATCH /repair_schedule/{id}", r.patchRepairSchedule)
+	return mux
+}
+
+func TestRepairScheduleResource_testPatchRepairScheduleFailedUpdate(t *testing.T) {
+	e, s := initInMemoryMocks(t)
+	h := newPatchResource(e, failingUpdateDAO{e.app.Storage.RepairScheduleDao()})
+	req := httptest.NewRequest("PATCH", "/repair_schedule/"+s.ID.String(), strings.NewReader(basicTestEditableBody))
+	req.Header.Set("Content-Type", "application/json")
+	got := serve(h, req)
+	if got.StatusCode != 500 || len(got.Body) != 0 || got.Header.Get("Content-Type") != "" {
+		t.Errorf("%d %v %s", got.StatusCode, got.Header, got.Body)
+	}
+}
+
+func TestRepairScheduleResource_testPatchRepairScheduleNotFoundSchedule(t *testing.T) {
+	e, _ := initInMemoryMocks(t)
+	got := e.patchSchedule(core.NewTimeUUID().String(), basicTestEditableBody)
+	// Java: Response.status(NOT_FOUND).build(), answered by Jetty without a body (patch-missing.txt)
+	if got.StatusCode != 404 || len(got.Body) != 0 || got.Header.Get("Content-Type") != "" ||
+		got.Header.Get("Cache-Control") != "must-revalidate,no-cache,no-store" {
+		t.Errorf("%d %v %s", got.StatusCode, got.Header, got.Body)
+	}
+}
+
+func TestRepairScheduleResource_testPatchRepairSchedule(t *testing.T) {
+	e, mock := initInMemoryMocks(t)
+	got := e.patchSchedule(mock.ID.String(), basicTestEditableBody)
+	if got.StatusCode != 200 {
+		t.Fatalf("%d %s", got.StatusCode, got.Body)
+	}
+	p := scheduleStatus(t, got)
+	// the edited fields
+	for k, want := range map[string]any{"owner": "owner-test-2", "intensity": 1.0, "segment_count_per_node": 20.0,
+		"scheduled_days_between": 10.0, "repair_parallelism": "SEQUENTIAL"} {
+		if p[k] != want {
+			t.Errorf("%s = %v, want %v", k, p[k], want)
+		}
+	}
+	// the others are untouched
+	for k, want := range map[string]any{"id": mock.ID.String(), "repair_unit_id": mock.RepairUnitID.String(),
+		"creation_time": jodaDateTimeNoMillis(mock.CreationTime.UTC()), "state": "ACTIVE"} {
+		if p[k] != want {
+			t.Errorf("%s = %v, want %v", k, p[k], want)
+		}
+	}
+	if s := e.storedSchedule(t, mock.ID.String()); s.Owner != "owner-test-2" || s.DaysBetween != 10 {
+		t.Errorf("stored: %+v", s)
+	}
+}
+
+func TestRepairScheduleResource_testApplyRepairPatchBadParams(t *testing.T) {
+	patched, err := applyRepairPatchParams(nil, ptr("test2"), ptr(core.RepairParallelismSequential), ptr(0.0), ptr(2), ptr(3), ptr(false), nil)
+	if patched != nil || err != nil {
+		t.Errorf("%v %v", patched, err)
+	}
+}
+
+// Java's assertions; the adaptive and threshold fields Java resets are checked by
+// applyRepairPatchParamsKeepsGoExtra (decision 2026-12-16).
+func TestRepairScheduleResource_testApplyRepairPatchParamsEmpty(t *testing.T) {
+	s := buildBasicTestRepairSchedule(t)
+	patched, err := applyRepairPatchParams(&s, nil, nil, nil, nil, nil, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !patched.NextActivation.Equal(s.NextActivation) || patched.RepairUnitID != s.RepairUnitID || patched.ID != s.ID ||
+		patched.Owner != s.Owner || patched.RepairParallelism != s.RepairParallelism || patched.Intensity != s.Intensity ||
+		patched.DaysBetween != s.DaysBetween || patched.SegmentCountPerNode != s.SegmentCountPerNode {
+		t.Errorf("patched %+v\nfrom %+v", *patched, s)
+	}
+}
+
+func TestRepairScheduleResource_testApplyRepairPatchParams(t *testing.T) {
+	s := buildBasicTestRepairSchedule(t)
+	patched, err := applyRepairPatchParams(&s, ptr("test2"), ptr(core.RepairParallelismSequential), ptr(0.0), ptr(2), ptr(3), ptr(false), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !patched.NextActivation.Equal(s.NextActivation) || patched.RepairUnitID != s.RepairUnitID || patched.ID != s.ID ||
+		patched.Owner != "test2" || patched.RepairParallelism != core.RepairParallelismSequential || patched.Intensity != 0.0 ||
+		patched.DaysBetween != 2 || patched.SegmentCountPerNode != 3 {
+		t.Errorf("patched %+v", *patched)
+	}
+}
+
+// Deviation (decision 2026-12-16): an omitted adaptive or threshold keeps the stored value; Java
+// sets adaptive to false and the threshold to -1 (patch-owner-only.txt).
+func TestRepairScheduleResource_applyRepairPatchParamsKeepsGoExtra(t *testing.T) {
+	s := buildBasicTestRepairSchedule(t)
+	s.Adaptive, s.PercentUnrepairedThreshold = true, 10
+	patched, err := applyRepairPatchParams(&s, ptr(" me "), nil, nil, nil, nil, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if patched.Owner != "me" || !patched.Adaptive || patched.PercentUnrepairedThreshold != 10 {
+		t.Errorf("patched %+v", *patched)
+	}
+	patched, err = applyRepairPatchParams(&s, nil, nil, nil, nil, nil, ptr(false), ptr(-1))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if patched.Adaptive || patched.PercentUnrepairedThreshold != -1 {
+		t.Errorf("explicit values not applied: %+v", *patched)
+	}
+}
+
+func TestRepairScheduleResource_patchRepairScheduleGoExtra(t *testing.T) {
+	e := newScheduleEnv(t)
+	s2 := e.addS2(t)
+	id := s2.ID.String()
+	const unprocessable = `{"code":400,"message":"Unable to process JSON"}`
+	for _, tc := range []struct {
+		name, contentType, body string
+		status                  int
+		want                    string // the exact body, or for a 200 the fields checked
+	}{
+		{"text", "text/plain", `{"owner":"x"}`, 415, `{"code":415,"message":"HTTP 415 Unsupported Media Type"}`},
+		{"no content type", "", `{"owner":"x"}`, 415, `{"code":415,"message":"HTTP 415 Unsupported Media Type"}`},
+		{"vendor json", "application/vnd.foo+json", `{"owner":"x"}`, 415, `{"code":415,"message":"HTTP 415 Unsupported Media Type"}`},
+		{"no body", "application/json", ``, 422, `{"errors":["The request body must not be null"]}`},
+		{"null body", "application/json", `null`, 422, `{"errors":["The request body must not be null"]}`},
+		{"bad json", "application/json", `{"owner":`, 400, unprocessable},
+		{"bad enum", "application/json", `{"repair_parallelism":"nope"}`, 400, unprocessable},
+		{"array", "application/json", `[{"owner":"x"}]`, 400, unprocessable},
+		{"days bool", "application/json", `{"scheduled_days_between":true}`, 400, unprocessable},
+		{"empty object", "application/json", `{}`, 422, `{"errors":["The request body must contain at least one valid field value"]}`},
+		{"threshold only", "application/json", `{"percent_unrepaired_threshold":5}`, 422, `{"errors":["The request body must contain at least one valid field value"]}`},
+		{"camel case", "application/json", `{"daysBetween":5}`, 422, `{"errors":["The request body must contain at least one valid field value"]}`},
+		{"blank owner", "application/json", `{"owner":"  "}`, 422, `{"errors":["owner must not be empty if it is provided"]}`},
+		{"ranges", "application/json", `{"intensity":2,"scheduled_days_between":32,"segment_count_per_node":-1,"percent_unrepaired_threshold":100}`, 422,
+			`{"errors":["daysBetween must be less than or equal to 31","intensity must be less than or equal to 1",` +
+				`"percentUnrepairedThreshold must be less than or equal to 99","segmentCountPerNode must be greater than or equal to 0"]}`},
+		{"owner only keeps adaptive and threshold", "application/json", `{"owner":" bob ","foo":1}`, 200,
+			`owner=bob adaptive=true threshold=10 days=7 parallelism=PARALLEL`},
+		{"charset", "Application/JSON; charset=utf-8", `{"owner":1,"repair_parallelism":"dc_parallel","scheduled_days_between":"5"}`, 200,
+			`owner=1 adaptive=true threshold=10 days=5 parallelism=DATACENTER_AWARE`},
+		{"explicit adaptive and threshold", "application/json", `{"owner":"me","adaptive":"false","percent_unrepaired_threshold":-1,"scheduled_days_between":5.5}`, 200,
+			`owner=me adaptive=false threshold=-1 days=5 parallelism=DATACENTER_AWARE`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var headers []string
+			if tc.contentType != "" {
+				headers = []string{"Content-Type", tc.contentType}
+			}
+			got := e.do("PATCH", captureBase+"/repair_schedule/"+id, strings.NewReader(tc.body), headers...)
+			if got.StatusCode != tc.status {
+				t.Fatalf("%d %s", got.StatusCode, got.Body)
+			}
+			if tc.status != 200 {
+				wantText(t, got, tc.status, tc.want)
+				return
+			}
+			p := scheduleStatus(t, got)
+			fields := fmt.Sprintf("owner=%v adaptive=%v threshold=%v days=%v parallelism=%v",
+				p["owner"], p["adaptive"], p["percent_unrepaired_threshold"], p["scheduled_days_between"], p["repair_parallelism"])
+			if fields != tc.want {
+				t.Errorf("got  %s\nwant %s", fields, tc.want)
+			}
+			stored := view.NewRepairScheduleStatus(e.storedSchedule(t, id), e.unitOf(t, e.storedSchedule(t, id)))
+			if b, _ := marshalJSON(stored); string(b) != string(got.Body) {
+				t.Errorf("stored %s\nanswered %s", b, got.Body)
+			}
+		})
+	}
+	// the Content-Type is checked before the id, the id before the body
+	if got := e.do("PATCH", captureBase+"/repair_schedule/notauuid", strings.NewReader("{"), "Content-Type", "text/plain"); got.StatusCode != 415 {
+		t.Errorf("text, bad id: %d", got.StatusCode)
+	}
+	wantText(t, e.do("PATCH", captureBase+"/repair_schedule/notauuid", strings.NewReader("{"), "Content-Type", "application/json"),
+		404, `{"code":404,"message":"HTTP 404 Not Found"}`)
+	// a validation failure is answered before the schedule is read
+	wantText(t, e.patchSchedule(zeroUUID, `{}`), 422, `{"errors":["The request body must contain at least one valid field value"]}`)
+	// a Content-Type that does not parse: Jetty's bare 400
+	for _, ct := range []string{"application/json;foo", ""} {
+		r := httptest.NewRequest("PATCH", captureBase+"/repair_schedule/"+id, strings.NewReader(`{"owner":"x"}`))
+		r.Header["Content-Type"] = []string{ct}
+		got := serve(e.server.AppHandler(), r)
+		if got.StatusCode != 400 || len(got.Body) != 0 || got.Header.Get("Cache-Control") != "must-revalidate,no-cache,no-store" {
+			t.Errorf("Content-Type %q: %d %v %s", ct, got.StatusCode, got.Header, got.Body)
+		}
+	}
 }
