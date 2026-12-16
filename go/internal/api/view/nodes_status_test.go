@@ -300,3 +300,39 @@ func TestNodesStatus_JSONFieldNames(t *testing.T) {
 		t.Errorf("JSON = %s", b)
 	}
 }
+
+// NodesStatusTest parses JMX gossip strings (NodesStatus(String, String, Map)), which Go does not
+// port.
+func TestNodesStatus_testParseIPv4EndpointStatusString(t *testing.T) { t.Skip("dropped: JMX") }
+
+func TestNodesStatus_testParseIPv4EndpointWithHostnameStatusString(t *testing.T) {
+	t.Skip("dropped: JMX")
+}
+
+func TestNodesStatus_testParseIPv6Endpoint22StatusString(t *testing.T) { t.Skip("dropped: JMX") }
+
+func TestNodesStatus_testParseIPv6Endpoint22WithHostnameStatusString(t *testing.T) {
+	t.Skip("dropped: JMX")
+}
+
+func TestNodesStatus_testParseIPv6Endpoint21StatusString(t *testing.T) { t.Skip("dropped: JMX") }
+
+func TestNodesStatus_testParseIPv6Endpoint21WithHostnameStatusString(t *testing.T) {
+	t.Skip("dropped: JMX")
+}
+
+func TestNodesStatus_testParseIPv4EndpointCassandraStatusString(t *testing.T) {
+	t.Skip("dropped: JMX")
+}
+
+func TestNodesStatus_testParseIPv4EndpointCassandraWithHostnameStatusString(t *testing.T) {
+	t.Skip("dropped: JMX")
+}
+
+func TestNodesStatus_testParseIPv6EndpointCassandraStatusString(t *testing.T) {
+	t.Skip("dropped: JMX")
+}
+
+func TestNodesStatus_testParseIPv6EndpointCassandraWithHostnameStatusString(t *testing.T) {
+	t.Skip("dropped: JMX")
+}

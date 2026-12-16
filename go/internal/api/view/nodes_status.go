@@ -3,6 +3,11 @@ package view
 // NodesStatus is the view returned by GET /node/clusterStatus/... (RGO-37 owns the rest of this
 // package and reuses these types). Only the constructor for Management API endpoint states is
 // ported: Java's gossip-string parser (NodesStatus(String, String, Map)) is JMX-only and dropped.
+//
+// Java member                       | Go member                      | Notes
+// NodesStatus(String, EndpointStates) | NewNodesStatusFromEndpointStates |
+// NodesStatus(List<GossipInfo>)     | NodesStatus{EndpointStates: ...} | Struct literal.
+// Jackson output                    | MarshalJSON / appendJSON       | Doubles as Double.toString ("0.0"); dc, rack keys and endpointNames sorted (Java: HashMap/HashSet order, a documented deviation, see testdata/javaviews/README.md).
 
 import (
 	"errors"
@@ -202,4 +207,74 @@ func parseJavaDouble(s string) (float64, error) {
 		return f, nil
 	}
 	return f, err
+}
+
+// MarshalJSON writes the status as Jackson does: doubles as Java writes them ("0.0", not "0"),
+// strings with Jackson's escaping, and map keys sorted (Java: HashMap order).
+func (n NodesStatus) MarshalJSON() ([]byte, error) {
+	return n.appendJSON(nil), nil
+}
+
+// Java: NodesStatus (endpointStates)
+func (n NodesStatus) appendJSON(b []byte) []byte {
+	o := newObject()
+	l := []byte{'['}
+	for i, g := range n.EndpointStates {
+		if i > 0 {
+			l = append(l, ',')
+		}
+		l = g.appendJSON(l)
+	}
+	o.raw("endpointStates", append(l, ']'))
+	return append(b, o.bytes()...)
+}
+
+// Java: NodesStatus.GossipInfo
+func (g GossipInfo) appendJSON(b []byte) []byte {
+	o := newObject()
+	o.str("sourceNode", g.SourceNode)
+	dcs := newObject()
+	for _, dc := range sortedKeys(g.Endpoints) {
+		racks := newObject()
+		for _, rack := range sortedKeys(g.Endpoints[dc]) {
+			l := []byte{'['}
+			for i, e := range g.Endpoints[dc][rack] {
+				if i > 0 {
+					l = append(l, ',')
+				}
+				l = e.appendJSON(l)
+			}
+			racks.raw(rack, append(l, ']'))
+		}
+		dcs.raw(dc, racks.bytes())
+	}
+	o.raw("endpoints", dcs.bytes())
+	o.double("totalLoad", g.TotalLoad)
+	o.strings("endpointNames", nonNil(g.EndpointNames))
+	return append(b, o.bytes()...)
+}
+
+// Java: NodesStatus.EndpointState
+func (e EndpointState) appendJSON(b []byte) []byte {
+	o := newObject()
+	o.str("endpoint", e.Endpoint)
+	o.str("hostId", e.HostID)
+	o.str("dc", e.DC)
+	o.str("rack", e.Rack)
+	o.str("status", e.Status)
+	o.double("severity", e.Severity)
+	o.str("releaseVersion", e.ReleaseVersion)
+	o.str("tokens", e.Tokens)
+	o.double("load", e.Load)
+	o.str("type", string(e.Type))
+	return append(b, o.bytes()...)
+}
+
+func sortedKeys[V any](m map[string]V) []string {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	slices.Sort(keys)
+	return keys
 }

@@ -14,11 +14,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/thelastpickle/cassandra-reaper/go/internal/core"
 )
 
 const isoLayout = "2006-01-02T15:04:05Z07:00"
@@ -205,13 +206,8 @@ func appendStringList(b []byte, l []string) []byte {
 // appendStringMap writes a Java Map<String, String> with sorted keys (Java: hash order); a nil
 // map is written as {} because every Java map written here is initialised.
 func appendStringMap(b []byte, m map[string]string) []byte {
-	keys := make([]string, 0, len(m))
-	for k := range m {
-		keys = append(keys, k)
-	}
-	slices.Sort(keys)
 	b = append(b, '{')
-	for i, k := range keys {
+	for i, k := range sortedKeys(m) {
 		if i > 0 {
 			b = append(b, ',')
 		}
@@ -307,4 +303,29 @@ func formatDurationWords(ms int64) string {
 	duration = strings.Replace(duration, " 1 hours", " 1 hour", 1)
 	duration = strings.Replace(duration, " 1 days", " 1 day", 1)
 	return strings.TrimSpace(duration)
+}
+
+// appendUUID writes a UUID as Java's lower-case string; the zero UUID is Java's null.
+func appendUUID(b []byte, u core.UUID) []byte {
+	if u.IsZero() {
+		return append(b, "null"...)
+	}
+	return appendJacksonString(b, u.String())
+}
+
+// appendEnum writes a Java enum by name (its Go String), or null.
+func appendEnum[E fmt.Stringer](b []byte, e *E) []byte {
+	if e == nil {
+		return append(b, "null"...)
+	}
+	return appendJacksonString(b, (*e).String())
+}
+
+// nonNil returns l, or an empty slice when l is nil: a Java set taken from a core object is never
+// null.
+func nonNil(l []string) []string {
+	if l == nil {
+		return []string{}
+	}
+	return l
 }

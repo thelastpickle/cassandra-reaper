@@ -33,6 +33,7 @@ import java.util.TreeSet;
 import java.util.UUID;
 
 import com.datastax.mgmtapi.client.model.EndpointStates;
+import com.fasterxml.jackson.annotation.JsonPropertyOrder;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.joda.JodaModule;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
@@ -63,6 +64,29 @@ public final class ViewGoldenFixture {
 
   private ViewGoldenFixture() {}
 
+  @JsonPropertyOrder({
+    "cause", "owner", "id", "state", "intensity", "duration", "cluster_name", "column_families",
+    "keyspace_name", "incremental_repair", "subrange_incremental_repair", "total_segments",
+    "repair_parallelism", "segments_repaired", "last_event", "nodes", "datacenters",
+    "blacklisted_tables", "repair_thread_count", "repair_unit_id", "segment_timeout",
+    "adaptive_schedule",
+    // getter-only
+    "creation_time", "start_time", "end_time", "pause_time", "current_time",
+    "estimated_time_of_arrival"
+  })
+  abstract static class RepairRunStatusOrder {}
+
+  @JsonPropertyOrder({
+    "id", "owner", "state", "intensity", "cluster_name", "keyspace_name", "column_families",
+    "incremental_repair", "subrange_incremental_repair", "repair_parallelism",
+    "scheduled_days_between", "nodes", "datacenters", "blacklisted_tables",
+    "segment_count_per_node", "repair_thread_count", "repair_unit_id", "segment_timeout",
+    "adaptive", "percent_unrepaired_threshold",
+    // getter-only
+    "creation_time", "pause_time", "next_activation"
+  })
+  abstract static class RepairScheduleStatusOrder {}
+
   public static void main(String[] args) throws Exception {
     if (args.length != 1) {
       throw new IllegalArgumentException("usage: ViewGoldenFixture <output dir>");
@@ -74,6 +98,11 @@ public final class ViewGoldenFixture {
         Jackson.newObjectMapper()
             .registerModule(new JavaTimeModule())
             .registerModule(new JodaModule());
+    // The properties Jackson finds through getters only (the ISO dates) come out in the order of
+    // Class.getDeclaredMethods(), which changes from one JVM run to the next. Pin one of the orders
+    // Java produces so the goldens are stable; the fields before them are always in this order.
+    mapper.addMixIn(RepairRunStatus.class, RepairRunStatusOrder.class);
+    mapper.addMixIn(RepairScheduleStatus.class, RepairScheduleStatusOrder.class);
 
     File dir = new File(args[0]);
     Map<String, Object> cases = new LinkedHashMap<>();

@@ -28,6 +28,16 @@ Do not edit them by hand: change the fixture and regenerate.
 | `durations.json` | `DurationFormatUtils.formatDurationWords(ms, true, false)` (commons-lang3 3.18.0) |
 | `intensities.json` | Every intensity the API accepts goes through `roundDoubleNicely`; lists the ones where Java 17's `Double.toString` is not the shortest representation (none) |
 
+## Property order of the ISO dates
+
+`RepairRunStatus` and `RepairScheduleStatus` expose their dates through getters only
+(`getCreationTimeIso8601`, ...). Jackson lists such properties in the order of
+`Class.getDeclaredMethods()`, which changes from one JVM run to the next: a Java server writes
+`estimated_time_of_arrival` either first or last among the run's dates, and `next_activation` first or
+last among the schedule's. The fixture pins one order Java produces with a `@JsonPropertyOrder` mix-in
+(dates in source order for runs; `creation_time`, `pause_time`, `next_activation` for schedules);
+every other property keeps the order Jackson always gives it. Go writes the same order.
+
 ## Map and set order
 
 Java holds sets in `HashSet`s and maps in `HashMap`s or `ConcurrentHashMap`s, so it writes them in
@@ -65,5 +75,11 @@ javac -nowarn -cp "$JAR" -d "$OUT" \
 java -cp "$OUT:$JAR" io.cassandrareaper.resources.view.ViewGoldenFixture $D
 ```
 
-The program overwrites every `.json` file in the directory given as its argument. The output is
-stable from run to run.
+The program overwrites every `.json` file in the directory given as its argument. Thanks to the
+mix-ins above, the output is stable from run to run.
+
+## Through the API
+
+The view types' `MarshalJSON` output equals these files byte for byte. Sent through
+`api.writeJSON` (encoding/json), strings keep that form except U+2028 and U+2029, which encoding/json
+always escapes as `\u2028` and `\u2029` and Jackson writes raw: JSON-equal, not byte-equal.
