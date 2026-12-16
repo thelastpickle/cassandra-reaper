@@ -6,6 +6,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+
+	"github.com/thelastpickle/cassandra-reaper/go/internal/core"
 )
 
 // Jersey's parameter rules for the resources' Optional<…> parameters, checked against a live
@@ -66,4 +68,28 @@ func formValues(w http.ResponseWriter, r *http.Request) (url.Values, bool) {
 		return nil, false
 	}
 	return r.PostForm, true
+}
+
+// pathUUID is a @PathParam UUID: Java's UUID.fromString on the path value. A value that does
+// not parse is Jersey's 404, answered here; ok is then false. Auth runs before the handler, so
+// before this (RGO-36).
+func pathUUID(w http.ResponseWriter, r *http.Request, name string) (core.UUID, bool) {
+	id, err := core.ParseUUID(r.PathValue(name))
+	if err != nil {
+		writeStatusError(w, http.StatusNotFound)
+		return core.UUID{}, false
+	}
+	return id, true
+}
+
+// queryIntsParse reports whether every named Optional<Integer> query parameter converts (or is
+// absent). Jersey converts the parameters before the resource method runs, so the caller answers
+// writeStatusError(w, 404) on false, before any of its own checks.
+func queryIntsParse(v url.Values, names ...string) bool {
+	for _, name := range names {
+		if _, _, ok := optInt(v, name); !ok {
+			return false
+		}
+	}
+	return true
 }

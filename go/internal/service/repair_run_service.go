@@ -273,6 +273,10 @@ func splitCommaList(s string) []string {
 	return out
 }
 
+// SplitCommaList is RepairRunService.COMMA_SEPARATED_LIST_SPLITTER, for the resources
+// (RepairRunResource.splitStateParam).
+func SplitCommaList(s string) []string { return splitCommaList(s) }
+
 // GetDatacentersToRepairBasedOnParam parses the datacenters parameter ("" = absent).
 //
 // Java: RepairRunService.getDatacentersToRepairBasedOnParam
