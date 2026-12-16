@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"errors"
+	"time"
 
 	"github.com/thelastpickle/cassandra-reaper/go/internal/service"
 )
@@ -10,7 +11,7 @@ import (
 // registerResources builds the services the REST resources share and registers their routes,
 // as ReaperApplication.run registers each Jersey resource. Java builds a
 // ClusterRepairScheduler and a RepairScheduleService per resource; Go builds them once here.
-func registerResources(s *Server, app *service.AppContext) error {
+func registerResources(s *Server, app *service.AppContext, schedulingManager *service.SchedulingManager) error {
 	switch {
 	case app.Config == nil:
 		return errors.New("api: Options.App.Config is nil")
@@ -40,5 +41,14 @@ func registerResources(s *Server, app *service.AppContext) error {
 	})
 	registerReaperResource(s, app)
 	registerRepairRunResource(s, newRepairRunResource(app, s.logger))
+	registerRepairScheduleResource(s, &repairScheduleResource{
+		appCtx:                app,
+		repairUnitService:     service.NewRepairUnitService(app),
+		repairScheduleService: scheduleService,
+		repairRunService:      service.NewRepairRunService(app, app.Storage.RepairRunDao()),
+		schedulingManager:     schedulingManager,
+		logger:                s.logger,
+		location:              time.Local,
+	})
 	return nil
 }

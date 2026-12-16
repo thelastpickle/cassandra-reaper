@@ -41,6 +41,9 @@ type Options struct {
 	// App is the engine the REST resources (cluster, repair run, repair schedule…) serve; nil →
 	// no resource is registered. Its Config, Storage, ClusterFacade and Clock must be set.
 	App *service.AppContext
+	// SchedulingManager pauses and resumes schedules for PUT /repair_schedule/{id}
+	// (Java: AppContext.schedulingManager); nil → that PUT answers Dropwizard's 500.
+	SchedulingManager *service.SchedulingManager
 }
 
 // Server holds the app server (the REST API, optionally HTTPS) and the admin server (health
@@ -112,7 +115,7 @@ func New(opts Options) (*Server, error) {
 	// nothing. Java has no such route; the UI treats its absence as "all features on".
 	s.appMux.Handle("GET /reaper/features", featuresHandler())
 	if opts.App != nil {
-		if err := registerResources(s, opts.App); err != nil {
+		if err := registerResources(s, opts.App, opts.SchedulingManager); err != nil {
 			return nil, err
 		}
 	}
