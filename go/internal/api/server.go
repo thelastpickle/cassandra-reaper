@@ -33,6 +33,9 @@ type Options struct {
 	Clock   Clock        // nil → wall clock
 	Logger  *slog.Logger // nil → slog.Default()
 	Auth    *auth.Auth   // nil → access control off: no POST /login, every route open
+	// Metrics serves GET /prometheusMetrics on the admin server (metrics.Handler); nil → no
+	// such route. Java: ReaperApplication.run's MetricsServlet.
+	Metrics http.Handler
 }
 
 // Server holds the app server (the REST API, optionally HTTPS) and the admin server (health
@@ -96,6 +99,9 @@ func New(opts Options) (*Server, error) {
 		s.appMux.Handle("POST /login", s.auth.LoginHandler())
 	}
 	registerAdmin(s.adminMux, s.health, clock)
+	if opts.Metrics != nil {
+		s.adminMux.Handle("GET /prometheusMetrics", opts.Metrics)
+	}
 
 	// App chain: logging → recover → CORS (when enabled) → path normalisation → router.
 	var app http.Handler = normalisePath(s.appMux, newRouter(s.appMux))
