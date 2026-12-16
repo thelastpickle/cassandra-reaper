@@ -47,6 +47,15 @@ func writeStatusError(w http.ResponseWriter, status int) {
 	writeError(w, status, "HTTP "+strconv.Itoa(status)+" "+http.StatusText(status))
 }
 
+// writeInternalError is Dropwizard's answer to an exception a resource does not catch: it logs
+// err with a new ID and answers 500 {"code":500,"message":"There was an error processing your
+// request. It has been logged (ID …)."}.
+func writeInternalError(w http.ResponseWriter, logger *slog.Logger, err error) {
+	id := newErrorID()
+	logger.Error(fmt.Sprintf("Error handling a request: %016x", id), "error", err)
+	writeError(w, http.StatusInternalServerError, internalErrorMessage(id))
+}
+
 // writeText answers body as is with the given Content-Type.
 func writeText(w http.ResponseWriter, status int, contentType, body string) {
 	writeBody(w, status, contentType, []byte(body))
@@ -57,9 +66,7 @@ func writeText(w http.ResponseWriter, status int, contentType, body string) {
 func writeJSON(w http.ResponseWriter, status int, v any) error {
 	body, err := marshalJSON(v)
 	if err != nil {
-		id := newErrorID()
-		slog.Default().Error(fmt.Sprintf("Error handling a request: %016x", id), "error", err)
-		writeError(w, http.StatusInternalServerError, internalErrorMessage(id))
+		writeInternalError(w, slog.Default(), err)
 		return err
 	}
 	writeBody(w, status, "application/json", body)

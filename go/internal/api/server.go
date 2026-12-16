@@ -16,6 +16,7 @@ import (
 	"github.com/thelastpickle/cassandra-reaper/go/internal/auth"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/config"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/management/tlsstore"
+	"github.com/thelastpickle/cassandra-reaper/go/internal/service"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/webui"
 )
 
@@ -37,6 +38,9 @@ type Options struct {
 	// Metrics serves GET /prometheusMetrics on the admin server (metrics.Handler); nil → no
 	// such route. Java: ReaperApplication.run's MetricsServlet.
 	Metrics http.Handler
+	// App is the engine the REST resources (cluster, repair run, repair schedule…) serve; nil →
+	// no resource is registered. Its Config, Storage, ClusterFacade and Clock must be set.
+	App *service.AppContext
 }
 
 // Server holds the app server (the REST API, optionally HTTPS) and the admin server (health
@@ -107,6 +111,11 @@ func New(opts Options) (*Server, error) {
 	// Go only: the features this server lacks, for the shared UI (RGO-42). Open, it reveals
 	// nothing. Java has no such route; the UI treats its absence as "all features on".
 	s.appMux.Handle("GET /reaper/features", featuresHandler())
+	if opts.App != nil {
+		if err := registerResources(s, opts.App); err != nil {
+			return nil, err
+		}
+	}
 	registerAdmin(s.adminMux, s.health, clock)
 	if opts.Metrics != nil {
 		s.adminMux.Handle("GET /prometheusMetrics", opts.Metrics)
