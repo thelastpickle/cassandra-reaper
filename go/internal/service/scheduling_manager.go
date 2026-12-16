@@ -16,7 +16,7 @@ package service
 // pauseRepairSchedule                  | PauseRepairSchedule               | IllegalStateException → *IllegalStateError; DAO errors returned.
 // resumeRepairSchedule                 | ResumeRepairSchedule              | As PauseRepairSchedule.
 // run                                  | Run                               | Exceptions are returned errors (and recovered panics), logged as Java logs them.
-// cleanupMetricsRegistry               | cleanupMetricsRegistry            | Java's filter kept as is (matches no real gauge name); a short name is an error (Java's ArrayIndexOutOfBoundsException).
+// cleanupMetricsRegistry               | cleanupMetricsRegistry            | Java bug fixed (2026-12-16): matches the real RepairScheduleService gauge names, both schedule gauges.
 // manageSchedule                       | ManageSchedule                    | AssertionError and RuntimeExceptions → returned errors; ReaperException logged, as Java.
 // repairRunAlreadyScheduled            | repairRunAlreadyScheduled         |
 // createNewRunForUnit                  | createNewRunForUnit               |
@@ -30,11 +30,13 @@ import (
 	"fmt"
 	"log/slog"
 	"math/rand/v2"
+	"slices"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/thelastpickle/cassandra-reaper/go/internal/core"
+	"github.com/thelastpickle/cassandra-reaper/go/internal/metrics"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/storage"
 )
 
@@ -216,9 +218,7 @@ func (m *SchedulingManager) Run(ctx context.Context) {
 			return err
 		}
 		// Cleanup metric registry from deleted schedules
-		if err := m.cleanupMetricsRegistry(schedules); err != nil {
-			return err
-		}
+		m.cleanupMetricsRegistry(schedules)
 		// Start repairs for schedules that require it
 		if m.currentReaperIsSchedulingLeader() {
 			anyRunStarted := false
@@ -254,38 +254,32 @@ func (m *SchedulingManager) Run(ctx context.Context) {
 	}
 }
 
-// cleanupMetricsRegistry removes the gauges of deleted schedules. Such metrics are named after
-// the pattern "millisSinceLastRepairForSchedule.<cluster>.<keyspace>.<schedule id>".
+// cleanupMetricsRegistry removes the gauges of deleted schedules: RepairScheduleService's
+// "<class>.millisSinceLastRepairForSchedule.<cluster>.<keyspace>.<schedule id>" and
+// "<class>.unfulfilledRepairSchedule.<cluster>.<keyspace>.<schedule id>".
 //
-// Java bug kept: the gauges RepairScheduleService registers are named
-// "io.cassandrareaper.service.RepairScheduleService.millisSinceLastRepairForSchedule...", which
-// do not start with the metric name, so in production this removes nothing.
+// Deviation (decision 2026-12-16): Java filters on names starting with
+// "millisSinceLastRepairForSchedule", which no real gauge has (they carry the class prefix), so
+// it never removes anything. Go matches the real names, both schedule gauges, and reads the
+// schedule id from the last part (cleaned cluster and keyspace names hold no '.').
 //
 // Java: SchedulingManager.cleanupMetricsRegistry
-func (m *SchedulingManager) cleanupMetricsRegistry(schedules []core.RepairSchedule) error {
+func (m *SchedulingManager) cleanupMetricsRegistry(schedules []core.RepairSchedule) {
+	prefixes := []string{
+		metrics.Name(repairScheduleServiceClass, MillisSinceLastRepairMetricName) + ".",
+		metrics.Name(repairScheduleServiceClass, UnfulfilledRepairScheduleMetricName) + ".",
+	}
 	// Cycle through the metrics registry and delete any metrics that are not in the current
 	// schedules
 	for _, key := range m.appCtx.Metrics.Names() {
-		if !strings.HasPrefix(key, MillisSinceLastRepairMetricName) {
+		if !slices.ContainsFunc(prefixes, func(p string) bool { return strings.HasPrefix(key, p) }) {
 			continue
 		}
-		parts := strings.Split(key, ".")
-		if len(parts) < 4 {
-			// Java: key.split("\\.")[3] throws ArrayIndexOutOfBoundsException
-			return fmt.Errorf("index 3 out of bounds for length %d", len(parts))
-		}
-		found := false
-		for _, schedule := range schedules {
-			if schedule.ID.String() == parts[3] {
-				found = true
-				break
-			}
-		}
-		if !found {
+		id := key[strings.LastIndexByte(key, '.')+1:]
+		if !slices.ContainsFunc(schedules, func(s core.RepairSchedule) bool { return s.ID.String() == id }) {
 			m.appCtx.Metrics.Remove(key)
 		}
 	}
-	return nil
 }
 
 // ManageSchedule checks whether a new repair run should be started with this schedule, and

@@ -240,15 +240,22 @@ func TestSchedulingManager_cleanupMetricsRegistryTest(t *testing.T) {
 	f := newSchedulingFixture(t)
 	f.ctx.Config.PercentRepairedCheckIntervalMinutes = 10
 	reg := testMetrics(t, f.ctx)
-	var names []string
+	// Java's test registers names without the class prefix, which no real gauge has (the Java bug,
+	// fixed 2026-12-16): Go registers both schedule gauges under their real names.
 	var schedules []core.RepairSchedule
+	gaugeNames := func(id core.UUID) []string {
+		return []string{
+			scheduleMetricName(MillisSinceLastRepairMetricName, "test", "test", id),
+			scheduleMetricName(UnfulfilledRepairScheduleMetricName, "test", "test", id),
+		}
+	}
 	for range 4 {
 		id := core.NewTimeUUID()
-		name := metrics.Name(MillisSinceLastRepairMetricName, "test", "test", id.String())
-		if err := reg.Gauge(name, func() float64 { return 0 }); err != nil {
-			t.Fatal(err)
+		for _, name := range gaugeNames(id) {
+			if err := reg.Gauge(name, func() float64 { return 0 }); err != nil {
+				t.Fatal(err)
+			}
 		}
-		names = append(names, name)
 		s, err := core.NewRepairScheduleBuilder(id).
 			WithDaysBetween(1).
 			WithNextActivation(f.ctx.Clock.Now().AddDate(0, 0, 1)).
@@ -264,41 +271,38 @@ func TestSchedulingManager_cleanupMetricsRegistryTest(t *testing.T) {
 		schedules = append(schedules, s)
 	}
 
-	// Removing a schedule should trigger the removal of one metric
-	if err := f.sm.cleanupMetricsRegistry(schedules[1:]); err != nil {
-		t.Fatal(err)
+	// Removing a schedule should trigger the removal of its metrics
+	f.sm.cleanupMetricsRegistry(schedules[1:])
+	var want []string
+	for _, s := range schedules[1:] {
+		want = append(want, gaugeNames(s.ID)...)
 	}
-	slices.Sort(names)
-	want := slices.DeleteFunc(slices.Clone(names), func(n string) bool {
-		return n == metrics.Name(MillisSinceLastRepairMetricName, "test", "test", schedules[0].ID.String())
-	})
+	slices.Sort(want)
 	if got := reg.Names(); !slices.Equal(got, want) {
 		t.Fatalf("Names() = %v, want %v", got, want)
 	}
 }
 
-// Real gauge names carry the RepairScheduleService class prefix, so Java's filter matches none
-// of them (kept). A matching name with fewer than 4 parts is Java's
-// ArrayIndexOutOfBoundsException.
+// Only RepairScheduleService's two schedule gauges are cleaned up: other metrics, including
+// names that merely contain the metric name, are left alone.
 func TestSchedulingManager_cleanupMetricsRegistryGoExtra(t *testing.T) {
 	checkNoGoroutineLeak(t)
 	f := newSchedulingFixture(t)
 	reg := testMetrics(t, f.ctx)
-	real := scheduleMetricName(MillisSinceLastRepairMetricName, "test", "test", core.NewTimeUUID())
-	if err := reg.Gauge(real, func() float64 { return 0 }); err != nil {
-		t.Fatal(err)
+	others := []string{
+		metrics.Name(MillisSinceLastRepairMetricName, "test", "test", core.NewTimeUUID().String()),
+		metrics.Name(repairRunnerClass, "millisSinceLastRepair", "test", core.NewTimeUUID().String()),
+		metrics.Name(repairScheduleServiceClass, "otherMetric", "test", "test", core.NewTimeUUID().String()),
 	}
-	if err := f.sm.cleanupMetricsRegistry(nil); err != nil {
-		t.Fatal(err)
+	for _, name := range others {
+		if err := reg.Gauge(name, func() float64 { return 0 }); err != nil {
+			t.Fatal(err)
+		}
 	}
-	if got := reg.Names(); !slices.Equal(got, []string{real}) {
-		t.Fatalf("Names() = %v, want the real gauge kept", got)
-	}
-	if err := reg.Gauge(MillisSinceLastRepairMetricName+".short", func() float64 { return 0 }); err != nil {
-		t.Fatal(err)
-	}
-	if err := f.sm.cleanupMetricsRegistry(nil); err == nil {
-		t.Fatal("want an error for a name with fewer than 4 parts")
+	f.sm.cleanupMetricsRegistry(nil)
+	want := slices.Sorted(slices.Values(others))
+	if got := reg.Names(); !slices.Equal(got, want) {
+		t.Fatalf("Names() = %v, want %v", got, want)
 	}
 }
 
