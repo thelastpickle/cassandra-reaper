@@ -86,3 +86,16 @@ Deviations the contract suite must tolerate (captures in `internal/api/testdata/
   disappear in Go and stay in Java.
 - Content type is `text/plain; version=0.0.4; charset=utf-8` in both unless the client sends
   an `Accept` asking for OpenMetrics or protobuf, which Go honours.
+
+## Note from RGO-38
+- `GET /node/tokens/{cluster}/{host}`: Go lists the tokens in numeric ascending order, Java in
+  hash order (user decision 2026-12-16, tickets README "Open decisions"). Compare these lists as
+  sets.
+- Java sends `Vary: Accept-Encoding` on most responses; Go does not (no gzip, RGO-35 decision
+  14). Do not compare that header.
+- `GET /cluster/{name}` when the node fails: Java answers 500 with a Jackson dump of the
+  exception; Go answers 500 with the error message as text. Compare the status only.
+- Java answers a `multipart/form-data` POST to `/cluster/auth` with 500; Go answers 415.
+- The `testdata/java/cluster/` captures and `live.sh` in `internal/api` show the Java
+  behaviour of every `/cluster` path, including the 404 for a query parameter that fails
+  conversion and the 200-with-no-body for an unknown host on `/node/tokens`.

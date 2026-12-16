@@ -130,3 +130,10 @@ Java's warning and returns nil, which `api.New` treats as "no `/login`, every ro
   shows everything (`/reaper/features` 404 → all features on).
 - The node popup still calls `GET /reaper/datacenterAvailability` and `GET /node/tokens/…`
   per node (kept routes, RGO-38).
+
+## Note from RGO-38
+- Pass the engine to the HTTP server: `api.New(api.Options{…, App: appCtx})`. With `App` nil no
+  REST resource (`/cluster`, `/reaper/datacenterAvailability`, `/node/tokens/…`, and RGO-39/40's)
+  is registered. `appCtx.Config`, `Storage`, `ClusterFacade` and `Clock` must be set before
+  `api.New` (it returns an error otherwise), and `api.New` builds a `RepairScheduleService`, which
+  registers schedule gauges on `appCtx.Metrics`: set the metrics registry first.

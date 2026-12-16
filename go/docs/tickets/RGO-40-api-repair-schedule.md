@@ -96,3 +96,27 @@ in RGO-04), plus validator tests.
 - Java's order of `creation_time`, `pause_time` and `next_activation` changes between JVM runs;
   Go writes one fixed order. Compare bodies as JSON, not as text.
 - Through `writeJSON`, U+2028/U+2029 in `owner` are escaped (JSON-equal). Sets are sorted.
+
+## Note from RGO-38
+- Wiring: `api.Options.App *service.AppContext` (its `Config`, `Storage`, `ClusterFacade`, `Clock`
+  must be set). `api.New` calls `registerResources(s, app)` in `internal/api/resources.go`, which
+  builds the shared `ClusterRepairScheduler` and `RepairScheduleService` once and registers each
+  resource. Add your `register…Resource(s, …)` call there (pass the shared services you need
+  rather than building new ones). With `App` nil no resource is registered.
+- `internal/api/params.go` holds Jersey's parameter rules, checked against live Java: `optString`
+  (first value; missing **or empty** is absent), `optInt` (`Integer.valueOf`: `+12` ok, ` 12`,
+  `1.5` and out-of-int32 fail), `optBool` (`Boolean.valueOf`, never fails) and `formValues`.
+  **A `@QueryParam` that fails conversion is a 404** `{"code":404,"message":"HTTP 404 Not Found"}`
+  (`writeStatusError(w, 404)`), a `@FormParam` one is a 400. Form endpoints read the body only
+  (`r.PostForm`) and answer 415 without an `application/x-www-form-urlencoded` Content-Type.
+- `writeInternalError(w, logger, err)` (errors.go) is Dropwizard's 500 with a logged ID, for any
+  exception the Java resource does not catch (storage `RuntimeException`s included).
+- Tests: `newResourceServer(t, opts…)` (resources_test.go) returns a `*resourceEnv` with the
+  server, the `AppContext`, the `FakeClusterFacade` (zero answers, Mockito-mock style) and the
+  fake clock; `e.do(method, target, body, headers…)` sends through the whole chain. Capture
+  replay helpers: `newCaptureEnv`, `jsonEqual` (cluster_capture_test.go). Java's
+  `Vary: Accept-Encoding` is never compared.
+- Live Java captures: `internal/api/testdata/java/live.sh` (start/restart/stop) runs Java Reaper
+  on 127.0.0.1:18080 with one Cassandra node (`testcluster`); capture with `curl -si` and drop
+  the `Date` header. `POST /cluster` returns 201 + `Location` with no body; reuse
+  `writeLocation(w, status, location)` and `requestBaseURI(r)` (cluster.go) for `Location`.
