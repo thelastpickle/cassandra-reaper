@@ -32,5 +32,7 @@ mgmtapi-check: mgmtapi
 ui:
 	internal/webui/build.sh $(VERSION)
 
-image:
-	@echo "image: not implemented yet (RGO-44)"; exit 1
+# Build the container image from the repository root, with the real UI (`ui` runs first).
+IMAGE ?= cassandra-reaper:$(VERSION)-go
+image: ui
+	docker build -f Dockerfile -t $(IMAGE) --build-arg VERSION=$(VERSION) ..

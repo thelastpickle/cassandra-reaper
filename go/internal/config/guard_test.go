@@ -48,12 +48,19 @@ func TestKnownVars_dockerScripts(t *testing.T) {
 	}
 }
 
-// dockerfileEnv parses the Dockerfile's ENV block into name -> unquoted value.
+// dockerfileEnv parses the Java image's Dockerfile ENV block into name -> unquoted value.
 func dockerfileEnv(t *testing.T) map[string]string {
 	t.Helper()
-	f, err := os.Open(filepath.Join(dockerDir, "Dockerfile"))
+	return dockerfileEnvAt(t, filepath.Join(dockerDir, "Dockerfile"))
+}
+
+// dockerfileEnvAt parses the first ENV block of the Dockerfile at path (one NAME=value per
+// line, joined with backslashes) into name -> unquoted value.
+func dockerfileEnvAt(t *testing.T, path string) map[string]string {
+	t.Helper()
+	f, err := os.Open(path)
 	if err != nil {
-		t.Fatalf("open Dockerfile: %v", err)
+		t.Fatalf("open %s: %v", path, err)
 	}
 	defer f.Close()
 	env := map[string]string{}
@@ -72,7 +79,7 @@ func dockerfileEnv(t *testing.T) map[string]string {
 		line = strings.TrimSpace(strings.TrimSuffix(line, `\`))
 		name, value, ok := strings.Cut(line, "=")
 		if !ok {
-			t.Fatalf("Dockerfile ENV line without '=': %q", line)
+			t.Fatalf("%s: ENV line without '=': %q", path, line)
 		}
 		if len(value) >= 2 && (value[0] == '"' || value[0] == '\'') && value[len(value)-1] == value[0] {
 			value = value[1 : len(value)-1]
@@ -86,7 +93,7 @@ func dockerfileEnv(t *testing.T) map[string]string {
 		t.Fatal(err)
 	}
 	if len(env) == 0 {
-		t.Fatal("no ENV block in Dockerfile")
+		t.Fatalf("no ENV block in %s", path)
 	}
 	return env
 }
