@@ -97,3 +97,9 @@ server TLS stores, so store errors surface here, before any bind), register the 
 (RGO-38–42) with `HandleApp` / `HandleAdmin`, call `Start()` after the repair runs resume
 (Java's order), and `Shutdown(ctx)` at shutdown. `Server.HealthCheck()` exposes the health check
 if startup wants to log it.
+
+## Note from RGO-36
+Call `auth.New(cfg.AccessControl, clock, logger)` before `api.New` and pass the result as
+`api.Options.Auth`. A returned error (no users, blank username/password, no roles, secret
+shorter than 32 bytes) stops startup with Java's message. With access control off it logs
+Java's warning and returns nil, which `api.New` treats as "no `/login`, every route open".

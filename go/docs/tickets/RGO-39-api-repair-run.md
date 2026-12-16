@@ -84,3 +84,19 @@ Port `resources/RepairRunResourceTest.java`.
   the router; a handler's own 404 passes through untouched.
 - An uncaught panic becomes Dropwizard's 500 (`There was an error processing your request. It
   has been logged (ID …).`).
+
+## Note from RGO-36
+- Wrap every route with its Java `@RolesAllowed` roles:
+  `s.HandleApp("GET /x/{id}", s.Auth().RolesAllowed("user", "operator")(h))`. Reads take
+  `"user", "operator"`, writes `"operator"`; copy each annotation from the Java resource.
+  `s.Auth()` is nil when access control is off, and the wrapper then passes everything through,
+  so write each route once.
+- Auth runs before the handler, so before path-parameter parsing: Java answers 401 before 404
+  for a bad id (`GET /repair_run/notauuid` without credentials → 401). Unknown paths, wrong
+  methods and OPTIONS are answered by the router first, without auth, as in Java.
+- A `user` may only GET/HEAD/OPTIONS whatever the route roles say; `operator` may do
+  everything. Roles come from the user store, not the token.
+- The authenticated user (Java `@Auth User`) is `auth.UserFrom(r.Context())`.
+- 401 is `text/plain` with `WWW-Authenticate: Bearer realm="realm"`; 403 is
+  `{"code":403,"message":"User not authorized."}`. Both come from `auth`; handlers write
+  neither.

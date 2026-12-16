@@ -54,3 +54,10 @@ Deviations the contract suite must tolerate (captures in `internal/api/testdata/
 - the `/healthcheck` error object has the Go error type and an empty `stack`;
 - `disableSniHostCheck=false`: Jetty rejects a Host/SNI that does not match the certificate, Go
   accepts it.
+
+## Note from RGO-36
+- With access control on, both servers reject Basic credentials (401 with the Bearer
+  challenge): Java registers a Basic filter that Jersey never runs. The harness must log in with
+  `POST /login` (form) and send `Authorization: Bearer <token>`.
+- Tokens are byte-identical for the same user, secret and second: HS384 with the default secret.
+  A user with several roles gets them sorted in Go; Java's order is HashSet order.

@@ -18,3 +18,7 @@
 
 ## Acceptance criteria
 - Every call in `client_go_calls.md` has a passing contract case and a passing client-level test.
+
+## Note from RGO-36
+Basic credentials are rejected by both servers (401). If `reaper-client-go` is run against a
+server with access control on, it must log in (`POST /login`) and send the Bearer token.

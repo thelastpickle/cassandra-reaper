@@ -45,3 +45,12 @@ normalisation strips one trailing slash only when the mux has no pattern for the
 `/webui/` keeps its slash and the mux's own `/webui` → `/webui/` 301 does not loop
 (`TestRouter_registeredTrailingSlashKeptGoExtra`). Check that redirect against Dropwizard's
 AssetsBundle redirect (status and `Location`).
+
+## Note from RGO-36
+- Wrap the UI handler for both `/webui` and `/webui/` with `s.Auth().WebuiFilter(h)` (nil `Auth`:
+  returns `h`). It passes `*/login.html`, anything containing `/assets/`, and `.css`, `.js`,
+  `.png`, `.jpg`, `.gif`, `.ico`, `.woff`, `.woff2`, `.ttf`; anything else needs a token in
+  `Authorization: Bearer ` (exact case) or the `jwtToken` cookie, else 302 to
+  `/webui/login.html` with an empty body. It checks the decoded `r.URL.Path`.
+- The UI logs out client-side (drops `jwtToken` from sessionStorage and the cookie); there is no
+  logout or `/jwt` endpoint.
