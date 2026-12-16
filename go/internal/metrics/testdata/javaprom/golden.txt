@@ -1,0 +1,91 @@
+# HELP io_cassandrareaper_management_ICassandraManagementProxy_connections_127x0x0x1 Generated from Dropwizard metric import (metric=io.cassandrareaper.management.ICassandraManagementProxy.connections.127x0x0x1, type=com.codahale.metrics.Counter)
+# TYPE io_cassandrareaper_management_ICassandraManagementProxy_connections_127x0x0x1 gauge
+io_cassandrareaper_management_ICassandraManagementProxy_connections_127x0x0x1 1.0
+# HELP io_cassandrareaper_service_SegmentRunner_takeLead_failed Generated from Dropwizard metric import (metric=io.cassandrareaper.service.SegmentRunner.takeLead.failed, type=com.codahale.metrics.Counter)
+# TYPE io_cassandrareaper_service_SegmentRunner_takeLead_failed gauge
+io_cassandrareaper_service_SegmentRunner_takeLead_failed 1.0
+# HELP io_cassandrareaper_service_SegmentRunner_openFiles Generated from Dropwizard metric import (metric=io.cassandrareaper.service.SegmentRunner.openFiles, type=com.codahale.metrics.Histogram)
+# TYPE io_cassandrareaper_service_SegmentRunner_openFiles summary
+io_cassandrareaper_service_SegmentRunner_openFiles{quantile="0.5",} 100.0
+io_cassandrareaper_service_SegmentRunner_openFiles{quantile="0.75",} 120.0
+io_cassandrareaper_service_SegmentRunner_openFiles{quantile="0.95",} 120.0
+io_cassandrareaper_service_SegmentRunner_openFiles{quantile="0.98",} 120.0
+io_cassandrareaper_service_SegmentRunner_openFiles{quantile="0.99",} 120.0
+io_cassandrareaper_service_SegmentRunner_openFiles{quantile="0.999",} 120.0
+io_cassandrareaper_service_SegmentRunner_openFiles_count 3.0
+# HELP io_cassandrareaper_management_http_HttpManagementConnectionFactory_openHttpManagementConnections Generated from Dropwizard metric import (metric=io.cassandrareaper.management.http.HttpManagementConnectionFactory.openHttpManagementConnections, type=io.cassandrareaper.metrics.PromGoldenFixture$$Lambda$1/0x0000000800c02200)
+# TYPE io_cassandrareaper_management_http_HttpManagementConnectionFactory_openHttpManagementConnections gauge
+io_cassandrareaper_management_http_HttpManagementConnectionFactory_openHttpManagementConnections 1.0
+# HELP io_cassandrareaper_service_RepairManager_repairDone_DONE Generated from Dropwizard metric import (metric=io.cassandrareaper.service.RepairManager.repairDone.DONE, type=com.codahale.metrics.Counter)
+# TYPE io_cassandrareaper_service_RepairManager_repairDone_DONE gauge
+io_cassandrareaper_service_RepairManager_repairDone_DONE 2.0
+# HELP io_cassandrareaper_service_SegmentRunner_repairing Generated from Dropwizard metric import (metric=io.cassandrareaper.service.SegmentRunner.repairing.127-0-0-1.test-cluster.ks1, type=com.codahale.metrics.Timer)
+# TYPE io_cassandrareaper_service_SegmentRunner_repairing summary
+io_cassandrareaper_service_SegmentRunner_repairing{cluster="test-cluster",keyspace="ks1",host="127-0-0-1",quantile="0.5",} 2.0
+io_cassandrareaper_service_SegmentRunner_repairing{cluster="test-cluster",keyspace="ks1",host="127-0-0-1",quantile="0.75",} 3.0
+io_cassandrareaper_service_SegmentRunner_repairing{cluster="test-cluster",keyspace="ks1",host="127-0-0-1",quantile="0.95",} 3.0
+io_cassandrareaper_service_SegmentRunner_repairing{cluster="test-cluster",keyspace="ks1",host="127-0-0-1",quantile="0.98",} 3.0
+io_cassandrareaper_service_SegmentRunner_repairing{cluster="test-cluster",keyspace="ks1",host="127-0-0-1",quantile="0.99",} 3.0
+io_cassandrareaper_service_SegmentRunner_repairing{cluster="test-cluster",keyspace="ks1",host="127-0-0-1",quantile="0.999",} 3.0
+io_cassandrareaper_service_SegmentRunner_repairing_count{cluster="test-cluster",keyspace="ks1",host="127-0-0-1",} 3.0
+# HELP io_cassandrareaper_service_RepairRunner_segmentsTotal Generated from Dropwizard metric import (metric=io.cassandrareaper.service.RepairRunner.segmentsTotal.test-cluster.ks1.11111111-1111-1111-1111-111111111111, type=io.cassandrareaper.metrics.PromGoldenFixture$$Lambda$1/0x0000000800c02200)
+# TYPE io_cassandrareaper_service_RepairRunner_segmentsTotal gauge
+io_cassandrareaper_service_RepairRunner_segmentsTotal{cluster="test-cluster",keyspace="ks1",repairid="11111111-1111-1111-1111-111111111111",} 10.0
+io_cassandrareaper_service_RepairRunner_segmentsTotal{cluster="test-cluster",keyspace="ks1",repairid="22222222-2222-2222-2222-222222222222",} 20.0
+# HELP io_cassandrareaper_service_RepairRunner_repairProgress Generated from Dropwizard metric import (metric=io.cassandrareaper.service.RepairRunner.repairProgress.test-cluster.ks1.11111111-1111-1111-1111-111111111111, type=io.cassandrareaper.metrics.PromGoldenFixture$$Lambda$1/0x0000000800c02200)
+# TYPE io_cassandrareaper_service_RepairRunner_repairProgress gauge
+io_cassandrareaper_service_RepairRunner_repairProgress{cluster="test-cluster",keyspace="ks1",repairid="11111111-1111-1111-1111-111111111111",} 0.3
+io_cassandrareaper_service_RepairRunner_repairProgress{cluster="test-cluster",keyspace="ks1",repairid="22222222-2222-2222-2222-222222222222",} 0.25
+# HELP io_cassandrareaper_service_RepairRunner_segmentsTotal_test_cluster_11111111_1111_1111_1111_111111111111 Generated from Dropwizard metric import (metric=io.cassandrareaper.service.RepairRunner.segmentsTotal.test-cluster.11111111-1111-1111-1111-111111111111, type=io.cassandrareaper.metrics.PromGoldenFixture$$Lambda$1/0x0000000800c02200)
+# TYPE io_cassandrareaper_service_RepairRunner_segmentsTotal_test_cluster_11111111_1111_1111_1111_111111111111 gauge
+io_cassandrareaper_service_RepairRunner_segmentsTotal_test_cluster_11111111_1111_1111_1111_111111111111 10.0
+# HELP io_cassandrareaper_service_RepairScheduleService_millisSinceLastRepairForSchedule Generated from Dropwizard metric import (metric=io.cassandrareaper.service.RepairScheduleService.millisSinceLastRepairForSchedule.test-cluster.ks1.33333333-3333-3333-3333-333333333333, type=io.cassandrareaper.metrics.PromGoldenFixture$$Lambda$1/0x0000000800c02200)
+# TYPE io_cassandrareaper_service_RepairScheduleService_millisSinceLastRepairForSchedule gauge
+io_cassandrareaper_service_RepairScheduleService_millisSinceLastRepairForSchedule{cluster="test-cluster",keyspace="ks1",scheduleid="33333333-3333-3333-3333-333333333333",} 8.64E7
+# HELP io_cassandrareaper_service_SegmentRunner_runRepair Generated from Dropwizard metric import (metric=io.cassandrareaper.service.SegmentRunner.runRepair.127-0-0-1.test-cluster.ks1, type=com.codahale.metrics.Timer)
+# TYPE io_cassandrareaper_service_SegmentRunner_runRepair summary
+io_cassandrareaper_service_SegmentRunner_runRepair{cluster="test-cluster",keyspace="ks1",host="127-0-0-1",quantile="0.5",} 0.15000000000000002
+io_cassandrareaper_service_SegmentRunner_runRepair{cluster="test-cluster",keyspace="ks1",host="127-0-0-1",quantile="0.75",} 2.0
+io_cassandrareaper_service_SegmentRunner_runRepair{cluster="test-cluster",keyspace="ks1",host="127-0-0-1",quantile="0.95",} 2.0
+io_cassandrareaper_service_SegmentRunner_runRepair{cluster="test-cluster",keyspace="ks1",host="127-0-0-1",quantile="0.98",} 2.0
+io_cassandrareaper_service_SegmentRunner_runRepair{cluster="test-cluster",keyspace="ks1",host="127-0-0-1",quantile="0.99",} 2.0
+io_cassandrareaper_service_SegmentRunner_runRepair{cluster="test-cluster",keyspace="ks1",host="127-0-0-1",quantile="0.999",} 2.0
+io_cassandrareaper_service_SegmentRunner_runRepair_count{cluster="test-cluster",keyspace="ks1",host="127-0-0-1",} 3.0
+# HELP io_cassandrareaper_service_SegmentRunner_postpone Generated from Dropwizard metric import (metric=io.cassandrareaper.service.SegmentRunner.postpone.127-0-0-1.test-cluster.ks1, type=com.codahale.metrics.Counter)
+# TYPE io_cassandrareaper_service_SegmentRunner_postpone gauge
+io_cassandrareaper_service_SegmentRunner_postpone{cluster="test-cluster",keyspace="ks1",host="127-0-0-1",} 2.0
+# HELP io_cassandrareaper_service_RepairScheduleService_unfulfilledRepairSchedule Generated from Dropwizard metric import (metric=io.cassandrareaper.service.RepairScheduleService.unfulfilledRepairSchedule.test-cluster.ks1.33333333-3333-3333-3333-333333333333, type=io.cassandrareaper.metrics.PromGoldenFixture$$Lambda$1/0x0000000800c02200)
+# TYPE io_cassandrareaper_service_RepairScheduleService_unfulfilledRepairSchedule gauge
+io_cassandrareaper_service_RepairScheduleService_unfulfilledRepairSchedule{cluster="test-cluster",keyspace="ks1",scheduleid="33333333-3333-3333-3333-333333333333",} 1.0
+# HELP io_cassandrareaper_service_Heart_updatingNodeMetrics Generated from Dropwizard metric import (metric=io.cassandrareaper.service.Heart.updatingNodeMetrics, type=com.codahale.metrics.Timer)
+# TYPE io_cassandrareaper_service_Heart_updatingNodeMetrics summary
+io_cassandrareaper_service_Heart_updatingNodeMetrics{quantile="0.5",} 0.25
+io_cassandrareaper_service_Heart_updatingNodeMetrics{quantile="0.75",} 0.25
+io_cassandrareaper_service_Heart_updatingNodeMetrics{quantile="0.95",} 0.25
+io_cassandrareaper_service_Heart_updatingNodeMetrics{quantile="0.98",} 0.25
+io_cassandrareaper_service_Heart_updatingNodeMetrics{quantile="0.99",} 0.25
+io_cassandrareaper_service_Heart_updatingNodeMetrics{quantile="0.999",} 0.25
+io_cassandrareaper_service_Heart_updatingNodeMetrics_count 1.0
+# HELP io_cassandrareaper_service_RepairRunner_segmentsDone_test_cluster_11111111_1111_1111_1111_111111111111 Generated from Dropwizard metric import (metric=io.cassandrareaper.service.RepairRunner.segmentsDone.test-cluster.11111111-1111-1111-1111-111111111111, type=io.cassandrareaper.metrics.PromGoldenFixture$$Lambda$1/0x0000000800c02200)
+# TYPE io_cassandrareaper_service_RepairRunner_segmentsDone_test_cluster_11111111_1111_1111_1111_111111111111 gauge
+io_cassandrareaper_service_RepairRunner_segmentsDone_test_cluster_11111111_1111_1111_1111_111111111111 3.0
+# HELP io_cassandrareaper_service_SegmentRunner_takeLead Generated from Dropwizard metric import (metric=io.cassandrareaper.service.SegmentRunner.takeLead, type=com.codahale.metrics.Timer)
+# TYPE io_cassandrareaper_service_SegmentRunner_takeLead summary
+io_cassandrareaper_service_SegmentRunner_takeLead{quantile="0.5",} 0.0
+io_cassandrareaper_service_SegmentRunner_takeLead{quantile="0.75",} 0.0
+io_cassandrareaper_service_SegmentRunner_takeLead{quantile="0.95",} 0.0
+io_cassandrareaper_service_SegmentRunner_takeLead{quantile="0.98",} 0.0
+io_cassandrareaper_service_SegmentRunner_takeLead{quantile="0.99",} 0.0
+io_cassandrareaper_service_SegmentRunner_takeLead{quantile="0.999",} 0.0
+io_cassandrareaper_service_SegmentRunner_takeLead_count 0.0
+# HELP io_cassandrareaper_service_RepairRunner_segmentsDone Generated from Dropwizard metric import (metric=io.cassandrareaper.service.RepairRunner.segmentsDone.test-cluster.ks1.11111111-1111-1111-1111-111111111111, type=io.cassandrareaper.metrics.PromGoldenFixture$$Lambda$1/0x0000000800c02200)
+# TYPE io_cassandrareaper_service_RepairRunner_segmentsDone gauge
+io_cassandrareaper_service_RepairRunner_segmentsDone{cluster="test-cluster",keyspace="ks1",repairid="11111111-1111-1111-1111-111111111111",} 3.0
+io_cassandrareaper_service_RepairRunner_segmentsDone{cluster="test-cluster",keyspace="ks1",repairid="22222222-2222-2222-2222-222222222222",} 5.0
+# HELP io_cassandrareaper_service_RepairRunner_millisSinceLastRepair Generated from Dropwizard metric import (metric=io.cassandrareaper.service.RepairRunner.millisSinceLastRepair.test-cluster.ks1.11111111-1111-1111-1111-111111111111, type=io.cassandrareaper.metrics.PromGoldenFixture$$Lambda$1/0x0000000800c02200)
+# TYPE io_cassandrareaper_service_RepairRunner_millisSinceLastRepair gauge
+io_cassandrareaper_service_RepairRunner_millisSinceLastRepair{cluster="test-cluster",keyspace="ks1",repairid="11111111-1111-1111-1111-111111111111",runid="11111111-1111-1111-1111-111111111111",} 123456.0
+io_cassandrareaper_service_RepairRunner_millisSinceLastRepair{cluster="test-cluster",keyspace="ks1",repairid="22222222-2222-2222-2222-222222222222",runid="22222222-2222-2222-2222-222222222222",} 654321.0
+# HELP io_cassandrareaper_service_SegmentRunner_abort_127_0_0_1 Generated from Dropwizard metric import (metric=io.cassandrareaper.service.SegmentRunner.abort.127-0-0-1, type=com.codahale.metrics.Counter)
+# TYPE io_cassandrareaper_service_SegmentRunner_abort_127_0_0_1 gauge
+io_cassandrareaper_service_SegmentRunner_abort_127_0_0_1 1.0
