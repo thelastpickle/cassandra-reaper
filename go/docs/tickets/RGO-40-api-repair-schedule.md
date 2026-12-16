@@ -86,3 +86,13 @@ in RGO-04), plus validator tests.
 - 401 is `text/plain` with `WWW-Authenticate: Bearer realm="realm"`; 403 is
   `{"code":403,"message":"User not authorized."}`. Both come from `auth`; handlers write
   neither.
+
+## Note from RGO-37
+- Every schedule body is `view.NewRepairScheduleStatus(schedule, unit)` (`GET /repair_schedule/{id}`,
+  lists, `PATCH`, `POST /repair_schedule/start/{id}`); no clock is involved. There is no
+  `run_history` property (the ticket's list predates the Java code). `percent_unrepaired_threshold`
+  is -1 when unset; `intensity` uses Java's float rounding (0.75 stays `0.75`, 0.9 becomes
+  `0.8999999761581421`).
+- Java's order of `creation_time`, `pause_time` and `next_activation` changes between JVM runs;
+  Go writes one fixed order. Compare bodies as JSON, not as text.
+- Through `writeJSON`, U+2028/U+2029 in `owner` are escaped (JSON-equal). Sets are sorted.

@@ -100,3 +100,22 @@ Port `resources/RepairRunResourceTest.java`.
 - 401 is `text/plain` with `WWW-Authenticate: Bearer realm="realm"`; 403 is
   `{"code":403,"message":"User not authorized."}`. Both come from `auth`; handlers write
   neither.
+
+## Note from RGO-37
+- Every run body is `view.NewRepairRunStatus(run, unit, segmentsRepaired, now)` with `now` the
+  server clock at request time (Java calls `DateTime.now()` in the constructor):
+  - `POST /repair_run` (201): `segmentsRepaired` 0.
+  - `GET /repair_run/{id}`, `PUT .../state/...`, `PUT .../intensity/...`: DONE segment count
+    (`RepairRunResource.getRepairRunStatus`).
+  - Lists (`getRunStatuses`): `segmentsRepaired` = `run.SegmentCount` when the run is DONE, else
+    the DONE segment count.
+- `GET /repair_run/{id}/segments`: a `[]view.RepairSegmentJSON` (`view.NewRepairSegmentJSON(seg)`
+  per segment). `POST /repair_run/{id}/segments/abort/{segId}` returns one `RepairSegmentJSON`.
+  Segment dates are epoch-millisecond numbers (Dropwizard default), unlike the ISO strings of
+  `RepairRunStatus`; tokens are JSON integers of any size; `coordinatorHost`, `hostID` and unset
+  dates are `null`.
+- `intensity` goes through Java's float rounding: 0.9 is written `0.8999999761581421`, 1.0 is
+  `1.0`. `duration` and `estimated_time_of_arrival` are `null` (present) when not computable; the
+  ETA is set for DONE runs (= now). A negative duration (clock skew) is `0 seconds` in Go where
+  Java answers 500.
+- Through `writeJSON`, U+2028/U+2029 in `cause`/`owner` are escaped (JSON-equal). Sets are sorted.

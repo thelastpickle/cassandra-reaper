@@ -84,3 +84,23 @@ connection factory.
 - 401 is `text/plain` with `WWW-Authenticate: Bearer realm="realm"`; 403 is
   `{"code":403,"message":"User not authorized."}`. Both come from `auth`; handlers write
   neither.
+
+## Note from RGO-37
+- `GET /cluster/{name}`: `view.NewClusterStatus(cluster, "", false, runs, schedules, nodes)`.
+  Java passes `jmx_username` `""` and `jmx_password_is_set` `false` with the HTTP management
+  connection, so Go always passes those. `runs` mirrors `MemoryRepairRunDao.getClusterRunStatuses`:
+  for each run, `segmentsRepaired` = DONE segments and the total = the run's segment count in
+  storage (set `run.SegmentCount` to it before `view.NewRepairRunStatus(run, unit, done, now)`).
+  `schedules` is `view.NewRepairScheduleStatus(schedule, unit)` per schedule of the cluster.
+  `nodes` is `view.NewNodesStatusFromEndpointStates` (from the ClusterFacade). nil lists are
+  written `[]`.
+- `now` is the server clock at request time (Java's `DateTime.now()` in the constructor).
+- `GET /cluster` returns the sorted names as a plain `[]string`; `GET /reaper/datacenterAvailability`
+  returns `map[string]string{"datacenterAvailability": "<ALL|LOCAL|EACH|SIDECAR name>"}`. Both are
+  byte-equal to Java through `writeJSON` (goldens `cluster_names.json`, `datacenter_availability.json`).
+  `POST`/`PUT /cluster` have no body (201/200 with `Location`).
+- Through `writeJSON`, U+2028/U+2029 inside strings are escaped (encoding/json always does it,
+  Jackson does not): JSON-equal. Write a view's `MarshalJSON` bytes directly if byte-exactness ever
+  matters.
+- Sets (seed hosts, tables, nodes...) and map keys (`nodes_status` dcs/racks) come out sorted;
+  Java writes hash order. Documented in `internal/api/view/testdata/javaviews/README.md`.
