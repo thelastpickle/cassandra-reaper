@@ -13,6 +13,7 @@ package api
 // getClusterList                           | getClusterList                     |
 // getCluster                               | getCluster                         | JMX credentials: always "" and false (no JMX).
 // getClusterTables                         | getClusterTables                   |
+// deleteCluster                            | deleteCluster                      | Event subscription check dropped; running-run check fixed (see there).
 // addOrUpdateCluster (4 endpoints)         | postCluster, postClusterAuth, putCluster, putClusterAuth, then addOrUpdateCluster |
 // findClusterWithSeedHost                  | findClusterWithSeedHost            | jmxPort and JMX credentials dropped (no JMX).
 // updateClusterSeeds                       | updateClusterSeeds                 |
@@ -55,6 +56,7 @@ func registerClusterResource(s *Server, c *clusterResource) {
 	s.HandleApp("POST /cluster/auth", write(http.HandlerFunc(c.postClusterAuth)))
 	s.HandleApp("PUT /cluster/{cluster_name}", write(http.HandlerFunc(c.putCluster)))
 	s.HandleApp("PUT /cluster/auth/{cluster_name}", write(http.HandlerFunc(c.putClusterAuth)))
+	s.HandleApp("DELETE /cluster/{cluster_name}", write(http.HandlerFunc(c.deleteCluster)))
 }
 
 // parseSeedHosts splits a comma-separated seed host list, trims each host and drops its
@@ -521,4 +523,72 @@ func sortedSet(s []string) []string {
 	out := slices.Clone(s)
 	slices.Sort(out)
 	return slices.Compact(out)
+}
+
+// deleteCluster deletes a cluster with its schedules, runs and repair units. Without force it
+// refuses while the cluster has schedules or runs; it always refuses while one of its runs is
+// RUNNING. An unknown cluster is deleted without error (202).
+//
+// Java: ClusterResource.deleteCluster
+func (c *clusterResource) deleteCluster(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	clusterName := r.PathValue("cluster_name")
+	force, _ := optBool(r.URL.Query(), "force")
+	c.logger.Info(fmt.Sprintf("delete cluster %s", clusterName))
+
+	conflict := func(reason string) {
+		writeText(w, http.StatusConflict, "application/json", `cluster "`+clusterName+`" cannot be deleted, as it has `+reason)
+	}
+	repairSchedulesForCluster, err := c.appCtx.Storage.RepairScheduleDao().GetRepairSchedulesForCluster(ctx, clusterName)
+	if err != nil {
+		writeInternalError(w, c.logger, err)
+		return
+	}
+	runDao := c.appCtx.Storage.RepairRunDao()
+	if !force {
+		if len(repairSchedulesForCluster) > 0 {
+			conflict("repair schedules")
+			return
+		}
+		runs, err := runDao.GetRepairRunsForCluster(ctx, clusterName, 0) // Java: Optional.empty()
+		if err != nil {
+			writeInternalError(w, c.logger, err)
+			return
+		}
+		if len(runs) > 0 {
+			conflict("repair runs")
+			return
+		}
+		// dropped: Java's third check, "as it has diagnostic events subscriptions", goes with
+		// the diagnostic events feature (the DAO still deletes leftover subscription rows).
+	}
+
+	// Deviation (decision 2026-12-16): Java compares the literal string "clusterName" with each
+	// running run's cluster name, so the check never fires. Go compares the run's cluster name
+	// with the cluster's symbolic name, and refuses even with force.
+	running, err := runDao.GetRepairRunsWithState(ctx, core.RunStateRunning)
+	if err != nil {
+		writeInternalError(w, c.logger, err)
+		return
+	}
+	symbolicName := core.ToSymbolicName(clusterName)
+	if slices.ContainsFunc(running, func(run core.RepairRun) bool { return run.ClusterName == symbolicName }) {
+		conflict("running repairs. Stop them first.")
+		return
+	}
+
+	// delete existing repair schedules to properly unregister metrics associated with the
+	// schedules
+	for _, schedule := range repairSchedulesForCluster {
+		if err := c.repairScheduleService.DeleteRepairSchedule(ctx, schedule.ID); err != nil {
+			writeInternalError(w, c.logger, err)
+			return
+		}
+	}
+	if _, err := c.appCtx.Storage.ClusterDao().DeleteCluster(ctx, clusterName); err != nil && !errors.Is(err, storage.ErrNotFound) {
+		writeInternalError(w, c.logger, err)
+		return
+	}
+	w.Header().Set("Content-Length", "0")
+	w.WriteHeader(http.StatusAccepted)
 }

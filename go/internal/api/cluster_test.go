@@ -739,3 +739,112 @@ func TestClusterResource_getClusterTablesGoExtra(t *testing.T) {
 		t.Errorf("node error: %d %s", got.StatusCode, got.Body)
 	}
 }
+
+func TestClusterResource_testClusterDeleting(t *testing.T) {
+	e := newClusterResourceEnv(t, crtSeedHost)
+	stubAutoScheduling(e)
+
+	wantStatus(t, e.postCluster(crtSeedHost), http.StatusCreated)
+	e.wantSchedules(t, 1, 1)
+
+	wantStatus(t, e.do("DELETE", "/cluster/"+crtClusterName, nil), http.StatusConflict)
+	wantStatus(t, e.do("DELETE", "/cluster/"+crtClusterName+"?force=false", nil), http.StatusConflict)
+	wantStatus(t, e.do("DELETE", "/cluster/"+crtClusterName+"?force=true", nil), http.StatusAccepted)
+}
+
+// deleteFixture stores testcluster with a unit and a run, and with a schedule when withSchedule.
+func deleteFixture(t *testing.T, withSchedule bool) (*resourceEnv, core.RepairRun) {
+	t.Helper()
+	e := newResourceServer(t)
+	e.addCluster(t, crtClusterName, core.ClusterStateActive, "127.0.0.1")
+	cluster := e.cluster(t, crtClusterName)
+	unit := enginetest.AddRepairUnit(t, e.app.Storage, cluster, "ks")
+	run, _ := enginetest.AddRunWithSegments(t, e.app.Storage, unit, 1)
+	if withSchedule {
+		_, err := e.app.Storage.RepairScheduleDao().AddRepairSchedule(context.Background(),
+			core.NewRepairScheduleBuilder(unit.ID).
+				WithDaysBetween(1).
+				WithNextActivation(enginetest.FixedNow).
+				WithRepairParallelism(core.RepairParallelismParallel).
+				WithIntensity(0.5).
+				WithSegmentCountPerNode(1))
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	return e, run
+}
+
+func TestClusterResource_deleteClusterGoExtra(t *testing.T) {
+	e, _ := deleteFixture(t, true)
+	got := e.do("DELETE", "/cluster/testcluster", nil)
+	if got.StatusCode != 409 || string(got.Body) != `cluster "testcluster" cannot be deleted, as it has repair schedules` ||
+		got.Header.Get("Content-Type") != "application/json" {
+		t.Errorf("schedules: %d %q %q", got.StatusCode, got.Header.Get("Content-Type"), got.Body)
+	}
+	got = e.do("DELETE", "/cluster/testcluster?force=maybe", nil) // Boolean.valueOf: false
+	if got.StatusCode != 409 {
+		t.Errorf("force=maybe: %d", got.StatusCode)
+	}
+
+	e, _ = deleteFixture(t, false)
+	got = e.do("DELETE", "/cluster/testcluster", nil)
+	if got.StatusCode != 409 || string(got.Body) != `cluster "testcluster" cannot be deleted, as it has repair runs` {
+		t.Errorf("runs: %d %q", got.StatusCode, got.Body)
+	}
+
+	e, _ = deleteFixture(t, true)
+	got = e.do("DELETE", "/cluster/testcluster?force=TRUE", nil)
+	if got.StatusCode != 202 || len(got.Body) != 0 || got.Header.Get("Content-Type") != "" {
+		t.Errorf("force: %d %q %q", got.StatusCode, got.Header.Get("Content-Type"), got.Body)
+	}
+	if n := e.clusterCount(t); n != 0 {
+		t.Errorf("clusters = %d after a forced delete", n)
+	}
+	e.wantSchedules(t, 0, 0)
+	if n := e.runCount(t, crtClusterName); n != 0 {
+		t.Errorf("runs = %d after a forced delete", n)
+	}
+
+	// Unknown cluster: 202, as captured.
+	got = e.do("DELETE", "/cluster/nope", nil)
+	if got.StatusCode != 202 || len(got.Body) != 0 {
+		t.Errorf("unknown: %d %q", got.StatusCode, got.Body)
+	}
+
+	// Mixed case: the path name goes through the symbolic name.
+	e2 := newResourceServer(t)
+	e2.addCluster(t, crtClusterName, core.ClusterStateActive, "127.0.0.1")
+	wantStatus(t, e2.do("DELETE", "/cluster/TESTCLUSTER", nil), http.StatusAccepted)
+	if n := e2.clusterCount(t); n != 0 {
+		t.Errorf("clusters = %d after a mixed-case delete", n)
+	}
+}
+
+// Deviation (decision 2026-12-16): Java compares the literal "clusterName" with each running
+// run's cluster name, so it never refuses; Go refuses while the cluster has a RUNNING run, even
+// with force.
+func TestClusterResource_deleteRefusedWhileRunningGoExtra(t *testing.T) {
+	e, run := deleteFixture(t, false)
+	running, err := run.With().WithRunState(core.RunStateRunning).WithStartTime(enginetest.FixedNow).Build(run.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.app.Storage.RepairRunDao().UpdateRepairRun(context.Background(), running); err != nil {
+		t.Fatal(err)
+	}
+	for _, target := range []string{"/cluster/testcluster?force=true", "/cluster/TestCluster?force=true"} {
+		got := e.do("DELETE", target, nil)
+		name := strings.TrimSuffix(strings.TrimPrefix(target, "/cluster/"), "?force=true")
+		want := `cluster "` + name + `" cannot be deleted, as it has running repairs. Stop them first.`
+		if got.StatusCode != 409 || string(got.Body) != want {
+			t.Errorf("%s: %d %q, want 409 %q", target, got.StatusCode, got.Body, want)
+		}
+	}
+	if n := e.clusterCount(t); n != 1 {
+		t.Errorf("clusters = %d", n)
+	}
+	// Another cluster's running run does not block.
+	e.addCluster(t, "other", core.ClusterStateActive, "10.0.0.1")
+	wantStatus(t, e.do("DELETE", "/cluster/other", nil), http.StatusAccepted)
+}
