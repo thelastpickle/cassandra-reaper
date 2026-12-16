@@ -137,3 +137,7 @@ Java's warning and returns nil, which `api.New` treats as "no `/login`, every ro
   is registered. `appCtx.Config`, `Storage`, `ClusterFacade` and `Clock` must be set before
   `api.New` (it returns an error otherwise), and `api.New` builds a `RepairScheduleService`, which
   registers schedule gauges on `appCtx.Metrics`: set the metrics registry first.
+
+## Note from RGO-39
+- `api.New` now also needs `appCtx.RepairManager` (the repair run endpoints start, pause,
+  abort and change runs through it): build it before `api.New`, and close it at shutdown.

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"maps"
 	"math"
 	"math/big"
@@ -15,6 +16,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/thelastpickle/cassandra-reaper/go/internal/auth"
+	"github.com/thelastpickle/cassandra-reaper/go/internal/config"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/core"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/management"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/testutil/enginetest"
@@ -1098,5 +1101,127 @@ func TestRepairRunResource_routesGoExtra(t *testing.T) {
 	}
 	if got := e.do("POST", "/repair_run/cluster/testcluster", nil); got.StatusCode != 405 {
 		t.Errorf("POST cluster runs: %d %s", got.StatusCode, got.Body)
+	}
+}
+
+func TestRepairRunResource_deleteRepairRunGoExtra(t *testing.T) {
+	e, runs := listEnv(t)
+	ctx := context.Background()
+	unit := enginetest.AddRepairUnit(t, e.app.Storage, e.cluster(t, "testcluster"), "ks3")
+	owned := func(state core.RunState) (core.RepairRun, []core.RepairSegment) {
+		t.Helper()
+		run, segs := enginetest.AddRunWithSegments(t, e.app.Storage, unit, 2)
+		run, err := run.With().WithOwner("me").Build(run.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return e.setRunState(t, run, state), segs
+	}
+	del := func(id, query string) capturedResponse { return e.do("DELETE", "/repair_run/"+id+query, nil) }
+
+	notStarted, _ := owned(core.RunStateNotStarted)
+	id := notStarted.ID.String()
+	for _, q := range []string{"", "?owner="} {
+		if got := del(id, q); got.StatusCode != 400 || string(got.Body) != `required query parameter "owner" is missing` {
+			t.Errorf("owner %q: %d %s", q, got.StatusCode, got.Body)
+		}
+	}
+	if got := del(id, "?owner=other"); got.StatusCode != 409 || string(got.Body) != "Repair run "+id+" is not owned by the user you defined other" {
+		t.Errorf("wrong owner: %d %s", got.StatusCode, got.Body)
+	}
+	running := runs[1]
+	if got := del(running.ID.String(), "?owner=other"); got.StatusCode != 409 ||
+		string(got.Body) != `Repair run with id "`+running.ID.String()+`" is currently running, and must be stopped before deleting` {
+		t.Errorf("running: %d %s", got.StatusCode, got.Body)
+	}
+	paused, segs := owned(core.RunStatePaused)
+	e.setSegmentState(t, segs[0], core.SegmentStateRunning)
+	if got := del(paused.ID.String(), "?owner=me"); got.StatusCode != 409 ||
+		string(got.Body) != "Repair run "+paused.ID.String()+" has running segments, which must finish before deleting" {
+		t.Errorf("running segments: %d %s", got.StatusCode, got.Body)
+	}
+
+	got := del(id, "?owner=ME")
+	if got.StatusCode != 202 || len(got.Body) != 0 || got.Header.Get("Content-Length") != "0" || got.Header.Get("Content-Type") != "" {
+		t.Errorf("ok: %d %q %v", got.StatusCode, got.Body, got.Header)
+	}
+	if _, found, err := e.app.Storage.RepairRunDao().GetRepairRun(ctx, notStarted.ID); err != nil || found {
+		t.Errorf("still stored: %v %v", found, err)
+	}
+	if got := del(id, "?owner=me"); got.StatusCode != 404 || string(got.Body) != "Repair run %s"+id+" not found" {
+		t.Errorf("missing: %d %s", got.StatusCode, got.Body)
+	}
+	if got := del("notauuid", "?owner=me"); got.StatusCode != 404 || string(got.Body) != `{"code":404,"message":"HTTP 404 Not Found"}` {
+		t.Errorf("bad uuid: %d %s", got.StatusCode, got.Body)
+	}
+}
+
+func TestRepairRunResource_purgeRepairRunsGoExtra(t *testing.T) {
+	e, _ := listEnv(t)
+	e.app.Config.PurgeRecordsAfterInDays = 0
+	e.app.Config.NumberOfRunsToKeepPerUnit = 0
+	got := e.do("POST", "/repair_run/purge", nil)
+	if got.StatusCode != 200 || string(got.Body) != "0" || got.Header.Get("Content-Type") != "application/json" {
+		t.Errorf("nothing to purge: %d %s %v", got.StatusCode, got.Body, got.Header)
+	}
+
+	unit := enginetest.AddRepairUnit(t, e.app.Storage, e.cluster(t, "testcluster"), "ks3")
+	for range 3 {
+		e.clock.Advance(time.Second)
+		run, _ := enginetest.AddRunWithSegments(t, e.app.Storage, unit, 1)
+		e.setRunState(t, run, core.RunStateDone)
+	}
+	e.app.Config.NumberOfRunsToKeepPerUnit = 1
+	if got := e.do("POST", "/repair_run/purge", nil); got.StatusCode != 200 || string(got.Body) != "2" {
+		t.Errorf("purge: %d %s", got.StatusCode, got.Body)
+	}
+}
+
+func TestRepairRunResource_rolesGoExtra(t *testing.T) {
+	a, err := auth.New(config.AccessControl{
+		Enabled:        true,
+		SessionTimeout: 10 * time.Minute,
+		JWTSecret:      "MySecretKeyForJWTWhichMustBeLongEnoughForHS256Algorithm",
+		Users: []config.User{
+			{Username: "admin", Password: "adminpw", Roles: []string{"operator"}},
+			{Username: "reader", Password: "readerpw", Roles: []string{"user"}},
+		},
+	}, nil, slog.New(slog.DiscardHandler))
+	if err != nil {
+		t.Fatal(err)
+	}
+	e := newResourceServer(t, func(o *Options) { o.Auth = a })
+	admin := loginToken(t, e.server, "admin", "adminpw")
+	reader := loginToken(t, e.server, "reader", "readerpw")
+	h := e.server.AppHandler()
+	id := core.NewTimeUUID().String()
+
+	// RGO-36: auth runs before the path is parsed.
+	if got := serve(h, httptest.NewRequest("GET", "/repair_run/notauuid", nil)); got.StatusCode != 401 {
+		t.Errorf("GET /repair_run/notauuid without a token: %d", got.StatusCode)
+	}
+	reads := []string{"/repair_run", "/repair_run/" + id, "/repair_run/" + id + "/segments", "/repair_run/cluster/x"}
+	for _, path := range reads {
+		if got := serve(h, httptest.NewRequest("GET", path, nil)); got.StatusCode != 401 {
+			t.Errorf("GET %s without a token: %d", path, got.StatusCode)
+		}
+		if got := serve(h, withBearer(httptest.NewRequest("GET", path, nil), reader)); got.StatusCode == 401 || got.StatusCode == 403 {
+			t.Errorf("GET %s as user: %d", path, got.StatusCode)
+		}
+	}
+	writes := [][2]string{{"POST", "/repair_run"}, {"PUT", "/repair_run/" + id + "/state/RUNNING"},
+		{"PUT", "/repair_run/" + id + "/intensity/0.5"}, {"POST", "/repair_run/" + id + "/segments/abort/" + id},
+		{"DELETE", "/repair_run/" + id + "?owner=me"}, {"POST", "/repair_run/purge"}}
+	for _, mp := range writes {
+		if got := serve(h, httptest.NewRequest(mp[0], mp[1], nil)); got.StatusCode != 401 {
+			t.Errorf("%s %s without a token: %d", mp[0], mp[1], got.StatusCode)
+		}
+		got := serve(h, withBearer(httptest.NewRequest(mp[0], mp[1], nil), reader))
+		if got.StatusCode != 403 || string(got.Body) != `{"code":403,"message":"User not authorized."}` {
+			t.Errorf("%s %s as user: %d %s", mp[0], mp[1], got.StatusCode, got.Body)
+		}
+		if got := serve(h, withBearer(httptest.NewRequest(mp[0], mp[1], nil), admin)); got.StatusCode == 401 || got.StatusCode == 403 {
+			t.Errorf("%s %s as operator: %d", mp[0], mp[1], got.StatusCode)
+		}
 	}
 }

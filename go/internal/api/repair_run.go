@@ -377,6 +377,8 @@ func registerRepairRunResource(s *Server, r *repairRunResource) {
 	s.HandleApp("PUT /repair_run/{id}/intensity/{intensity}", write(http.HandlerFunc(r.modifyRunIntensity)))
 	s.HandleApp("GET /repair_run", read(http.HandlerFunc(r.listRepairRuns)))
 	s.HandleApp("GET /repair_run/{id}", read(http.HandlerFunc(r.getRepairRun)))
+	s.HandleApp("DELETE /repair_run/{id}", write(http.HandlerFunc(r.deleteRepairRun)))
+	s.HandleApp("POST /repair_run/purge", write(http.HandlerFunc(r.purgeRepairRuns)))
 	s.HandleApp("GET /repair_run/{id}/segments", read(http.HandlerFunc(r.getRepairRunSegments)))
 	s.HandleApp("POST /repair_run/{id}/segments/abort/{segment_id}", write(http.HandlerFunc(r.abortRepairRunSegment)))
 	// Go's mux refuses "/repair_run/cluster/{clusterName}" next to "/repair_run/{id}/segments"
@@ -960,4 +962,69 @@ func (r *repairRunResource) getRunStatuses(ctx context.Context, runs []core.Repa
 		runStatuses = append(runStatuses, view.NewRepairRunStatus(run, runsUnit, segmentsRepaired, r.appCtx.Clock.Now()))
 	}
 	return runStatuses, nil
+}
+
+// deleteRepairRun deletes a run that is not RUNNING, has no RUNNING segment and belongs to owner
+// (compared case-insensitively), with its segments: 202 with no body.
+//
+// Java: RepairRunResource.deleteRepairRun
+func (r *repairRunResource) deleteRepairRun(w http.ResponseWriter, req *http.Request) {
+	ctx := req.Context()
+	runID, ok := pathUUID(w, req, "id")
+	if !ok {
+		return
+	}
+	owner, hasOwner := optString(req.URL.Query(), "owner")
+	r.logger.Info(fmt.Sprintf("delete repair run called with runId: %s, and owner: %s", runID, javaOptional(owner, hasOwner)))
+	if !hasOwner {
+		writeJSONText(w, http.StatusBadRequest, `required query parameter "owner" is missing`)
+		return
+	}
+	runToDelete, found, err := r.repairRunDao.GetRepairRun(ctx, runID)
+	if err != nil {
+		writeInternalError(w, r.logger, err)
+		return
+	}
+	if found {
+		if runToDelete.RunState == core.RunStateRunning {
+			writeJSONText(w, http.StatusConflict, `Repair run with id "`+runID.String()+`" is currently running, and must be stopped before deleting`)
+			return
+		}
+		if !strings.EqualFold(runToDelete.Owner, owner) {
+			writeJSONText(w, http.StatusConflict, fmt.Sprintf("Repair run %s is not owned by the user you defined %s", runID, owner))
+			return
+		}
+		running, err := r.appCtx.Storage.RepairSegmentDao().GetSegmentAmountForRepairRunWithState(ctx, runID, core.SegmentStateRunning)
+		if err != nil {
+			writeInternalError(w, r.logger, err)
+			return
+		}
+		if running > 0 {
+			writeJSONText(w, http.StatusConflict, fmt.Sprintf("Repair run %s has running segments, which must finish before deleting", runID))
+			return
+		}
+		if _, _, err := r.repairRunDao.DeleteRepairRun(ctx, runID); err != nil {
+			writeInternalError(w, r.logger, err)
+			return
+		}
+		w.Header().Set("Content-Length", "0")
+		w.WriteHeader(http.StatusAccepted)
+		return
+	}
+	// safety clean, in case of zombie segments; Java ignores any RuntimeException
+	_, _, _ = r.repairRunDao.DeleteRepairRun(ctx, runID)
+	// Java's message keeps a literal "%s" (string concatenation, not a format).
+	writeJSONText(w, http.StatusNotFound, "Repair run %s"+runID.String()+" not found")
+}
+
+// purgeRepairRuns purges old runs and answers how many were deleted, a bare JSON integer.
+//
+// Java: RepairRunResource.purgeRepairRuns
+func (r *repairRunResource) purgeRepairRuns(w http.ResponseWriter, req *http.Request) {
+	purgedRepairs, err := service.NewPurgeService(r.appCtx, r.repairRunDao).PurgeDatabase(req.Context())
+	if err != nil {
+		writeInternalError(w, r.logger, err)
+		return
+	}
+	writeJSONText(w, http.StatusOK, strconv.Itoa(purgedRepairs))
 }

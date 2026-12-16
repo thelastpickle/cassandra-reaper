@@ -99,3 +99,21 @@ Deviations the contract suite must tolerate (captures in `internal/api/testdata/
 - The `testdata/java/cluster/` captures and `live.sh` in `internal/api` show the Java
   behaviour of every `/cluster` path, including the 404 for a query parameter that fails
   conversion and the 200-with-no-body for an unknown host on `/node/tokens`.
+
+## Note from RGO-39
+- `GET /repair_run?state=<invalid>`: Java answers 400 with Jetty's HTML error page
+  (`text/html;charset=iso-8859-1`, no entity); Go answers Jersey's JSON
+  `{"code":400,"message":"HTTP 400 Bad Request"}`. Compare the status only.
+- Another method than GET on `/repair_run/<x>/<y>` (other than the real routes) is 405 in Go,
+  404 in Java (a route-pattern workaround, see `registerRepairRunResource`).
+- `PUT /repair_run/{id}/state/ABORTED` on a NOT_STARTED run is 500 in both (Java's
+  `RepairRun.Builder` refuses ABORTED without a start time; Go's builder too). Whether a run
+  should be abortable before it starts is an open product question; the contract suite should
+  expect 500 for now.
+- `intensity=NaN` (POST `/repair_run`, PUT `…/intensity/NaN`): Java accepts it, Go answers 400
+  `query parameter "intensity" must be in range (0.0, 1.0]: NaN` (Java bug fixed, decision
+  2026-12-16).
+- Run ids, dates and tokens differ between servers: compare run and segment bodies by shape
+  (`jsonShape` in `internal/api/repair_run_capture_test.go`) and texts with UUIDs masked. The
+  captures in `internal/api/testdata/java/repair_run/` were made with `segmentCountPerNode=4`
+  for the `post-ok` run (5 segments over 16 vnodes).

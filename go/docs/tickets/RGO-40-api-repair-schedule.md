@@ -120,3 +120,29 @@ in RGO-04), plus validator tests.
   on 127.0.0.1:18080 with one Cassandra node (`testcluster`); capture with `curl -si` and drop
   the `Date` header. `POST /cluster` returns 201 + `Location` with no body; reuse
   `writeLocation(w, status, location)` and `requestBaseURI(r)` (cluster.go) for `Location`.
+
+## Note from RGO-39
+- `checkRequestForAddRepair(ctx, appCtx, q url.Values) (status int, msg string, err error)`
+  (`internal/api/repair_run.go`) is Java's static method, checked message for message against
+  live Java. `status` 0 means the request passes; otherwise answer
+  `writeJSONText(w, status, msg)` (plain text, `application/json`). `err` is a storage failure:
+  `writeInternalError`. It reads the query itself; call `queryIntsParse(q, …)` (params.go)
+  first with every `Optional<Integer>` parameter and answer `writeStatusError(w, 404)` on false
+  (Jersey converts parameters before the method runs). Java's `RepairScheduleResource` passes
+  its own `scheduleDaysBetween` etc. separately; the shared parameters keep the same names.
+- Also in repair_run.go: `parseIntensity` (Java's `Double.parseDouble`, ported as
+  `javaParseDouble`; refuses NaN, a decision-2026-12-16 deviation, since Java accepts it),
+  `checkRepairParallelismString`, `isJavaBooleanString` (the `toUpperCase()` TRUE/FALSE check),
+  `defaultRepairThreadCount` (1, Java's `getRepairThreadCount()` fallback; the Go config has no
+  field), `writeJSONText` and `repairRunURI`.
+- `pathUUID(w, r, name)` (params.go) parses a `@PathParam UUID` and answers Jersey's 404 on
+  failure. `Location` headers: `writeLocation(w, status, requestBaseURI(r)+…)`; a 204 with a
+  Java entity also keeps `Content-Type: application/json` (set it before `writeLocation`).
+- `registerResources` now requires `App.RepairManager`; `newResourceServer` builds one (closed
+  at cleanup). `newRepairRunEnv`, `setTables`, `setRunState`, `setSegmentState`, `storedRun`,
+  `runStatus` and the capture helpers `newRunCaptureEnv`, `maskUUIDs`, `jsonShape`,
+  `compareRunCapture` are test helpers you can reuse.
+- Go's mux refuses two patterns where neither is more specific (e.g.
+  `/repair_run/cluster/{name}` next to `/repair_run/{id}/segments`). Register the broader one
+  with a wildcard and answer 404 inside when the literal segment does not match (see
+  `registerRepairRunResource`); check Jersey's choice on the live Java first.
