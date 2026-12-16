@@ -3,6 +3,7 @@ module github.com/thelastpickle/cassandra-reaper/go
 go 1.26.0
 
 require (
+	github.com/golang-jwt/jwt/v5 v5.4.0
 	github.com/pavlo-v-chernykh/keystore-go/v4 v4.6.0
 	modernc.org/sqlite v1.59.0
 	software.sslmate.com/src/go-pkcs12 v0.8.0
