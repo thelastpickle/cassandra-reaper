@@ -13,6 +13,8 @@ import (
 	"time"
 
 	"github.com/thelastpickle/cassandra-reaper/go/internal/api/view"
+	"github.com/thelastpickle/cassandra-reaper/go/internal/auth"
+	"github.com/thelastpickle/cassandra-reaper/go/internal/config"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/core"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/storage"
 )
@@ -103,7 +105,8 @@ func TestRepairScheduleResource_getNextActivationTimeGoExtra(t *testing.T) {
 }
 
 // newScheduleEnv is newRunCaptureEnv (testcluster as captured, DATACENTER_AWARE, intensity 0.9,
-// Cassandra 4.1.4) with the captured keyspaces: reaper_test (t_stcs, t_twcs) and reaper_inc (t1).
+// Cassandra 4.1.4) with the captured keyspaces: reaper_test (t_stcs, t_twcs), reaper_inc (t1), and one table in
+// system_auth and system_distributed.
 func newScheduleEnv(t *testing.T) *resourceEnv {
 	t.Helper()
 	e := newRunCaptureEnv(t)
@@ -112,13 +115,15 @@ func newScheduleEnv(t *testing.T) *resourceEnv {
 			{Name: "t_stcs", CompactionStrategy: "org.apache.cassandra.db.compaction.SizeTieredCompactionStrategy"},
 			{Name: "t_twcs", CompactionStrategy: "org.apache.cassandra.db.compaction.TimeWindowCompactionStrategy"},
 		},
-		"reaper_inc": {{Name: "t1", CompactionStrategy: "org.apache.cassandra.db.compaction.SizeTieredCompactionStrategy"}},
+		"reaper_inc":         {{Name: "t1", CompactionStrategy: "org.apache.cassandra.db.compaction.SizeTieredCompactionStrategy"}},
+		"system_auth":        {{Name: "roles", CompactionStrategy: "org.apache.cassandra.db.compaction.SizeTieredCompactionStrategy"}},
+		"system_distributed": {{Name: "repair_history", CompactionStrategy: "org.apache.cassandra.db.compaction.SizeTieredCompactionStrategy"}},
 	}
 	e.facade.GetTablesForKeyspaceFn = func(_ context.Context, _ core.Cluster, ks string) ([]core.Table, error) {
 		return slices.Clone(tables[ks]), nil
 	}
 	e.facade.GetKeyspacesFn = func(context.Context, core.Cluster) ([]string, error) {
-		return []string{"reaper_inc", "reaper_test"}, nil
+		return []string{"reaper_inc", "reaper_test", "system_auth", "system_distributed"}, nil
 	}
 	return e
 }
@@ -790,5 +795,67 @@ func TestRepairScheduleResource_patchRepairScheduleGoExtra(t *testing.T) {
 		if got.StatusCode != 400 || len(got.Body) != 0 || got.Header.Get("Cache-Control") != "must-revalidate,no-cache,no-store" {
 			t.Errorf("Content-Type %q: %d %v %s", ct, got.StatusCode, got.Header, got.Body)
 		}
+	}
+}
+
+func TestRepairScheduleResource_rolesGoExtra(t *testing.T) {
+	a, err := auth.New(config.AccessControl{
+		Enabled:        true,
+		SessionTimeout: 10 * time.Minute,
+		JWTSecret:      "MySecretKeyForJWTWhichMustBeLongEnoughForHS256Algorithm",
+		Users: []config.User{
+			{Username: "admin", Password: "adminpw", Roles: []string{"operator"}},
+			{Username: "reader", Password: "readerpw", Roles: []string{"user"}},
+		},
+	}, nil, slog.New(slog.DiscardHandler))
+	if err != nil {
+		t.Fatal(err)
+	}
+	e := newResourceServer(t, func(o *Options) { o.Auth = a })
+	admin := loginToken(t, e.server, "admin", "adminpw")
+	reader := loginToken(t, e.server, "reader", "readerpw")
+	h := e.server.AppHandler()
+	id := core.NewTimeUUID().String()
+	request := func(method, path, token string) *http.Request {
+		r := httptest.NewRequest(method, path, strings.NewReader(`{"owner":"x"}`))
+		r.Header.Set("Content-Type", "application/json")
+		if token != "" {
+			r = withBearer(r, token)
+		}
+		return r
+	}
+
+	// RGO-36: auth runs before the path is parsed.
+	if got := serve(h, request("GET", "/repair_schedule/notauuid", "")); got.StatusCode != 401 {
+		t.Errorf("GET /repair_schedule/notauuid without a token: %d", got.StatusCode)
+	}
+	reads := []string{"/repair_schedule", "/repair_schedule/" + id, "/repair_schedule/cluster/x", "/repair_schedule/x/" + id + "/percent_repaired"}
+	for _, path := range reads {
+		if got := serve(h, request("GET", path, "")); got.StatusCode != 401 {
+			t.Errorf("GET %s without a token: %d", path, got.StatusCode)
+		}
+		if got := serve(h, request("GET", path, reader)); got.StatusCode == 401 || got.StatusCode == 403 {
+			t.Errorf("GET %s as user: %d", path, got.StatusCode)
+		}
+	}
+	writes := [][2]string{{"POST", "/repair_schedule"}, {"PUT", "/repair_schedule/" + id + "?state=PAUSED"},
+		{"PATCH", "/repair_schedule/" + id}, {"POST", "/repair_schedule/start/" + id}, {"DELETE", "/repair_schedule/" + id + "?owner=me"}}
+	for _, mp := range writes {
+		if got := serve(h, request(mp[0], mp[1], "")); got.StatusCode != 401 {
+			t.Errorf("%s %s without a token: %d", mp[0], mp[1], got.StatusCode)
+		}
+		got := serve(h, request(mp[0], mp[1], reader))
+		if got.StatusCode != 403 || string(got.Body) != `{"code":403,"message":"User not authorized."}` {
+			t.Errorf("%s %s as user: %d %s", mp[0], mp[1], got.StatusCode, got.Body)
+		}
+		if got := serve(h, request(mp[0], mp[1], admin)); got.StatusCode == 401 || got.StatusCode == 403 {
+			t.Errorf("%s %s as operator: %d", mp[0], mp[1], got.StatusCode)
+		}
+	}
+	// Jersey matches @Consumes before the auth filters: a wrong media type is 415 even without a token.
+	r := httptest.NewRequest("PATCH", "/repair_schedule/"+id, strings.NewReader(`{"owner":"x"}`))
+	r.Header.Set("Content-Type", "text/plain")
+	if got := serve(h, r); got.StatusCode != 415 {
+		t.Errorf("PATCH text/plain without a token: %d", got.StatusCode)
 	}
 }

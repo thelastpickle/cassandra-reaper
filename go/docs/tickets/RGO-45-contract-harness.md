@@ -117,3 +117,24 @@ Deviations the contract suite must tolerate (captures in `internal/api/testdata/
   (`jsonShape` in `internal/api/repair_run_capture_test.go`) and texts with UUIDs masked. The
   captures in `internal/api/testdata/java/repair_run/` were made with `segmentCountPerNode=4`
   for the `post-ok` run (5 segments over 16 vnodes).
+
+## Note from RGO-40
+- `PATCH /repair_schedule/{id}` 422 bodies `{"errors":[…]}`: Java lists the messages in the
+  iteration order of Hibernate's violation `HashSet`, which changes from one request to the next
+  (checked on the live Java); Go sorts them. Compare `errors` as a set.
+- PATCH with only `owner` (or any body without `adaptive` / `percent_unrepaired_threshold`):
+  Java resets `adaptive` to false and the threshold to -1; Go keeps the stored values (Java bug
+  fixed, decision 2026-12-16). Expect the difference, or send both fields explicitly.
+- `scheduleTriggerTime` week dates (`2030-W01-1`) and ordinal dates (`2030-001`): Java (Joda)
+  accepts them, Go answers 400 `invalid schedule_trigger_time` (deviation). Every other form Java
+  accepts was checked and matches, including the "too far in the past" message, which prints the
+  parsed offset (`…T10:00:00+02:00`), not UTC.
+- The 422 for a missing PATCH body and the bare 404 for an unknown schedule (empty body, no
+  Content-Type, `Cache-Control: must-revalidate,no-cache,no-store`) match Java; Java's 404 also
+  lacks `Vary: Origin`, which Go's CORS layer adds.
+- A PATCH with a wrong media type is 415 before authentication in both (Jersey matches
+  `@Consumes` before the auth filters); a bad id is 401 before 404.
+- Captures: `internal/api/testdata/java/repair_schedule/` (replayed by
+  `repair_schedule_capture_test.go`). Schedule ids and dates differ between servers: compare
+  bodies with UUIDs and `creation_time` / `pause_time` masked, lists by shape. Run both servers in
+  UTC.

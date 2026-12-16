@@ -141,3 +141,12 @@ Java's warning and returns nil, which `api.New` treats as "no `/login`, every ro
 ## Note from RGO-39
 - `api.New` now also needs `appCtx.RepairManager` (the repair run endpoints start, pause,
   abort and change runs through it): build it before `api.New`, and close it at shutdown.
+
+## Note from RGO-40
+- Pass the scheduling manager to `api.New`: `api.Options.SchedulingManager
+  *service.SchedulingManager` (the same instance `Start`ed for scheduling; `AppContext.SchedulingManager`
+  is only the run-completion listener interface, so the API does not type-assert it). Without it,
+  `PUT /repair_schedule/{id}?state=PAUSED|ACTIVE` answers Dropwizard's 500.
+- Run the binary with the process zone the Java image used (UTC, `TZ=UTC` in the container):
+  `scheduleTriggerTime` without an offset and the default first activation (tomorrow 00:00) use
+  `time.Local`, as Java uses the JVM's default zone.
