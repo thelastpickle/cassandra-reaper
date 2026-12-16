@@ -1,11 +1,11 @@
 package auth
 
-// Java member                         | Go member            | Notes
-// ------------------------------------|----------------------|-------------------------------------------------
-// AuthLoginResource(constructor)      | New                  | The key and the session timeout are built once by New.
-// AuthLoginResource.login             | Auth.LoginHandler    | POST /login; the method is checked by the router (GET → 405).
-// @Consumes(APPLICATION_FORM_URLENCODED) | LoginHandler      | Other media types → 415 {"code":415,"message":"HTTP 415 Unsupported Media Type"}.
-// LoginResponse                       | loginResponse        | Fields in Java's order: token, username, roles.
+// Java member                            | Go member         | Notes
+// ---------------------------------------|-------------------|-------------------------------------------
+// AuthLoginResource(constructor)         | New               | The key and the session timeout are built once by New.
+// AuthLoginResource.login                | Auth.LoginHandler | POST /login; the router checks the method (GET → 405).
+// @Consumes(APPLICATION_FORM_URLENCODED) | Auth.LoginHandler | Other media types → 415 {"code":415,"message":"HTTP 415 Unsupported Media Type"}.
+// LoginResponse                          | loginResponse     | Fields in Java's order: token, username, roles.
 
 import (
 	"fmt"
