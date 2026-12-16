@@ -43,3 +43,23 @@
   serves the real UI (`/webui/index.js` 200).
 - `.dockerignore`: don't exclude `go/internal/webui/dist/`; do exclude `src/ui/node_modules`,
   `src/ui/bower_components`, `src/ui/build`.
+
+## Note from RGO-43
+- Commands (`os.Args[1:]`): none or `cassandra-reaper` runs the server; `schema-migration`
+  migrates `reaper.db` and exits 0; `register-clusters <host:port,...> <reaperHost>
+  [reaperPort]` behaves as `entrypoint.sh` (it dials with Go, no `nc` needed); `version` /
+  `--version` print `reaper <version>`. Anything else prints the usage and exits 2. So
+  `ENTRYPOINT ["/usr/local/bin/reaper"]` with `CMD ["cassandra-reaper"]` works, and so does an
+  operator passing `schema-migration` or `register-clusters ...` as args.
+- Ready line: `Reaper is ready to get things done!` (slog, level WARN), logged once both
+  listeners are bound. Logs go to **stdout**; startup refusals (`reaper: <VAR>: ...`) and the
+  usage go to stderr.
+- Env the image must set: `REAPER_HTTP_MANAGEMENT_ENABLE=true` is required (JMX is refused),
+  `REAPER_STORAGE_TYPE=memory` (default) and `REAPER_MEMORY_STORAGE_DIRECTORY` (default
+  `/var/lib/cassandra-reaper/storage`, must exist or be creatable by 1001). Access control is on
+  by default, so `REAPER_AUTH_USER`/`REAPER_AUTH_PASSWORD` must be set (or
+  `REAPER_AUTH_ENABLED=false`), else startup fails with Java's message and exits 1. No `TZ` is
+  needed: the binary sets its process zone to UTC itself, as Java does. tzdata is not needed for
+  that.
+- SIGTERM/SIGINT shut down within 30 s (k8s' default grace period) and exit 0; a second signal
+  exits 1 at once. The binary handles signals itself, so it can run as PID 1 without an init.

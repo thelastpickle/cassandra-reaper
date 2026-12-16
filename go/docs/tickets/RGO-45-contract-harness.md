@@ -138,3 +138,19 @@ Deviations the contract suite must tolerate (captures in `internal/api/testdata/
   `repair_schedule_capture_test.go`). Schedule ids and dates differ between servers: compare
   bodies with UUIDs and `creation_time` / `pause_time` masked, lists by shape. Run both servers in
   UTC.
+
+## Note from RGO-43
+- Start the Go server with the same env as Java plus nothing Go-specific; wait for `/ping` 204 or
+  for the stdout line `Reaper is ready to get things done!` (logged after both listeners are
+  bound). Ports: `REAPER_SERVER_APP_PORT` / `REAPER_SERVER_ADMIN_PORT`; 0 binds any free port and
+  the bound addresses are logged as `Started application connector ... address=...`.
+- From the host, a single Management API node published on a host port works without sharing its
+  network: register it with `POST /cluster?seedHost=127.0.0.1` and
+  `REAPER_HTTP_MANAGEMENT_PORT=<host port>`, because the node's gossip address is 127.0.0.1 too
+  (checked in RGO-43's browser check against `rgo-cap-node` on 18090). With two nodes or in
+  compose, put Reaper on the nodes' network instead.
+- `go/e2e/webui/check.spec.js` (Playwright, run in the pinned Playwright image) already loads the
+  UI against both servers; RGO-47 can reuse its network recording (every response URL and
+  status) to list the UI's calls.
+- `cmd/reaper` tests start the whole server in-process with `appDeps{factory:
+  enginetest.NewFakeConnectionFactory()}`; no Cassandra needed for wiring-level cases.
