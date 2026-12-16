@@ -100,9 +100,7 @@ func heartMetric(host, table string, value float64) management.GenericMetric {
 }
 
 // heartBarrier returns a function whose first n calls each block until all n have arrived (at
-// most 5 s); later calls return at once. Heart's percent-repaired beat timestamp is shared by
-// all nodes (as in Java), so a node checking it after another node set it is skipped: the
-// barrier makes every node check before any sets it.
+// most 5 s); later calls return at once. It makes the nodes' metrics calls overlap.
 func heartBarrier(n int) func() {
 	var mu sync.Mutex
 	arrived := 0
@@ -366,5 +364,49 @@ func TestHeart_closeTimeoutGoExtra(t *testing.T) {
 	heart.Close()
 	if n := f.CallCount("GetLiveNodes"); n != 1 {
 		t.Errorf("GetLiveNodes calls = %d, want 1 (no beat after Close)", n)
+	}
+}
+
+// Every live node of every cluster is collected when the percent-repaired check is due, however
+// late its goroutine runs. Java checks and sets the Heart-wide timestamp per node, so a node
+// whose check comes after another node finished is skipped until the next interval; Go decides
+// once per beat and sets the timestamp when all nodes are done (decision 2026-12-16).
+func TestHeart_lateNodeStillCollectedGoExtra(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	ctx, sched := heartFixture(t)
+	cluster2 := enginetest.AddCluster(t, ctx.Storage, "test2")
+	unit2 := enginetest.AddRepairUnit(t, ctx.Storage, cluster2, "ks",
+		enginetest.UnitTables("t1", "t2"), enginetest.UnitIncremental(true))
+	sched2 := heartAddSchedule(t, ctx, unit2)
+	f := testFacade(t, ctx)
+	heart := NewHeart(ctx)
+	initial := heart.lastPercentRepairedBeat.Load()
+	f.GetLiveNodesFn = func(_ context.Context, c core.Cluster) ([]string, error) {
+		if c.Name == "test" {
+			return []string{"127.0.0.1"}, nil
+		}
+		// test2's node starts late: after test's node has finished, if the timestamp moves
+		// before the whole beat is done (Java's behaviour), else after 300 ms.
+		deadline := time.Now().Add(300 * time.Millisecond)
+		for heart.lastPercentRepairedBeat.Load() == initial && time.Now().Before(deadline) {
+			time.Sleep(time.Millisecond)
+		}
+		return []string{"127.0.0.2"}, nil
+	}
+	heartStubMetrics(f, func() {}, heartByHost)
+
+	heart.Beat()
+	heart.Close()
+
+	if got := heartStored(ctx, sched); !slices.Equal(got, []core.PercentRepairedMetric{heartWant(sched, "127.0.0.1", "t2", 40)}) {
+		t.Errorf("cluster test stored = %+v", got)
+	}
+	want := heartWant(sched2, "127.0.0.2", "t1", 55)
+	want.Cluster = "test2"
+	if got := ctx.Storage.GetPercentRepairedMetrics("test2", sched2.ID, 0); !slices.Equal(got, []core.PercentRepairedMetric{want}) {
+		t.Errorf("cluster test2 stored = %+v, want %+v", got, want)
+	}
+	if heart.lastPercentRepairedBeat.Load() == initial {
+		t.Error("the beat timestamp was not set after the beat")
 	}
 }

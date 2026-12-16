@@ -20,7 +20,7 @@ package service
 // close                                | Close                            | Waits for the beat at most closeTimeout (10 s, awaitTermination), then cancels its context (shutdownNow). Idempotent.
 // updateMetricsForCollocatedModes      | (none)                           | dropped: distributed-only.
 // updateMetricsForClusters             | updateMetricsForClusters         | parallelStream → one goroutine per cluster and per node, waited for.
-// updatePercentRepairedForNode         | updatePercentRepairedForNode     | The node is always given (the empty Optional is SIDECAR only: dropped).
+// updatePercentRepairedForNode         | updatePercentRepairedForNode     | The node is always given (the empty Optional is SIDECAR only: dropped). Java bug fixed (2026-12-16): the interval check and timestamp move to updateMetricsForClusters, once per beat.
 // updateMetricsForNode                 | (none)                           | dropped: distributed-only.
 // canPerformBeat                       | canPerformBeat                   |
 // isDistributedAndCollocated           | (none)                           | Always false with one instance: its branches are dropped.
@@ -147,10 +147,18 @@ func (h *Heart) Close() {
 }
 
 // updateMetricsForClusters collects percent-repaired metrics from every live node of every
-// ACTIVE cluster, one goroutine per cluster and per node, and returns when all are done.
+// ACTIVE cluster, one goroutine per cluster and per node, and returns when all are done. It does
+// so at most once per PercentRepairedCheckIntervalMinutes.
+//
+// Deviation (decision 2026-12-16): Java checks and sets the Heart-wide timestamp in each node's
+// task, without synchronisation, so a node whose check comes after another node finished is
+// skipped until the next interval. Go decides once per beat whether the check is due, collects
+// every node, and sets the timestamp when all are done.
 //
 // Java: Heart.updateMetricsForClusters
 func (h *Heart) updateMetricsForClusters(ctx context.Context, clusterFacade ClusterFacade, clusters []core.Cluster) {
+	interval := time.Duration(h.appCtx.Config.PercentRepairedCheckIntervalMinutes) * time.Minute
+	percentRepairedDue := h.canPerformBeat(&h.lastPercentRepairedBeat, interval.Milliseconds())
 	var clustersWG sync.WaitGroup
 	for _, cluster := range clusters {
 		if cluster.State != core.ClusterStateActive {
@@ -170,6 +178,9 @@ func (h *Heart) updateMetricsForClusters(ctx context.Context, clusterFacade Clus
 				node := core.Node{ClusterName: cluster.Name, Hostname: hostname}
 				nodesWG.Go(func() {
 					// dropped: distributed-only (updateMetricsForNode when distributed and collocated)
+					if !percentRepairedDue {
+						return
+					}
 					if err := h.updatePercentRepairedForNode(ctx, node, cluster); err != nil {
 						slog.Default().Error(fmt.Sprintf("Couldn't extract metrics for node %s in cluster %s",
 							node.Hostname, cluster.Name), "error", err)
@@ -180,21 +191,16 @@ func (h *Heart) updateMetricsForClusters(ctx context.Context, clusterFacade Clus
 		})
 	}
 	clustersWG.Wait()
+	if percentRepairedDue {
+		h.lastPercentRepairedBeat.Store(h.appCtx.Clock.Now().UnixMilli())
+	}
 }
 
 // updatePercentRepairedForNode stores node's percent-repaired metrics for each incremental
-// schedule of cluster, at most once per PercentRepairedCheckIntervalMinutes.
-//
-// As in Java, the beat timestamp is the Heart's, not the node's, and is checked then set without
-// synchronisation: a node whose goroutine checks after another node's set is skipped until the
-// next interval.
+// schedule of cluster. updateMetricsForClusters decides whether the check is due (see there).
 //
 // Java: Heart.updatePercentRepairedForNode
 func (h *Heart) updatePercentRepairedForNode(ctx context.Context, node core.Node, cluster core.Cluster) error {
-	interval := time.Duration(h.appCtx.Config.PercentRepairedCheckIntervalMinutes) * time.Minute
-	if !h.canPerformBeat(&h.lastPercentRepairedBeat, interval.Milliseconds()) {
-		return nil
-	}
 	incrementalRepairSchedules, err := h.appCtx.Storage.RepairScheduleDao().
 		GetRepairSchedulesForClusterIncremental(ctx, cluster.Name, true)
 	if err != nil {
@@ -210,7 +216,6 @@ func (h *Heart) updatePercentRepairedForNode(ctx context.Context, node core.Node
 				node.Hostname, node.ClusterName), "error", err)
 		}
 	}
-	h.lastPercentRepairedBeat.Store(h.appCtx.Clock.Now().UnixMilli())
 	return nil
 }
 
