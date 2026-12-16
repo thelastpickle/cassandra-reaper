@@ -103,3 +103,14 @@ Call `auth.New(cfg.AccessControl, clock, logger)` before `api.New` and pass the 
 `api.Options.Auth`. A returned error (no users, blank username/password, no roles, secret
 shorter than 32 bytes) stops startup with Java's message. With access control off it logs
 Java's warning and returns nil, which `api.New` treats as "no `/login`, every route open".
+
+## Note from RGO-41
+- Build one `metrics.NewDropwizardRegistry()` (step "metrics registry"), and pass the same
+  instance as `AppContext.Metrics` (replacing the `metrics.NewNoop()` default in
+  `service.NewAppContext`) and to the Management API connection factory (`httpproxy`, which
+  falls back to `NewNoop()` on nil). Pass `metrics.Handler(reg, logger)` as
+  `api.Options.Metrics`; `api.New` then serves `GET /prometheusMetrics` on the admin port
+  (nil → no route). Nothing else to register: every engine metric already goes through
+  `metrics.Registry`.
+- The ignore set (`PrometheusMetricsFilter`) lives in the registry, not in a global as in Java:
+  one registry per process keeps Java's behaviour.

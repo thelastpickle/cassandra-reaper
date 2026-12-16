@@ -73,3 +73,16 @@ Deviations the contract suite must tolerate (captures in `internal/api/testdata/
   (Go's encoding/json escapes them, Jackson does not).
 - `Double.MIN_VALUE`-like doubles may differ in their last digits (Java 17 `Double.toString` is not
   always shortest); no value the API produces is affected.
+
+## Note from RGO-41
+- Compare `/prometheusMetrics` semantically: parse both with `expfmt` (as
+  `internal/metrics/exporter_test.go` `compareFamilies` does) and compare family names, types,
+  label sets and values. Ignore `HELP` (Go names the Dropwizard interface, Java the runtime
+  class), every Go-only `_sum` of a summary, and the families `go/docs/metrics.md` lists as
+  removed or new (`jvm_*`, Jetty/Jersey/Dropwizard, logback, Apache HttpClient, executor
+  families, `go_*`, `process_*`). Values that legitimately differ: timer quantiles and
+  `millisSince*` gauges (timing), and `unfulfilledRepairSchedule` when the last repair is
+  between ~17 days and a year old (fixed Java bug). Schedule gauges of a deleted schedule
+  disappear in Go and stay in Java.
+- Content type is `text/plain; version=0.0.4; charset=utf-8` in both unless the client sends
+  an `Accept` asking for OpenMetrics or protobuf, which Go honours.

@@ -27,3 +27,9 @@
 ## Acceptance criteria
 - All scenarios pass in CI.
 - The differential check, if done, shows identical segments.
+
+## Note from RGO-41
+The family to check is `io_cassandrareaper_service_RepairRunner_segmentsDone` (and
+`..._segmentsTotal`) with labels `cluster`, `keyspace` and `repairid`. As in Java, `repairid` is
+the **repair unit** id, not the run id (RGO-25). Parse the scrape with `expfmt` rather than by
+string matching: number formatting differs from Java (`3` not `3.0`).
