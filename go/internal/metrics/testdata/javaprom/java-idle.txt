@@ -1,0 +1,663 @@
+# HELP jvm_memory_heap_committed Generated from Dropwizard metric import (metric=jvm.memory.heap.committed, type=com.codahale.metrics.jvm.MemoryUsageGaugeSet$$Lambda$208/0x0000000800e25a08)
+# TYPE jvm_memory_heap_committed gauge
+jvm_memory_heap_committed 1.00663296E8
+# HELP org_apache_hc_client5_http_io_HttpClientConnectionManager_cassandra_reaper_leased_connections Generated from Dropwizard metric import (metric=org.apache.hc.client5.http.io.HttpClientConnectionManager.cassandra-reaper.leased-connections, type=com.codahale.metrics.httpclient5.InstrumentedHttpClientConnectionManager$$Lambda$905/0x00000008010175a8)
+# TYPE org_apache_hc_client5_http_io_HttpClientConnectionManager_cassandra_reaper_leased_connections gauge
+org_apache_hc_client5_http_io_HttpClientConnectionManager_cassandra_reaper_leased_connections 0.0
+# HELP jvm_memory_non_heap_used Generated from Dropwizard metric import (metric=jvm.memory.non-heap.used, type=com.codahale.metrics.jvm.MemoryUsageGaugeSet$$Lambda$210/0x0000000800e26098)
+# TYPE jvm_memory_non_heap_used gauge
+jvm_memory_non_heap_used 6.108036E7
+# HELP jvm_memory_pools_CodeHeap__non_profiled_nmethods__used Generated from Dropwizard metric import (metric=jvm.memory.pools.CodeHeap-'non-profiled-nmethods'.used, type=com.codahale.metrics.jvm.MemoryUsageGaugeSet$$Lambda$214/0x0000000800e26db8)
+# TYPE jvm_memory_pools_CodeHeap__non_profiled_nmethods__used gauge
+jvm_memory_pools_CodeHeap__non_profiled_nmethods__used 1713664.0
+# HELP io_dropwizard_jetty_MutableServletContextHandler_put_requests Generated from Dropwizard metric import (metric=io.dropwizard.jetty.MutableServletContextHandler.put-requests, type=com.codahale.metrics.Timer)
+# TYPE io_dropwizard_jetty_MutableServletContextHandler_put_requests summary
+io_dropwizard_jetty_MutableServletContextHandler_put_requests{quantile="0.5",} 0.0
+io_dropwizard_jetty_MutableServletContextHandler_put_requests{quantile="0.75",} 0.0
+io_dropwizard_jetty_MutableServletContextHandler_put_requests{quantile="0.95",} 0.0
+io_dropwizard_jetty_MutableServletContextHandler_put_requests{quantile="0.98",} 0.0
+io_dropwizard_jetty_MutableServletContextHandler_put_requests{quantile="0.99",} 0.0
+io_dropwizard_jetty_MutableServletContextHandler_put_requests{quantile="0.999",} 0.0
+io_dropwizard_jetty_MutableServletContextHandler_put_requests_count 0.0
+# HELP jvm_memory_pools_CodeHeap__non_nmethods__init Generated from Dropwizard metric import (metric=jvm.memory.pools.CodeHeap-'non-nmethods'.init, type=com.codahale.metrics.jvm.MemoryUsageGaugeSet$$Lambda$216/0x0000000800e27208)
+# TYPE jvm_memory_pools_CodeHeap__non_nmethods__init gauge
+jvm_memory_pools_CodeHeap__non_nmethods__init 2555904.0
+# HELP ch_qos_logback_core_Appender_error_total Generated from Dropwizard metric import (metric=ch.qos.logback.core.Appender.error, type=com.codahale.metrics.Meter)
+# TYPE ch_qos_logback_core_Appender_error_total counter
+ch_qos_logback_core_Appender_error_total 0.0
+# HELP io_dropwizard_jetty_MutableServletContextHandler_post_requests Generated from Dropwizard metric import (metric=io.dropwizard.jetty.MutableServletContextHandler.post-requests, type=com.codahale.metrics.Timer)
+# TYPE io_dropwizard_jetty_MutableServletContextHandler_post_requests summary
+io_dropwizard_jetty_MutableServletContextHandler_post_requests{quantile="0.5",} 0.0
+io_dropwizard_jetty_MutableServletContextHandler_post_requests{quantile="0.75",} 0.0
+io_dropwizard_jetty_MutableServletContextHandler_post_requests{quantile="0.95",} 0.0
+io_dropwizard_jetty_MutableServletContextHandler_post_requests{quantile="0.98",} 0.0
+io_dropwizard_jetty_MutableServletContextHandler_post_requests{quantile="0.99",} 0.0
+io_dropwizard_jetty_MutableServletContextHandler_post_requests{quantile="0.999",} 0.0
+io_dropwizard_jetty_MutableServletContextHandler_post_requests_count 0.0
+# HELP io_cassandrareaper_management_http_HttpManagementConnectionFactory_openHttpManagementConnections Generated from Dropwizard metric import (metric=io.cassandrareaper.management.http.HttpManagementConnectionFactory.openHttpManagementConnections, type=io.cassandrareaper.management.http.HttpManagementConnectionFactory$$Lambda$863/0x0000000800fce8a0)
+# TYPE io_cassandrareaper_management_http_HttpManagementConnectionFactory_openHttpManagementConnections gauge
+io_cassandrareaper_management_http_HttpManagementConnectionFactory_openHttpManagementConnections 0.0
+# HELP jvm_gc_G1_Young_Generation_time Generated from Dropwizard metric import (metric=jvm.gc.G1-Young-Generation.time, type=com.codahale.metrics.jvm.GarbageCollectorMetricSet$$Lambda$200/0x0000000800e24698)
+# TYPE jvm_gc_G1_Young_Generation_time gauge
+jvm_gc_G1_Young_Generation_time 27.0
+# HELP jvm_memory_non_heap_usage Generated from Dropwizard metric import (metric=jvm.memory.non-heap.usage, type=com.codahale.metrics.jvm.MemoryUsageGaugeSet$2)
+# TYPE jvm_memory_non_heap_usage gauge
+jvm_memory_non_heap_usage 0.9568897537137449
+# HELP instrumented_scheduled_executor_service_1_submitted_total Generated from Dropwizard metric import (metric=instrumented-scheduled-executor-service-1.submitted, type=com.codahale.metrics.Meter)
+# TYPE instrumented_scheduled_executor_service_1_submitted_total counter
+instrumented_scheduled_executor_service_1_submitted_total 0.0
+# HELP org_apache_hc_client5_http_io_HttpClientConnectionManager_cassandra_reaper_max_connections Generated from Dropwizard metric import (metric=org.apache.hc.client5.http.io.HttpClientConnectionManager.cassandra-reaper.max-connections, type=com.codahale.metrics.httpclient5.InstrumentedHttpClientConnectionManager$$Lambda$906/0x00000008010177d0)
+# TYPE org_apache_hc_client5_http_io_HttpClientConnectionManager_cassandra_reaper_max_connections gauge
+org_apache_hc_client5_http_io_HttpClientConnectionManager_cassandra_reaper_max_connections 1024.0
+# HELP instrumented_delegate_1_completed_total Generated from Dropwizard metric import (metric=instrumented-delegate-1.completed, type=com.codahale.metrics.Meter)
+# TYPE instrumented_delegate_1_completed_total counter
+instrumented_delegate_1_completed_total 0.0
+# HELP jvm_buffers_mapped_used Generated from Dropwizard metric import (metric=jvm.buffers.mapped.used, type=com.codahale.metrics.jvm.JmxAttributeGauge)
+# TYPE jvm_buffers_mapped_used gauge
+jvm_buffers_mapped_used 0.0
+# HELP io_dropwizard_jetty_MutableServletContextHandler_move_requests Generated from Dropwizard metric import (metric=io.dropwizard.jetty.MutableServletContextHandler.move-requests, type=com.codahale.metrics.Timer)
+# TYPE io_dropwizard_jetty_MutableServletContextHandler_move_requests summary
+io_dropwizard_jetty_MutableServletContextHandler_move_requests{quantile="0.5",} 0.0
+io_dropwizard_jetty_MutableServletContextHandler_move_requests{quantile="0.75",} 0.0
+io_dropwizard_jetty_MutableServletContextHandler_move_requests{quantile="0.95",} 0.0
+io_dropwizard_jetty_MutableServletContextHandler_move_requests{quantile="0.98",} 0.0
+io_dropwizard_jetty_MutableServletContextHandler_move_requests{quantile="0.99",} 0.0
+io_dropwizard_jetty_MutableServletContextHandler_move_requests{quantile="0.999",} 0.0
+io_dropwizard_jetty_MutableServletContextHandler_move_requests_count 0.0
+# HELP instrumented_scheduled_executor_service_1_scheduled_repetitively_total Generated from Dropwizard metric import (metric=instrumented-scheduled-executor-service-1.scheduled.repetitively, type=com.codahale.metrics.Meter)
+# TYPE instrumented_scheduled_executor_service_1_scheduled_repetitively_total counter
+instrumented_scheduled_executor_service_1_scheduled_repetitively_total 0.0
+# HELP org_eclipse_jetty_util_thread_QueuedThreadPool_dw_jobs_queue_utilization Generated from Dropwizard metric import (metric=org.eclipse.jetty.util.thread.QueuedThreadPool.dw.jobs-queue-utilization, type=io.dropwizard.metrics.jetty12.InstrumentedQueuedThreadPool$2)
+# TYPE org_eclipse_jetty_util_thread_QueuedThreadPool_dw_jobs_queue_utilization gauge
+org_eclipse_jetty_util_thread_QueuedThreadPool_dw_jobs_queue_utilization 0.0
+# HELP jvm_memory_pools_G1_Old_Gen_committed Generated from Dropwizard metric import (metric=jvm.memory.pools.G1-Old-Gen.committed, type=com.codahale.metrics.jvm.MemoryUsageGaugeSet$$Lambda$215/0x0000000800e26fe0)
+# TYPE jvm_memory_pools_G1_Old_Gen_committed gauge
+jvm_memory_pools_G1_Old_Gen_committed 5.0331648E7
+# HELP instrumented_scheduled_executor_service_2_scheduled_percent_of_period Generated from Dropwizard metric import (metric=instrumented-scheduled-executor-service-2.scheduled.percent-of-period, type=com.codahale.metrics.Histogram)
+# TYPE instrumented_scheduled_executor_service_2_scheduled_percent_of_period summary
+instrumented_scheduled_executor_service_2_scheduled_percent_of_period{quantile="0.5",} 0.0
+instrumented_scheduled_executor_service_2_scheduled_percent_of_period{quantile="0.75",} 0.0
+instrumented_scheduled_executor_service_2_scheduled_percent_of_period{quantile="0.95",} 0.0
+instrumented_scheduled_executor_service_2_scheduled_percent_of_period{quantile="0.98",} 0.0
+instrumented_scheduled_executor_service_2_scheduled_percent_of_period{quantile="0.99",} 0.0
+instrumented_scheduled_executor_service_2_scheduled_percent_of_period{quantile="0.999",} 0.0
+instrumented_scheduled_executor_service_2_scheduled_percent_of_period_count 1.0
+# HELP jvm_memory_pools_G1_Survivor_Space_committed Generated from Dropwizard metric import (metric=jvm.memory.pools.G1-Survivor-Space.committed, type=com.codahale.metrics.jvm.MemoryUsageGaugeSet$$Lambda$215/0x0000000800e26fe0)
+# TYPE jvm_memory_pools_G1_Survivor_Space_committed gauge
+jvm_memory_pools_G1_Survivor_Space_committed 8388608.0
+# HELP SnapshotServiceSnapshotService_running Generated from Dropwizard metric import (metric=SnapshotServiceSnapshotService.running, type=com.codahale.metrics.Counter)
+# TYPE SnapshotServiceSnapshotService_running gauge
+SnapshotServiceSnapshotService_running 0.0
+# HELP jvm_buffers_mapped_count Generated from Dropwizard metric import (metric=jvm.buffers.mapped.count, type=com.codahale.metrics.jvm.JmxAttributeGauge)
+# TYPE jvm_buffers_mapped_count gauge
+jvm_buffers_mapped_count 0.0
+# HELP jvm_gc_G1_Young_Generation_count Generated from Dropwizard metric import (metric=jvm.gc.G1-Young-Generation.count, type=com.codahale.metrics.jvm.GarbageCollectorMetricSet$$Lambda$199/0x0000000800e24470)
+# TYPE jvm_gc_G1_Young_Generation_count gauge
+jvm_gc_G1_Young_Generation_count 6.0
+# HELP jvm_memory_pools_Metaspace_committed Generated from Dropwizard metric import (metric=jvm.memory.pools.Metaspace.committed, type=com.codahale.metrics.jvm.MemoryUsageGaugeSet$$Lambda$215/0x0000000800e26fe0)
+# TYPE jvm_memory_pools_Metaspace_committed gauge
+jvm_memory_pools_Metaspace_committed 4.3712512E7
+# HELP instrumented_scheduled_executor_service_1_duration Generated from Dropwizard metric import (metric=instrumented-scheduled-executor-service-1.duration, type=com.codahale.metrics.Timer)
+# TYPE instrumented_scheduled_executor_service_1_duration summary
+instrumented_scheduled_executor_service_1_duration{quantile="0.5",} 0.0
+instrumented_scheduled_executor_service_1_duration{quantile="0.75",} 0.0
+instrumented_scheduled_executor_service_1_duration{quantile="0.95",} 0.0
+instrumented_scheduled_executor_service_1_duration{quantile="0.98",} 0.0
+instrumented_scheduled_executor_service_1_duration{quantile="0.99",} 0.0
+instrumented_scheduled_executor_service_1_duration{quantile="0.999",} 0.0
+instrumented_scheduled_executor_service_1_duration_count 0.0
+# HELP io_dropwizard_jersey_errors_EofExceptionWriterInterceptor_eof_exceptions Generated from Dropwizard metric import (metric=io.dropwizard.jersey.errors.EofExceptionWriterInterceptor.eof-exceptions, type=com.codahale.metrics.Counter)
+# TYPE io_dropwizard_jersey_errors_EofExceptionWriterInterceptor_eof_exceptions gauge
+io_dropwizard_jersey_errors_EofExceptionWriterInterceptor_eof_exceptions 0.0
+# HELP instrumented_delegate_1_running Generated from Dropwizard metric import (metric=instrumented-delegate-1.running, type=com.codahale.metrics.Counter)
+# TYPE instrumented_delegate_1_running gauge
+instrumented_delegate_1_running 0.0
+# HELP io_dropwizard_jetty_MutableServletContextHandler_requests Generated from Dropwizard metric import (metric=io.dropwizard.jetty.MutableServletContextHandler.requests, type=com.codahale.metrics.Timer)
+# TYPE io_dropwizard_jetty_MutableServletContextHandler_requests summary
+io_dropwizard_jetty_MutableServletContextHandler_requests{quantile="0.5",} 0.059000000000000004
+io_dropwizard_jetty_MutableServletContextHandler_requests{quantile="0.75",} 0.059000000000000004
+io_dropwizard_jetty_MutableServletContextHandler_requests{quantile="0.95",} 0.059000000000000004
+io_dropwizard_jetty_MutableServletContextHandler_requests{quantile="0.98",} 0.059000000000000004
+io_dropwizard_jetty_MutableServletContextHandler_requests{quantile="0.99",} 0.059000000000000004
+io_dropwizard_jetty_MutableServletContextHandler_requests{quantile="0.999",} 0.059000000000000004
+io_dropwizard_jetty_MutableServletContextHandler_requests_count 1.0
+# HELP instrumented_delegate_1_tasks_active Generated from Dropwizard metric import (metric=instrumented-delegate-1.tasks.active, type=com.codahale.metrics.InstrumentedExecutorService$$Lambda$887/0x0000000800ffacf8)
+# TYPE instrumented_delegate_1_tasks_active gauge
+instrumented_delegate_1_tasks_active 0.0
+# HELP jvm_memory_total_init Generated from Dropwizard metric import (metric=jvm.memory.total.init, type=com.codahale.metrics.jvm.MemoryUsageGaugeSet$$Lambda$201/0x0000000800e24af0)
+# TYPE jvm_memory_total_init gauge
+jvm_memory_total_init 5.44538624E8
+# HELP TimeBoundHealthCheck_pool_running Generated from Dropwizard metric import (metric=TimeBoundHealthCheck-pool.running, type=com.codahale.metrics.Counter)
+# TYPE TimeBoundHealthCheck_pool_running gauge
+TimeBoundHealthCheck_pool_running 0.0
+# HELP io_dropwizard_jetty_MutableServletContextHandler_active_requests Generated from Dropwizard metric import (metric=io.dropwizard.jetty.MutableServletContextHandler.active-requests, type=com.codahale.metrics.Counter)
+# TYPE io_dropwizard_jetty_MutableServletContextHandler_active_requests gauge
+io_dropwizard_jetty_MutableServletContextHandler_active_requests 0.0
+# HELP instrumented_delegate_1_tasks_completed Generated from Dropwizard metric import (metric=instrumented-delegate-1.tasks.completed, type=com.codahale.metrics.InstrumentedExecutorService$$Lambda$888/0x0000000800ffaf20)
+# TYPE instrumented_delegate_1_tasks_completed gauge
+instrumented_delegate_1_tasks_completed 0.0
+# HELP jvm_threads_daemon_count Generated from Dropwizard metric import (metric=jvm.threads.daemon.count, type=com.codahale.metrics.jvm.ThreadStatesGaugeSet$$Lambda$220/0x0000000800e23c00)
+# TYPE jvm_threads_daemon_count gauge
+jvm_threads_daemon_count 9.0
+# HELP jvm_gc_G1_Old_Generation_time Generated from Dropwizard metric import (metric=jvm.gc.G1-Old-Generation.time, type=com.codahale.metrics.jvm.GarbageCollectorMetricSet$$Lambda$200/0x0000000800e24698)
+# TYPE jvm_gc_G1_Old_Generation_time gauge
+jvm_gc_G1_Old_Generation_time 0.0
+# HELP jvm_memory_pools_CodeHeap__non_profiled_nmethods__usage Generated from Dropwizard metric import (metric=jvm.memory.pools.CodeHeap-'non-profiled-nmethods'.usage, type=com.codahale.metrics.jvm.MemoryUsageGaugeSet$3)
+# TYPE jvm_memory_pools_CodeHeap__non_profiled_nmethods__usage gauge
+jvm_memory_pools_CodeHeap__non_profiled_nmethods__usage 0.01394258006465158
+# HELP jvm_threads_blocked_count Generated from Dropwizard metric import (metric=jvm.threads.blocked.count, type=com.codahale.metrics.jvm.ThreadStatesGaugeSet$$Lambda$218/0x0000000800e27aa8)
+# TYPE jvm_threads_blocked_count gauge
+jvm_threads_blocked_count 0.0
+# HELP instrumented_scheduled_executor_service_2_scheduled_repetitively_total Generated from Dropwizard metric import (metric=instrumented-scheduled-executor-service-2.scheduled.repetitively, type=com.codahale.metrics.Meter)
+# TYPE instrumented_scheduled_executor_service_2_scheduled_repetitively_total counter
+instrumented_scheduled_executor_service_2_scheduled_repetitively_total 3.0
+# HELP jvm_memory_pools_Compressed_Class_Space_usage Generated from Dropwizard metric import (metric=jvm.memory.pools.Compressed-Class-Space.usage, type=com.codahale.metrics.jvm.MemoryUsageGaugeSet$3)
+# TYPE jvm_memory_pools_Compressed_Class_Space_usage gauge
+jvm_memory_pools_Compressed_Class_Space_usage 0.005386419594287872
+# HELP org_eclipse_jetty_util_thread_QueuedThreadPool_dw_jobs Generated from Dropwizard metric import (metric=org.eclipse.jetty.util.thread.QueuedThreadPool.dw.jobs, type=io.dropwizard.metrics.jetty12.InstrumentedQueuedThreadPool$$Lambda$956/0x0000000801089150)
+# TYPE org_eclipse_jetty_util_thread_QueuedThreadPool_dw_jobs gauge
+org_eclipse_jetty_util_thread_QueuedThreadPool_dw_jobs 0.0
+# HELP SnapshotServiceSnapshotService_terminated_total Generated from Dropwizard metric import (metric=SnapshotServiceSnapshotService.terminated, type=com.codahale.metrics.Meter)
+# TYPE SnapshotServiceSnapshotService_terminated_total counter
+SnapshotServiceSnapshotService_terminated_total 0.0
+# HELP RepairRunner_created_total Generated from Dropwizard metric import (metric=RepairRunner.created, type=com.codahale.metrics.Meter)
+# TYPE RepairRunner_created_total counter
+RepairRunner_created_total 0.0
+# HELP org_eclipse_jetty_util_thread_QueuedThreadPool_dw_admin_utilization Generated from Dropwizard metric import (metric=org.eclipse.jetty.util.thread.QueuedThreadPool.dw-admin.utilization, type=io.dropwizard.metrics.jetty12.InstrumentedQueuedThreadPool$1)
+# TYPE org_eclipse_jetty_util_thread_QueuedThreadPool_dw_admin_utilization gauge
+org_eclipse_jetty_util_thread_QueuedThreadPool_dw_admin_utilization 0.5
+# HELP io_dropwizard_jetty_MutableServletContextHandler_percent_5xx_5m Generated from Dropwizard metric import (metric=io.dropwizard.jetty.MutableServletContextHandler.percent-5xx-5m, type=io.dropwizard.metrics.jetty12.AbstractInstrumentedHandler$5)
+# TYPE io_dropwizard_jetty_MutableServletContextHandler_percent_5xx_5m gauge
+io_dropwizard_jetty_MutableServletContextHandler_percent_5xx_5m NaN
+# HELP jvm_memory_pools_CodeHeap__profiled_nmethods__used Generated from Dropwizard metric import (metric=jvm.memory.pools.CodeHeap-'profiled-nmethods'.used, type=com.codahale.metrics.jvm.MemoryUsageGaugeSet$$Lambda$214/0x0000000800e26db8)
+# TYPE jvm_memory_pools_CodeHeap__profiled_nmethods__used gauge
+jvm_memory_pools_CodeHeap__profiled_nmethods__used 8954880.0
+# HELP org_eclipse_jetty_util_thread_QueuedThreadPool_dw_admin_size Generated from Dropwizard metric import (metric=org.eclipse.jetty.util.thread.QueuedThreadPool.dw-admin.size, type=io.dropwizard.metrics.jetty12.InstrumentedQueuedThreadPool$$Lambda$955/0x0000000801088f28)
+# TYPE org_eclipse_jetty_util_thread_QueuedThreadPool_dw_admin_size gauge
+org_eclipse_jetty_util_thread_QueuedThreadPool_dw_admin_size 7.0
+# HELP jvm_attribute_uptime Generated from Dropwizard metric import (metric=jvm.attribute.uptime, type=com.codahale.metrics.jvm.JvmAttributeGaugeSet$$Lambda$177/0x0000000800e1d000)
+# TYPE jvm_attribute_uptime gauge
+jvm_attribute_uptime 4593.0
+# HELP jvm_memory_pools_Compressed_Class_Space_init Generated from Dropwizard metric import (metric=jvm.memory.pools.Compressed-Class-Space.init, type=com.codahale.metrics.jvm.MemoryUsageGaugeSet$$Lambda$216/0x0000000800e27208)
+# TYPE jvm_memory_pools_Compressed_Class_Space_init gauge
+jvm_memory_pools_Compressed_Class_Space_init 0.0
+# HELP instrumented_delegate_1_duration Generated from Dropwizard metric import (metric=instrumented-delegate-1.duration, type=com.codahale.metrics.Timer)
+# TYPE instrumented_delegate_1_duration summary
+instrumented_delegate_1_duration{quantile="0.5",} 0.0
+instrumented_delegate_1_duration{quantile="0.75",} 0.0
+instrumented_delegate_1_duration{quantile="0.95",} 0.0
+instrumented_delegate_1_duration{quantile="0.98",} 0.0
+instrumented_delegate_1_duration{quantile="0.99",} 0.0
+instrumented_delegate_1_duration{quantile="0.999",} 0.0
+instrumented_delegate_1_duration_count 0.0
+# HELP instrumented_delegate_1_pool_size Generated from Dropwizard metric import (metric=instrumented-delegate-1.pool.size, type=com.codahale.metrics.InstrumentedExecutorService$$Lambda$884/0x0000000800ffa680)
+# TYPE instrumented_delegate_1_pool_size gauge
+instrumented_delegate_1_pool_size 0.0
+# HELP jvm_gc_G1_Old_Generation_count Generated from Dropwizard metric import (metric=jvm.gc.G1-Old-Generation.count, type=com.codahale.metrics.jvm.GarbageCollectorMetricSet$$Lambda$199/0x0000000800e24470)
+# TYPE jvm_gc_G1_Old_Generation_count gauge
+jvm_gc_G1_Old_Generation_count 0.0
+# HELP instrumented_scheduled_executor_service_2_scheduled_once_total Generated from Dropwizard metric import (metric=instrumented-scheduled-executor-service-2.scheduled.once, type=com.codahale.metrics.Meter)
+# TYPE instrumented_scheduled_executor_service_2_scheduled_once_total counter
+instrumented_scheduled_executor_service_2_scheduled_once_total 0.0
+# HELP io_dropwizard_jetty_MutableServletContextHandler_percent_4xx_1m Generated from Dropwizard metric import (metric=io.dropwizard.jetty.MutableServletContextHandler.percent-4xx-1m, type=io.dropwizard.metrics.jetty12.AbstractInstrumentedHandler$1)
+# TYPE io_dropwizard_jetty_MutableServletContextHandler_percent_4xx_1m gauge
+io_dropwizard_jetty_MutableServletContextHandler_percent_4xx_1m NaN
+# HELP jvm_buffers_mapped_capacity Generated from Dropwizard metric import (metric=jvm.buffers.mapped.capacity, type=com.codahale.metrics.jvm.JmxAttributeGauge)
+# TYPE jvm_buffers_mapped_capacity gauge
+jvm_buffers_mapped_capacity 0.0
+# HELP jvm_memory_pools_G1_Old_Gen_init Generated from Dropwizard metric import (metric=jvm.memory.pools.G1-Old-Gen.init, type=com.codahale.metrics.jvm.MemoryUsageGaugeSet$$Lambda$216/0x0000000800e27208)
+# TYPE jvm_memory_pools_G1_Old_Gen_init gauge
+jvm_memory_pools_G1_Old_Gen_init 5.07510784E8
+# HELP io_dropwizard_jetty_MutableServletContextHandler_percent_4xx_15m Generated from Dropwizard metric import (metric=io.dropwizard.jetty.MutableServletContextHandler.percent-4xx-15m, type=io.dropwizard.metrics.jetty12.AbstractInstrumentedHandler$3)
+# TYPE io_dropwizard_jetty_MutableServletContextHandler_percent_4xx_15m gauge
+io_dropwizard_jetty_MutableServletContextHandler_percent_4xx_15m NaN
+# HELP jvm_memory_pools_G1_Eden_Space_used Generated from Dropwizard metric import (metric=jvm.memory.pools.G1-Eden-Space.used, type=com.codahale.metrics.jvm.MemoryUsageGaugeSet$$Lambda$214/0x0000000800e26db8)
+# TYPE jvm_memory_pools_G1_Eden_Space_used gauge
+jvm_memory_pools_G1_Eden_Space_used 8388608.0
+# HELP io_cassandrareaper_service_Heart_updatingNodeMetrics Generated from Dropwizard metric import (metric=io.cassandrareaper.service.Heart.updatingNodeMetrics, type=com.codahale.metrics.Timer)
+# TYPE io_cassandrareaper_service_Heart_updatingNodeMetrics summary
+io_cassandrareaper_service_Heart_updatingNodeMetrics{quantile="0.5",} 9.40485E-4
+io_cassandrareaper_service_Heart_updatingNodeMetrics{quantile="0.75",} 9.40485E-4
+io_cassandrareaper_service_Heart_updatingNodeMetrics{quantile="0.95",} 9.40485E-4
+io_cassandrareaper_service_Heart_updatingNodeMetrics{quantile="0.98",} 9.40485E-4
+io_cassandrareaper_service_Heart_updatingNodeMetrics{quantile="0.99",} 9.40485E-4
+io_cassandrareaper_service_Heart_updatingNodeMetrics{quantile="0.999",} 9.40485E-4
+io_cassandrareaper_service_Heart_updatingNodeMetrics_count 1.0
+# HELP jvm_memory_pools_G1_Eden_Space_used_after_gc Generated from Dropwizard metric import (metric=jvm.memory.pools.G1-Eden-Space.used-after-gc, type=com.codahale.metrics.jvm.MemoryUsageGaugeSet$$Lambda$217/0x0000000800e27430)
+# TYPE jvm_memory_pools_G1_Eden_Space_used_after_gc gauge
+jvm_memory_pools_G1_Eden_Space_used_after_gc 0.0
+# HELP instrumented_scheduled_executor_service_2_running Generated from Dropwizard metric import (metric=instrumented-scheduled-executor-service-2.running, type=com.codahale.metrics.Counter)
+# TYPE instrumented_scheduled_executor_service_2_running gauge
+instrumented_scheduled_executor_service_2_running 0.0
+# HELP instrumented_delegate_1_pool_max Generated from Dropwizard metric import (metric=instrumented-delegate-1.pool.max, type=com.codahale.metrics.InstrumentedExecutorService$$Lambda$886/0x0000000800ffaad0)
+# TYPE instrumented_delegate_1_pool_max gauge
+instrumented_delegate_1_pool_max 5.0
+# HELP jvm_threads_count Generated from Dropwizard metric import (metric=jvm.threads.count, type=com.codahale.metrics.jvm.ThreadStatesGaugeSet$$Lambda$219/0x0000000800e27cd0)
+# TYPE jvm_threads_count gauge
+jvm_threads_count 34.0
+# HELP jvm_threads_new_count Generated from Dropwizard metric import (metric=jvm.threads.new.count, type=com.codahale.metrics.jvm.ThreadStatesGaugeSet$$Lambda$218/0x0000000800e27aa8)
+# TYPE jvm_threads_new_count gauge
+jvm_threads_new_count 0.0
+# HELP io_dropwizard_jetty_MutableServletContextHandler_get_requests Generated from Dropwizard metric import (metric=io.dropwizard.jetty.MutableServletContextHandler.get-requests, type=com.codahale.metrics.Timer)
+# TYPE io_dropwizard_jetty_MutableServletContextHandler_get_requests summary
+io_dropwizard_jetty_MutableServletContextHandler_get_requests{quantile="0.5",} 0.059000000000000004
+io_dropwizard_jetty_MutableServletContextHandler_get_requests{quantile="0.75",} 0.059000000000000004
+io_dropwizard_jetty_MutableServletContextHandler_get_requests{quantile="0.95",} 0.059000000000000004
+io_dropwizard_jetty_MutableServletContextHandler_get_requests{quantile="0.98",} 0.059000000000000004
+io_dropwizard_jetty_MutableServletContextHandler_get_requests{quantile="0.99",} 0.059000000000000004
+io_dropwizard_jetty_MutableServletContextHandler_get_requests{quantile="0.999",} 0.059000000000000004
+io_dropwizard_jetty_MutableServletContextHandler_get_requests_count 1.0
+# HELP jvm_memory_pools_CodeHeap__non_nmethods__usage Generated from Dropwizard metric import (metric=jvm.memory.pools.CodeHeap-'non-nmethods'.usage, type=com.codahale.metrics.jvm.MemoryUsageGaugeSet$3)
+# TYPE jvm_memory_pools_CodeHeap__non_nmethods__usage gauge
+jvm_memory_pools_CodeHeap__non_nmethods__usage 0.24460904628330996
+# HELP ch_qos_logback_core_Appender_trace_total Generated from Dropwizard metric import (metric=ch.qos.logback.core.Appender.trace, type=com.codahale.metrics.Meter)
+# TYPE ch_qos_logback_core_Appender_trace_total counter
+ch_qos_logback_core_Appender_trace_total 0.0
+# HELP jvm_memory_pools_CodeHeap__profiled_nmethods__usage Generated from Dropwizard metric import (metric=jvm.memory.pools.CodeHeap-'profiled-nmethods'.usage, type=com.codahale.metrics.jvm.MemoryUsageGaugeSet$3)
+# TYPE jvm_memory_pools_CodeHeap__profiled_nmethods__usage gauge
+jvm_memory_pools_CodeHeap__profiled_nmethods__usage 0.07285799980004666
+# HELP RepairRunner_terminated_total Generated from Dropwizard metric import (metric=RepairRunner.terminated, type=com.codahale.metrics.Meter)
+# TYPE RepairRunner_terminated_total counter
+RepairRunner_terminated_total 0.0
+# HELP jvm_memory_heap_max Generated from Dropwizard metric import (metric=jvm.memory.heap.max, type=com.codahale.metrics.jvm.MemoryUsageGaugeSet$$Lambda$207/0x0000000800e257e0)
+# TYPE jvm_memory_heap_max gauge
+jvm_memory_heap_max 8.589934592E9
+# HELP jvm_memory_pools_CodeHeap__non_nmethods__used Generated from Dropwizard metric import (metric=jvm.memory.pools.CodeHeap-'non-nmethods'.used, type=com.codahale.metrics.jvm.MemoryUsageGaugeSet$$Lambda$214/0x0000000800e26db8)
+# TYPE jvm_memory_pools_CodeHeap__non_nmethods__used gauge
+jvm_memory_pools_CodeHeap__non_nmethods__used 1428736.0
+# HELP jvm_memory_non_heap_max Generated from Dropwizard metric import (metric=jvm.memory.non-heap.max, type=com.codahale.metrics.jvm.MemoryUsageGaugeSet$$Lambda$211/0x0000000800e262c0)
+# TYPE jvm_memory_non_heap_max gauge
+jvm_memory_non_heap_max -1.0
+# HELP io_dropwizard_jetty_MutableServletContextHandler_percent_5xx_15m Generated from Dropwizard metric import (metric=io.dropwizard.jetty.MutableServletContextHandler.percent-5xx-15m, type=io.dropwizard.metrics.jetty12.AbstractInstrumentedHandler$6)
+# TYPE io_dropwizard_jetty_MutableServletContextHandler_percent_5xx_15m gauge
+io_dropwizard_jetty_MutableServletContextHandler_percent_5xx_15m NaN
+# HELP io_dropwizard_jetty_MutableServletContextHandler_trace_requests Generated from Dropwizard metric import (metric=io.dropwizard.jetty.MutableServletContextHandler.trace-requests, type=com.codahale.metrics.Timer)
+# TYPE io_dropwizard_jetty_MutableServletContextHandler_trace_requests summary
+io_dropwizard_jetty_MutableServletContextHandler_trace_requests{quantile="0.5",} 0.0
+io_dropwizard_jetty_MutableServletContextHandler_trace_requests{quantile="0.75",} 0.0
+io_dropwizard_jetty_MutableServletContextHandler_trace_requests{quantile="0.95",} 0.0
+io_dropwizard_jetty_MutableServletContextHandler_trace_requests{quantile="0.98",} 0.0
+io_dropwizard_jetty_MutableServletContextHandler_trace_requests{quantile="0.99",} 0.0
+io_dropwizard_jetty_MutableServletContextHandler_trace_requests{quantile="0.999",} 0.0
+io_dropwizard_jetty_MutableServletContextHandler_trace_requests_count 0.0
+# HELP jvm_memory_pools_G1_Survivor_Space_usage Generated from Dropwizard metric import (metric=jvm.memory.pools.G1-Survivor-Space.usage, type=com.codahale.metrics.jvm.MemoryUsageGaugeSet$3)
+# TYPE jvm_memory_pools_G1_Survivor_Space_usage gauge
+jvm_memory_pools_G1_Survivor_Space_usage 0.7348384857177734
+# HELP instrumented_scheduled_executor_service_2_submitted_total Generated from Dropwizard metric import (metric=instrumented-scheduled-executor-service-2.submitted, type=com.codahale.metrics.Meter)
+# TYPE instrumented_scheduled_executor_service_2_submitted_total counter
+instrumented_scheduled_executor_service_2_submitted_total 0.0
+# HELP ReaperApplication_scheduler_running Generated from Dropwizard metric import (metric=ReaperApplication-scheduler.running, type=com.codahale.metrics.Counter)
+# TYPE ReaperApplication_scheduler_running gauge
+ReaperApplication_scheduler_running 3.0
+# HELP org_apache_hc_client5_http_io_HttpClientConnectionManager_cassandra_reaper_pending_connections Generated from Dropwizard metric import (metric=org.apache.hc.client5.http.io.HttpClientConnectionManager.cassandra-reaper.pending-connections, type=com.codahale.metrics.httpclient5.InstrumentedHttpClientConnectionManager$$Lambda$907/0x00000008010179f8)
+# TYPE org_apache_hc_client5_http_io_HttpClientConnectionManager_cassandra_reaper_pending_connections gauge
+org_apache_hc_client5_http_io_HttpClientConnectionManager_cassandra_reaper_pending_connections 0.0
+# HELP RepairRunner_running Generated from Dropwizard metric import (metric=RepairRunner.running, type=com.codahale.metrics.Counter)
+# TYPE RepairRunner_running gauge
+RepairRunner_running 0.0
+# HELP org_eclipse_jetty_util_thread_QueuedThreadPool_dw_admin_jobs_queue_utilization Generated from Dropwizard metric import (metric=org.eclipse.jetty.util.thread.QueuedThreadPool.dw-admin.jobs-queue-utilization, type=io.dropwizard.metrics.jetty12.InstrumentedQueuedThreadPool$2)
+# TYPE org_eclipse_jetty_util_thread_QueuedThreadPool_dw_admin_jobs_queue_utilization gauge
+org_eclipse_jetty_util_thread_QueuedThreadPool_dw_admin_jobs_queue_utilization 0.0
+# HELP jvm_memory_pools_G1_Old_Gen_usage Generated from Dropwizard metric import (metric=jvm.memory.pools.G1-Old-Gen.usage, type=com.codahale.metrics.jvm.MemoryUsageGaugeSet$3)
+# TYPE jvm_memory_pools_G1_Old_Gen_usage gauge
+jvm_memory_pools_G1_Old_Gen_usage 0.0027009248733520508
+# HELP ReaperApplication_scheduler_created_total Generated from Dropwizard metric import (metric=ReaperApplication-scheduler.created, type=com.codahale.metrics.Meter)
+# TYPE ReaperApplication_scheduler_created_total counter
+ReaperApplication_scheduler_created_total 3.0
+# HELP jvm_memory_pools_Compressed_Class_Space_committed Generated from Dropwizard metric import (metric=jvm.memory.pools.Compressed-Class-Space.committed, type=com.codahale.metrics.jvm.MemoryUsageGaugeSet$$Lambda$215/0x0000000800e26fe0)
+# TYPE jvm_memory_pools_Compressed_Class_Space_committed gauge
+jvm_memory_pools_Compressed_Class_Space_committed 6029312.0
+# HELP io_dropwizard_jetty_MutableServletContextHandler_head_requests Generated from Dropwizard metric import (metric=io.dropwizard.jetty.MutableServletContextHandler.head-requests, type=com.codahale.metrics.Timer)
+# TYPE io_dropwizard_jetty_MutableServletContextHandler_head_requests summary
+io_dropwizard_jetty_MutableServletContextHandler_head_requests{quantile="0.5",} 0.0
+io_dropwizard_jetty_MutableServletContextHandler_head_requests{quantile="0.75",} 0.0
+io_dropwizard_jetty_MutableServletContextHandler_head_requests{quantile="0.95",} 0.0
+io_dropwizard_jetty_MutableServletContextHandler_head_requests{quantile="0.98",} 0.0
+io_dropwizard_jetty_MutableServletContextHandler_head_requests{quantile="0.99",} 0.0
+io_dropwizard_jetty_MutableServletContextHandler_head_requests{quantile="0.999",} 0.0
+io_dropwizard_jetty_MutableServletContextHandler_head_requests_count 0.0
+# HELP jvm_memory_pools_G1_Old_Gen_max Generated from Dropwizard metric import (metric=jvm.memory.pools.G1-Old-Gen.max, type=com.codahale.metrics.jvm.MemoryUsageGaugeSet$$Lambda$213/0x0000000800e26b90)
+# TYPE jvm_memory_pools_G1_Old_Gen_max gauge
+jvm_memory_pools_G1_Old_Gen_max 8.589934592E9
+# HELP jvm_memory_total_committed Generated from Dropwizard metric import (metric=jvm.memory.total.committed, type=com.codahale.metrics.jvm.MemoryUsageGaugeSet$$Lambda$204/0x0000000800e25168)
+# TYPE jvm_memory_total_committed gauge
+jvm_memory_total_committed 1.6449536E8
+# HELP instrumented_scheduled_executor_service_2_completed_total Generated from Dropwizard metric import (metric=instrumented-scheduled-executor-service-2.completed, type=com.codahale.metrics.Meter)
+# TYPE instrumented_scheduled_executor_service_2_completed_total counter
+instrumented_scheduled_executor_service_2_completed_total 2.0
+# HELP jvm_memory_heap_usage Generated from Dropwizard metric import (metric=jvm.memory.heap.usage, type=com.codahale.metrics.jvm.MemoryUsageGaugeSet$1)
+# TYPE jvm_memory_heap_usage gauge
+jvm_memory_heap_usage 0.004395103082060814
+# HELP jvm_memory_pools_CodeHeap__non_nmethods__max Generated from Dropwizard metric import (metric=jvm.memory.pools.CodeHeap-'non-nmethods'.max, type=com.codahale.metrics.jvm.MemoryUsageGaugeSet$$Lambda$213/0x0000000800e26b90)
+# TYPE jvm_memory_pools_CodeHeap__non_nmethods__max gauge
+jvm_memory_pools_CodeHeap__non_nmethods__max 5840896.0
+# HELP jvm_memory_pools_Compressed_Class_Space_max Generated from Dropwizard metric import (metric=jvm.memory.pools.Compressed-Class-Space.max, type=com.codahale.metrics.jvm.MemoryUsageGaugeSet$$Lambda$213/0x0000000800e26b90)
+# TYPE jvm_memory_pools_Compressed_Class_Space_max gauge
+jvm_memory_pools_Compressed_Class_Space_max 1.073741824E9
+# HELP TimeBoundHealthCheck_pool_terminated_total Generated from Dropwizard metric import (metric=TimeBoundHealthCheck-pool.terminated, type=com.codahale.metrics.Meter)
+# TYPE TimeBoundHealthCheck_pool_terminated_total counter
+TimeBoundHealthCheck_pool_terminated_total 0.0
+# HELP jvm_memory_total_used Generated from Dropwizard metric import (metric=jvm.memory.total.used, type=com.codahale.metrics.jvm.MemoryUsageGaugeSet$$Lambda$202/0x0000000800e24d18)
+# TYPE jvm_memory_total_used gauge
+jvm_memory_total_used 9.8857304E7
+# HELP jvm_memory_pools_Metaspace_init Generated from Dropwizard metric import (metric=jvm.memory.pools.Metaspace.init, type=com.codahale.metrics.jvm.MemoryUsageGaugeSet$$Lambda$216/0x0000000800e27208)
+# TYPE jvm_memory_pools_Metaspace_init gauge
+jvm_memory_pools_Metaspace_init 0.0
+# HELP org_eclipse_jetty_util_thread_QueuedThreadPool_dw_admin_jobs Generated from Dropwizard metric import (metric=org.eclipse.jetty.util.thread.QueuedThreadPool.dw-admin.jobs, type=io.dropwizard.metrics.jetty12.InstrumentedQueuedThreadPool$$Lambda$956/0x0000000801089150)
+# TYPE org_eclipse_jetty_util_thread_QueuedThreadPool_dw_admin_jobs gauge
+org_eclipse_jetty_util_thread_QueuedThreadPool_dw_admin_jobs 0.0
+# HELP ch_qos_logback_core_Appender_warn_total Generated from Dropwizard metric import (metric=ch.qos.logback.core.Appender.warn, type=com.codahale.metrics.Meter)
+# TYPE ch_qos_logback_core_Appender_warn_total counter
+ch_qos_logback_core_Appender_warn_total 3.0
+# HELP jvm_threads_timed_waiting_count Generated from Dropwizard metric import (metric=jvm.threads.timed_waiting.count, type=com.codahale.metrics.jvm.ThreadStatesGaugeSet$$Lambda$218/0x0000000800e27aa8)
+# TYPE jvm_threads_timed_waiting_count gauge
+jvm_threads_timed_waiting_count 11.0
+# HELP jvm_memory_pools_CodeHeap__non_nmethods__committed Generated from Dropwizard metric import (metric=jvm.memory.pools.CodeHeap-'non-nmethods'.committed, type=com.codahale.metrics.jvm.MemoryUsageGaugeSet$$Lambda$215/0x0000000800e26fe0)
+# TYPE jvm_memory_pools_CodeHeap__non_nmethods__committed gauge
+jvm_memory_pools_CodeHeap__non_nmethods__committed 2555904.0
+# HELP jvm_threads_peak_count Generated from Dropwizard metric import (metric=jvm.threads.peak.count, type=com.codahale.metrics.jvm.ThreadStatesGaugeSet$$Lambda$221/0x0000000800e28000)
+# TYPE jvm_threads_peak_count gauge
+jvm_threads_peak_count 34.0
+# HELP io_dropwizard_jetty_MutableServletContextHandler_other_requests Generated from Dropwizard metric import (metric=io.dropwizard.jetty.MutableServletContextHandler.other-requests, type=com.codahale.metrics.Timer)
+# TYPE io_dropwizard_jetty_MutableServletContextHandler_other_requests summary
+io_dropwizard_jetty_MutableServletContextHandler_other_requests{quantile="0.5",} 0.0
+io_dropwizard_jetty_MutableServletContextHandler_other_requests{quantile="0.75",} 0.0
+io_dropwizard_jetty_MutableServletContextHandler_other_requests{quantile="0.95",} 0.0
+io_dropwizard_jetty_MutableServletContextHandler_other_requests{quantile="0.98",} 0.0
+io_dropwizard_jetty_MutableServletContextHandler_other_requests{quantile="0.99",} 0.0
+io_dropwizard_jetty_MutableServletContextHandler_other_requests{quantile="0.999",} 0.0
+io_dropwizard_jetty_MutableServletContextHandler_other_requests_count 0.0
+# HELP jvm_memory_pools_G1_Eden_Space_init Generated from Dropwizard metric import (metric=jvm.memory.pools.G1-Eden-Space.init, type=com.codahale.metrics.jvm.MemoryUsageGaugeSet$$Lambda$216/0x0000000800e27208)
+# TYPE jvm_memory_pools_G1_Eden_Space_init gauge
+jvm_memory_pools_G1_Eden_Space_init 2.9360128E7
+# HELP org_eclipse_jetty_util_thread_QueuedThreadPool_dw_utilization_max Generated from Dropwizard metric import (metric=org.eclipse.jetty.util.thread.QueuedThreadPool.dw.utilization-max, type=io.dropwizard.metrics.jetty12.InstrumentedQueuedThreadPool$$Lambda$954/0x0000000801088d00)
+# TYPE org_eclipse_jetty_util_thread_QueuedThreadPool_dw_utilization_max gauge
+org_eclipse_jetty_util_thread_QueuedThreadPool_dw_utilization_max 0.0
+# HELP instrumented_scheduled_executor_service_2_scheduled_overrun Generated from Dropwizard metric import (metric=instrumented-scheduled-executor-service-2.scheduled.overrun, type=com.codahale.metrics.Counter)
+# TYPE instrumented_scheduled_executor_service_2_scheduled_overrun gauge
+instrumented_scheduled_executor_service_2_scheduled_overrun 0.0
+# HELP jvm_buffers_direct_capacity Generated from Dropwizard metric import (metric=jvm.buffers.direct.capacity, type=com.codahale.metrics.jvm.JmxAttributeGauge)
+# TYPE jvm_buffers_direct_capacity gauge
+jvm_buffers_direct_capacity 16384.0
+# HELP jvm_memory_pools_CodeHeap__profiled_nmethods__init Generated from Dropwizard metric import (metric=jvm.memory.pools.CodeHeap-'profiled-nmethods'.init, type=com.codahale.metrics.jvm.MemoryUsageGaugeSet$$Lambda$216/0x0000000800e27208)
+# TYPE jvm_memory_pools_CodeHeap__profiled_nmethods__init gauge
+jvm_memory_pools_CodeHeap__profiled_nmethods__init 2555904.0
+# HELP instrumented_scheduled_executor_service_1_running Generated from Dropwizard metric import (metric=instrumented-scheduled-executor-service-1.running, type=com.codahale.metrics.Counter)
+# TYPE instrumented_scheduled_executor_service_1_running gauge
+instrumented_scheduled_executor_service_1_running 0.0
+# HELP jvm_filedescriptor Generated from Dropwizard metric import (metric=jvm.filedescriptor, type=com.codahale.metrics.jvm.FileDescriptorRatioGauge)
+# TYPE jvm_filedescriptor gauge
+jvm_filedescriptor 0.0044921875
+# HELP instrumented_delegate_1_submitted_total Generated from Dropwizard metric import (metric=instrumented-delegate-1.submitted, type=com.codahale.metrics.Meter)
+# TYPE instrumented_delegate_1_submitted_total counter
+instrumented_delegate_1_submitted_total 0.0
+# HELP io_dropwizard_jetty_MutableServletContextHandler_2xx_responses_total Generated from Dropwizard metric import (metric=io.dropwizard.jetty.MutableServletContextHandler.2xx-responses, type=com.codahale.metrics.Meter)
+# TYPE io_dropwizard_jetty_MutableServletContextHandler_2xx_responses_total counter
+io_dropwizard_jetty_MutableServletContextHandler_2xx_responses_total 1.0
+# HELP SnapshotServiceSnapshotService_created_total Generated from Dropwizard metric import (metric=SnapshotServiceSnapshotService.created, type=com.codahale.metrics.Meter)
+# TYPE SnapshotServiceSnapshotService_created_total counter
+SnapshotServiceSnapshotService_created_total 0.0
+# HELP jvm_memory_total_max Generated from Dropwizard metric import (metric=jvm.memory.total.max, type=com.codahale.metrics.jvm.MemoryUsageGaugeSet$$Lambda$203/0x0000000800e24f40)
+# TYPE jvm_memory_total_max gauge
+jvm_memory_total_max -1.0
+# HELP io_dropwizard_jetty_MutableServletContextHandler_1xx_responses_total Generated from Dropwizard metric import (metric=io.dropwizard.jetty.MutableServletContextHandler.1xx-responses, type=com.codahale.metrics.Meter)
+# TYPE io_dropwizard_jetty_MutableServletContextHandler_1xx_responses_total counter
+io_dropwizard_jetty_MutableServletContextHandler_1xx_responses_total 0.0
+# HELP io_dropwizard_jetty_MutableServletContextHandler_5xx_responses_total Generated from Dropwizard metric import (metric=io.dropwizard.jetty.MutableServletContextHandler.5xx-responses, type=com.codahale.metrics.Meter)
+# TYPE io_dropwizard_jetty_MutableServletContextHandler_5xx_responses_total counter
+io_dropwizard_jetty_MutableServletContextHandler_5xx_responses_total 0.0
+# HELP io_dropwizard_jetty_MutableServletContextHandler_options_requests Generated from Dropwizard metric import (metric=io.dropwizard.jetty.MutableServletContextHandler.options-requests, type=com.codahale.metrics.Timer)
+# TYPE io_dropwizard_jetty_MutableServletContextHandler_options_requests summary
+io_dropwizard_jetty_MutableServletContextHandler_options_requests{quantile="0.5",} 0.0
+io_dropwizard_jetty_MutableServletContextHandler_options_requests{quantile="0.75",} 0.0
+io_dropwizard_jetty_MutableServletContextHandler_options_requests{quantile="0.95",} 0.0
+io_dropwizard_jetty_MutableServletContextHandler_options_requests{quantile="0.98",} 0.0
+io_dropwizard_jetty_MutableServletContextHandler_options_requests{quantile="0.99",} 0.0
+io_dropwizard_jetty_MutableServletContextHandler_options_requests{quantile="0.999",} 0.0
+io_dropwizard_jetty_MutableServletContextHandler_options_requests_count 0.0
+# HELP ch_qos_logback_core_Appender_debug_total Generated from Dropwizard metric import (metric=ch.qos.logback.core.Appender.debug, type=com.codahale.metrics.Meter)
+# TYPE ch_qos_logback_core_Appender_debug_total counter
+ch_qos_logback_core_Appender_debug_total 0.0
+# HELP instrumented_scheduled_executor_service_1_scheduled_overrun Generated from Dropwizard metric import (metric=instrumented-scheduled-executor-service-1.scheduled.overrun, type=com.codahale.metrics.Counter)
+# TYPE instrumented_scheduled_executor_service_1_scheduled_overrun gauge
+instrumented_scheduled_executor_service_1_scheduled_overrun 0.0
+# HELP instrumented_scheduled_executor_service_1_scheduled_once_total Generated from Dropwizard metric import (metric=instrumented-scheduled-executor-service-1.scheduled.once, type=com.codahale.metrics.Meter)
+# TYPE instrumented_scheduled_executor_service_1_scheduled_once_total counter
+instrumented_scheduled_executor_service_1_scheduled_once_total 0.0
+# HELP instrumented_delegate_1_tasks_capacity Generated from Dropwizard metric import (metric=instrumented-delegate-1.tasks.capacity, type=com.codahale.metrics.InstrumentedExecutorService$$Lambda$890/0x0000000800ffb370)
+# TYPE instrumented_delegate_1_tasks_capacity gauge
+instrumented_delegate_1_tasks_capacity 2.147483647E9
+# HELP jvm_memory_pools_CodeHeap__non_profiled_nmethods__init Generated from Dropwizard metric import (metric=jvm.memory.pools.CodeHeap-'non-profiled-nmethods'.init, type=com.codahale.metrics.jvm.MemoryUsageGaugeSet$$Lambda$216/0x0000000800e27208)
+# TYPE jvm_memory_pools_CodeHeap__non_profiled_nmethods__init gauge
+jvm_memory_pools_CodeHeap__non_profiled_nmethods__init 2555904.0
+# HELP jvm_memory_pools_G1_Survivor_Space_used_after_gc Generated from Dropwizard metric import (metric=jvm.memory.pools.G1-Survivor-Space.used-after-gc, type=com.codahale.metrics.jvm.MemoryUsageGaugeSet$$Lambda$217/0x0000000800e27430)
+# TYPE jvm_memory_pools_G1_Survivor_Space_used_after_gc gauge
+jvm_memory_pools_G1_Survivor_Space_used_after_gc 6164272.0
+# HELP jvm_memory_pools_Compressed_Class_Space_used Generated from Dropwizard metric import (metric=jvm.memory.pools.Compressed-Class-Space.used, type=com.codahale.metrics.jvm.MemoryUsageGaugeSet$$Lambda$214/0x0000000800e26db8)
+# TYPE jvm_memory_pools_Compressed_Class_Space_used gauge
+jvm_memory_pools_Compressed_Class_Space_used 5783624.0
+# HELP io_dropwizard_jetty_MutableServletContextHandler_async_timeouts_total Generated from Dropwizard metric import (metric=io.dropwizard.jetty.MutableServletContextHandler.async-timeouts, type=com.codahale.metrics.Meter)
+# TYPE io_dropwizard_jetty_MutableServletContextHandler_async_timeouts_total counter
+io_dropwizard_jetty_MutableServletContextHandler_async_timeouts_total 0.0
+# HELP jvm_memory_pools_G1_Survivor_Space_init Generated from Dropwizard metric import (metric=jvm.memory.pools.G1-Survivor-Space.init, type=com.codahale.metrics.jvm.MemoryUsageGaugeSet$$Lambda$216/0x0000000800e27208)
+# TYPE jvm_memory_pools_G1_Survivor_Space_init gauge
+jvm_memory_pools_G1_Survivor_Space_init 0.0
+# HELP jvm_threads_deadlock_count Generated from Dropwizard metric import (metric=jvm.threads.deadlock.count, type=com.codahale.metrics.jvm.ThreadStatesGaugeSet$$Lambda$223/0x0000000800e28450)
+# TYPE jvm_threads_deadlock_count gauge
+jvm_threads_deadlock_count 0.0
+# HELP TimeBoundHealthCheck_pool_created_total Generated from Dropwizard metric import (metric=TimeBoundHealthCheck-pool.created, type=com.codahale.metrics.Meter)
+# TYPE TimeBoundHealthCheck_pool_created_total counter
+TimeBoundHealthCheck_pool_created_total 0.0
+# HELP jvm_threads_total_started_count Generated from Dropwizard metric import (metric=jvm.threads.total_started.count, type=com.codahale.metrics.jvm.ThreadStatesGaugeSet$$Lambda$222/0x0000000800e28228)
+# TYPE jvm_threads_total_started_count gauge
+jvm_threads_total_started_count 35.0
+# HELP io_dropwizard_jetty_MutableServletContextHandler_connect_requests Generated from Dropwizard metric import (metric=io.dropwizard.jetty.MutableServletContextHandler.connect-requests, type=com.codahale.metrics.Timer)
+# TYPE io_dropwizard_jetty_MutableServletContextHandler_connect_requests summary
+io_dropwizard_jetty_MutableServletContextHandler_connect_requests{quantile="0.5",} 0.0
+io_dropwizard_jetty_MutableServletContextHandler_connect_requests{quantile="0.75",} 0.0
+io_dropwizard_jetty_MutableServletContextHandler_connect_requests{quantile="0.95",} 0.0
+io_dropwizard_jetty_MutableServletContextHandler_connect_requests{quantile="0.98",} 0.0
+io_dropwizard_jetty_MutableServletContextHandler_connect_requests{quantile="0.99",} 0.0
+io_dropwizard_jetty_MutableServletContextHandler_connect_requests{quantile="0.999",} 0.0
+io_dropwizard_jetty_MutableServletContextHandler_connect_requests_count 0.0
+# HELP ReaperApplication_scheduler_terminated_total Generated from Dropwizard metric import (metric=ReaperApplication-scheduler.terminated, type=com.codahale.metrics.Meter)
+# TYPE ReaperApplication_scheduler_terminated_total counter
+ReaperApplication_scheduler_terminated_total 0.0
+# HELP ch_qos_logback_core_Appender_all_total Generated from Dropwizard metric import (metric=ch.qos.logback.core.Appender.all, type=com.codahale.metrics.Meter)
+# TYPE ch_qos_logback_core_Appender_all_total counter
+ch_qos_logback_core_Appender_all_total 16.0
+# HELP io_dropwizard_jetty_MutableServletContextHandler_4xx_responses_total Generated from Dropwizard metric import (metric=io.dropwizard.jetty.MutableServletContextHandler.4xx-responses, type=com.codahale.metrics.Meter)
+# TYPE io_dropwizard_jetty_MutableServletContextHandler_4xx_responses_total counter
+io_dropwizard_jetty_MutableServletContextHandler_4xx_responses_total 0.0
+# HELP instrumented_scheduled_executor_service_1_completed_total Generated from Dropwizard metric import (metric=instrumented-scheduled-executor-service-1.completed, type=com.codahale.metrics.Meter)
+# TYPE instrumented_scheduled_executor_service_1_completed_total counter
+instrumented_scheduled_executor_service_1_completed_total 0.0
+# HELP jvm_classloader_unloaded Generated from Dropwizard metric import (metric=jvm.classloader.unloaded, type=com.codahale.metrics.jvm.ClassLoadingGaugeSet$$Lambda$196/0x0000000800e1dae0)
+# TYPE jvm_classloader_unloaded gauge
+jvm_classloader_unloaded 0.0
+# HELP JobStatusPoller_terminated_total Generated from Dropwizard metric import (metric=JobStatusPoller.terminated, type=com.codahale.metrics.Meter)
+# TYPE JobStatusPoller_terminated_total counter
+JobStatusPoller_terminated_total 0.0
+# HELP ch_qos_logback_core_Appender_info_total Generated from Dropwizard metric import (metric=ch.qos.logback.core.Appender.info, type=com.codahale.metrics.Meter)
+# TYPE ch_qos_logback_core_Appender_info_total counter
+ch_qos_logback_core_Appender_info_total 13.0
+# HELP io_dropwizard_jetty_MutableServletContextHandler_3xx_responses_total Generated from Dropwizard metric import (metric=io.dropwizard.jetty.MutableServletContextHandler.3xx-responses, type=com.codahale.metrics.Meter)
+# TYPE io_dropwizard_jetty_MutableServletContextHandler_3xx_responses_total counter
+io_dropwizard_jetty_MutableServletContextHandler_3xx_responses_total 0.0
+# HELP instrumented_scheduled_executor_service_2_duration Generated from Dropwizard metric import (metric=instrumented-scheduled-executor-service-2.duration, type=com.codahale.metrics.Timer)
+# TYPE instrumented_scheduled_executor_service_2_duration summary
+instrumented_scheduled_executor_service_2_duration{quantile="0.5",} 5.714790000000001E-4
+instrumented_scheduled_executor_service_2_duration{quantile="0.75",} 5.714790000000001E-4
+instrumented_scheduled_executor_service_2_duration{quantile="0.95",} 5.714790000000001E-4
+instrumented_scheduled_executor_service_2_duration{quantile="0.98",} 5.714790000000001E-4
+instrumented_scheduled_executor_service_2_duration{quantile="0.99",} 5.714790000000001E-4
+instrumented_scheduled_executor_service_2_duration{quantile="0.999",} 5.714790000000001E-4
+instrumented_scheduled_executor_service_2_duration_count 2.0
+# HELP JobStatusPoller_created_total Generated from Dropwizard metric import (metric=JobStatusPoller.created, type=com.codahale.metrics.Meter)
+# TYPE JobStatusPoller_created_total counter
+JobStatusPoller_created_total 0.0
+# HELP jvm_threads_waiting_count Generated from Dropwizard metric import (metric=jvm.threads.waiting.count, type=com.codahale.metrics.jvm.ThreadStatesGaugeSet$$Lambda$218/0x0000000800e27aa8)
+# TYPE jvm_threads_waiting_count gauge
+jvm_threads_waiting_count 6.0
+# HELP io_dropwizard_jetty_MutableServletContextHandler_dispatches Generated from Dropwizard metric import (metric=io.dropwizard.jetty.MutableServletContextHandler.dispatches, type=com.codahale.metrics.Timer)
+# TYPE io_dropwizard_jetty_MutableServletContextHandler_dispatches summary
+io_dropwizard_jetty_MutableServletContextHandler_dispatches{quantile="0.5",} 0.060000000000000005
+io_dropwizard_jetty_MutableServletContextHandler_dispatches{quantile="0.75",} 0.060000000000000005
+io_dropwizard_jetty_MutableServletContextHandler_dispatches{quantile="0.95",} 0.060000000000000005
+io_dropwizard_jetty_MutableServletContextHandler_dispatches{quantile="0.98",} 0.060000000000000005
+io_dropwizard_jetty_MutableServletContextHandler_dispatches{quantile="0.99",} 0.060000000000000005
+io_dropwizard_jetty_MutableServletContextHandler_dispatches{quantile="0.999",} 0.060000000000000005
+io_dropwizard_jetty_MutableServletContextHandler_dispatches_count 1.0
+# HELP io_dropwizard_jetty_MutableServletContextHandler_percent_5xx_1m Generated from Dropwizard metric import (metric=io.dropwizard.jetty.MutableServletContextHandler.percent-5xx-1m, type=io.dropwizard.metrics.jetty12.AbstractInstrumentedHandler$4)
+# TYPE io_dropwizard_jetty_MutableServletContextHandler_percent_5xx_1m gauge
+io_dropwizard_jetty_MutableServletContextHandler_percent_5xx_1m NaN
+# HELP org_apache_hc_client5_http_io_HttpClientConnectionManager_cassandra_reaper_available_connections Generated from Dropwizard metric import (metric=org.apache.hc.client5.http.io.HttpClientConnectionManager.cassandra-reaper.available-connections, type=com.codahale.metrics.httpclient5.InstrumentedHttpClientConnectionManager$$Lambda$904/0x0000000801017380)
+# TYPE org_apache_hc_client5_http_io_HttpClientConnectionManager_cassandra_reaper_available_connections gauge
+org_apache_hc_client5_http_io_HttpClientConnectionManager_cassandra_reaper_available_connections 0.0
+# HELP jvm_memory_pools_CodeHeap__profiled_nmethods__max Generated from Dropwizard metric import (metric=jvm.memory.pools.CodeHeap-'profiled-nmethods'.max, type=com.codahale.metrics.jvm.MemoryUsageGaugeSet$$Lambda$213/0x0000000800e26b90)
+# TYPE jvm_memory_pools_CodeHeap__profiled_nmethods__max gauge
+jvm_memory_pools_CodeHeap__profiled_nmethods__max 1.22908672E8
+# HELP jvm_buffers_direct_count Generated from Dropwizard metric import (metric=jvm.buffers.direct.count, type=com.codahale.metrics.jvm.JmxAttributeGauge)
+# TYPE jvm_buffers_direct_count gauge
+jvm_buffers_direct_count 2.0
+# HELP jvm_memory_pools_G1_Survivor_Space_used Generated from Dropwizard metric import (metric=jvm.memory.pools.G1-Survivor-Space.used, type=com.codahale.metrics.jvm.MemoryUsageGaugeSet$$Lambda$214/0x0000000800e26db8)
+# TYPE jvm_memory_pools_G1_Survivor_Space_used gauge
+jvm_memory_pools_G1_Survivor_Space_used 6164272.0
+# HELP jvm_memory_pools_Metaspace_used Generated from Dropwizard metric import (metric=jvm.memory.pools.Metaspace.used, type=com.codahale.metrics.jvm.MemoryUsageGaugeSet$$Lambda$214/0x0000000800e26db8)
+# TYPE jvm_memory_pools_Metaspace_used gauge
+jvm_memory_pools_Metaspace_used 4.3217312E7
+# HELP io_dropwizard_jetty_MutableServletContextHandler_active_suspended Generated from Dropwizard metric import (metric=io.dropwizard.jetty.MutableServletContextHandler.active-suspended, type=com.codahale.metrics.Counter)
+# TYPE io_dropwizard_jetty_MutableServletContextHandler_active_suspended gauge
+io_dropwizard_jetty_MutableServletContextHandler_active_suspended 0.0
+# HELP jvm_memory_heap_used Generated from Dropwizard metric import (metric=jvm.memory.heap.used, type=com.codahale.metrics.jvm.MemoryUsageGaugeSet$$Lambda$206/0x0000000800e255b8)
+# TYPE jvm_memory_heap_used gauge
+jvm_memory_heap_used 3.7753648E7
+# HELP jvm_memory_non_heap_committed Generated from Dropwizard metric import (metric=jvm.memory.non-heap.committed, type=com.codahale.metrics.jvm.MemoryUsageGaugeSet$$Lambda$212/0x0000000800e264e8)
+# TYPE jvm_memory_non_heap_committed gauge
+jvm_memory_non_heap_committed 6.3832064E7
+# HELP jvm_memory_pools_Metaspace_max Generated from Dropwizard metric import (metric=jvm.memory.pools.Metaspace.max, type=com.codahale.metrics.jvm.MemoryUsageGaugeSet$$Lambda$213/0x0000000800e26b90)
+# TYPE jvm_memory_pools_Metaspace_max gauge
+jvm_memory_pools_Metaspace_max -1.0
+# HELP instrumented_scheduled_executor_service_1_scheduled_percent_of_period Generated from Dropwizard metric import (metric=instrumented-scheduled-executor-service-1.scheduled.percent-of-period, type=com.codahale.metrics.Histogram)
+# TYPE instrumented_scheduled_executor_service_1_scheduled_percent_of_period summary
+instrumented_scheduled_executor_service_1_scheduled_percent_of_period{quantile="0.5",} 0.0
+instrumented_scheduled_executor_service_1_scheduled_percent_of_period{quantile="0.75",} 0.0
+instrumented_scheduled_executor_service_1_scheduled_percent_of_period{quantile="0.95",} 0.0
+instrumented_scheduled_executor_service_1_scheduled_percent_of_period{quantile="0.98",} 0.0
+instrumented_scheduled_executor_service_1_scheduled_percent_of_period{quantile="0.99",} 0.0
+instrumented_scheduled_executor_service_1_scheduled_percent_of_period{quantile="0.999",} 0.0
+instrumented_scheduled_executor_service_1_scheduled_percent_of_period_count 0.0
+# HELP jvm_memory_pools_G1_Old_Gen_used_after_gc Generated from Dropwizard metric import (metric=jvm.memory.pools.G1-Old-Gen.used-after-gc, type=com.codahale.metrics.jvm.MemoryUsageGaugeSet$$Lambda$217/0x0000000800e27430)
+# TYPE jvm_memory_pools_G1_Old_Gen_used_after_gc gauge
+jvm_memory_pools_G1_Old_Gen_used_after_gc 0.0
+# HELP jvm_memory_pools_G1_Survivor_Space_max Generated from Dropwizard metric import (metric=jvm.memory.pools.G1-Survivor-Space.max, type=com.codahale.metrics.jvm.MemoryUsageGaugeSet$$Lambda$213/0x0000000800e26b90)
+# TYPE jvm_memory_pools_G1_Survivor_Space_max gauge
+jvm_memory_pools_G1_Survivor_Space_max -1.0
+# HELP io_dropwizard_jetty_MutableServletContextHandler_async_dispatches_total Generated from Dropwizard metric import (metric=io.dropwizard.jetty.MutableServletContextHandler.async-dispatches, type=com.codahale.metrics.Meter)
+# TYPE io_dropwizard_jetty_MutableServletContextHandler_async_dispatches_total counter
+io_dropwizard_jetty_MutableServletContextHandler_async_dispatches_total 0.0
+# HELP jvm_memory_heap_init Generated from Dropwizard metric import (metric=jvm.memory.heap.init, type=com.codahale.metrics.jvm.MemoryUsageGaugeSet$$Lambda$205/0x0000000800e25390)
+# TYPE jvm_memory_heap_init gauge
+jvm_memory_heap_init 5.36870912E8
+# HELP io_dropwizard_jetty_MutableServletContextHandler_percent_4xx_5m Generated from Dropwizard metric import (metric=io.dropwizard.jetty.MutableServletContextHandler.percent-4xx-5m, type=io.dropwizard.metrics.jetty12.AbstractInstrumentedHandler$2)
+# TYPE io_dropwizard_jetty_MutableServletContextHandler_percent_4xx_5m gauge
+io_dropwizard_jetty_MutableServletContextHandler_percent_4xx_5m NaN
+# HELP jvm_memory_pools_Metaspace_usage Generated from Dropwizard metric import (metric=jvm.memory.pools.Metaspace.usage, type=com.codahale.metrics.jvm.MemoryUsageGaugeSet$3)
+# TYPE jvm_memory_pools_Metaspace_usage gauge
+jvm_memory_pools_Metaspace_usage 0.9886714357664917
+# HELP org_eclipse_jetty_util_thread_QueuedThreadPool_dw_size Generated from Dropwizard metric import (metric=org.eclipse.jetty.util.thread.QueuedThreadPool.dw.size, type=io.dropwizard.metrics.jetty12.InstrumentedQueuedThreadPool$$Lambda$955/0x0000000801088f28)
+# TYPE org_eclipse_jetty_util_thread_QueuedThreadPool_dw_size gauge
+org_eclipse_jetty_util_thread_QueuedThreadPool_dw_size 9.0
+# HELP instrumented_delegate_1_idle Generated from Dropwizard metric import (metric=instrumented-delegate-1.idle, type=com.codahale.metrics.Timer)
+# TYPE instrumented_delegate_1_idle summary
+instrumented_delegate_1_idle{quantile="0.5",} 0.0
+instrumented_delegate_1_idle{quantile="0.75",} 0.0
+instrumented_delegate_1_idle{quantile="0.95",} 0.0
+instrumented_delegate_1_idle{quantile="0.98",} 0.0
+instrumented_delegate_1_idle{quantile="0.99",} 0.0
+instrumented_delegate_1_idle{quantile="0.999",} 0.0
+instrumented_delegate_1_idle_count 0.0
+# HELP jvm_memory_pools_CodeHeap__profiled_nmethods__committed Generated from Dropwizard metric import (metric=jvm.memory.pools.CodeHeap-'profiled-nmethods'.committed, type=com.codahale.metrics.jvm.MemoryUsageGaugeSet$$Lambda$215/0x0000000800e26fe0)
+# TYPE jvm_memory_pools_CodeHeap__profiled_nmethods__committed gauge
+jvm_memory_pools_CodeHeap__profiled_nmethods__committed 8978432.0
+# HELP jvm_memory_pools_G1_Eden_Space_usage Generated from Dropwizard metric import (metric=jvm.memory.pools.G1-Eden-Space.usage, type=com.codahale.metrics.jvm.MemoryUsageGaugeSet$3)
+# TYPE jvm_memory_pools_G1_Eden_Space_usage gauge
+jvm_memory_pools_G1_Eden_Space_usage 0.2
+# HELP instrumented_delegate_1_rejected Generated from Dropwizard metric import (metric=instrumented-delegate-1.rejected, type=com.codahale.metrics.Counter)
+# TYPE instrumented_delegate_1_rejected gauge
+instrumented_delegate_1_rejected 0.0
+# HELP io_dropwizard_jetty_MutableServletContextHandler_delete_requests Generated from Dropwizard metric import (metric=io.dropwizard.jetty.MutableServletContextHandler.delete-requests, type=com.codahale.metrics.Timer)
+# TYPE io_dropwizard_jetty_MutableServletContextHandler_delete_requests summary
+io_dropwizard_jetty_MutableServletContextHandler_delete_requests{quantile="0.5",} 0.0
+io_dropwizard_jetty_MutableServletContextHandler_delete_requests{quantile="0.75",} 0.0
+io_dropwizard_jetty_MutableServletContextHandler_delete_requests{quantile="0.95",} 0.0
+io_dropwizard_jetty_MutableServletContextHandler_delete_requests{quantile="0.98",} 0.0
+io_dropwizard_jetty_MutableServletContextHandler_delete_requests{quantile="0.99",} 0.0
+io_dropwizard_jetty_MutableServletContextHandler_delete_requests{quantile="0.999",} 0.0
+io_dropwizard_jetty_MutableServletContextHandler_delete_requests_count 0.0
+# HELP jvm_memory_pools_CodeHeap__non_profiled_nmethods__max Generated from Dropwizard metric import (metric=jvm.memory.pools.CodeHeap-'non-profiled-nmethods'.max, type=com.codahale.metrics.jvm.MemoryUsageGaugeSet$$Lambda$213/0x0000000800e26b90)
+# TYPE jvm_memory_pools_CodeHeap__non_profiled_nmethods__max gauge
+jvm_memory_pools_CodeHeap__non_profiled_nmethods__max 1.22908672E8
+# HELP jvm_memory_non_heap_init Generated from Dropwizard metric import (metric=jvm.memory.non-heap.init, type=com.codahale.metrics.jvm.MemoryUsageGaugeSet$$Lambda$209/0x0000000800e25e70)
+# TYPE jvm_memory_non_heap_init gauge
+jvm_memory_non_heap_init 7667712.0
+# HELP jvm_classloader_loaded Generated from Dropwizard metric import (metric=jvm.classloader.loaded, type=com.codahale.metrics.jvm.ClassLoadingGaugeSet$$Lambda$195/0x0000000800e1d8b8)
+# TYPE jvm_classloader_loaded gauge
+jvm_classloader_loaded 9539.0
+# HELP jvm_threads_runnable_count Generated from Dropwizard metric import (metric=jvm.threads.runnable.count, type=com.codahale.metrics.jvm.ThreadStatesGaugeSet$$Lambda$218/0x0000000800e27aa8)
+# TYPE jvm_threads_runnable_count gauge
+jvm_threads_runnable_count 17.0
+# HELP org_eclipse_jetty_server_HttpConnectionFactory_0_0_0_0_18081_connections Generated from Dropwizard metric import (metric=org.eclipse.jetty.server.HttpConnectionFactory.0.0.0.0.18081.connections, type=com.codahale.metrics.Timer)
+# TYPE org_eclipse_jetty_server_HttpConnectionFactory_0_0_0_0_18081_connections summary
+org_eclipse_jetty_server_HttpConnectionFactory_0_0_0_0_18081_connections{quantile="0.5",} 0.0
+org_eclipse_jetty_server_HttpConnectionFactory_0_0_0_0_18081_connections{quantile="0.75",} 0.0
+org_eclipse_jetty_server_HttpConnectionFactory_0_0_0_0_18081_connections{quantile="0.95",} 0.0
+org_eclipse_jetty_server_HttpConnectionFactory_0_0_0_0_18081_connections{quantile="0.98",} 0.0
+org_eclipse_jetty_server_HttpConnectionFactory_0_0_0_0_18081_connections{quantile="0.99",} 0.0
+org_eclipse_jetty_server_HttpConnectionFactory_0_0_0_0_18081_connections{quantile="0.999",} 0.0
+org_eclipse_jetty_server_HttpConnectionFactory_0_0_0_0_18081_connections_count 0.0
+# HELP jvm_memory_pools_G1_Old_Gen_used Generated from Dropwizard metric import (metric=jvm.memory.pools.G1-Old-Gen.used, type=com.codahale.metrics.jvm.MemoryUsageGaugeSet$$Lambda$214/0x0000000800e26db8)
+# TYPE jvm_memory_pools_G1_Old_Gen_used gauge
+jvm_memory_pools_G1_Old_Gen_used 2.3200768E7
+# HELP jvm_threads_terminated_count Generated from Dropwizard metric import (metric=jvm.threads.terminated.count, type=com.codahale.metrics.jvm.ThreadStatesGaugeSet$$Lambda$218/0x0000000800e27aa8)
+# TYPE jvm_threads_terminated_count gauge
+jvm_threads_terminated_count 0.0
+# HELP org_eclipse_jetty_util_thread_QueuedThreadPool_dw_admin_utilization_max Generated from Dropwizard metric import (metric=org.eclipse.jetty.util.thread.QueuedThreadPool.dw-admin.utilization-max, type=io.dropwizard.metrics.jetty12.InstrumentedQueuedThreadPool$$Lambda$954/0x0000000801088d00)
+# TYPE org_eclipse_jetty_util_thread_QueuedThreadPool_dw_admin_utilization_max gauge
+org_eclipse_jetty_util_thread_QueuedThreadPool_dw_admin_utilization_max 0.01694915254237288
+# HELP io_dropwizard_jetty_MutableServletContextHandler_active_dispatches Generated from Dropwizard metric import (metric=io.dropwizard.jetty.MutableServletContextHandler.active-dispatches, type=com.codahale.metrics.Counter)
+# TYPE io_dropwizard_jetty_MutableServletContextHandler_active_dispatches gauge
+io_dropwizard_jetty_MutableServletContextHandler_active_dispatches 0.0
+# HELP org_eclipse_jetty_util_thread_QueuedThreadPool_dw_utilization Generated from Dropwizard metric import (metric=org.eclipse.jetty.util.thread.QueuedThreadPool.dw.utilization, type=io.dropwizard.metrics.jetty12.InstrumentedQueuedThreadPool$1)
+# TYPE org_eclipse_jetty_util_thread_QueuedThreadPool_dw_utilization gauge
+org_eclipse_jetty_util_thread_QueuedThreadPool_dw_utilization 0.0
+# HELP instrumented_delegate_1_tasks_queued Generated from Dropwizard metric import (metric=instrumented-delegate-1.tasks.queued, type=com.codahale.metrics.InstrumentedExecutorService$$Lambda$889/0x0000000800ffb148)
+# TYPE instrumented_delegate_1_tasks_queued gauge
+instrumented_delegate_1_tasks_queued 0.0
+# HELP jvm_memory_pools_CodeHeap__non_profiled_nmethods__committed Generated from Dropwizard metric import (metric=jvm.memory.pools.CodeHeap-'non-profiled-nmethods'.committed, type=com.codahale.metrics.jvm.MemoryUsageGaugeSet$$Lambda$215/0x0000000800e26fe0)
+# TYPE jvm_memory_pools_CodeHeap__non_profiled_nmethods__committed gauge
+jvm_memory_pools_CodeHeap__non_profiled_nmethods__committed 2555904.0
+# HELP instrumented_delegate_1_pool_core Generated from Dropwizard metric import (metric=instrumented-delegate-1.pool.core, type=com.codahale.metrics.InstrumentedExecutorService$$Lambda$885/0x0000000800ffa8a8)
+# TYPE instrumented_delegate_1_pool_core gauge
+instrumented_delegate_1_pool_core 5.0
+# HELP jvm_memory_pools_G1_Eden_Space_committed Generated from Dropwizard metric import (metric=jvm.memory.pools.G1-Eden-Space.committed, type=com.codahale.metrics.jvm.MemoryUsageGaugeSet$$Lambda$215/0x0000000800e26fe0)
+# TYPE jvm_memory_pools_G1_Eden_Space_committed gauge
+jvm_memory_pools_G1_Eden_Space_committed 4.194304E7
+# HELP jvm_buffers_direct_used Generated from Dropwizard metric import (metric=jvm.buffers.direct.used, type=com.codahale.metrics.jvm.JmxAttributeGauge)
+# TYPE jvm_buffers_direct_used gauge
+jvm_buffers_direct_used 16384.0
+# HELP org_eclipse_jetty_server_HttpConnectionFactory_0_0_0_0_18080_connections Generated from Dropwizard metric import (metric=org.eclipse.jetty.server.HttpConnectionFactory.0.0.0.0.18080.connections, type=com.codahale.metrics.Timer)
+# TYPE org_eclipse_jetty_server_HttpConnectionFactory_0_0_0_0_18080_connections summary
+org_eclipse_jetty_server_HttpConnectionFactory_0_0_0_0_18080_connections{quantile="0.5",} 0.072044675
+org_eclipse_jetty_server_HttpConnectionFactory_0_0_0_0_18080_connections{quantile="0.75",} 0.072044675
+org_eclipse_jetty_server_HttpConnectionFactory_0_0_0_0_18080_connections{quantile="0.95",} 0.072044675
+org_eclipse_jetty_server_HttpConnectionFactory_0_0_0_0_18080_connections{quantile="0.98",} 0.072044675
+org_eclipse_jetty_server_HttpConnectionFactory_0_0_0_0_18080_connections{quantile="0.99",} 0.072044675
+org_eclipse_jetty_server_HttpConnectionFactory_0_0_0_0_18080_connections{quantile="0.999",} 0.072044675
+org_eclipse_jetty_server_HttpConnectionFactory_0_0_0_0_18080_connections_count 1.0
+# HELP jvm_memory_pools_G1_Eden_Space_max Generated from Dropwizard metric import (metric=jvm.memory.pools.G1-Eden-Space.max, type=com.codahale.metrics.jvm.MemoryUsageGaugeSet$$Lambda$213/0x0000000800e26b90)
+# TYPE jvm_memory_pools_G1_Eden_Space_max gauge
+jvm_memory_pools_G1_Eden_Space_max -1.0
+# HELP JobStatusPoller_running Generated from Dropwizard metric import (metric=JobStatusPoller.running, type=com.codahale.metrics.Counter)
+# TYPE JobStatusPoller_running gauge
+JobStatusPoller_running 0.0
