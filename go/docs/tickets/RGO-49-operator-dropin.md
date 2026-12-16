@@ -30,3 +30,28 @@
 - All checks pass with no operator change.
 - Any env var the operator sets that Go refuses is a blocker. Fix it in RGO-02/RGO-03 before closing.
 - Upgrade and rollback both preserve data.
+
+## Note from RGO-44
+- Re-read on 2026-12-16 from `k8ssandra-operator` `main`, `pkg/reaper/deployment.go`: no
+  `command:` on any container; main container has no `args`; the `reaper-schema-init` init
+  container (Cassandra storage only) passes `args: ["schema-migration"]`; pod security context
+  `runAsUser/runAsGroup/fsGroup: 1000`, `runAsNonRoot`, `readOnlyRootFilesystem: true`, all
+  capabilities dropped; emptyDirs at `/etc/cassandra-reaper/config`, `/tmp`,
+  `/var/tmp/cassandra-reaper`; the storage PVC at `/var/lib/cassandra-reaper/storage`; TLS under
+  `/etc/encryption/{mgmt,server}`; probes `GET /healthcheck` on 8081 (45 s delay, 15 s period).
+  The image's `ENTRYPOINT ["/usr/local/bin/reaper"]` + `CMD ["cassandra-reaper"]` fits that, no
+  `entrypoint.sh` alias. Every `REAPER_*` the operator sets (whole `pkg/reaper`) is
+  `config.IsKnownVar`: re-check if the pinned operator release differs from `main`.
+- RGO-44 ran an operator-like `docker run` (`--read-only --user 1000:1000`, tmpfs for the
+  emptyDirs, a volume group-owned by 1000 with g+rwxs as `fsGroup` leaves it, mounted
+  `volume-nocopy` at `/var/lib/cassandra-reaper/storage`): ping, UI, healthcheck all pass and
+  `reaper.db` is written as 1000:1000. Caveat for plain Docker only: without `volume-nocopy`,
+  Docker copies the image's 1001-owned `storage/` onto an empty named volume and uid 1000 then
+  can't write. Kubelet does no copy-up, so this doesn't affect the operator.
+- Upgrade path: under the operator the Java pod already runs as 1000:1000 with `fsGroup: 1000`,
+  so `reaper.db` on the PVC is the same uid/gid the Go pod uses; nothing to re-own. (Outside the
+  operator the Java image writes it as 1001:1001, 0644, in a 0755 directory, which the Go image,
+  also 1001, opens: checked in RGO-44.)
+- Image for the test: `kind load docker-image` of a local `make -C go image` build, or
+  `thelastpickle/cassandra-reaper:master-go` once CI has pushed it, set through
+  `spec.reaper.containerImage` (registry/repository/tag).

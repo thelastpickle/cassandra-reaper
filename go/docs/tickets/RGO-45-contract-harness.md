@@ -154,3 +154,23 @@ Deviations the contract suite must tolerate (captures in `internal/api/testdata/
   status) to list the UI's calls.
 - `cmd/reaper` tests start the whole server in-process with `appDeps{factory:
   enginetest.NewFakeConnectionFactory()}`; no Cassandra needed for wiring-level cases.
+
+## Note from RGO-44
+- Build the Go image with `make -C go image VERSION=<v> IMAGE=<tag>` (it runs `make ui` first, so
+  the real UI is embedded); CI's `image` job builds it as `cassandra-reaper:ci-go` but only
+  pushes on master and release tags, so the contract job must build its own (or reuse that job's
+  output as an artifact). Pushed tags, once they exist: `thelastpickle/cassandra-reaper:master-go`,
+  `<version>-go`.
+- The image is distroless: no shell, no `curl`, no `wget`. Compose `healthcheck:` entries that
+  shell out won't work for the Go container: wait for `/ping` 204 (or `/healthcheck` 200 on 8081)
+  from the host or from the test, as `go/internal/tools/imagecheck/smoke.sh` does, and read
+  `docker logs` for the ready line.
+- Same env as Java works unchanged: the image's ENV block is Java's (minus `JAVA_OPTS`), checked
+  by `internal/config/dockerfile_test.go`. Java's ignored variables (`REAPER_CASS_*`,
+  `REAPER_JMX_*`, ...) at their defaults cause no warning.
+- The image runs as 1001:1001. A "fresh storage dir" bind-mounted from the host must be writable
+  by 1001 (or pass `--user`); a named volume at `/var/lib/cassandra-reaper` (Java's `VOLUME`) gets
+  the image's 1001-owned `storage/` on first use, for both images.
+- Data-compat round trip (scope item 4): checked one way in RGO-44 — the Go image starts on a
+  volume where `thelastpickle/cassandra-reaper:latest` created `storage/reaper.db` (1001:1001,
+  0644). The Go-writes/Java-reads direction is still this ticket's.

@@ -33,3 +33,16 @@ The family to check is `io_cassandrareaper_service_RepairRunner_segmentsDone` (a
 `..._segmentsTotal`) with labels `cluster`, `keyspace` and `repairid`. As in Java, `repairid` is
 the **repair unit** id, not the run id (RGO-25). Parse the scrape with `expfmt` rather than by
 string matching: number formatting differs from Java (`3` not `3.0`).
+
+## Note from RGO-44
+- Build the image with `make -C go image VERSION=<v> IMAGE=<tag>` (runs `make ui` first). Storage
+  on a volume: mount it at `/var/lib/cassandra-reaper` (the image's `VOLUME`; `reaper.db` goes in
+  `storage/`), owned by 1001:1001, the image's user.
+- The binary is PID 1 and handles signals itself: `docker kill -s KILL` for the restart scenario,
+  `docker stop` for a clean stop (exits 0 within 30 s).
+- No shell or `curl` in the image: poll `/ping` from outside (see
+  `go/internal/tools/imagecheck/smoke.sh`), and register clusters through the API or with the
+  image's own `register-clusters <host:port,...> <reaperHost> [reaperPort]` command
+  (`docker run --rm --network <net> <image> register-clusters ...`).
+- TLS keystores: the operator mounts them under `/etc/encryption/{mgmt,server}`; any path works,
+  the image only needs it readable by its uid.
