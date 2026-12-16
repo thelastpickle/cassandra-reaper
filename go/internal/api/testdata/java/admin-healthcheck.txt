@@ -1,0 +1,7 @@
+HTTP/1.1 200 OK
+Vary: Accept-Encoding
+Content-Type: application/json
+Cache-Control: must-revalidate,no-cache,no-store
+Content-Length: 170
+
+{"deadlocks":{"healthy":true,"duration":0,"timestamp":"2026-12-16T11:20:48.644+01:00"},"reaper":{"healthy":true,"duration":0,"timestamp":"2026-12-16T11:20:48.482+01:00"}}

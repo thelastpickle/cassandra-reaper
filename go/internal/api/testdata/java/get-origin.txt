@@ -1,0 +1,6 @@
+HTTP/1.1 204 No Content
+Vary: Accept-Encoding
+Vary: Origin
+Access-Control-Allow-Origin: http://example.com
+Access-Control-Allow-Credentials: true
+

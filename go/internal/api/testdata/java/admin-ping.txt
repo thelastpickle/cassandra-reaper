@@ -1,0 +1,7 @@
+HTTP/1.1 200 OK
+Vary: Accept-Encoding
+Cache-Control: must-revalidate,no-cache,no-store
+Content-Type: text/plain;charset=iso-8859-1
+Content-Length: 5
+
+pong

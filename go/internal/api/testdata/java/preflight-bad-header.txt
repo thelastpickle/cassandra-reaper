@@ -1,0 +1,7 @@
+HTTP/1.1 200 OK
+Vary: Origin
+Content-Type: text/plain
+Allow: HEAD,GET,OPTIONS
+Content-Length: 18
+
+HEAD, GET, OPTIONS

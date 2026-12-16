@@ -1,0 +1,12 @@
+HTTP/1.1 200 OK
+Vary: Origin
+Access-Control-Allow-Origin: http://example.com
+Access-Control-Allow-Credentials: true
+Access-Control-Max-Age: 1800
+Access-Control-Allow-Methods: OPTIONS,GET,PUT,POST,DELETE,HEAD,PATCH
+Access-Control-Allow-Headers: X-Requested-With,Content-Type,Accept,Origin,Authorization
+Content-Type: text/plain
+Allow: HEAD,GET,OPTIONS
+Content-Length: 18
+
+HEAD, GET, OPTIONS
