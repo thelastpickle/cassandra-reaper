@@ -41,3 +41,8 @@ src/packaging/ssl-stores
 /src/server/nbproject/
 src/ui/theming/bootstrap/node_modules
 .vscode
+
+# Go web UI: built by `make ui` (go/internal/webui/build.sh); only the placeholders are committed
+go/internal/webui/dist/*
+!go/internal/webui/dist/index.html
+!go/internal/webui/dist/login.html

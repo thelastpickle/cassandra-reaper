@@ -21,12 +21,14 @@ on:
       - go-rewrite
     paths:
       - 'go/**'
+      - 'src/ui/**'
       - 'src/server/src/main/resources/db/sqlite/**'
       - 'src/server/src/main/docker/**'
       - '.github/workflows/go.yml'
   pull_request:
     paths:
       - 'go/**'
+      - 'src/ui/**'
       - 'src/server/src/main/resources/db/sqlite/**'
       - 'src/server/src/main/docker/**'
       - '.github/workflows/go.yml'
@@ -47,6 +49,9 @@ jobs:
         with:
           go-version-file: go/go.mod
           cache-dependency-path: go/go.mod
+
+      - name: Build the web UI
+        run: make ui
 
       - name: Lint, test and build
         run: make lint test build

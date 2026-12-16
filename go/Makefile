@@ -28,8 +28,9 @@ mgmtapi-check: mgmtapi
 	git diff --exit-code -- internal/management/mgmtapi
 	@test -z "$$(git ls-files --others --exclude-standard -- internal/management/mgmtapi)" || (echo "untracked generated files:"; git ls-files --others --exclude-standard -- internal/management/mgmtapi; exit 1)
 
+# Build src/ui in a pinned node container into internal/webui/dist (needs docker).
 ui:
-	@echo "ui: not implemented yet (RGO-42)"; exit 1
+	internal/webui/build.sh $(VERSION)
 
 image:
 	@echo "image: not implemented yet (RGO-44)"; exit 1
