@@ -4,9 +4,9 @@ package api
 // ---------------------------------|---------------------------|----------------------------------------
 // RequestUtils.isCorsEnabled       | Server.corsEnabled        | Set once from Config.EnableCrossOrigin; Java's mutable static has no Go equivalent.
 // RequestUtils.setCorsEnabled      | (none)                    | See isCorsEnabled.
-// RequestUtils.getSessionTimeout   | RGO-36                    | Belongs to the session handling of RGO-36.
-// RequestUtils.setSessionTimeout   | RGO-36                    | Same.
-// RequestUtils.isOptionsRequest    | isOptionsRequest          | Java uses it nowhere today; RGO-36's auth filters may.
+// RequestUtils.getSessionTimeout   | (none)                    | No reader in Java main code; the JWT expiry comes from AccessControl.SessionTimeout (RGO-36).
+// RequestUtils.setSessionTimeout   | (none)                    | Same.
+// RequestUtils.isOptionsRequest    | isOptionsRequest          | Java uses it nowhere today; the auth filters do not either (the router answers OPTIONS before them).
 
 import (
 	"net/http"

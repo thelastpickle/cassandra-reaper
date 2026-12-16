@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/thelastpickle/cassandra-reaper/go/internal/auth"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/config"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/management/tlsstore"
 )
@@ -31,6 +32,7 @@ type Options struct {
 	Storage HealthStorage
 	Clock   Clock        // nil → wall clock
 	Logger  *slog.Logger // nil → slog.Default()
+	Auth    *auth.Auth   // nil → access control off: no POST /login, every route open
 }
 
 // Server holds the app server (the REST API, optionally HTTPS) and the admin server (health
@@ -40,6 +42,7 @@ type Server struct {
 	corsEnabled bool // Java: RequestUtils.isCorsEnabled
 	logger      *slog.Logger
 	health      *HealthCheck
+	auth        *auth.Auth // nil: access control off
 
 	appMux, adminMux *http.ServeMux
 	appHandler       http.Handler
@@ -74,6 +77,7 @@ func New(opts Options) (*Server, error) {
 		corsEnabled: opts.Config.EnableCrossOrigin,
 		logger:      logger,
 		health:      NewHealthCheck(opts.Storage, clock),
+		auth:        opts.Auth,
 		appMux:      http.NewServeMux(),
 		adminMux:    http.NewServeMux(),
 	}
@@ -86,6 +90,11 @@ func New(opts Options) (*Server, error) {
 	}
 
 	s.appMux.Handle("GET /ping", pingHandler(s.health))
+	if s.auth != nil {
+		// Java registers AuthLoginResource only with access control on. /login takes no
+		// credentials: an Authorization header is ignored.
+		s.appMux.Handle("POST /login", s.auth.LoginHandler())
+	}
 	registerAdmin(s.adminMux, s.health, clock)
 
 	// App chain: logging → recover → CORS (when enabled) → path normalisation → router.
@@ -160,6 +169,11 @@ func (s *Server) AppHandler() http.Handler { return s.appHandler }
 
 // AdminHandler is the admin server's full handler chain.
 func (s *Server) AdminHandler() http.Handler { return s.adminHandler }
+
+// Auth is access control, nil when it is off. Endpoint handlers wrap themselves with it:
+// s.HandleApp("GET /cluster", s.Auth().RolesAllowed("user", "operator")(h)); on nil the
+// wrapper lets everything through.
+func (s *Server) Auth() *auth.Auth { return s.auth }
 
 // HealthCheck is the health check /ping and /healthcheck read.
 func (s *Server) HealthCheck() *HealthCheck { return s.health }
