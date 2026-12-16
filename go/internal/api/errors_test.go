@@ -1,6 +1,7 @@
 package api
 
 import (
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -23,6 +24,10 @@ func TestServer_writeJSONNoHTMLEscapingGoExtra(t *testing.T) {
 }
 
 func TestServer_writeJSONMarshalErrorGoExtra(t *testing.T) {
+	var logs logRecords
+	prev := slog.Default()
+	slog.SetDefault(logs.logger())
+	t.Cleanup(func() { slog.SetDefault(prev) })
 	rec := httptest.NewRecorder()
 	if err := writeJSON(rec, http.StatusOK, map[string]any{"c": make(chan int)}); err == nil {
 		t.Fatal("want marshal error")
@@ -32,6 +37,9 @@ func TestServer_writeJSONMarshalErrorGoExtra(t *testing.T) {
 	}
 	if !internalErrorBody.MatchString(rec.Body.String()) {
 		t.Errorf("body = %q", rec.Body.String())
+	}
+	if r := logs.records(t); len(r) != 1 || r[0]["level"] != "ERROR" {
+		t.Errorf("log records = %v", r)
 	}
 }
 
