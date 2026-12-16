@@ -19,12 +19,18 @@ on:
     branches:
       - master
       - go-rewrite
+    # Release tags (bare, like the Java ones: 5.1.0, or v-prefixed). Path filters don't apply
+    # to tag pushes.
+    tags:
+      - '[0-9]+.[0-9]+.[0-9]+*'
+      - 'v[0-9]+.[0-9]+.[0-9]+*'
     paths:
       - 'go/**'
       - 'src/ui/**'
       - 'src/server/src/main/resources/db/sqlite/**'
       - 'src/server/src/main/docker/**'
       - '.github/workflows/go.yml'
+      - '.dockerignore'
   pull_request:
     paths:
       - 'go/**'
@@ -32,6 +38,10 @@ on:
       - 'src/server/src/main/resources/db/sqlite/**'
       - 'src/server/src/main/docker/**'
       - '.github/workflows/go.yml'
+      - '.dockerignore'
+
+permissions:
+  contents: read
 
 jobs:
   go:
@@ -65,3 +75,99 @@ jobs:
             go run ./internal/tools/covergate -profile coverage.out -min 0
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+
+  image:
+    name: Image (Go)
+    needs: go
+    runs-on: ubuntu-latest
+    env:
+      LOCAL_IMAGE: cassandra-reaper:ci-go
+      REPO: thelastpickle/cassandra-reaper
+      HAS_DOCKERHUB: ${{ secrets.DOCKERHUB_USER != '' }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # VERSION goes into the binary and the UI navbar. Publishing needs a push to master or a
+      # release tag, in the upstream repository, with Docker Hub secrets; anything else (PRs,
+      # go-rewrite, forks without secrets) builds, tests and scans, and skips the push.
+      - name: Compute version, tags and publish gate
+        run: |
+          sha="$(git rev-parse --short HEAD)"
+          publish=false
+          case "$GITHUB_REF" in
+            refs/tags/*)
+              version="${GITHUB_REF_NAME#v}"
+              tags="$REPO:${version}-go"
+              publish=true ;;
+            refs/heads/master)
+              version="master-${sha}"
+              tags="$REPO:master-go,$REPO:${sha}-go"
+              publish=true ;;
+            *)
+              version="dev-${sha}"
+              tags="" ;;
+          esac
+          if [ "$GITHUB_EVENT_NAME" != push ] || [ "$GITHUB_REPOSITORY" != "$REPO" ] || [ "$HAS_DOCKERHUB" != true ]; then
+            publish=false
+          fi
+          {
+            echo "VERSION=$version"
+            echo "PUSH_TAGS=$tags"
+            echo "PUBLISH=$publish"
+          } >> "$GITHUB_ENV"
+          echo "version=$version publish=$publish tags=$tags"
+
+      - name: Build the web UI
+        working-directory: go
+        run: make ui VERSION="$VERSION"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Build the image (linux/amd64, loaded)
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: go/Dockerfile
+          platforms: linux/amd64
+          build-args: VERSION=${{ env.VERSION }}
+          tags: ${{ env.LOCAL_IMAGE }}
+          load: true
+          cache-from: type=gha,scope=go-image
+          cache-to: type=gha,scope=go-image,mode=max
+
+      - name: Smoke test
+        run: go/internal/tools/imagecheck/smoke.sh "$LOCAL_IMAGE"
+
+      # ignore-unfixed: a finding with no fixed version can't be acted on here, and would
+      # block every build until the distro or module ships a fix. Fixable HIGH/CRITICAL fail.
+      - name: Scan (Trivy)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ env.LOCAL_IMAGE }}
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+
+      - name: Log in to Docker Hub
+        if: env.PUBLISH == 'true'
+        uses: docker/login-action@v4
+        with:
+          username: ${{ secrets.DOCKERHUB_USER }}
+          password: ${{ secrets.DOCKERHUB_PASSWORD }}
+
+      # The builder stage cross-compiles on the runner's platform and the final stage runs no
+      # command, so arm64 needs no QEMU.
+      - name: Build and push (linux/amd64, linux/arm64)
+        if: env.PUBLISH == 'true'
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: go/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          build-args: VERSION=${{ env.VERSION }}
+          tags: ${{ env.PUSH_TAGS }}
+          push: true
+          cache-from: type=gha,scope=go-image
