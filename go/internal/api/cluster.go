@@ -11,6 +11,8 @@ package api
 // parseSeedHost                            | parseSeedHost                      |
 // parseClusterNameFromSeedHost             | parseClusterNameFromSeedHost       | Java's IndexOutOfBoundsException → error.
 // getClusterList                           | getClusterList                     |
+// getCluster                               | getCluster                         | JMX credentials: always "" and false (no JMX).
+// getClusterTables                         | getClusterTables                   |
 // addOrUpdateCluster (4 endpoints)         | postCluster, postClusterAuth, putCluster, putClusterAuth, then addOrUpdateCluster |
 // findClusterWithSeedHost                  | findClusterWithSeedHost            | jmxPort and JMX credentials dropped (no JMX).
 // updateClusterSeeds                       | updateClusterSeeds                 |
@@ -20,13 +22,16 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math"
 	"net/http"
 	"net/url"
 	"slices"
 	"strings"
 
+	"github.com/thelastpickle/cassandra-reaper/go/internal/api/view"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/core"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/service"
+	"github.com/thelastpickle/cassandra-reaper/go/internal/storage"
 )
 
 // clusterResource serves /cluster.
@@ -44,6 +49,8 @@ func registerClusterResource(s *Server, c *clusterResource) {
 	read := s.Auth().RolesAllowed("user", "operator")
 	write := s.Auth().RolesAllowed("operator")
 	s.HandleApp("GET /cluster", read(http.HandlerFunc(c.getClusterList)))
+	s.HandleApp("GET /cluster/{cluster_name}", read(http.HandlerFunc(c.getCluster)))
+	s.HandleApp("GET /cluster/{cluster_name}/tables", read(http.HandlerFunc(c.getClusterTables)))
 	s.HandleApp("POST /cluster", write(http.HandlerFunc(c.postCluster)))
 	s.HandleApp("POST /cluster/auth", write(http.HandlerFunc(c.postClusterAuth)))
 	s.HandleApp("PUT /cluster/{cluster_name}", write(http.HandlerFunc(c.putCluster)))
@@ -109,6 +116,90 @@ func (c *clusterResource) getClusterList(w http.ResponseWriter, r *http.Request)
 		names = append(names, cl.Name)
 	}
 	_ = writeJSON(w, http.StatusOK, names)
+}
+
+// getCluster answers the ClusterStatus of a stored cluster: its latest runs (at most limit),
+// its schedules and the nodes' status.
+//
+// Java: ClusterResource.getCluster
+func (c *clusterResource) getCluster(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	clusterName := r.PathValue("cluster_name")
+	limit, hasLimit, ok := optInt(r.URL.Query(), "limit")
+	if !ok {
+		writeStatusError(w, http.StatusNotFound) // Jersey: a @QueryParam that fails conversion
+		return
+	}
+	if !hasLimit {
+		limit = math.MaxInt32
+	}
+	c.logger.Debug(fmt.Sprintf("get cluster called with cluster_name: %s", clusterName))
+
+	cluster, err := c.appCtx.Storage.ClusterDao().GetCluster(ctx, clusterName)
+	if errors.Is(err, storage.ErrNotFound) {
+		writeText(w, http.StatusNotFound, "application/json", `Cluster with name "`+clusterName+`" not found`)
+		return
+	}
+	if err != nil {
+		writeInternalError(w, c.logger, err) // Java: a storage RuntimeException, not caught
+		return
+	}
+
+	runRows, err := c.appCtx.Storage.RepairRunDao().GetClusterRunStatuses(ctx, cluster.Name, limit)
+	if err != nil {
+		writeInternalError(w, c.logger, err)
+		return
+	}
+	now := c.appCtx.Clock.Now()
+	runs := make([]view.RepairRunStatus, 0, len(runRows))
+	for _, row := range runRows {
+		row.Run.SegmentCount = row.TotalSegments // Java: MemoryRepairRunDao.getClusterRunStatuses
+		runs = append(runs, view.NewRepairRunStatus(row.Run, row.Unit, row.SegmentsRepaired, now))
+	}
+	scheduleRows, err := c.appCtx.Storage.RepairScheduleDao().GetClusterScheduleStatuses(ctx, cluster.Name)
+	if err != nil {
+		writeInternalError(w, c.logger, err)
+		return
+	}
+	schedules := make([]view.RepairScheduleStatus, 0, len(scheduleRows))
+	for _, row := range scheduleRows {
+		schedules = append(schedules, view.NewRepairScheduleStatus(row.Schedule, row.Unit))
+	}
+	nodes, err := c.appCtx.ClusterFacade.GetNodesStatus(ctx, cluster)
+	if err != nil {
+		// Deviation: Java answers a ReaperException with 500 and the exception itself as the
+		// entity, a Jackson dump of the Throwable (stack trace included) that no client reads.
+		// Go answers 500 with the error message as text.
+		c.logger.Error(fmt.Sprintf("Failed getting cluster %s info", clusterName), "error", err)
+		writeText(w, http.StatusInternalServerError, "application/json", err.Error())
+		return
+	}
+
+	// Java reads JMX credentials only with a JMX connection factory; with the HTTP management
+	// connection they are always "" and false.
+	_ = writeJSON(w, http.StatusOK, view.NewClusterStatus(cluster, "", false, runs, schedules, nodes))
+}
+
+// getClusterTables answers the cluster's tables by keyspace. An unknown cluster or a node error
+// is an exception Java does not catch: Dropwizard's 500.
+//
+// Java: ClusterResource.getClusterTables
+func (c *clusterResource) getClusterTables(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	cluster, err := c.appCtx.Storage.ClusterDao().GetCluster(ctx, r.PathValue("cluster_name"))
+	if err != nil {
+		writeInternalError(w, c.logger, err)
+		return
+	}
+	tables, err := c.appCtx.ClusterFacade.ListTablesByKeyspace(ctx, cluster)
+	if err != nil {
+		writeInternalError(w, c.logger, err)
+		return
+	}
+	if tables == nil {
+		tables = map[string][]string{}
+	}
+	_ = writeJSON(w, http.StatusOK, tables)
 }
 
 // postCluster is POST /cluster?seedHost=…&jmxPort=…

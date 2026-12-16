@@ -13,6 +13,7 @@ package api
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"net/url"
@@ -21,6 +22,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/thelastpickle/cassandra-reaper/go/internal/api/view"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/core"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/storage"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/testutil/enginetest"
@@ -494,5 +496,246 @@ func TestClusterResource_autoSchedulingFailsGoExtra(t *testing.T) {
 	}
 	if _, err := e.app.Storage.ClusterDao().GetCluster(context.Background(), crtClusterName); errors.Is(err, storage.ErrNotFound) {
 		t.Error("the cluster was not stored before scheduling, as in Java")
+	}
+}
+
+func TestClusterResource_testGetNonExistingCluster(t *testing.T) {
+	e := newClusterResourceEnv(t, crtSeedHost)
+	got := e.do("GET", "/cluster/"+crtIDontExist, nil)
+	wantStatus(t, got, http.StatusNotFound)
+	if string(got.Body) != `Cluster with name "i_dont_exist" not found` || got.Header.Get("Content-Type") != "application/json" {
+		t.Errorf("%q %q", got.Header.Get("Content-Type"), got.Body)
+	}
+}
+
+func TestClusterResource_testGetExistingCluster(t *testing.T) {
+	e := newClusterResourceEnv(t, crtSeedHost)
+	e.addCluster(t, crtIDoExist, core.ClusterStateActive, crtSeedHost)
+	got := e.do("GET", "/cluster/"+crtIDoExist, nil)
+	wantStatus(t, got, http.StatusOK)
+	// Go only: the body with nothing stored for the cluster and the mock's empty nodes status.
+	want := `{"name":"i_do_exist","jmx_username":"","jmx_password_is_set":false,"seed_hosts":["TestHost"],` +
+		`"repair_runs":[],"repair_schedules":[],"nodes_status":{"endpointStates":[]}}`
+	if string(got.Body) != want {
+		t.Errorf("body = %s\nwant   %s", got.Body, want)
+	}
+}
+
+// getClusterNames is GET /cluster[?seedHost=…] decoded.
+func (e *resourceEnv) getClusterNames(t *testing.T, seedHost string) []string {
+	t.Helper()
+	target := "/cluster"
+	if seedHost != "" {
+		target += "?" + url.Values{"seedHost": {seedHost}}.Encode()
+	}
+	got := e.do("GET", target, nil)
+	wantStatus(t, got, http.StatusOK)
+	var names []string
+	if err := json.Unmarshal(got.Body, &names); err != nil {
+		t.Fatal(err)
+	}
+	return names
+}
+
+func TestClusterResource_testGetClusters_all(t *testing.T) {
+	e := newResourceServer(t)
+	e.addCluster(t, crtClusterName, core.ClusterStateActive, crtSeedHost)
+	if got := e.getClusterNames(t, ""); !slices.Equal(got, []string{crtClusterName}) {
+		t.Errorf("names = %q", got)
+	}
+}
+
+func TestClusterResource_testGetClusters_specified(t *testing.T) {
+	e := newResourceServer(t)
+	e.addCluster(t, crtClusterName, core.ClusterStateActive, crtSeedHost)
+	if got := e.getClusterNames(t, crtSeedHost); !slices.Equal(got, []string{crtClusterName}) {
+		t.Errorf("names = %q", got)
+	}
+}
+
+func TestClusterResource_testGetClusters_only_specified_first(t *testing.T) {
+	e := newResourceServer(t)
+	e.addCluster(t, crtClusterName, core.ClusterStateActive, crtSeedHost)
+	e.addCluster(t, "cluster2", core.ClusterStateActive, "host2")
+	if got := e.getClusterNames(t, crtSeedHost); !slices.Equal(got, []string{crtClusterName}) {
+		t.Errorf("names = %q", got)
+	}
+}
+
+func TestClusterResource_testGetClusters_only_specified_second(t *testing.T) {
+	e := newResourceServer(t)
+	e.addCluster(t, crtClusterName, core.ClusterStateActive, crtSeedHost)
+	e.addCluster(t, "cluster2", core.ClusterStateActive, "host2")
+	if got := e.getClusterNames(t, "host2"); !slices.Equal(got, []string{"cluster2"}) {
+		t.Errorf("names = %q", got)
+	}
+}
+
+func TestClusterResource_testGetClusters_multiple(t *testing.T) {
+	e := newResourceServer(t)
+	e.addCluster(t, crtClusterName, core.ClusterStateActive, crtSeedHost)
+	e.addCluster(t, "cluster2", core.ClusterStateActive, "host2")
+	got := e.getClusterNames(t, "")
+	if len(got) != 2 || !slices.Contains(got, crtClusterName) || !slices.Contains(got, "cluster2") {
+		t.Errorf("names = %q", got)
+	}
+}
+
+func TestClusterResource_testGetClusters_multiple_ordered_by_name(t *testing.T) {
+	e := newResourceServer(t)
+	e.addCluster(t, crtClusterName, core.ClusterStateActive, crtSeedHost)
+	e.addCluster(t, "abc", core.ClusterStateActive, "host2")
+	if got := e.getClusterNames(t, ""); !slices.Equal(got, []string{"abc", crtClusterName}) {
+		t.Errorf("names = %q", got)
+	}
+}
+
+func TestClusterResource_testGetClusters_multiple_ordered_by_state(t *testing.T) {
+	e := newResourceServer(t)
+	e.addCluster(t, crtClusterName, core.ClusterStateUnreachable, crtSeedHost)
+	e.addCluster(t, "cluster2", core.ClusterStateActive, "host2")
+	if got := e.getClusterNames(t, ""); !slices.Equal(got, []string{"cluster2", crtClusterName}) {
+		t.Errorf("names = %q", got)
+	}
+}
+
+// Java's two fail_persisting tests rely on MemoryClusterDao's assertions (run with -ea in
+// tests only). Go ports them as SQLClusterDAO.AddClusterAssertions, which production never
+// calls, as in Java.
+func TestClusterResource_testGetClusters_fail_persisting_unknown(t *testing.T) {
+	e := newResourceServer(t)
+	c, err := core.NewClusterBuilder().WithName(crtClusterName).WithSeedHosts([]string{crtSeedHost}).Build()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := e.app.Storage.ClusterDao().(*storage.SQLClusterDAO).AddClusterAssertions(context.Background(), c); err == nil {
+		t.Error("an UNKNOWN cluster passed the assertions")
+	}
+}
+
+func TestClusterResource_testGetClusters_fail_persisting_two_clusters_same_name(t *testing.T) {
+	e := newResourceServer(t)
+	e.addCluster(t, crtClusterName, core.ClusterStateActive, crtSeedHost)
+	c, err := core.NewClusterBuilder().WithName(crtClusterName).WithSeedHosts([]string{"test_host_2"}).
+		WithState(core.ClusterStateActive).Build()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := e.app.Storage.ClusterDao().(*storage.SQLClusterDAO).AddClusterAssertions(context.Background(), c); err == nil {
+		t.Error("a second cluster with the same name and no common seed passed the assertions")
+	}
+}
+
+func TestClusterResource_getClusterListGoExtra(t *testing.T) {
+	e := newResourceServer(t)
+	if got := e.do("GET", "/cluster", nil); string(got.Body) != "[]" {
+		t.Errorf("empty: %s", got.Body)
+	}
+	e.addCluster(t, "c1", core.ClusterStateActive, "10.0.0.1", "10.0.0.2")
+	for seed, want := range map[string]string{
+		"10.0.0.2": `["c1"]`,
+		"10.0.0":   `[]`, // exact membership
+		"":         `["c1"]`,
+	} {
+		got := e.do("GET", "/cluster?seedHost="+url.QueryEscape(seed), nil)
+		if string(got.Body) != want {
+			t.Errorf("seedHost=%q: %s, want %s", seed, got.Body, want)
+		}
+	}
+}
+
+func TestClusterResource_getClusterGoExtra(t *testing.T) {
+	e := newResourceServer(t)
+	e.addCluster(t, crtClusterName, core.ClusterStateActive, "127.0.0.1")
+	unit := enginetest.AddRepairUnit(t, e.app.Storage, e.cluster(t, crtClusterName), "ks")
+	for range 3 {
+		enginetest.AddRunWithSegments(t, e.app.Storage, unit, 2)
+	}
+
+	runsOf := func(target string) int {
+		t.Helper()
+		got := e.do("GET", target, nil)
+		wantStatus(t, got, http.StatusOK)
+		var body struct {
+			Name       string           `json:"name"`
+			RepairRuns []map[string]any `json:"repair_runs"`
+		}
+		if err := json.Unmarshal(got.Body, &body); err != nil {
+			t.Fatal(err)
+		}
+		if body.Name != crtClusterName {
+			t.Errorf("name = %q", body.Name)
+		}
+		for _, r := range body.RepairRuns {
+			if r["total_segments"] != float64(2) {
+				t.Errorf("total_segments = %v", r["total_segments"])
+			}
+		}
+		return len(body.RepairRuns)
+	}
+	if n := runsOf("/cluster/testcluster"); n != 3 {
+		t.Errorf("runs = %d", n)
+	}
+	if n := runsOf("/cluster/testcluster?limit=2"); n != 2 {
+		t.Errorf("limit=2: runs = %d", n)
+	}
+	if n := runsOf("/cluster/testcluster?limit=%2B1"); n != 1 {
+		t.Errorf("limit=+1: runs = %d", n)
+	}
+	if n := runsOf("/cluster/testcluster?limit="); n != 3 {
+		t.Errorf("limit=: runs = %d", n)
+	}
+	if n := runsOf("/cluster/TestCluster"); n != 3 { // symbolic name
+		t.Errorf("mixed case: runs = %d", n)
+	}
+
+	got := e.do("GET", "/cluster/testcluster?limit=abc", nil)
+	if got.StatusCode != 404 || string(got.Body) != `{"code":404,"message":"HTTP 404 Not Found"}` {
+		t.Errorf("bad limit: %d %s", got.StatusCode, got.Body)
+	}
+	got = e.do("GET", "/cluster/a%5Cb%22", nil) // no Go quoting of the path value
+	if got.StatusCode != 404 || string(got.Body) != `Cluster with name "a\b"" not found` {
+		t.Errorf("escaped name: %d %s", got.StatusCode, got.Body)
+	}
+	got = e.do("GET", "/cluster/auth", nil)
+	if got.StatusCode != 404 || string(got.Body) != `Cluster with name "auth" not found` {
+		t.Errorf("/cluster/auth: %d %s", got.StatusCode, got.Body)
+	}
+
+	// A node error: Java's ReaperException, 500 with the message (see getCluster).
+	e.facade.GetNodesStatusFn = func(context.Context, core.Cluster) (view.NodesStatus, error) {
+		return view.NodesStatus{}, errors.New("node down")
+	}
+	got = e.do("GET", "/cluster/testcluster", nil)
+	if got.StatusCode != 500 || string(got.Body) != "node down" {
+		t.Errorf("node error: %d %s", got.StatusCode, got.Body)
+	}
+}
+
+func TestClusterResource_getClusterTablesGoExtra(t *testing.T) {
+	e := newResourceServer(t)
+	e.addCluster(t, crtClusterName, core.ClusterStateActive, "127.0.0.1")
+	e.facade.ListTablesByKeyspaceFn = func(_ context.Context, c core.Cluster) (map[string][]string, error) {
+		if c.Name != crtClusterName {
+			t.Errorf("cluster = %q", c.Name)
+		}
+		return map[string][]string{"ks2": {"t1"}, "ks1": {"a", "b"}}, nil
+	}
+	got := e.do("GET", "/cluster/TestCluster/tables", nil)
+	if got.StatusCode != 200 || string(got.Body) != `{"ks1":["a","b"],"ks2":["t1"]}` {
+		t.Errorf("tables: %d %s", got.StatusCode, got.Body)
+	}
+
+	internal := `{"code":500,"message":"There was an error processing your request. It has been logged (ID `
+	got = e.do("GET", "/cluster/nope/tables", nil)
+	if got.StatusCode != 500 || !strings.HasPrefix(string(got.Body), internal) {
+		t.Errorf("unknown cluster: %d %s", got.StatusCode, got.Body)
+	}
+	e.facade.ListTablesByKeyspaceFn = func(context.Context, core.Cluster) (map[string][]string, error) {
+		return nil, errors.New("down")
+	}
+	got = e.do("GET", "/cluster/testcluster/tables", nil)
+	if got.StatusCode != 500 || !strings.HasPrefix(string(got.Body), internal) {
+		t.Errorf("node error: %d %s", got.StatusCode, got.Body)
 	}
 }
