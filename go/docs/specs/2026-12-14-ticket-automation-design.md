@@ -39,6 +39,7 @@ before it.
 - **Batch 5 (RepairRunner):** RGO-25 → 26 → 27 → 28 → 29
 - **Batch 6 (engine end):** RGO-30 → 31 → 32 → 33 → 34
 - **Batch 7 (HTTP track):** RGO-35 → 36 → 37 → 41 → 42
+- **Batch 8 (REST API to a runnable server):** RGO-38 → 39 → 40 → 43 → 44
 
 *Order is my call:* storage first because it leads to RGO-19/20 and the engine, the longest pole.
 Batch 2's tickets depend only on work that is already done or in batch 1.
@@ -59,6 +60,13 @@ because they are its proof. Batch 6's order follows the dependencies: 30 needs 2
 only 22; 32 needs 30 and 31; 33 needs 32; 34 needs 30. The HTTP track (RGO-35, 36, 37, 41, 42)
 is batch 7. *The user approved* (2026-12-16) running it like batches 1 to 6, in the order
 35 → 36 → 37 → 41 → 42: 36 needs 35; 37 needs only RGO-04; 41 needs 35, 30 and 31; 42 needs 36.
+
+*The user added* batch 8 (2026-12-16), to be run in its own session like batches 1 to 7. It
+ends with a server someone can start and try by hand: the REST endpoints for clusters (38), repair
+runs (39) and repair schedules (40), the wiring in `cmd/reaper` (43), then the container image
+(44). 38, 39 and 40 each need 36 and 37 (plus 19 and 21, 30, and 32 respectively), so their order
+is free; they go in ticket order. 43 needs 38 to 42; 44 needs 43. RGO-43 carries the browser
+check of the UI handed on by RGO-42 (its "Note from RGO-42").
 
 *The user decided* the concurrency-caps question (rewrite spec "Open question", README "Open
 decisions"): keep `REAPER_MAX_PARALLEL_REPAIRS` and the scheduling interval; remove the
@@ -99,6 +107,22 @@ everything else in the engine stays a translation of Java.
   ticket's tests and a goroutine-leak check (`checkNoGoroutineLeak`).
 - **Java fixtures need no Mockito.** The shaded jar lacks it: Java fixture programs copy small
   loops or call package-private statics instead.
+
+### Lessons from batch 7 (apply from batch 8)
+
+- **Capture Java's HTTP behaviour from a running server.** Ticket text was wrong in places (the
+  UI is served without a redirect; basic auth never runs; JSON date order varies between JVM
+  runs). Start the built jar with SQLite storage on ports 18080/18081 and a config in the
+  scratchpad, record responses with `curl -si`, commit them as test data, then stop it
+  (`pkill -f "cassandra-reaper-5.2.0-SNAPSHOT.jar server"`). The plan follows the captures.
+- **Compare JSON semantically.** Key order and number formatting (`3` vs `3.0`) differ from
+  Jackson; tests parse both sides rather than comparing bytes, except where a ticket pins bytes.
+- **Wait for CI with a loop that works in zsh.** `$ids` does not split on newlines in zsh: loop
+  with `for id in ${(f)ids}` (or `gh run list ... --json status,conclusion` until none is
+  pending), and give the wait a time limit.
+- **Agents review their own work.** With no subagents, an agent's final review is a
+  self-review. The orchestrator re-runs `make lint test build` before merging and lists the
+  agents' judgment calls in the batch report.
 
 ## Roles
 
@@ -166,4 +190,4 @@ notification, and reports what happened and what's needed.
   README to describe the practice actually used. Each ticket branch is fast-forward merged
   locally and pushed, and there's no per-ticket PR.
 - Approving this design covers pushing `go-rewrite` to `fork` after each green ticket during
-  batches 1 to 7 (batch 7 approved by the user on 2026-12-16). Nothing is pushed to `origin` or `master`.
+  batches 1 to 8 (batches 7 and 8 approved by the user on 2026-12-16). Nothing is pushed to `origin` or `master`.
