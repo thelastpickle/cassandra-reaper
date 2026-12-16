@@ -7,4 +7,7 @@
 // recovery → CORS (when enabled) → path normalisation → router; the router answers unmatched
 // routes, wrong methods and OPTIONS the way Jersey does. The admin chain is logging → panic
 // recovery → mux. Routes are added with HandleApp and HandleAdmin.
+//
+// New also registers the web UI (package webui) at /webui and /webui/, behind auth.WebuiFilter,
+// and the Go-only GET /reaper/features the UI reads to hide features this server lacks.
 package api

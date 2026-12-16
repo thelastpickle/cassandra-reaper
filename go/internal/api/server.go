@@ -16,6 +16,7 @@ import (
 	"github.com/thelastpickle/cassandra-reaper/go/internal/auth"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/config"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/management/tlsstore"
+	"github.com/thelastpickle/cassandra-reaper/go/internal/webui"
 )
 
 // Timeouts of both servers.
@@ -98,6 +99,14 @@ func New(opts Options) (*Server, error) {
 		// credentials: an Authorization header is ignored.
 		s.appMux.Handle("POST /login", s.auth.LoginHandler())
 	}
+	// The web UI, as Java's AssetsBundle at /webui: both /webui and the /webui/ subtree serve it
+	// (no redirect between them), behind the UI guard when access control is on.
+	ui := s.auth.WebuiFilter(webui.Handler())
+	s.appMux.Handle("GET /webui", ui)
+	s.appMux.Handle("GET /webui/", ui)
+	// Go only: the features this server lacks, for the shared UI (RGO-42). Open, it reveals
+	// nothing. Java has no such route; the UI treats its absence as "all features on".
+	s.appMux.Handle("GET /reaper/features", featuresHandler())
 	registerAdmin(s.adminMux, s.health, clock)
 	if opts.Metrics != nil {
 		s.adminMux.Handle("GET /prometheusMetrics", opts.Metrics)
