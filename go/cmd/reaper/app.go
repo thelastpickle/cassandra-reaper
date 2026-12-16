@@ -150,6 +150,8 @@ func (a *app) start() (err error) {
 	a.appCtx.RepairManager = a.repairManager
 
 	// Java: the accessControl block (UserStore, JWT, AuthLoginResource, WebuiAuthenticationFilter).
+	// Java runs it after registering the resources below; Go needs it first, as api.New takes it.
+	// Only the order of their log lines differs.
 	authn, err := auth.New(cfg.AccessControl, clock, logger)
 	if err != nil {
 		return err
