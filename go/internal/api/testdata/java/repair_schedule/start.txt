@@ -1,0 +1,7 @@
+HTTP/1.1 200 OK
+Vary: Accept-Encoding
+Vary: Origin
+Content-Type: application/json
+Content-Length: 652
+
+{"id":"75ec0be0-f95b-11f1-8eb2-f95e190d5177","owner":"me","state":"ACTIVE","intensity":0.8999999761581421,"cluster_name":"testcluster","keyspace_name":"system_distributed","column_families":[],"incremental_repair":false,"subrange_incremental_repair":false,"repair_parallelism":"DATACENTER_AWARE","scheduled_days_between":7,"nodes":[],"datacenters":[],"blacklisted_tables":[],"segment_count_per_node":0,"repair_thread_count":1,"repair_unit_id":"75eafa70-f95b-11f1-8eb2-f95e190d5177","segment_timeout":30,"adaptive":false,"percent_unrepaired_threshold":-1,"creation_time":"2026-12-16T14:17:44Z","pause_time":null,"next_activation":"2026-12-16T14:18:00Z"}

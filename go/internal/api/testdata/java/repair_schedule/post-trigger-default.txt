@@ -1,0 +1,6 @@
+HTTP/1.1 201 Created
+Vary: Accept-Encoding
+Vary: Origin
+Location: http://127.0.0.1:18080/repair_schedule/75ec0be0-f95b-11f1-8eb2-f95e190d5177
+Content-Length: 0
+

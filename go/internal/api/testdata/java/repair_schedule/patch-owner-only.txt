@@ -1,0 +1,6 @@
+HTTP/1.1 200 OK
+Vary: Origin
+Content-Type: application/json
+Content-Length: 635
+
+{"id":"75cd6050-f95b-11f1-8eb2-f95e190d5177","owner":"me","state":"ACTIVE","intensity":0.8999999761581421,"cluster_name":"testcluster","keyspace_name":"reaper_inc","column_families":[],"incremental_repair":true,"subrange_incremental_repair":false,"repair_parallelism":"PARALLEL","scheduled_days_between":7,"nodes":[],"datacenters":[],"blacklisted_tables":[],"segment_count_per_node":0,"repair_thread_count":1,"repair_unit_id":"75cc75f0-f95b-11f1-8eb2-f95e190d5177","segment_timeout":30,"adaptive":false,"percent_unrepaired_threshold":-1,"creation_time":"2026-12-16T14:17:43Z","pause_time":null,"next_activation":"2030-01-01T00:00:00Z"}

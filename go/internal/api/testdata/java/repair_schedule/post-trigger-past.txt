@@ -1,0 +1,7 @@
+HTTP/1.1 400 Bad Request
+Vary: Accept-Encoding
+Vary: Origin
+Content-Type: application/json
+Content-Length: 72
+
+given schedule_trigger_time is too far in the past: 2020-01-01T00:00:00Z
