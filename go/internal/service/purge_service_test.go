@@ -157,3 +157,36 @@ func TestPurgeService_depthPerUnitGoExtra(t *testing.T) {
 	}
 	purgeAssertStored(t, ctx, runs, func(i int) bool { return entries[i].keep })
 }
+
+// A run deleted by date is not deleted again by depth, and the count is the number of runs
+// actually deleted. Java runs both passes on the same list and counts the second deletion too;
+// Go does not carry that bug over (decision 2026-12-16).
+func TestPurgeService_dateAndDepthCountOnceGoExtra(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	ctx, cluster := purgeFixture(t, 1, 2)
+	unit := enginetest.AddRepairUnit(t, ctx.Storage, cluster, "ks")
+	var runs []core.RepairRun
+	for i := range 5 {
+		runs = append(runs, purgeAddRun(t, ctx, unit, i, core.RunStateDone))
+	}
+
+	// By date: the runs that ended 1 to 4 days ago (4). By depth: of the one left, none.
+	// Java answers 7: the 4, plus 3 of them deleted again by depth.
+	purgeRun(t, ctx, 4)
+	purgeAssertStored(t, ctx, runs, func(i int) bool { return i == 0 })
+}
+
+// Depth keeps the latest runs among those the date pass left.
+func TestPurgeService_depthAfterDateGoExtra(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	ctx, cluster := purgeFixture(t, 3, 1)
+	unit := enginetest.AddRepairUnit(t, ctx.Storage, cluster, "ks")
+	var runs []core.RepairRun
+	for i := range 5 {
+		runs = append(runs, purgeAddRun(t, ctx, unit, i, core.RunStateDone))
+	}
+
+	// By date: ended 3 and 4 days ago (2). By depth (keep 1): of the 3 left, the 2 oldest.
+	purgeRun(t, ctx, 4)
+	purgeAssertStored(t, ctx, runs, func(i int) bool { return i == 0 })
+}

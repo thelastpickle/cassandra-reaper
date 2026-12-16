@@ -4,7 +4,7 @@ package service
 // LOG                             | (none)                         | Java's PurgeService never logs; RGO-43's scheduler logs the count.
 // context, repairRunDao           | appCtx, repairRunDao           |
 // create                          | NewPurgeService                |
-// purgeDatabase                   | PurgeDatabase                  | Returns the storage error Java would throw. Counts every DeleteRepairRun call, as Java (see below).
+// purgeDatabase                   | PurgeDatabase                  | Returns the storage error Java would throw. Java bug fixed (2026-12-16): depth runs on the runs the date pass left, and only runs actually deleted are counted.
 // purgeRepairRunsByHistoryDepth   | purgeRepairRunsByHistoryDepth  | A terminated run without end time sorts last (Java: NullPointerException; only reachable with hand-edited data).
 // purgeRepairRunsByDate           | purgeRepairRunsByDate          | A terminated run without end time counts as before any date (Java: NullPointerException).
 // purgeMetrics                    | (none)                         | dropped: distributed-only (IDistributedStorage in sidecar mode).
@@ -34,8 +34,12 @@ func NewPurgeService(appCtx *AppContext, repairRunDao storage.RepairRunDAO) *Pur
 
 // PurgeDatabase deletes, per cluster, the terminated runs that ended more than
 // PurgeRecordsAfterInDays days ago and those beyond the NumberOfRunsToKeepPerUnit latest of
-// their unit, and returns how many deletions it made. Both passes work on the same list, so a
-// run deleted by date and again by depth counts twice, as in Java.
+// their unit, and returns how many runs it deleted.
+//
+// Deviation (decision 2026-12-16): Java runs both passes on the same list, so a run deleted by
+// date is deleted again by depth and counted twice. Go runs the depth pass on the runs the date
+// pass left, and counts only deletions that found the run. The set of runs deleted is the same
+// (the date pass removes the oldest), only the count differs.
 //
 // Java: PurgeService.purgeDatabase
 func (s *PurgeService) PurgeDatabase(ctx context.Context) (int, error) {
@@ -58,7 +62,8 @@ func (s *PurgeService) PurgeDatabase(ctx context.Context) (int, error) {
 
 			if cfg.PurgeRecordsAfterInDays > 0 {
 				// Purge all runs that are older than threshold
-				n, err := s.purgeRepairRunsByDate(ctx, repairRuns)
+				var n int
+				n, repairRuns, err = s.purgeRepairRunsByDate(ctx, repairRuns)
 				purgedRuns += n
 				if err != nil {
 					return purgedRuns, err
@@ -98,11 +103,13 @@ func (s *PurgeService) purgeRepairRunsByHistoryDepth(ctx context.Context, repair
 			return r2.EndTime.Compare(r1.EndTime)
 		})
 		for i := s.appCtx.Config.NumberOfRunsToKeepPerUnit; i < len(repairRunsForUnit); i++ {
-			// The found flag is ignored, as Java ignores deleteRepairRun's result.
-			if _, _, err := s.repairRunDao.DeleteRepairRun(ctx, repairRunsForUnit[i].ID); err != nil {
+			_, found, err := s.repairRunDao.DeleteRepairRun(ctx, repairRunsForUnit[i].ID)
+			if err != nil {
 				return purgedRuns, err
 			}
-			purgedRuns++
+			if found { // Java counts every call, found or not
+				purgedRuns++
+			}
 		}
 	}
 
@@ -110,24 +117,27 @@ func (s *PurgeService) purgeRepairRunsByHistoryDepth(ctx context.Context, repair
 }
 
 // purgeRepairRunsByDate deletes the terminated runs that ended before now minus
-// PurgeRecordsAfterInDays days, in list order, and returns how many it deleted.
+// PurgeRecordsAfterInDays days, in list order. It returns how many it deleted and the runs it
+// left (Go-only, so the depth pass does not delete them again).
 //
 // Java: PurgeService.purgeRepairRunsByDate
-func (s *PurgeService) purgeRepairRunsByDate(ctx context.Context, repairRuns []core.RepairRun) (int, error) {
+func (s *PurgeService) purgeRepairRunsByDate(ctx context.Context, repairRuns []core.RepairRun) (int, []core.RepairRun, error) {
 	purgedRuns := 0
+	kept := make([]core.RepairRun, 0, len(repairRuns))
 	threshold := s.appCtx.Clock.Now().AddDate(0, 0, -s.appCtx.Config.PurgeRecordsAfterInDays)
-	for _, run := range repairRuns {
-		if !run.RunState.IsTerminated() { // only delete terminated runs
+	for i, run := range repairRuns {
+		if !run.RunState.IsTerminated() || // only delete terminated runs
+			!run.EndTime.Before(threshold) { // filter by date
+			kept = append(kept, run)
 			continue
 		}
-		if !run.EndTime.Before(threshold) { // filter by date
-			continue
+		_, found, err := s.repairRunDao.DeleteRepairRun(ctx, run.ID)
+		if err != nil {
+			return purgedRuns, append(kept, repairRuns[i:]...), err
 		}
-		if _, _, err := s.repairRunDao.DeleteRepairRun(ctx, run.ID); err != nil {
-			return purgedRuns, err
+		if found { // Java counts every call, found or not
+			purgedRuns++
 		}
-		purgedRuns++
 	}
-
-	return purgedRuns, nil
+	return purgedRuns, kept, nil
 }
