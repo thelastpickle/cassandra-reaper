@@ -1,0 +1,1 @@
+{"name":"testcluster","jmx_username":"","jmx_password_is_set":false,"seed_hosts":["127.0.0.1","127.0.0.2"],"repair_runs":[],"repair_schedules":[],"nodes_status":{"endpointStates":[{"sourceNode":"127.0.0.1","endpoints":{},"totalLoad":0.0,"endpointNames":[]}]}}
