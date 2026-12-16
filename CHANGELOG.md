@@ -1,5 +1,8 @@
 ## Change Log
 
+### 5.2.1 (2026/12/16 12:09 +00:00)
+- [#1772](https://github.com/thelastpickle/cassandra-reaper/pull/1772) Fix CVEs (#1772) (@ShreyashD333)
+
 ### 5.2.0 (2026/12/07 16:39 +00:00)
 - [#1760](https://github.com/thelastpickle/cassandra-reaper/pull/1760) build(deps): bump follow-redirects, morgan, on-headers, grunt-contrib-pug (pug 3) and grunt-contrib-jshint in /src/ui/theming/bootstrap (#1760) (@dependabot[bot])
 - [#1740](https://github.com/thelastpickle/cassandra-reaper/pull/1740) build(deps): bump postcss-selector-parser, grunt-stylelint, stylelint, stylelint-config-standard and stylelint-order (#1740) (@dependabot[bot])
