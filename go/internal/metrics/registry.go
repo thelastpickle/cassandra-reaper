@@ -1,8 +1,8 @@
 package metrics
 
 // Registry is the small slice of Dropwizard's MetricRegistry that the Management API connection
-// factory (RGO-18) and SegmentRunner (RGO-23) register through. RGO-41's Prometheus facade
-// implements it; until then NewNoop stands in.
+// factory (RGO-18) and the engine register through. DropwizardRegistry implements it and feeds
+// the Prometheus exporter; NewNoop stands in where nothing is exported (tests).
 
 // Counter is a Dropwizard Counter: a value moved up and down by one.
 type Counter interface {
