@@ -29,3 +29,17 @@
   `curl :8080/ping` returns 204.
 - The image runs as 1001 with no shell.
 - The scan is clean.
+
+## Note from RGO-42
+- `make ui` (`go/internal/webui/build.sh`) runs `docker run` itself (pinned
+  `node:16-bullseye@sha256:cd59a612…`), so it can't run inside a Dockerfile `node` stage as is.
+  Either run `make ui` before `docker build` (CI already does, in `go.yml`) and `COPY` the
+  checkout with the built `go/internal/webui/dist/`, or give the node stage the script's steps
+  directly: on a copy of `src/ui`, the navbar replacement (`##VERSION##`, `##GIT-SHA##`,
+  `##BUILD-DATE##` from `app/navbar.template.jsx` into `app/jsx/navbar.jsx`), `npm install`,
+  `npm run bower -- --allow-root`, `npm run minimize`, then copy `src/ui/build/` over
+  `go/internal/webui/dist/` before `go build`. Node must be ≤ 16 (webpack 4, OpenSSL 1.1).
+- `go build` alone embeds only the placeholder `index.html`/`login.html`; check the image
+  serves the real UI (`/webui/index.js` 200).
+- `.dockerignore`: don't exclude `go/internal/webui/dist/`; do exclude `src/ui/node_modules`,
+  `src/ui/bower_components`, `src/ui/build`.

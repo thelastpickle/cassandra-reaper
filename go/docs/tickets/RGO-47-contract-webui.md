@@ -18,3 +18,20 @@
 ## Acceptance criteria
 - Every non-N/A call in `webui_calls.md` has a passing contract case.
 - The flow sequence passes.
+
+## Note from RGO-42
+- The UI now makes one extra call at load, from every page including `login.html`:
+  `GET /reaper/features` (`observable.js` `featuresSubject`, no auth header). Go answers 200
+  `{"snapshots":false,"diagEvents":false,"nodeStats":false,"jmx":false}` without auth; Java has
+  no such route and answers 404 (with auth on, possibly 401), which the UI reads as "all on".
+  The contract case must expect the Go body on Go and accept 404 on Java (a Go-only route, not a
+  Java contract): list it in `webui_calls.md` as Go-only.
+- N/A calls (hidden on Go): `/snapshot/*` (node-status, snapshot pages), `/diag_event/*`
+  (events page, SSE), `/node/{tpstats,dropped,clientRequestLatencies,compactions}/*`.
+  Still made: `/node/tokens/{cluster}/{host}` and `/reaper/datacenterAvailability` (node popup).
+- `POST /cluster/auth` from the add-cluster form: on Go (jmx false) the body is only
+  `seedHost`; on Java it is `seedHost`, `jmxPort`, `jmxUsername`, `jmxPassword` as before
+  (empty strings when left blank).
+- Static UI serving (`/webui`, `/webui/`, assets, 404 empty, 304s, the auth redirect) is covered
+  by Go tests in `internal/webui` and `internal/api/webui_test.go`; a contract case may compare
+  status and `Content-Type` against Java, but not `ETag`/`Last-Modified` (deviations).

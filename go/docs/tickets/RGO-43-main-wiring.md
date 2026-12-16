@@ -114,3 +114,19 @@ Java's warning and returns nil, which `api.New` treats as "no `/login`, every ro
   `metrics.Registry`.
 - The ignore set (`PrometheusMetricsFilter`) lives in the registry, not in a global as in Java:
   one registry per process keeps Java's behaviour.
+
+## Note from RGO-42
+- Nothing to wire for the UI: `api.New` registers it (`GET /webui`, `GET /webui/` behind
+  `Auth().WebuiFilter`) and the open `GET /reaper/features`. Build with `make ui` before
+  `make build` to embed the real UI; without it the binary serves a placeholder page.
+- **Browser acceptance check moved here** (RGO-42 had no runnable binary). With `make ui build`,
+  run the binary and, in a browser with devtools open, check and screenshot for the PR:
+  the UI loads at `/webui` (and `/webui/`), logs in with auth on (unauthenticated `/webui/`
+  redirects to `/webui/login.html`), lists clusters, runs and schedules; the sidebar shows no
+  Snapshots or Live Diagnostic entries; the node popup shows only tokens (no tabs); the
+  add-cluster form has no JMX fields; and the network tab shows no 404s on the main screens
+  (`/snapshot/*`, `/diag_event/*`, `/node/{tpstats,dropped,clientRequestLatencies,compactions}/*`
+  never requested). Also load the same UI build against Java Reaper once and check it still
+  shows everything (`/reaper/features` 404 → all features on).
+- The node popup still calls `GET /reaper/datacenterAvailability` and `GET /node/tokens/…`
+  per node (kept routes, RGO-38).
