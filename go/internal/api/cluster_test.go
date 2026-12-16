@@ -159,6 +159,10 @@ func TestClusterResource_parseSeedHostsGoExtra(t *testing.T) {
 		"a,,b":             {"", "a", "b"},
 		" a ":              {"a"},
 		"host:9042, other": {"host:9042", "other"},
+		"a,":               {"a"}, // Java's String.split drops trailing empty strings
+		"a, ,":             {"", "a"},
+		",":                nil,
+		"":                 {""},
 	} {
 		if got := parseSeedHosts(in); !slices.Equal(got, want) {
 			t.Errorf("parseSeedHosts(%q) = %q, want %q", in, got, want)

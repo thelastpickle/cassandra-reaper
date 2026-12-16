@@ -65,11 +65,24 @@ func registerClusterResource(s *Server, c *clusterResource) {
 // Java: ClusterResource.parseSeedHosts
 func parseSeedHosts(seedHost string) []string {
 	var hosts []string
-	for h := range strings.SplitSeq(seedHost, ",") {
+	for _, h := range javaSplitComma(seedHost) {
 		hosts = append(hosts, parseSeedHost(strings.TrimSpace(h)))
 	}
 	slices.Sort(hosts)
 	return slices.Compact(hosts)
+}
+
+// javaSplitComma is Java's s.split(","): trailing empty strings are dropped, except that an
+// empty s gives [""].
+func javaSplitComma(s string) []string {
+	parts := strings.Split(s, ",")
+	if s == "" {
+		return parts
+	}
+	for len(parts) > 0 && parts[len(parts)-1] == "" {
+		parts = parts[:len(parts)-1]
+	}
+	return parts
 }
 
 // parseSeedHost drops the "@cluster" suffix of a seed host.
@@ -89,8 +102,11 @@ func parseClusterNameFromSeedHost(seedHost string) (name string, ok bool, err er
 	if !strings.Contains(seedHost, "@") {
 		return "", false, nil
 	}
-	first, _, _ := strings.Cut(seedHost, ",")
-	parts := strings.Split(strings.TrimSpace(first), "@")
+	hosts := javaSplitComma(seedHost)
+	if len(hosts) == 0 {
+		return "", false, nil
+	}
+	parts := strings.Split(strings.TrimSpace(hosts[0]), "@")
 	if len(parts) < 2 {
 		return "", false, fmt.Errorf("no cluster name in the first seed host of %q", seedHost)
 	}
