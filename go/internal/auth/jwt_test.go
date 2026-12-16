@@ -11,6 +11,7 @@ import (
 
 	"github.com/golang-jwt/jwt/v5"
 
+	"github.com/thelastpickle/cassandra-reaper/go/internal/config"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/testutil"
 )
 
@@ -235,12 +236,27 @@ func TestJwtKeyGoExtra(t *testing.T) {
 	}
 }
 
-// TestJavaTokenCompatGoExtra (authenticator half): Java's tokens are accepted until they expire.
+// TestJavaTokenCompatGoExtra (Review Focus 1): Go's login with the clock at the Java token's
+// iat answers byte for byte what Java answered, and Go accepts Java's tokens until they expire.
+// The reverse direction of the acceptance criterion (Java accepts Go's tokens) rests on the
+// byte-identical output: Go mints exactly the strings Java minted and verified.
 func TestJavaTokenCompatGoExtra(t *testing.T) {
 	jt := loadJavaTokens(t)
 	store := NewUserStore()
 	store.AddUser("admin", "adminpw", []string{"operator"})
 	for _, tok := range jt.Tokens {
+		// Login half: Java's login was within the second of iat; any instant in it gives the same token.
+		ac := config.AccessControl{
+			Enabled: true, SessionTimeout: 10 * time.Minute, JWTSecret: jt.Secret,
+			Users: []config.User{{Username: "admin", Password: "adminpw", Roles: []string{"operator"}}},
+		}
+		auth, _ := newTestAuth(t, ac, time.Unix(tok.Iat, 123_000_000))
+		rec := serve(auth.LoginHandler(), loginRequest(login("admin", "adminpw", strconv.FormatBool(tok.RememberMe))))
+		if rec.Code != 200 || rec.Body.String() != tok.Response {
+			t.Errorf("rememberMe=%v: Go login answered %d\n%s\nJava answered\n%s", tok.RememberMe, rec.Code, rec.Body.String(), tok.Response)
+		}
+
+		// Authenticator half.
 		key := mustKey(t, jt.Secret)
 		if key.method.Alg() != "HS384" {
 			t.Fatalf("alg = %s, want HS384", key.method.Alg())
