@@ -20,6 +20,8 @@ func registerResources(s *Server, app *service.AppContext) error {
 		return errors.New("api: Options.App.ClusterFacade is nil")
 	case app.Clock == nil:
 		return errors.New("api: Options.App.Clock is nil")
+	case app.RepairManager == nil:
+		return errors.New("api: Options.App.RepairManager is nil")
 	}
 	ctx := context.Background()
 	scheduler, err := service.NewClusterRepairScheduler(ctx, app, app.Storage.RepairRunDao())
@@ -37,5 +39,6 @@ func registerResources(s *Server, app *service.AppContext) error {
 		logger:                 s.logger,
 	})
 	registerReaperResource(s, app)
+	registerRepairRunResource(s, newRepairRunResource(app, s.logger))
 	return nil
 }

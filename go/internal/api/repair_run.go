@@ -19,11 +19,13 @@ import (
 	"fmt"
 	"log/slog"
 	"math"
+	"net/http"
 	"net/url"
 	"regexp"
 	"strconv"
 	"strings"
 
+	"github.com/thelastpickle/cassandra-reaper/go/internal/api/view"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/core"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/management"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/service"
@@ -363,4 +365,178 @@ func (r *repairRunResource) getIntensity(intensityStr string, present bool) floa
 	intensity := r.appCtx.Config.RepairIntensity
 	r.logger.Debug(fmt.Sprintf("no intensity given, so using default value: %v", intensity))
 	return intensity
+}
+
+// registerRepairRunResource registers the routes of RepairRunResource with their @RolesAllowed.
+func registerRepairRunResource(s *Server, r *repairRunResource) {
+	write := s.Auth().RolesAllowed("operator")
+	s.HandleApp("POST /repair_run", write(http.HandlerFunc(r.addRepairRun)))
+}
+
+// repairRunURI is the Location of a run: <base>/repair_run/<id>.
+//
+// Java: RepairRunResource.buildRepairRunUri
+func repairRunURI(req *http.Request, id core.UUID) string {
+	return requestBaseURI(req) + "/repair_run/" + id.String()
+}
+
+// writeJSONText answers a resource's String entity: msg as is, with the resource's
+// @Produces(APPLICATION_JSON) content type.
+func writeJSONText(w http.ResponseWriter, status int, msg string) {
+	writeText(w, status, "application/json", msg)
+}
+
+// isUncaughtServiceError reports the service errors that are Java runtime exceptions
+// (IllegalStateException, IllegalArgumentException), which a resource catching only
+// ReaperException lets through to Dropwizard's 500.
+func isUncaughtServiceError(err error) bool {
+	var ise *service.IllegalStateError
+	var iae *service.IllegalArgumentError
+	return errors.As(err, &ise) || errors.As(err, &iae)
+}
+
+// addRepairRun creates a repair run without starting it, and answers 201 with its
+// RepairRunStatus and Location.
+//
+// Java: RepairRunResource.addRepairRun
+func (r *repairRunResource) addRepairRun(w http.ResponseWriter, req *http.Request) {
+	ctx := req.Context()
+	q := req.URL.Query()
+	if !queryIntsParse(q, addRepairIntParams...) {
+		writeStatusError(w, http.StatusNotFound) // Jersey: a @QueryParam that fails conversion
+		return
+	}
+	status, msg, err := checkRequestForAddRepair(ctx, r.appCtx, q)
+	if err != nil {
+		writeInternalError(w, r.logger, err)
+		return
+	}
+	if status != 0 {
+		writeJSONText(w, status, msg)
+		return
+	}
+
+	clusterName, _ := optString(q, "clusterName")
+	keyspace, _ := optString(q, "keyspace")
+	owner, _ := optString(q, "owner")
+	cluster, err := r.appCtx.Storage.ClusterDao().GetCluster(ctx, core.ToSymbolicName(clusterName))
+	if errors.Is(err, storage.ErrNotFound) {
+		writeJSONText(w, http.StatusNotFound, `Cluster "`+clusterName+`" not found`)
+		return
+	}
+	if err != nil {
+		writeInternalError(w, r.logger, err)
+		return
+	}
+
+	// reaperError answers a ReaperException caught by the outer catch: 500 with its message.
+	reaperError := func(err error) {
+		if isUncaughtServiceError(err) {
+			writeInternalError(w, r.logger, err)
+			return
+		}
+		r.logger.Error(err.Error(), "error", err)
+		writeJSONText(w, http.StatusInternalServerError, err.Error())
+	}
+	// parsed answers 404 with an IllegalArgumentException's message, else the outer catch.
+	parsed := func(err error) bool {
+		if err == nil {
+			return true
+		}
+		var iae *service.IllegalArgumentError
+		if errors.As(err, &iae) {
+			r.logger.Error(iae.Message)
+			writeJSONText(w, http.StatusNotFound, iae.Message)
+			return false
+		}
+		reaperError(err)
+		return false
+	}
+	tablesParam, _ := optString(q, "tables")
+	tableNames, err := r.repairRunService.GetTableNamesBasedOnParam(ctx, cluster, keyspace, tablesParam)
+	if !parsed(err) {
+		return
+	}
+	blacklistParam, _ := optString(q, "blacklistedTables")
+	blacklistedTableNames, err := r.repairRunService.GetTableNamesBasedOnParam(ctx, cluster, keyspace, blacklistParam)
+	if !parsed(err) {
+		return
+	}
+	nodesParam, _ := optString(q, "nodes")
+	nodesToRepair, err := r.repairRunService.GetNodesToRepairBasedOnParam(ctx, cluster, nodesParam)
+	if !parsed(err) {
+		return
+	}
+	datacentersParam, _ := optString(q, "datacenters")
+	datacentersToRepair := service.GetDatacentersToRepairBasedOnParam(datacentersParam)
+
+	timeout, hasTimeout, _ := optInt(q, "timeout")
+	if !hasTimeout {
+		timeout = r.appCtx.Config.HangingRepairTimeoutMins
+	}
+	forceParam, _ := optString(q, "force")
+	force := strings.EqualFold(forceParam, "true") // Boolean.parseBoolean; absent is false
+	subrangeStr, hasSubrange := optString(q, "subrangeIncrementalRepair")
+	subrangeIncrementalRepair := r.getSubrangeIncrementalRepair(subrangeStr, hasSubrange)
+	incrementalStr, hasIncremental := optString(q, "incrementalRepair")
+	incrementalRepair := r.getIncrementalRepair(incrementalStr, hasIncremental)
+	repairThreadCount, hasThreads, _ := optInt(q, "repairThreadCount")
+	if !hasThreads {
+		repairThreadCount = defaultRepairThreadCount
+	}
+
+	builder := core.NewRepairUnitBuilder().
+		WithClusterName(cluster.Name).
+		WithKeyspaceName(keyspace).
+		WithColumnFamilies(tableNames).
+		WithIncrementalRepair(incrementalRepair).
+		WithSubrangeIncrementalRepair(subrangeIncrementalRepair).
+		WithNodes(nodesToRepair).
+		WithDatacenters(datacentersToRepair).
+		WithBlacklistedTables(blacklistedTableNames).
+		WithRepairThreadCount(repairThreadCount).
+		WithTimeout(timeout)
+
+	theRepairUnit, found, err := r.repairUnitService.GetOrCreateRepairUnit(ctx, cluster, builder, force)
+	if err != nil {
+		writeInternalError(w, r.logger, err) // Java: runtime exceptions, not caught
+		return
+	}
+	if !found {
+		writeJSONText(w, http.StatusConflict, "An existing repair unit conflicts with your repair run.")
+		return
+	}
+	if theRepairUnit.IncrementalRepair != incrementalRepair && theRepairUnit.SubrangeIncrementalRepair != subrangeIncrementalRepair {
+		writeJSONText(w, http.StatusConflict, fmt.Sprintf(
+			"A repair unit %s already exist for the same cluster/keyspace/tables"+
+				" but with a different incremental repair value. Requested value %t | Existing value: %t",
+			theRepairUnit.ID, incrementalRepair, theRepairUnit.IncrementalRepair))
+		return
+	}
+
+	parallelism := r.appCtx.Config.RepairParallelism
+	if p, ok := optString(q, "repairParallelism"); ok {
+		r.logger.Debug(fmt.Sprintf("using given repair parallelism %s instead of configured value %s", p, r.appCtx.Config.RepairParallelism.Name()))
+		parallelism, _ = core.ParseRepairParallelism(strings.ToUpper(p)) // checked above
+	}
+	if incrementalRepair || subrangeIncrementalRepair {
+		parallelism = core.RepairParallelismParallel
+	}
+
+	intensityStr, hasIntensity := optString(q, "intensity")
+	intensity := r.getIntensity(intensityStr, hasIntensity)
+	segmentCountPerNode, hasSegments, _ := optInt(q, "segmentCountPerNode")
+	segments := r.getSegments(segmentCountPerNode, hasSegments, subrangeIncrementalRepair, incrementalRepair)
+	var cause *string
+	if c, ok := optString(q, "cause"); ok {
+		cause = &c
+	}
+	newRepairRun, err := r.repairRunService.RegisterRepairRun(ctx, cluster, theRepairUnit, cause, owner,
+		segments, parallelism, intensity, false)
+	if err != nil {
+		reaperError(err)
+		return
+	}
+	w.Header().Set("Location", repairRunURI(req, newRepairRun.ID))
+	_ = writeJSON(w, http.StatusCreated, view.NewRepairRunStatus(newRepairRun, theRepairUnit, 0, r.appCtx.Clock.Now()))
 }

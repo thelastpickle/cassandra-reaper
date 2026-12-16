@@ -18,7 +18,8 @@ import (
 
 // resourceEnv is a server with the REST resources registered on an engine context: in-memory
 // storage, enginetest.TestConfig(), a FakeClusterFacade answering zero values (Java's
-// mock(ClusterFacade.class)) and a fake clock at enginetest.FixedNow. Requests go through the
+// mock(ClusterFacade.class)), a fake clock at enginetest.FixedNow and a RepairManager (retry
+// delay 10s, one parallel repair, closed at cleanup). Requests go through the
 // whole app chain (router, auth, CORS).
 type resourceEnv struct {
 	server *Server
@@ -42,6 +43,8 @@ func newResourceServer(t *testing.T, opts ...func(*Options)) *resourceEnv {
 	app.Storage = store
 	app.ClusterFacade = facade
 	app.Clock = clock
+	app.RepairManager = service.NewRepairManagerFromContext(app, 10*time.Second, 1, store.RepairRunDao())
+	t.Cleanup(app.RepairManager.Close)
 
 	o := Options{Config: testConfig(), Storage: store, App: app, Logger: slog.New(slog.DiscardHandler)}
 	for _, opt := range opts {

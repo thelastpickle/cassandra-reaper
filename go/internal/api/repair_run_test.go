@@ -2,15 +2,22 @@ package api
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"maps"
 	"math"
+	"math/big"
 	"net/http/httptest"
 	"net/url"
 	"slices"
+	"strconv"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/thelastpickle/cassandra-reaper/go/internal/core"
+	"github.com/thelastpickle/cassandra-reaper/go/internal/management"
+	"github.com/thelastpickle/cassandra-reaper/go/internal/testutil/enginetest"
 )
 
 // newRepairRunResource is the resource of a resourceEnv, for the tests that call Java's
@@ -246,4 +253,375 @@ func TestRepairRunResource_queryIntsGoExtra(t *testing.T) {
 			t.Errorf("queryIntsParse(%q) = %v, want %v", q, got, want)
 		}
 	}
+}
+
+// The setup of RepairRunResourceTest: a cluster (RandomPartitioner, seed 127.0.0.1) whose node
+// answers Cassandra 3.11.4, the tokens 0/100/200 on three nodes, keyspace rrKeyspace with the STCS
+// table testTable, and a RepairManager. Config: intensity 0.5, segment timeout 30.
+const (
+	rrCluster  = "testcluster_abcdef"
+	rrKeyspace = "testkeyspace_abcdef"
+	rrOwner    = "test"
+	rrSTCS     = "SizeTieredCompactionStrategy"
+)
+
+var rrThreeNodes = []string{"127.0.0.1", "127.0.0.2", "127.0.0.3"}
+
+func newRepairRunEnv(t *testing.T) *resourceEnv {
+	t.Helper()
+	e := newResourceServer(t)
+	e.app.Config.RepairIntensity = 0.5
+	e.app.Config.HangingRepairTimeoutMins = 30
+	e.addCluster(t, rrCluster, core.ClusterStateActive, "127.0.0.1")
+	e.setTables(rrKeyspace, core.Table{Name: "testTable", CompactionStrategy: rrSTCS})
+	f := e.facade
+	f.GetCassandraVersionFn = func(context.Context, core.Cluster) (string, error) { return "3.11.4", nil }
+	f.GetEndpointToHostIDFn = func(context.Context, core.Cluster) (map[string]string, error) {
+		return map[string]string{"node1": "127.0.0.1"}, nil
+	}
+	f.GetTokensFn = func(context.Context, core.Cluster) ([]*big.Int, error) {
+		return []*big.Int{big.NewInt(0), big.NewInt(100), big.NewInt(200)}, nil
+	}
+	f.GetRangeToEndpointMapFn = func(context.Context, core.Cluster, string) (management.RangeToEndpoints, error) {
+		return management.RangeToEndpoints{ // RepairRunnerTest.threeNodeClusterWithIps
+			{Range: []string{"0", "100"}, Endpoints: []string{"127.0.0.1", "127.0.0.2", "127.0.0.3"}},
+			{Range: []string{"100", "200"}, Endpoints: []string{"127.0.0.2", "127.0.0.3", "127.0.0.1"}},
+			{Range: []string{"200", "0"}, Endpoints: []string{"127.0.0.3", "127.0.0.1", "127.0.0.2"}},
+		}, nil
+	}
+	f.TokenRangeToEndpointFn = func(context.Context, core.Cluster, string, core.Segment) []string {
+		return slices.Clone(rrThreeNodes)
+	}
+	proxy := enginetest.NewFakeProxy("127.0.0.1")
+	proxy.GetDatacenterFn = func(context.Context, string) (string, error) { return "dc1", nil }
+	f.ConnectFn = func(context.Context, core.Cluster) (management.CassandraManagementProxy, error) { return proxy, nil }
+	f.NodeIsDirectlyAccessibleFn = func(string, string) bool { return true }
+	f.GetDatacenterFn = func(context.Context, core.Cluster, string) (string, error) { return "dc1", nil }
+	return e
+}
+
+// setTables makes the facade answer tables for keyspace.
+func (e *resourceEnv) setTables(keyspace string, tables ...core.Table) {
+	e.facade.GetTablesForKeyspaceFn = func(_ context.Context, _ core.Cluster, ks string) ([]core.Table, error) {
+		if ks != keyspace {
+			return nil, nil
+		}
+		return slices.Clone(tables), nil
+	}
+	e.facade.GetKeyspacesFn = func(context.Context, core.Cluster) ([]string, error) { return []string{keyspace}, nil }
+}
+
+// rrQuery is addRepairRun's query (Java's test helper): SEQUENTIAL, timeout 30.
+func rrQuery(cluster, keyspace string, tables []string, owner string, segments int, nodes, blacklist []string, threads int) url.Values {
+	q := url.Values{"repairParallelism": {"SEQUENTIAL"}, "timeout": {"30"}, "repairThreadCount": {strconv.Itoa(threads)},
+		"segmentCountPerNode": {strconv.Itoa(segments)}}
+	set := func(k, v string) {
+		if v != "" {
+			q.Set(k, v)
+		}
+	}
+	set("clusterName", cluster)
+	set("keyspace", keyspace)
+	set("owner", owner)
+	set("tables", strings.Join(tables, ","))
+	set("nodes", strings.Join(nodes, ","))
+	set("blacklistedTables", strings.Join(blacklist, ","))
+	return q
+}
+
+func (e *resourceEnv) addRepairRun(q url.Values) capturedResponse {
+	return e.do("POST", "/repair_run?"+q.Encode(), nil)
+}
+
+// addDefaultRepairRun is Java's addDefaultRepairRun: cause "" (Optional.of("")).
+func (e *resourceEnv) addDefaultRepairRun() capturedResponse {
+	q := rrQuery(rrCluster, rrKeyspace, []string{"testTable"}, rrOwner, 6, nil, nil, 2)
+	return e.addRepairRun(q)
+}
+
+// rrStatus is the part of a RepairRunStatus body the tests read.
+type rrStatus struct {
+	ID                string   `json:"id"`
+	Cause             string   `json:"cause"`
+	Owner             string   `json:"owner"`
+	State             string   `json:"state"`
+	Intensity         float64  `json:"intensity"`
+	ColumnFamilies    []string `json:"column_families"`
+	BlacklistedTables []string `json:"blacklisted_tables"`
+	IncrementalRepair bool     `json:"incremental_repair"`
+	TotalSegments     int      `json:"total_segments"`
+	RepairParallelism string   `json:"repair_parallelism"`
+	SegmentsRepaired  int      `json:"segments_repaired"`
+	RepairThreadCount int      `json:"repair_thread_count"`
+	SegmentTimeout    int      `json:"segment_timeout"`
+	RepairUnitID      string   `json:"repair_unit_id"`
+}
+
+// runStatus decodes a RepairRunStatus body.
+func runStatus(t *testing.T, got capturedResponse) rrStatus {
+	t.Helper()
+	var s rrStatus
+	if err := json.Unmarshal(got.Body, &s); err != nil {
+		t.Fatalf("%d %s: %v", got.StatusCode, got.Body, err)
+	}
+	return s
+}
+
+func TestRepairRunResource_testAddRepairRun(t *testing.T) {
+	e := newRepairRunEnv(t)
+	ctx := context.Background()
+	timeCreate := e.clock.Now()
+	got := e.addDefaultRepairRun()
+	if got.StatusCode != 201 {
+		t.Fatalf("status = %d %s", got.StatusCode, got.Body)
+	}
+	status := runStatus(t, got)
+	if loc := got.Header.Get("Location"); loc != "http://example.com/repair_run/"+status.ID {
+		t.Errorf("Location = %q", loc)
+	}
+	if status.SegmentsRepaired != 0 {
+		t.Errorf("segments_repaired = %d", status.SegmentsRepaired)
+	}
+	dao := e.app.Storage.RepairRunDao()
+	if n := e.clusterCount(t); n != 1 {
+		t.Errorf("clusters = %d", n)
+	}
+	count := func(f func() (int, error)) int {
+		t.Helper()
+		n, err := f()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	forCluster := func(limit int) []core.RepairRun {
+		t.Helper()
+		runs, err := dao.GetRepairRunsForCluster(ctx, rrCluster, limit)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return runs
+	}
+	if n := len(forCluster(2)); n != 1 {
+		t.Errorf("runs for cluster = %d", n)
+	}
+	if n := count(func() (int, error) {
+		r, err := dao.GetRepairRunsForClusterPrioritiseRunning(ctx, rrCluster, 2)
+		return len(r), err
+	}); n != 1 {
+		t.Errorf("prioritised runs = %d", n)
+	}
+	ids, err := dao.GetRepairRunIDsForCluster(ctx, rrCluster, 0)
+	if err != nil || len(ids) != 1 {
+		t.Fatalf("ids = %v %v", ids, err)
+	}
+	run, ok, err := dao.GetRepairRun(ctx, ids[0])
+	if err != nil || !ok {
+		t.Fatal(ok, err)
+	}
+	unit, err := e.app.Storage.RepairUnitDao().GetRepairUnit(ctx, run.RepairUnitID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if run.RunState != core.RunStateNotStarted || !run.CreationTime.Equal(timeCreate) || run.Intensity != 0.5 ||
+		!run.StartTime.IsZero() || !run.EndTime.IsZero() || unit.RepairThreadCount != 2 {
+		t.Errorf("run = %+v, unit threads %d", run, unit.RepairThreadCount)
+	}
+	// tokens [0, 100, 200], 6 requested segments per node and 3 nodes causes generating 20
+	// RepairSegments
+	if n := count(func() (int, error) {
+		return e.app.Storage.RepairSegmentDao().GetSegmentAmountForRepairRunWithState(ctx, run.ID, core.SegmentStateNotStarted)
+	}); n != 20 {
+		t.Errorf("segments = %d, want 20", n)
+	}
+
+	// adding another repair run should work as well
+	e.clock.Advance(time.Second)
+	if got := e.addDefaultRepairRun(); got.StatusCode != 201 {
+		t.Fatalf("second: %d %s", got.StatusCode, got.Body)
+	}
+	if n := e.clusterCount(t); n != 1 {
+		t.Errorf("clusters = %d", n)
+	}
+	if a, b, c := len(forCluster(1)), len(forCluster(2)), len(forCluster(3)); a != 1 || b != 2 || c != 2 {
+		t.Errorf("runs for cluster with limits 1, 2, 3 = %d %d %d", a, b, c)
+	}
+	if forCluster(3)[0].ID != forCluster(1)[0].ID || forCluster(2)[0].ID != forCluster(1)[0].ID {
+		t.Error("the newest run is not first")
+	}
+}
+
+func blacklistTables() []core.Table {
+	return []core.Table{
+		{Name: "table1", CompactionStrategy: "org.apache.cassandra.db.compaction.TimeWindowCompactionStrategy"},
+		{Name: "table2", CompactionStrategy: "org.apache.cassandra.db.compaction.DateTieredCompactionStrategy"},
+		{Name: "table3", CompactionStrategy: "org.apache.cassandra.db.compaction.SizeTieredCompactionStrategy"},
+	}
+}
+
+func TestRepairRunResource_doesNotDisplayBlacklistedCompactionStrategies(t *testing.T) {
+	e := newRepairRunEnv(t)
+	e.app.Config.BlacklistTwcsTables = true
+	e.setTables(rrKeyspace, blacklistTables()...)
+	got := e.addRepairRun(rrQuery(rrCluster, rrKeyspace, nil, rrOwner, 6, nil, nil, 2))
+	status := runStatus(t, got)
+	if len(status.BlacklistedTables) != 0 || slices.Contains(status.ColumnFamilies, "table1") ||
+		slices.Contains(status.ColumnFamilies, "table2") || !slices.Contains(status.ColumnFamilies, "table3") {
+		t.Errorf("blacklisted %v, column families %v", status.BlacklistedTables, status.ColumnFamilies)
+	}
+}
+
+func TestRepairRunResource_displaysExplicitBlacklistedCompactionStrategies(t *testing.T) {
+	e := newRepairRunEnv(t)
+	e.app.Config.BlacklistTwcsTables = true
+	e.setTables(rrKeyspace, blacklistTables()...)
+	got := e.addRepairRun(rrQuery(rrCluster, rrKeyspace, []string{"table1"}, rrOwner, 6, nil, nil, 2))
+	status := runStatus(t, got)
+	for _, tbl := range []string{"table1", "table2", "table3"} {
+		if slices.Contains(status.BlacklistedTables, tbl) {
+			t.Errorf("blacklisted contains %s", tbl)
+		}
+	}
+	if !slices.Equal(status.ColumnFamilies, []string{"table1"}) {
+		t.Errorf("column families = %v", status.ColumnFamilies)
+	}
+}
+
+func TestRepairRunResource_testAddRunClusterNotInStorage(t *testing.T) {
+	e := newRepairRunEnv(t)
+	got := e.addRepairRun(rrQuery("othercluster", rrKeyspace, []string{"testTable"}, rrOwner, 6, nil, nil, 2))
+	if got.StatusCode != 404 || string(got.Body) != `Cluster "othercluster" not found` {
+		t.Errorf("%d %s", got.StatusCode, got.Body)
+	}
+}
+
+func TestRepairRunResource_testAddRunMissingArgument(t *testing.T) {
+	e := newRepairRunEnv(t)
+	got := e.addRepairRun(rrQuery(rrCluster, "", []string{"testTable"}, rrOwner, 6, nil, nil, 2))
+	if got.StatusCode != 400 || string(got.Body) != "keyspace argument missing" || got.Header.Get("Content-Type") != "application/json" {
+		t.Errorf("%d %s", got.StatusCode, got.Body)
+	}
+}
+
+func TestRepairRunResource_testAddRunMalformedForceParam(t *testing.T) {
+	e := newRepairRunEnv(t)
+	q := rrQuery(rrCluster, rrKeyspace, []string{"testTable"}, rrOwner, 6, nil, nil, 2)
+	q.Set("force", "foo")
+	got := e.addRepairRun(q)
+	if got.StatusCode != 400 || string(got.Body) != `invalid query parameter "force", expecting [True,False]` {
+		t.Errorf("%d %s", got.StatusCode, got.Body)
+	}
+}
+
+func TestRepairRunResource_addRepairRunGoExtra(t *testing.T) {
+	const base = "/repair_run?clusterName=" + rrCluster + "&keyspace=" + rrKeyspace + "&owner=me"
+	t.Run("bad integer is 404 before any check", func(t *testing.T) {
+		e := newRepairRunEnv(t)
+		for _, p := range []string{"segmentCountPerNode=abc", "repairThreadCount=x", "timeout=1.5"} {
+			got := e.do("POST", "/repair_run?"+p, nil) // no clusterName either
+			if got.StatusCode != 404 || string(got.Body) != `{"code":404,"message":"HTTP 404 Not Found"}` {
+				t.Errorf("%s: %d %s", p, got.StatusCode, got.Body)
+			}
+		}
+	})
+	t.Run("defaults", func(t *testing.T) {
+		e := newRepairRunEnv(t)
+		got := e.do("POST", base+"&cause=why", nil)
+		s := runStatus(t, got)
+		if got.StatusCode != 201 || s.Cause != "why" || s.Owner != "me" || s.RepairParallelism != "DATACENTER_AWARE" ||
+			s.RepairThreadCount != 1 || s.SegmentTimeout != 30 || !slices.Equal(s.ColumnFamilies, []string{"testTable"}) || s.IncrementalRepair {
+			t.Errorf("%d %s", got.StatusCode, got.Body)
+		}
+	})
+	t.Run("no cause", func(t *testing.T) {
+		e := newRepairRunEnv(t)
+		if s := runStatus(t, e.do("POST", base, nil)); s.Cause != "no cause specified" {
+			t.Errorf("cause = %q", s.Cause)
+		}
+	})
+	t.Run("incremental forces PARALLEL and one segment per node", func(t *testing.T) {
+		e := newRepairRunEnv(t)
+		e.facade.GetEndpointToHostIDFn = func(context.Context, core.Cluster) (map[string]string, error) {
+			m := map[string]string{}
+			for _, n := range rrThreeNodes {
+				m[n] = core.NewTimeUUID().String()
+			}
+			return m, nil
+		}
+		got := e.do("POST", base+"&incrementalRepair=true&repairParallelism=sequential&segmentCountPerNode=10&timeout=5", nil)
+		s := runStatus(t, got)
+		if got.StatusCode != 201 || s.RepairParallelism != "PARALLEL" || !s.IncrementalRepair || s.TotalSegments != 3 || s.SegmentTimeout != 5 {
+			t.Errorf("%d %s", got.StatusCode, got.Body)
+		}
+		// FindRepairUnit ignores the incremental flags; Java refuses the found unit only when both
+		// flags differ from the request's.
+		e.facade.GetCassandraVersionFn = func(context.Context, core.Cluster) (string, error) { return "4.0.1", nil }
+		got = e.do("POST", base+"&incrementalRepair=false&subrangeIncrementalRepair=true", nil)
+		want := "A repair unit " + s.RepairUnitID + " already exist for the same cluster/keyspace/tables but with a different incremental repair value. Requested value false | Existing value: true"
+		if got.StatusCode != 409 || string(got.Body) != want {
+			t.Errorf("both flags differ: %d %s", got.StatusCode, got.Body)
+		}
+		got = e.do("POST", base+"&incrementalRepair=false", nil)
+		if s := runStatus(t, got); got.StatusCode != 201 || !s.IncrementalRepair {
+			t.Errorf("one flag differs: %d %s", got.StatusCode, got.Body)
+		}
+	})
+	t.Run("intensity and parallelism from the query", func(t *testing.T) {
+		e := newRepairRunEnv(t)
+		got := e.do("POST", base+"&intensity=0x1p-2&repairParallelism=parallel", nil)
+		s := runStatus(t, got)
+		if s.Intensity != 0.25 || s.RepairParallelism != "PARALLEL" {
+			t.Errorf("%s", got.Body)
+		}
+	})
+	t.Run("unknown table, node, keyspace", func(t *testing.T) {
+		e := newRepairRunEnv(t)
+		for q, want := range map[string]string{
+			"&tables=nope":            `keyspace doesn't contain a table named "nope"`,
+			"&blacklistedTables=nope": `keyspace doesn't contain a table named "nope"`,
+			"&nodes=10.9.9.9":         `cluster "` + rrCluster + `" doesn't contain a node named "10.9.9.9"`,
+		} {
+			if got := e.do("POST", base+q, nil); got.StatusCode != 404 || string(got.Body) != want {
+				t.Errorf("%s: %d %s", q, got.StatusCode, got.Body)
+			}
+		}
+		got := e.do("POST", "/repair_run?clusterName="+rrCluster+"&keyspace=nope&owner=me", nil)
+		if got.StatusCode != 404 || string(got.Body) != "no column families found for keyspace" {
+			t.Errorf("keyspace: %d %s", got.StatusCode, got.Body)
+		}
+	})
+	t.Run("facade error is 500 text", func(t *testing.T) {
+		e := newRepairRunEnv(t)
+		e.facade.GetTablesForKeyspaceFn = func(context.Context, core.Cluster, string) ([]core.Table, error) {
+			return nil, core.NewReaperError("node down")
+		}
+		if got := e.do("POST", base, nil); got.StatusCode != 500 || string(got.Body) != "node down" {
+			t.Errorf("%d %s", got.StatusCode, got.Body)
+		}
+	})
+	t.Run("register error is 500 text", func(t *testing.T) {
+		e := newRepairRunEnv(t)
+		e.facade.GetTokensFn = func(context.Context, core.Cluster) ([]*big.Int, error) { return nil, core.NewReaperError("no tokens") }
+		got := e.do("POST", base, nil)
+		if got.StatusCode != 500 || string(got.Body) != `failed to generate repair segments for cluster "`+rrCluster+`"` {
+			t.Errorf("%d %s", got.StatusCode, got.Body)
+		}
+	})
+	t.Run("unit conflicting with a schedule", func(t *testing.T) {
+		e := newRepairRunEnv(t)
+		e.setTables(rrKeyspace, core.Table{Name: "testTable", CompactionStrategy: rrSTCS}, core.Table{Name: "other", CompactionStrategy: rrSTCS})
+		unit := enginetest.AddRepairUnit(t, e.app.Storage, e.cluster(t, rrCluster), rrKeyspace, enginetest.UnitTables()) // every table
+		if _, err := e.app.Storage.RepairScheduleDao().AddRepairSchedule(context.Background(),
+			core.NewRepairScheduleBuilder(unit.ID).WithDaysBetween(7).WithNextActivation(enginetest.FixedNow).
+				WithRepairParallelism(core.RepairParallelismParallel).WithIntensity(0.9).WithSegmentCountPerNode(0)); err != nil {
+			t.Fatal(err)
+		}
+		got := e.do("POST", base+"&tables=testTable", nil)
+		if got.StatusCode != 409 || string(got.Body) != "An existing repair unit conflicts with your repair run." {
+			t.Errorf("%d %s", got.StatusCode, got.Body)
+		}
+		if got := e.do("POST", base+"&tables=testTable&force=TRUE", nil); got.StatusCode != 201 {
+			t.Errorf("force: %d %s", got.StatusCode, got.Body)
+		}
+	})
 }
