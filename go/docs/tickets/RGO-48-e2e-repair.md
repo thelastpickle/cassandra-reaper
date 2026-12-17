@@ -74,3 +74,17 @@ in `c228459f`, `d11d4b37`, `b6b0d161`). Add scenarios that would have caught the
   host-side wait (`docker compose port`, readiness probe 200, `/ping` 204) and stops waiting as soon
   as any container exits.
 - The Go image for tests is built by `make -C go image VERSION=contract IMAGE=cassandra-reaper:contract-go`.
+
+## Note from RGO-46
+- Do **not** set `USE_MGMT_API` on the Management API nodes (RGO-46 removed it from
+  `go/contract/compose.yaml`): with it the image's entrypoint skips its whole cassandra.yaml setup,
+  so `listen_address` stays `localhost`, `CASSANDRA_SEEDS` is ignored, and the node gossips as
+  127.0.0.1. Reaper connects to the gossip address, so it reached itself (`/api/v0/...` 404, "no
+  host could be reached through HTTP") and every repair failed. Without it the node listens and
+  broadcasts on its container address and `CASSANDRA_SEEDS` works for a 3-node ring.
+- On one node, RF 1, segments end at once ("nothing to repair"); a run of 70 segments at
+  intensity 0.1 lasts about a minute and a half. `go/contract/suite_client_go_*` shows the
+  waits (`Request.Until`, `waitRunState`, `waitStartedSegment`).
+- Segments of the same run are identical in Java and Go on the same ring (token ranges and
+  replicas compared in the `run-segments` contract case): the differential check of scope item 4
+  holds on one node already.

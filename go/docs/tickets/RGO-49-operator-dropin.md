@@ -63,3 +63,16 @@
   one volume is therefore covered at the storage level.
 - Images under test: Java `thelastpickle/cassandra-reaper:5.2.1` pinned by digest in
   `go/contract/compose.yaml`; Go built with `make -C go image`.
+
+## Note from RGO-46
+- k8ssandra-operator v1.35.0 (latest on 2026-12-17) pins `reaper-client-go` v0.4.0 and calls only
+  `Login`, `AddCluster` (`PUT /cluster/{name}?seedHost=<dc service>`, on every reconcile) and
+  `GetClusterNames` (`pkg/reaper/manager.go`). All three, and every other client method, pass
+  against Go in the contract suite (`TestClientGoCalls`, and `TestClientGo` with the real client);
+  `go/contract/client_go_calls.md` lists them.
+- `Login` must not see a `Set-Cookie: JSESSIONID` (the client would then call `GET /jwt`, which
+  neither server has): neither server sets it.
+- A second `AddCluster` of a registered cluster is 204 in both, but only if Reaper reaches the node
+  through its gossip address: with a node gossiping as 127.0.0.1 both servers answer 500 "failed to
+  update cluster … from new seed hosts" (seen in compose, see the RGO-48 note), which the operator
+  would report as a failed reconcile.

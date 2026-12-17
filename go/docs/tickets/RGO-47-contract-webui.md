@@ -46,3 +46,24 @@
 - Static UI files: compare `Content-Type` and the body byte for byte only if both images embed the
   same UI build; otherwise compare the status only (`CompareOpts.StatusOnly`). `ETag` and
   `Last-Modified` are not compared unless a case lists them in `CompareOpts.Headers`.
+
+## Note from RGO-46
+- Reuse `ensureSchema(t)` (`go/contract/schema_test.go`): keyspace `contract_ks` (tables `t1`,
+  `t2`) for runs, `contract_sched` (`t1`) for schedules, and the constants `clusterName`
+  (`testcluster`), `seedHost` (`cassandra`). Both servers refuse a run whose tables overlap a
+  schedule's with other options (409 "An existing repair unit conflicts with your repair run"),
+  hence the two keyspaces. Name the case file `suite_webui_*_test.go` and leave no cluster, run or
+  schedule behind (`cleanupClientGo` in `suite_client_go_cases_test.go` shows a failure cleanup).
+- Harness additions: `Request.Until` (wait for a state, `*.state` for any segment),
+  `CompareOpts.UnmaskKeys` (compare segment token ranges), `CompareOpts.TextBody` (most error
+  bodies are plain text under `application/json` in both servers), empty bodies compare as empty,
+  `Location` is compared with UUIDs masked. See the README.
+- The compose node no longer sets `USE_MGMT_API`: it gossips on its container address, so
+  `GET /cluster/{name}` (with `nodes_status`) and repairs work. With 64 segments per node and
+  intensity 0.1 a run on one node stays RUNNING for a minute or more; a run is PAUSED right after
+  `PUT …/state/PAUSED` in both.
+- Behaviours already compared and equal: a second registration of the cluster (204), DELETE of a
+  cluster with a schedule (409 "as it has repair schedules"), segment abort (200, the segment
+  back to NOT_STARTED with `failCount` + 1), DELETE of a run by another owner (409), of an unknown
+  run (404 `Repair run %s<id> not found`). `DELETE /cluster?force=true` with a RUNNING run is the
+  RGO-38 expected difference (Java 202 and deletes the run too, Go 409).
