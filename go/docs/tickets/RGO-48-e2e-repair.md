@@ -88,3 +88,17 @@ in `c228459f`, `d11d4b37`, `b6b0d161`). Add scenarios that would have caught the
 - Segments of the same run are identical in Java and Go on the same ring (token ranges and
   replicas compared in the `run-segments` contract case): the differential check of scope item 4
   holds on one node already.
+
+## Note from RGO-47
+- Pause, resume and abort as the UI sends them (`PUT /repair_run/{id}/state/{PAUSED|RUNNING|ABORTED}`,
+  `PUT …/intensity/{i}` on a PAUSED run) behave the same on Java and Go; a run is PAUSED right
+  after the PUT, and `PUT …/intensity` on a RUNNING run is refused (both).
+- `DELETE /repair_run/{id}?owner=` is accepted on a PAUSED run (202, both servers; the UI only
+  shows the button for runs that are neither RUNNING nor PAUSED) and refused on a RUNNING one
+  (409). A scenario that cleans up a paused run does not need to abort it first.
+- `POST /repair_schedule/start/{id}` starts the schedule's run at once (the run is RUNNING within
+  a few seconds, cause `scheduled run (schedule id …)`): a quicker trigger than waiting a
+  SchedulingManager period, if the schedule scenario only needs a scheduled run.
+- `go/e2e/webui/check.spec.js` takes `LIST_TEXT` (default `reaper_test`), the text the run and
+  schedule lists must show; `go/contract/webui_playwright_test.go` shows how to run it in the
+  pinned Playwright image on a compose network (`CONTRACT_PLAYWRIGHT=1`).

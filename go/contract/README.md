@@ -33,6 +33,7 @@ Environment variables of the tagged tests:
 | `CONTRACT_JAVA_URL`, `CONTRACT_GO_URL` | both set: no compose, use these servers (user and password `admin`) |
 | `CONTRACT_KEEP=1` | leave the stack up after the run (`docker compose -p reaper-contract port reaper-go 8080` gives the address) |
 | `CONTRACT_REPORT` | report path (default `contract-report.json` here, git-ignored) |
+| `CONTRACT_PLAYWRIGHT=1` | also run `TestWebUIPlaywright`: the browser check `go/e2e/webui/check.spec.js` in the pinned Playwright image on the compose network, against `reaper-go` (Playwright's npm package is cached in the Docker volume `reaper-contract-playwright`) |
 
 On a start-up failure the last 50 log lines of each service are printed; a container that exits
 ends the wait at once. When servers are reused, their state is whatever earlier runs left: the
@@ -136,7 +137,8 @@ func TestRepairRuns(t *testing.T) {
   case that needs a clean slate (no clusters, no runs) runs before the cases that create state,
   or deletes what it needs gone in its `Setup`. Register the cluster with `seedHost=cassandra`;
   there is one node so far. Go runs top-level tests in file-name order: `smoke_test.go` first
-  (no cluster), then the `suite_*` files (`suite_client_go_*`, RGO-46; `suite_webui_*`, RGO-47).
+  (no cluster), then the `suite_*` files (`suite_client_go_*`, RGO-46; `suite_webui_*`, RGO-47), then
+  `webui_playwright_test.go` (off unless `CONTRACT_PLAYWRIGHT=1`).
   Each suite file leaves no cluster, run or schedule behind (and cleans up in `t.Cleanup` on
   failure). A run whose tables overlap a schedule's with other options is refused by both
   (409 "An existing repair unit conflicts with your repair run"): schedules go on
@@ -148,6 +150,12 @@ func TestRepairRuns(t *testing.T) {
 - **reaper-client-go.** [client_go_calls.md](client_go_calls.md) lists the calls of the operator's
   client; `TestClientGoCalls` has a case for each, and `TestClientGo` runs the real client
   (`github.com/k8ssandra/reaper-client-go`, imported only here) against both servers.
+- **Web UI.** [webui_calls.md](webui_calls.md) lists every REST call of the UI (`src/ui/app`)
+  with its call site, parameters and status (kept, N/A on Go, Go-only). `TestWebUICalls` sends
+  each kept call as the UI does (jQuery's `X-Requested-With` and `Accept`, form bodies with
+  `charset=UTF-8`, `$.param` queries, the static pages with the `jwtToken` cookie, compared with
+  `IgnoreBody`); `TestWebUIFlow` runs the UI's main flow with the token its own login returned
+  (`Header` values take `{{vars}}`).
 
 Any difference a case shows is a finding: fix Go, or record a decision, never bend the case. When
 a mismatch needs a unit-level reproduction, add a fixture to

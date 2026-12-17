@@ -6,6 +6,7 @@
 //   MODE       "go" (features hidden) or "java" (every feature visible, /reaper/features 404)
 //   USERNAME, PASSWORD  credentials when access control is on (empty: auth off)
 //   CLUSTER    the registered cluster to look at (default testcluster)
+//   LIST_TEXT  text the repair run and schedule lists must show (default reaper_test, the keyspace)
 //   SHOTS      directory for the screenshots (default ./screenshots)
 const { chromium } = require('playwright');
 const fs = require('fs');
@@ -16,6 +17,7 @@ const MODE = process.env.MODE || 'go';
 const USERNAME = process.env.USERNAME || '';
 const PASSWORD = process.env.PASSWORD || '';
 const CLUSTER = process.env.CLUSTER || 'testcluster';
+const LIST_TEXT = process.env.LIST_TEXT || 'reaper_test';
 const SHOTS = process.env.SHOTS || path.join(__dirname, 'screenshots');
 
 // Requests the Go UI must never make: the dropped features.
@@ -108,7 +110,7 @@ async function main() {
   }
 
   // Repair runs and schedules.
-  for (const [name, file, text] of [['repairs', 'repair.html', 'reaper_test'], ['schedules', 'schedules.html', 'reaper_test']]) {
+  for (const [name, file, text] of [['repairs', 'repair.html', LIST_TEXT], ['schedules', 'schedules.html', LIST_TEXT]]) {
     await page.goto(`${BASE}/webui/${file}?currentCluster=${CLUSTER}`);
     await page.waitForLoadState('networkidle');
     await page.waitForSelector(`text=${text}`, { timeout: 15000 }).catch(() => {});

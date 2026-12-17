@@ -76,3 +76,15 @@
   through its gossip address: with a node gossiping as 127.0.0.1 both servers answer 500 "failed to
   update cluster … from new seed hosts" (seen in compose, see the RGO-48 note), which the operator
   would report as a failed reconcile.
+
+## Note from RGO-47
+- UI login (scope item 3, "UI login with the operator-generated credentials"): the browser check
+  `go/e2e/webui/check.spec.js` logs in through the real UI and reaches the cluster list; run it
+  with `USERNAME`/`PASSWORD` from the operator's Reaper UI secret and `BASE_URL` set to the
+  port-forwarded Reaper service. `go/contract/webui_playwright_test.go` shows the `docker run`
+  (pinned Playwright image, npm package cached in a volume). `LIST_TEXT` is the text the run and
+  schedule lists must show (a keyspace name of the cluster).
+- The static pages need the `jwtToken` cookie the login page sets (without it: 302 to
+  `/webui/login.html`, same as Java); a probe or check that fetches `/webui` without logging in
+  gets the redirect, not 200. Every UI call matches Java in the contract suite
+  (`go/contract/webui_calls.md`).

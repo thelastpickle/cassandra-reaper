@@ -7,7 +7,9 @@ is a plain Node script on Playwright's library API, not part of `make test`.
 
 It expects one registered cluster (`CLUSTER`, default `testcluster`) with a repair run and a
 schedule on keyspace `reaper_test`, as the live capture setup
-(`internal/api/testdata/java/live.sh start`) provides.
+(`internal/api/testdata/java/live.sh start`) provides. `LIST_TEXT` changes the text the run and schedule lists must show
+(default `reaper_test`). The contract suite runs this check against its compose Go Reaper with
+`CONTRACT_PLAYWRIGHT=1` (`go/contract/webui_playwright_test.go`).
 
 ## Run it against the Go server
 
