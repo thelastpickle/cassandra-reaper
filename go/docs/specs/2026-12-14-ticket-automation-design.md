@@ -221,5 +221,5 @@ notification, and reports what happened and what's needed.
   README to describe the practice actually used. Each ticket branch is fast-forward merged
   locally and pushed, and there's no per-ticket PR.
 - Approving this design covers pushing `go-rewrite` to `fork` after each green ticket during
-  batches 1 to 8 (batches 7 and 8 approved by the user on 2026-12-16). Batch 9 needs the
-  user's approval before its first push (asked 2026-12-17). Nothing is pushed to `origin` or `master`.
+  batches 1 to 9 (batches 7 and 8 approved by the user on 2026-12-16, batch 9 on 2026-12-17).
+  Nothing is pushed to `origin` or `master`.
