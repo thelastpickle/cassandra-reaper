@@ -250,3 +250,67 @@ func TestWebUICalls(t *testing.T) {
 		{Name: "webui-cluster-names-after-delete", Request: jq(http.MethodGet, "/cluster", nil)},
 	})
 }
+
+// TestWebUIFlow is the UI's main flow, in order, with the token the flow's own login returned:
+// login → add cluster → cluster view → create schedule → pause and activate it → run it now →
+// the run and its segments → pause, change intensity, resume → abort a segment → abort the
+// run → delete the run, the schedule and the cluster.
+func TestWebUIFlow(t *testing.T) {
+	ensureSchema(t)
+	t.Cleanup(func() {
+		if t.Failed() {
+			cleanupClientGo(t)
+		}
+	})
+	const bearer = "Bearer {{flowJWT}}"
+	ui := func(method, path string, query url.Values) Request {
+		return withHeader(jq(method, path, query), "Authorization", bearer)
+	}
+	cluster := "/cluster/" + clusterName
+	runPath := "/repair_run/{{flowRun}}"
+	runs := func() Request { return ui(http.MethodGet, "/repair_run", runListQuery(clusterName)) }
+
+	runCases(t, []Case{
+		{Name: "flow-login", Request: withCapture(loginForm("admin", "false"), map[string]string{"flowJWT": "token"})},
+		{Name: "flow-page-index", Request: page("/webui/index.html", "{{flowJWT}}"), Compare: staticPage},
+		{Name: "flow-cluster-add", Request: withHeader(jqForm("/cluster/auth", addClusterGoForm(seedHost)), "Authorization", bearer)},
+		{Name: "flow-cluster-names", Request: ui(http.MethodGet, "/cluster", nil)},
+		// The cluster view with nodes_status, read twice: nothing in it is masked.
+		{Name: "flow-cluster-status", Request: ui(http.MethodGet, cluster, nil)},
+		{Name: "flow-cluster-status-again", Request: ui(http.MethodGet, cluster, nil)},
+		{Name: "flow-cluster-tables", Request: ui(http.MethodGet, cluster+"/tables", nil)},
+
+		{Name: "flow-schedule-create", Request: ui(http.MethodPost, "/repair_schedule", scheduleFormQuery())},
+		{Name: "flow-schedules", Request: withCapture(ui(http.MethodGet, "/repair_schedule", nil), map[string]string{"schedule": "0.id"})},
+		{Name: "flow-schedule-pause", Request: ui(http.MethodPut, "/repair_schedule/{{schedule}}", url.Values{"state": {"PAUSED"}})},
+		{Name: "flow-schedule-activate", Request: ui(http.MethodPut, "/repair_schedule/{{schedule}}", url.Values{"state": {"ACTIVE"}})},
+		{Name: "flow-schedule-start", Request: withHeader(ui(http.MethodPost, "/repair_schedule/start/{{schedule}}", nil), "Accept", jqAcceptText)},
+		{Name: "flow-run", Request: withCapture(withUntil(runs(), "0.state", "RUNNING"), map[string]string{"flowRun": "0.id"}),
+			Compare: runMoving},
+		{Name: "flow-run-segments", Request: withUntil(ui(http.MethodGet, runPath+"/segments", nil), "*.state", "RUNNING", "DONE"),
+			Compare: segmentsCompared},
+
+		{Name: "flow-run-pause", Request: ui(http.MethodPut, runPath+"/state/PAUSED", nil)},
+		{Name: "flow-run-paused", Request: withUntil(runs(), "0.state", "PAUSED"), Compare: CompareOpts{MaskKeys: []string{"segments_repaired"}}},
+		{Name: "flow-run-intensity", Request: ui(http.MethodPut, runPath+"/intensity/0.5", nil)},
+		{Name: "flow-run-resume", Request: ui(http.MethodPut, runPath+"/state/RUNNING", nil)},
+		{Name: "flow-run-running", Request: withUntil(runs(), "0.state", "RUNNING"), Compare: runMoving},
+
+		// The first segment of the list: running or not, both servers put it back to
+		// NOT_STARTED with failCount + 1.
+		{Name: "flow-run-segments-running", Request: withCapture(withUntil(ui(http.MethodGet, runPath+"/segments", nil),
+			"*.state", "RUNNING", "DONE"), map[string]string{"flowSegment": "0.id"}), Compare: segmentsCompared},
+		{Name: "flow-segment-abort", Request: ui(http.MethodPost, runPath+"/segments/abort/{{flowSegment}}", nil),
+			Compare: CompareOpts{UnmaskKeys: []string{"baseRange", "tokenRanges"}}},
+
+		{Name: "flow-run-abort", Request: ui(http.MethodPut, runPath+"/state/ABORTED", nil)},
+		{Name: "flow-run-aborted", Request: withUntil(runs(), "0.state", "ABORTED"), Compare: CompareOpts{MaskKeys: []string{"segments_repaired"}}},
+		{Name: "flow-run-delete", Request: ui(http.MethodDelete, runPath, url.Values{"owner": {webuiOwner}})},
+		{Name: "flow-runs-after-delete", Request: runs()},
+		{Name: "flow-schedule-pause-for-delete", Request: ui(http.MethodPut, "/repair_schedule/{{schedule}}", url.Values{"state": {"PAUSED"}})},
+		{Name: "flow-schedule-delete", Request: ui(http.MethodDelete, "/repair_schedule/{{schedule}}", url.Values{"owner": {webuiOwner}})},
+		{Name: "flow-schedules-after-delete", Request: ui(http.MethodGet, "/repair_schedule", nil)},
+		{Name: "flow-cluster-delete", Request: ui(http.MethodDelete, cluster, nil)},
+		{Name: "flow-cluster-names-after-delete", Request: ui(http.MethodGet, "/cluster", nil)},
+	})
+}
