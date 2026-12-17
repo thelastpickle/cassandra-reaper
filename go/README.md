@@ -19,6 +19,7 @@ make build VERSION=x.y.z   # stamps the version through -ldflags "-X main.versio
 make ui build              # the same, with the real web UI embedded (make ui needs docker)
 make test                  # go test -race ./...
 make lint                  # go vet, gofmt check, staticcheck (pinned in the Makefile)
+make contract              # Java vs Go contract suite and data round trip (needs docker)
 go run ./cmd/reaper        # run without building
 ```
 
@@ -152,6 +153,10 @@ base, waiting on a distroless rebuild.
 under `go/**`, under `src/server/src/main/resources/db/sqlite/**` (the SQLite migrations shared with
 the Java server), to `.dockerignore`, or to the workflow file itself, then builds, tests and scans
 the image (see [Container image](#container-image)).
+
+[`.github/workflows/go-contract.yml`](../.github/workflows/go-contract.yml) runs `make contract`
+(the Java vs Go contract suite, see [contract/README.md](contract/README.md)) nightly, on PRs
+touching `go/internal/api/**` or `go/contract/**`, and on pushes to `go-rewrite` touching the suite.
 
 ## Contributing
 

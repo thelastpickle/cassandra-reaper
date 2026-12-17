@@ -62,3 +62,15 @@ in `c228459f`, `d11d4b37`, `b6b0d161`). Add scenarios that would have caught the
 - **Keep one RF=1 case.** On RF=1 (or a one-node cluster) Cassandra answers `repair-0` for
   every segment ("Nothing to repair for segment"): run one schedule through several runs there
   and check the logs stay clean. The RF=3 scenarios cover real repair sessions.
+
+## Note from RGO-45
+- "Same compose base as RGO-45": `go/contract/compose.yaml` (project `reaper-contract`). Its
+  `cassandra` service is `k8ssandra/cass-management-api:4.1.12` pinned by digest with
+  `USE_MGMT_API=true`, `MAX_HEAP_SIZE=500M`, `HEAP_NEWSIZE=100M`, the Management API on 8080 published
+  on a random `127.0.0.1` port; one node only. For three nodes, give `go/e2e/` its own compose file
+  (or a compose override) with `CASSANDRA_SEEDS` pointing at the first node, and register the
+  cluster with `seedHost=<first service name>` from Reaper on the same network.
+- No compose `healthcheck:` for the Go image (no shell): `go/contract/env_test.go` shows the
+  host-side wait (`docker compose port`, readiness probe 200, `/ping` 204) and stops waiting as soon
+  as any container exits.
+- The Go image for tests is built by `make -C go image VERSION=contract IMAGE=cassandra-reaper:contract-go`.

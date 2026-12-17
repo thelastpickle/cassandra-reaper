@@ -55,3 +55,11 @@
 - Image for the test: `kind load docker-image` of a local `make -C go image` build, or
   `thelastpickle/cassandra-reaper:master-go` once CI has pushed it, set through
   `spec.reaper.containerImage` (registry/repository/tag).
+
+## Note from RGO-45
+- `go/contract/datacompat.sh` already checks the Go-to-Java direction on the same storage
+  (Java Reaper 5.2.1 starts on a `reaper.db` Go wrote and serves `/cluster` and
+  `/repair_schedule`); RGO-44 checked Java-to-Go. Switching the operator's image back and forth on
+  one volume is therefore covered at the storage level.
+- Images under test: Java `thelastpickle/cassandra-reaper:5.2.1` pinned by digest in
+  `go/contract/compose.yaml`; Go built with `make -C go image`.

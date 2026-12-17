@@ -35,3 +35,14 @@
 - Static UI serving (`/webui`, `/webui/`, assets, 404 empty, 304s, the auth redirect) is covered
   by Go tests in `internal/webui` and `internal/api/webui_test.go`; a contract case may compare
   status and `Content-Type` against Java, but not `ETag`/`Last-Modified` (deviations).
+
+## Note from RGO-45
+- Harness, compose base and conventions: `go/contract/README.md` and the RGO-45 note in RGO-46
+  (services `cassandra`, `reaper-java`, `reaper-go`; register with `seedHost=cassandra`; one node
+  only; cases run in order with no reset). The UI's own calls can be listed from
+  `go/e2e/webui/check.spec.js`'s network recording (RGO-43 note).
+- Every request carries `Origin: http://contract.test`, so the CORS headers the UI depends on are
+  compared on every case. `Vary` is never compared.
+- Static UI files: compare `Content-Type` and the body byte for byte only if both images embed the
+  same UI build; otherwise compare the status only (`CompareOpts.StatusOnly`). `ETag` and
+  `Last-Modified` are not compared unless a case lists them in `CompareOpts.Headers`.

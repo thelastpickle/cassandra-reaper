@@ -57,5 +57,8 @@ This runs `TestJavaDB_roundTrip` with `REAPER_JAVA_DB_KEEP` set to a temporary d
 test leaves its Go-modified copy of `reaper.db` there, then runs `JavaDbReadBack` on it.
 `JavaDbReadBack` opens the database with `MemoryStorageFacade`, reads every cluster, unit, run,
 segment, schedule and subscription, checks that the run Go added is there with its three
-segments, prints the counts and exits 1 on any error. CI has no Java; this check is wired into
-the contract job by RGO-45.
+segments, prints the counts and exits 1 on any error. It needs Java and Maven, so CI does not run
+it; CI runs the HTTP-level variant instead: `go/contract/datacompat.sh` (part of `make contract`
+and the `Go contract` workflow) keeps the same Go-modified `reaper.db`, starts the Java Reaper
+release image on it and checks `GET /cluster` and `GET /repair_schedule` (see
+`go/contract/README.md`).

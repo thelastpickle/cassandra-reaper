@@ -22,3 +22,23 @@
 ## Note from RGO-36
 Basic credentials are rejected by both servers (401). If `reaper-client-go` is run against a
 server with access control on, it must log in (`POST /login`) and send the Bearer token.
+
+## Note from RGO-45
+- The harness is in `go/contract/` (read its README). Add cases in a new `*_test.go` file with
+  `//go:build contract` and call `runCases(t, []Case{...})`; run them with `make -C go contract`
+  (`CONTRACT_SKIP_IMAGE=1` reuses the built Go image, `CONTRACT_KEEP=1` keeps the stack up,
+  `CONTRACT_JAVA_URL`/`CONTRACT_GO_URL` reuse running servers).
+- Compose base: `go/contract/compose.yaml`, project `reaper-contract`, services `cassandra`
+  (one Management API node, 4.1.12), `reaper-java` (5.2.1) and `reaper-go`. Register the cluster
+  with `POST /cluster?seedHost=cassandra` (the Reapers share the compose network). One node only
+  so far; add a second service if a case needs replicas.
+- State: cases run in order against Java then Go with no reset between them. The smoke cases
+  (`smoke_test.go`) run first and expect no cluster; a later case that needs a clean slate
+  deletes what it needs gone in its `Setup`. Go test runs top-level tests in file order and files
+  in name order, so keep the order inside one `runCases` call when it matters.
+- Capture ids with `Capture: map[string]string{"run": "id"}` and use `{{run}}`; each server gets
+  its own value. Times, durations, ETAs, `last_event`, segment times and token ranges are masked
+  by default, UUIDs everywhere. A recorded deviation is `ExpectDifferent`; an unrecorded one is a
+  finding (see the README).
+- Smoke finding fixed in RGO-45: Java's `HEAD /ping` 204 carries `Content-Type: text/plain`
+  (Jersey, explicit `@HEAD`), `GET /ping` none; Go now does the same.
