@@ -65,10 +65,12 @@ if [ ! -f "$out/index.html" ]; then
   exit 1
 fi
 
-restore() { git -C "$REPO" checkout -- go/internal/webui/dist; }
-if ! { find "$DIST" -mindepth 1 -delete && cp -R "$out"/. "$DIST"/; }; then
-  echo "ui: copying the build failed; restoring the placeholders" >&2
-  restore
+# Replace dist's contents, keeping the tracked .gitkeep: no tracked file is modified. Without an
+# index.html in dist, the binary serves the committed placeholder (placeholder/).
+clear_dist() { find "$DIST" -mindepth 1 -maxdepth 1 ! -name .gitkeep -exec rm -rf {} +; }
+if ! { clear_dist && cp -R "$out"/. "$DIST"/; }; then
+  echo "ui: copying the build failed; clearing dist (the placeholder UI will be embedded)" >&2
+  clear_dist
   exit 1
 fi
-echo "ui: $(find "$DIST" -type f | wc -l | tr -d ' ') files in $DIST"
+echo "ui: $(find "$DIST" -type f ! -name .gitkeep | wc -l | tr -d ' ') files in $DIST"

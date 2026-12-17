@@ -42,7 +42,7 @@ src/packaging/ssl-stores
 src/ui/theming/bootstrap/node_modules
 .vscode
 
-# Go web UI: built by `make ui` (go/internal/webui/build.sh); only the placeholders are committed
+# Go web UI: built by `make ui` (go/internal/webui/build.sh); the placeholders live in
+# go/internal/webui/placeholder/, and dist/ keeps only .gitkeep (go:embed needs a file)
 go/internal/webui/dist/*
-!go/internal/webui/dist/index.html
-!go/internal/webui/dist/login.html
+!go/internal/webui/dist/.gitkeep

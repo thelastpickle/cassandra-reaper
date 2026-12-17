@@ -2,8 +2,9 @@
 // at /webui the way Dropwizard's AssetsBundle("/assets/", "/webui", "index.html") does in
 // ReaperApplication.initialize. api.New registers Handler behind auth.WebuiFilter.
 //
-// Without a UI build, dist holds only the committed placeholder index.html and login.html, so
-// `go build` needs no node.
+// Without a UI build, dist holds only the committed .gitkeep and the committed placeholder
+// index.html and login.html (placeholder/) are served, so `go build` needs no node. `make ui`
+// only replaces dist's contents, so it never modifies a tracked file.
 package webui
 
 // Java member                          | Go member     | Notes
@@ -28,21 +29,39 @@ import (
 //go:embed all:dist
 var dist embed.FS
 
+//go:embed placeholder
+var placeholder embed.FS
+
+// gitkeep keeps dist in git (go:embed refuses an empty directory); it is never served.
+const gitkeep = ".gitkeep"
+
 // prefix is the URL path the UI is served under.
 const prefix = "/webui"
 
 // Handler serves the embedded UI for requests whose path is /webui or under /webui/. Its
 // Last-Modified is the time Handler is called.
 func Handler() http.Handler {
-	sub, err := fs.Sub(dist, "dist")
+	built, err := fs.Sub(dist, "dist")
 	if err != nil {
 		panic(err) // the embed pattern guarantees dist exists
 	}
-	h, err := newHandler(sub, time.Now())
+	fallback, err := fs.Sub(placeholder, "placeholder")
+	if err != nil {
+		panic(err) // the embed pattern guarantees placeholder exists
+	}
+	h, err := newHandler(pickUI(built, fallback), time.Now())
 	if err != nil {
 		panic(err) // the placeholder index.html is committed
 	}
 	return h
+}
+
+// pickUI is the UI build in dist when there is one (it has an index.html), else placeholder.
+func pickUI(dist, placeholder fs.FS) fs.FS {
+	if _, err := fs.Stat(dist, "index.html"); err == nil {
+		return dist
+	}
+	return placeholder
 }
 
 type asset struct {
@@ -65,7 +84,7 @@ func newHandler(fsys fs.FS, modTime time.Time) (*handler, error) {
 	h := &handler{assets: map[string]asset{}, lastModified: modTime.UTC().Truncate(time.Second)}
 	h.lastModHdr = h.lastModified.Format(http.TimeFormat)
 	err := fs.WalkDir(fsys, ".", func(p string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() {
+		if err != nil || d.IsDir() || p == gitkeep {
 			return err
 		}
 		b, err := fs.ReadFile(fsys, p)
