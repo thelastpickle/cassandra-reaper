@@ -82,6 +82,23 @@ if docker exec "$NAME" sh -c true >/dev/null 2>&1; then
 fi
 echo "ok: no shell"
 
+# Only Reaper's own directories belong to 1001; system directories stay root's.
+listing="$(docker export "$NAME" | tar --numeric-owner -tvf - 2>/dev/null)"
+# GNU tar prints "uid/gid" in one column, BSD tar prints them in columns 3 and 4.
+owner() {
+  awk -v p="$1" '$NF == p || $NF == p "/" { if ($2 ~ /\//) print $2; else print $3 "/" $4; exit }' <<<"$listing"
+}
+for d in etc var var/lib var/tmp usr/local/bin/reaper; do
+  o="$(owner "$d")"
+  [ "$o" = 0/0 ] || fail "/$d is owned by '$o', want root"
+done
+for d in var/lib/cassandra-reaper var/lib/cassandra-reaper/storage etc/cassandra-reaper/config \
+         etc/cassandra-reaper/shiro var/tmp/cassandra-reaper; do
+  o="$(owner "$d")"
+  [ "$o" = 1001/1001 ] || fail "/$d is owned by '$o', want 1001/1001"
+done
+echo "ok: ownership (system dirs root, Reaper dirs 1001)"
+
 user="$(docker image inspect -f '{{.Config.User}}' "$IMAGE")"
 [ "$user" = "$EXPECT_USER" ] || fail "image User is '$user', want '$EXPECT_USER'"
 echo "ok: image User $user"

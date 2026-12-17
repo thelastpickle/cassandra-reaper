@@ -37,12 +37,15 @@ RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache
     CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
     go build -trimpath -ldflags "-s -w -X main.version=$VERSION" -o /out/reaper ./cmd/reaper
 # The final stage has no shell: make the directories here, as the Java image does, owned by
-# 1001:1001 (COPY --chown) and group-writable, so an fsGroup (the operator's is 1000) works too.
+# 1001:1001 (COPY --chown). The leaves are group-writable, so an fsGroup (the operator's is
+# 1000) works too; the COPY targets themselves get 0755, as Java's mkdir gives them.
 RUN mkdir -p /out/rootfs/var/lib/cassandra-reaper/storage \
              /out/rootfs/etc/cassandra-reaper/config \
              /out/rootfs/etc/cassandra-reaper/shiro \
              /out/rootfs/var/tmp/cassandra-reaper \
- && chmod -R 0775 /out/rootfs/var/lib/cassandra-reaper /out/rootfs/etc/cassandra-reaper /out/rootfs/var/tmp/cassandra-reaper
+ && chmod 0775 /out/rootfs/var/lib/cassandra-reaper/storage \
+               /out/rootfs/etc/cassandra-reaper/config \
+               /out/rootfs/etc/cassandra-reaper/shiro
 
 # gcr.io/distroless/static-debian12:nonroot, multi-arch index digest: CA certificates, tzdata,
 # /etc/passwd, no shell and no package manager.
@@ -126,7 +129,11 @@ ENV REAPER_SEGMENT_COUNT_PER_NODE=64 \
     REAPER_MEMORY_STORAGE_DIRECTORY="/var/lib/cassandra-reaper/storage" \
     REAPER_PURGE_RECORDS_AFTER_IN_DAYS=30
 
-COPY --from=build --chown=1001:1001 /out/rootfs/ /
+# One COPY per tree: a COPY --chown of the whole rootfs would also re-own /etc, /var, /var/lib
+# and /var/tmp.
+COPY --from=build --chown=1001:1001 /out/rootfs/var/lib/cassandra-reaper /var/lib/cassandra-reaper
+COPY --from=build --chown=1001:1001 /out/rootfs/etc/cassandra-reaper /etc/cassandra-reaper
+COPY --from=build --chown=1001:1001 /out/rootfs/var/tmp/cassandra-reaper /var/tmp/cassandra-reaper
 COPY --from=build /out/reaper /usr/local/bin/reaper
 
 VOLUME /var/lib/cassandra-reaper

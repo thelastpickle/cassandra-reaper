@@ -78,8 +78,9 @@ What it keeps from the Java image:
 - **User and group 1001**, so volumes written by the Java image keep working. The binary runs as
   any uid.
 - **`VOLUME /var/lib/cassandra-reaper`**, with `storage/` in it (where `reaper.db` lives),
-  `/etc/cassandra-reaper/{config,shiro}` and `/var/tmp/cassandra-reaper`, all owned by 1001:1001,
-  mode 0775 (group-writable, for an `fsGroup`).
+  `/etc/cassandra-reaper/{config,shiro}` and `/var/tmp/cassandra-reaper`, all owned by 1001:1001.
+  `storage`, `config` and `shiro` are mode 0775 (group-writable, for an `fsGroup`); the others 0755,
+  as in Java. System directories (`/etc`, `/var`, ...) stay root's: the smoke test checks it.
 - **Ports** 8080 (app) and 8081 (admin: `/healthcheck`, `/prometheusMetrics`).
 - **`CMD ["cassandra-reaper"]`**, with `ENTRYPOINT ["/usr/local/bin/reaper"]`. The commands of the
   table above can be passed as arguments (`docker run <image> schema-migration`).
@@ -125,7 +126,7 @@ push is skipped.
 Local acceptance, 2026-12-16 (`make image` at `VERSION=dev`, Trivy 0.77.0):
 
 - smoke test: `/ping` 204, `/webui/index.js` 200 (real UI), `:8081/healthcheck` 200, `docker exec
-  <c> sh` fails, image user `1001:1001`;
+  <c> sh` fails, system directories root-owned and Reaper's 1001-owned, image user `1001:1001`;
 - operator-like run (`--read-only --user 1000:1000`, tmpfs on `/tmp`, `/var/tmp/cassandra-reaper`
   and `/etc/cassandra-reaper/config`, a volume group-owned by 1000 as `fsGroup` leaves it, at
   `/var/lib/cassandra-reaper/storage`): passes the same checks, `reaper.db` written as 1000:1000;
