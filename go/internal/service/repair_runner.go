@@ -320,6 +320,13 @@ func (r *RepairRunner) runTry(ctx context.Context, log *slog.Logger, repairRunID
 			if err := r.startNextSegment(ctx); err != nil {
 				return err
 			}
+			// startNextSegment may have ended the repair: endRepairRun's killAndCleanupRunner
+			// cancels ctx (Java interrupts this thread, which does not stop the refresh below).
+			// A killed runner has nothing left to refresh for, and refreshing with the cancelled
+			// ctx failed with "context canceled": a FAILURE log and a retry of a finished run.
+			if ctx.Err() != nil {
+				return nil
+			}
 			// We're updating the node list of the cluster at the start of each new run.
 			// Helps keeping up with topology changes.
 			return r.updateClusterNodeList(ctx)

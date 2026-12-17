@@ -900,6 +900,46 @@ func (m *repairRunnerSchedulingManager) MaybeRegisterRepairRunCompleted(_ contex
 	return nil
 }
 
+// A Run that ends the repair (its last segment is DONE) must not log a FAILURE or schedule a
+// retry: endRepairRun's killAndCleanupRunner cancels this Run's context, and the node-list
+// refresh that follows used to fail with "context canceled". The retry then found the run DONE
+// and logged "does not exist. Killing RepairRunner".
+func TestRepairRunner_runEndingTheRepairDoesNotRetryGoExtra(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	logs := repairRunnerLogs(t)
+	f := newRepairRunnerFixture(t, "test", 2)
+	f.setRunState(t, core.RunStateRunning)
+	bg := context.Background()
+	segs, err := f.ctx.Storage.RepairSegmentDao().GetRepairSegmentsForRun(bg, f.run.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, s := range segs {
+		done, err := s.With().WithState(core.SegmentStateDone).
+			WithStartTime(f.ctx.Clock.Now()).WithEndTime(f.ctx.Clock.Now()).Build()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := f.ctx.Storage.RepairSegmentDao().UpdateRepairSegment(bg, done); err != nil {
+			t.Fatal(err)
+		}
+	}
+	r := f.newRunner(t)
+	f.manager.addRunner(r)
+
+	r.Run(bg)
+
+	if got := f.getRun(t).RunState; got != core.RunStateDone {
+		t.Errorf("run state = %s, want DONE", got)
+	}
+	if n := f.manager.pendingRetries(); n != 0 {
+		t.Errorf("pendingRetries = %d, want 0", n)
+	}
+	if strings.Contains(logs.String(), "RepairRun FAILURE") {
+		t.Errorf("FAILURE logged for a run that ended:\n%s", logs)
+	}
+}
+
 func TestRepairRunner_endRepairRunGoExtra(t *testing.T) {
 	checkNoGoroutineLeak(t)
 	f := newRepairRunnerFixture(t, "test.cluster", 3)
