@@ -61,7 +61,7 @@ healthchecks: the Go image has no shell, so the harness polls from the host.
 For each case the runner sends the request to Java, then to Go, and compares:
 
 - **status**: exact;
-- **headers**: `Content-Type` (lower-cased, spaces removed), `Location` (path and query only),
+- **headers**: `Content-Type` (lower-cased, spaces removed), `Location` (path and query, UUIDs masked),
   `Allow` and every `Access-Control-*` header present on either side. `Allow`,
   `Access-Control-Allow-Methods`, `-Allow-Headers` and `-Expose-Headers` are compared as sets.
   `Vary`, `Date`, `Content-Length`, `ETag`, `Last-Modified` and `Cache-Control` are not, unless the

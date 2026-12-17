@@ -16,8 +16,10 @@ x-reaper-env: &reaper-env
 services:
   cassandra:
     image: k8ssandra/cass-management-api:4.1.12@sha256:30d9e7a47526d8951b50747ea7ad04126bbd5f98852ed4c81d70a1812a95fabf
+    # No USE_MGMT_API: with it the entrypoint keeps listen_address localhost, so the node gossips
+    # as 127.0.0.1 and the Reapers, which connect to the gossip address, reach themselves.
+    # Without it the node listens and broadcasts on its container address (RGO-46).
     environment:
-      USE_MGMT_API: "true"
       MAX_HEAP_SIZE: 500M
       HEAP_NEWSIZE: 100M
     ports:

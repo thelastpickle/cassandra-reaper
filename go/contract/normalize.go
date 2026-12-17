@@ -187,8 +187,8 @@ var setHeaders = map[string]bool{
 }
 
 // NormalizeHeaders returns the compared headers of h: Content-Type (lower-cased, no spaces),
-// Location (path and query), Allow and every Access-Control-* header, plus extra. Several values
-// of one header are joined with commas; the list headers are sorted.
+// Location (path and query, UUIDs masked), Allow and every Access-Control-* header, plus extra.
+// Several values of one header are joined with commas; the list headers are sorted.
 func NormalizeHeaders(h http.Header, extra []string) map[string]string {
 	want := map[string]bool{"Content-Type": true, "Location": true, "Allow": true}
 	for _, e := range extra {
@@ -208,6 +208,7 @@ func NormalizeHeaders(h http.Header, extra []string) map[string]string {
 			if u, err := url.Parse(v); err == nil {
 				v = u.RequestURI()
 			}
+			v = MaskUUIDs(v)
 		case setHeaders[name]:
 			parts := strings.Split(v, ",")
 			for i := range parts {

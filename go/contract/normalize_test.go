@@ -159,6 +159,11 @@ func TestNormalizeHeaders(t *testing.T) {
 	if got := NormalizeHeaders(http.Header{"Location": {"/a/b"}}, nil); got["Location"] != "/a/b" {
 		t.Errorf("relative Location: %v", got)
 	}
+	// Each server has its own ids.
+	loc := http.Header{"Location": {"http://h:1/repair_run/5b6c1a80-dd5e-11ee-9b0c-0242ac120002"}}
+	if got := NormalizeHeaders(loc, nil); got["Location"] != "/repair_run/<uuid>" {
+		t.Errorf("Location with a UUID: %v", got)
+	}
 }
 
 func TestMediaType(t *testing.T) {
