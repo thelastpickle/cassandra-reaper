@@ -70,7 +70,7 @@ func waitFor(url string, want int, limit time.Duration) error {
 		}
 		// Any service that stopped ends the wait: a Reaper that exits must not cost the
 		// 5 minutes of the Cassandra wait.
-		if out, _ := compose("ps", "-a", "--status", "exited", "--status", "dead", "--format", "{{.Service}}"); strings.TrimSpace(out) != "" {
+		if out, err := compose("ps", "-a", "--status", "exited", "--status", "dead", "--format", "{{.Service}}"); err == nil && strings.TrimSpace(out) != "" {
 			return fmt.Errorf("service(s) stopped while waiting for %s: %s", url, strings.Join(strings.Fields(out), ", "))
 		}
 		if time.Now().After(deadline) {
