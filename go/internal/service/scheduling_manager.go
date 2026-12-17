@@ -95,14 +95,20 @@ func repairRunComesFromSchedule(repairRun core.RepairRun, schedule core.RepairSc
 	return repairRun.Cause == getCauseName(schedule)
 }
 
-// repairRunBlocksSchedule postpones a schedule only while one of its own runs is still in
-// flight: an active or not-yet-started run that comes from this schedule. Terminated runs must
-// not block it, else the schedule stays stuck until the completed run is purged.
+// repairRunBlocksSchedule postpones a schedule while its repair unit has a run in flight: any
+// RUNNING or PAUSED run of the unit, whatever its cause, or a NOT_STARTED run from this
+// schedule. Terminated runs must not block it, else the schedule stays stuck until the
+// completed run is purged.
+//
+// Deviation (decision 2026-12-17): Java (#1686) also requires an active run to come from this
+// schedule, so a schedule fires while a manual run (or another schedule's run) of the same unit
+// is RUNNING or PAUSED, and two runs repair the same tables at once. Go restores the pre-#1672
+// rule, which is what #1686's own description says it meant to restore.
 //
 // Java: SchedulingManager.repairRunBlocksSchedule
 func repairRunBlocksSchedule(repairRun core.RepairRun, schedule core.RepairSchedule) bool {
-	return (repairRun.RunState.IsActive() || repairRun.RunState == core.RunStateNotStarted) &&
-		repairRunComesFromSchedule(repairRun, schedule)
+	return repairRun.RunState.IsActive() ||
+		(repairRun.RunState == core.RunStateNotStarted && repairRunComesFromSchedule(repairRun, schedule))
 }
 
 // Java: SchedulingManager.getCauseName

@@ -136,6 +136,9 @@ func schedulingAddRun(t *testing.T, f *schedulingFixture, state core.RunState, c
 	if state.IsTerminated() {
 		b = b.WithEndTime(now.Add(-ended))
 	}
+	if state == core.RunStatePaused {
+		b = b.WithPauseTime(now.Add(-time.Minute))
+	}
 	run, err := b.Build(run.ID)
 	if err != nil {
 		t.Fatal(err)
@@ -482,13 +485,34 @@ func TestSchedulingManager_manageScheduleStartsNewRunWhenPreviousRunIsDone(t *te
 	schedulingAssertStarted(t, f, started, err, true)
 }
 
-// An in-flight run that does not come from this schedule (e.g. a manual run or another schedule
-// on the same unit) must not postpone this schedule.
+// Deviation (decision 2026-12-17): Java's test of this name asserts that an in-flight run that
+// does not come from this schedule (a manual run, or another schedule on the same unit) does NOT
+// postpone the schedule, so two runs of one repair unit run at once. That contradicts the intent
+// stated in Java's own commit (a7143057, "any active run on the unit, or a not-started run from
+// this schedule"). Go postpones: any RUNNING or PAUSED run of the unit blocks the schedule.
 func TestSchedulingManager_manageScheduleStartsNewRunWhenActiveRunIsFromAnotherCause(t *testing.T) {
+	for _, state := range []core.RunState{core.RunStateRunning, core.RunStatePaused} {
+		t.Run(state.String(), func(t *testing.T) {
+			checkNoGoroutineLeak(t)
+			f := newSchedulingFixture(t)
+			schedule := schedulingDueSchedule(t, f)
+			for _, cause := range []string{"manual run", schedulingCause(core.NewTimeUUID())} {
+				schedulingAddRun(t, f, state, cause, 0)
+			}
+
+			started, err := f.sm.ManageSchedule(context.Background(), schedule)
+			schedulingAssertStarted(t, f, started, err, false)
+		})
+	}
+}
+
+// A NOT_STARTED run from another cause is not in flight: it does not postpone the schedule
+// (pre-#1672 Java, and Java's #1686 intent).
+func TestSchedulingManager_manageScheduleNotStartedRunFromAnotherCauseGoExtra(t *testing.T) {
 	checkNoGoroutineLeak(t)
 	f := newSchedulingFixture(t)
 	schedule := schedulingDueSchedule(t, f)
-	schedulingAddRun(t, f, core.RunStateRunning, schedulingCause(core.NewTimeUUID()), 0)
+	schedulingAddRun(t, f, core.RunStateNotStarted, "manual run", 0)
 
 	started, err := f.sm.ManageSchedule(context.Background(), schedule)
 	schedulingAssertStarted(t, f, started, err, true)
