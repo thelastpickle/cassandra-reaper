@@ -1,0 +1,38 @@
+# Contract suite environment (RGO-45): one Cassandra node with the Management API, Java Reaper
+# (release image) and Go Reaper (the image `make contract` builds), with identical settings.
+# Started and stopped by env_test.go (project name reaper-contract); see README.md.
+# No healthchecks: the Go image has no shell. The harness polls the published ports instead.
+name: reaper-contract
+
+x-reaper-env: &reaper-env
+  REAPER_STORAGE_TYPE: memory
+  REAPER_HTTP_MANAGEMENT_ENABLE: "true"
+  REAPER_AUTH_ENABLED: "true"
+  REAPER_AUTH_USER: admin
+  REAPER_AUTH_PASSWORD: admin
+  JWT_SECRET: contract-suite-secret-0123456789-0123456789-abcdef
+  TZ: UTC
+
+services:
+  cassandra:
+    image: k8ssandra/cass-management-api:4.1.12@sha256:30d9e7a47526d8951b50747ea7ad04126bbd5f98852ed4c81d70a1812a95fabf
+    environment:
+      USE_MGMT_API: "true"
+      MAX_HEAP_SIZE: 500M
+      HEAP_NEWSIZE: 100M
+    ports:
+      - "127.0.0.1::8080"
+
+  reaper-java:
+    image: ${CONTRACT_JAVA_IMAGE:-thelastpickle/cassandra-reaper:5.2.1@sha256:42fca44d3fe2f0dca8ebea913d50a04703170d088d8c7c96ae9ec31a56b5ea93}
+    environment: *reaper-env
+    ports:
+      - "127.0.0.1::8080"
+      - "127.0.0.1::8081"
+
+  reaper-go:
+    image: ${CONTRACT_GO_IMAGE:-cassandra-reaper:contract-go}
+    environment: *reaper-env
+    ports:
+      - "127.0.0.1::8080"
+      - "127.0.0.1::8081"
