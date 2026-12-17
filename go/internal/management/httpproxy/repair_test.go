@@ -649,7 +649,7 @@ func TestTriggerRepair_errors(t *testing.T) {
 
 // Java's repairNo parse is Integer.parseInt(jobId.substring(7)): it does not check the prefix.
 func TestTriggerRepair_repairNumberParse(t *testing.T) {
-	for id, want := range map[string]int{"repair-0": 0, "repair-42": 42, "repair-2147483647": 2147483647, "abcdefg12": 12} {
+	for id, want := range map[string]int{"repair-42": 42, "repair-2147483647": 2147483647, "abcdefg12": 12} {
 		api := newRepairAPI(t)
 		api.repairID(id)
 		p := api.proxy()
@@ -660,6 +660,38 @@ func TestTriggerRepair_repairNumberParse(t *testing.T) {
 		if n := notificationCount(t, p, id); n != 0 {
 			t.Errorf("%s: count %d", id, n)
 		}
+	}
+}
+
+// Deviation (decision 2026-12-17): Cassandra answers "repair-0" when there is nothing to repair
+// (no session runs, and the segment is marked DONE at once). Java still registers a handler,
+// an executor and a job tracker for repair number 0, and never removes them: the first segment
+// keeps the handler, every later "repair-0" resets the tracker, and each poll re-delivers the job's
+// COMPLETE to that stale handler, which logs "illegal multiple 'COMPLETE'" forever. Go tracks
+// nothing for repair number 0.
+func TestTriggerRepair_repairZeroIsNotTracked(t *testing.T) {
+	api := newRepairAPI(t)
+	api.repairID("repair-0")
+	api.job("repair-0", statusJob("repair-0", "COMPLETE"))
+	p := api.proxy()
+	first, second := &recorder{}, &recorder{}
+
+	for _, h := range []*recorder{first, second} {
+		got, err := p.TriggerRepair(ctx, "ks", core.RepairParallelismParallel, nil, core.RepairTypeSubrangeFull, nil, h, nil, 1)
+		if err != nil || got != 0 {
+			t.Fatalf("TriggerRepair = %d, %v; want 0, nil", got, err)
+		}
+		p.notificationsTracker(ctx)
+	}
+
+	if jobs, handlers, executors := trackedSizes(p); jobs != 0 || handlers != 0 || executors != 0 {
+		t.Errorf("tracked jobs, handlers, executors = %d, %d, %d; want none", jobs, handlers, executors)
+	}
+	if n := api.jobCallCount(); n != 0 {
+		t.Errorf("getJobStatus calls = %d, want 0", n)
+	}
+	if n := len(first.calls()) + len(second.calls()); n != 0 {
+		t.Errorf("handler calls = %d, want 0", n)
 	}
 }
 
@@ -685,7 +717,10 @@ func TestJavaLongValue(t *testing.T) {
 	}
 }
 
-// The job recorded from a real Management API delivers its status changes in order.
+// The trigger response and job recorded from a real Management API. The recording comes from a
+// one-node cluster, so Cassandra had nothing to repair and answered "repair-0": the proxy tracks
+// nothing for it (see TestTriggerRepair_repairZeroIsNotTracked). The recorded job body is then
+// replayed under a non-zero repair number, and its status changes are delivered in order.
 func TestNotificationsTracker_recordedJob(t *testing.T) {
 	api := newRepairAPI(t)
 	b, err := os.ReadFile(filepath.Join("testdata", "put_repair_v2_response.json"))
@@ -694,21 +729,29 @@ func TestNotificationsTracker_recordedJob(t *testing.T) {
 	}
 	api.putRaw(response{status: http.StatusOK, contentType: "application/json", body: b})
 	p := api.proxy()
-	h := &recorder{}
-	repairNo := trigger(t, p, core.RepairTypeSubrangeFull, h, nil)
+	if repairNo := trigger(t, p, core.RepairTypeSubrangeFull, &recorder{}, nil); repairNo != 0 {
+		t.Fatalf("recorded trigger response gives repair %d, want 0", repairNo)
+	}
+	if jobs, handlers, executors := trackedSizes(p); jobs+handlers+executors != 0 {
+		t.Fatalf("tracked jobs, handlers, executors = %d, %d, %d after repair-0", jobs, handlers, executors)
+	}
 
-	var recorded mgmtapi.Job
 	jb, err := os.ReadFile(filepath.Join("testdata", "job_status_repair.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
+	var recorded mgmtapi.Job
 	if err := json.Unmarshal(jb, &recorded); err != nil {
 		t.Fatal(err)
 	}
-	jobID := recorded.GetId()
-	if jobID != fmt.Sprintf("repair-%d", repairNo) {
-		t.Fatalf("recorded job %q does not match the recorded trigger response (repair %d)", jobID, repairNo)
+	if recorded.GetId() != "repair-0" {
+		t.Fatalf("recorded job %q does not match the recorded trigger response", recorded.GetId())
 	}
+	const jobID = "repair-7"
+	jb = bytes.Replace(jb, []byte(`"repair-0"`), []byte(`"`+jobID+`"`), 1)
+	api.repairID(jobID)
+	h := &recorder{}
+	repairNo := trigger(t, p, core.RepairTypeSubrangeFull, h, nil)
 	api.jobRaw(jobID, response{status: http.StatusOK, contentType: "application/json", body: jb})
 
 	p.notificationsTracker(ctx)

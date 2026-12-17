@@ -80,6 +80,14 @@ func (p *Proxy) TriggerRepair(ctx context.Context, keyspace string, repairParall
 		return 0, fmt.Errorf("Failed to trigger repair: %w", err) //lint:ignore ST1005 Java's exception prefix
 	}
 
+	// Deviation (decision 2026-12-17): repair number 0 means Cassandra had nothing to repair and
+	// ran no session; the caller marks the segment DONE without waiting for notifications. Java
+	// registers it anyway and never removes it, so every later "repair-0" re-delivers the job's
+	// COMPLETE to the first segment's stale handler ("illegal multiple 'COMPLETE'" each poll).
+	if repairNo == 0 {
+		return 0, nil
+	}
+
 	p.mu.Lock()
 	if _, ok := p.repairStatusExecutors[repairNo]; !ok {
 		p.repairStatusExecutors[repairNo] = newSerialExecutor()
