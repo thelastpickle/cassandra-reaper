@@ -105,8 +105,8 @@ func TestRepairRuns(t *testing.T) {
   server with `POST /login` and sends `Authorization: Bearer <token>` (Basic is rejected by both
   servers, RGO-36).
 - **Variables.** `Capture` maps a variable name to a dotted path in the JSON answer (`id`,
-  `0.id`, `segments.2.id`); the answer must be 2xx. `{{name}}` in `Path`, `Query` and `Form`
-  values and JSON string values is replaced with **that server's** value, so Java's run id goes
+  `0.id`, `segments.2.id`); the answer must be 2xx. `{{name}}` in `Path`, `Query`, `Form` and
+  `Header` values and JSON string values is replaced with **that server's** value, so Java's run id goes
   to Java and Go's to Go. An unknown variable, a missing path or a capture from a 4xx/5xx answer
   fails the case, naming the server.
 - `Setup` requests run before the request on each server; they must answer below 400. Only the
@@ -116,7 +116,8 @@ func TestRepairRuns(t *testing.T) {
   of `Values`, or fails the case. `Path` is dotted as in `Capture`; a `*` part matches any
   element (`*.state`: any segment's state). Use it for state that moves on its own (a run
   reaching PAUSED, a segment starting).
-- `CompareOpts`: `StatusOnly`; `Headers` (more headers to compare); `UnorderedKeys`,
+- `CompareOpts`: `StatusOnly`; `IgnoreBody` (status and headers only: static UI pages of two
+  different UI builds); `Headers` (more headers to compare); `UnorderedKeys`,
   `UnorderedRoot` (compare arrays, or the root array, as sets); `IgnoreKeys` (deleted
   everywhere); `MaskKeys` (masked everywhere); `UnmaskKeys` (taken out of the default masks,
   e.g. `baseRange`/`tokenRanges` when both servers must cut the same segments); `Text`;

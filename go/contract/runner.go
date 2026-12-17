@@ -390,6 +390,15 @@ func (r *Runner) expand(server string, req Request) (Request, error) {
 	if req.Form, err = r.expandValues(server, req.Form); err != nil {
 		return req, err
 	}
+	if req.Header != nil {
+		h := make(map[string]string, len(req.Header))
+		for k, v := range req.Header {
+			if h[k], err = r.expandString(server, v); err != nil {
+				return req, err
+			}
+		}
+		req.Header = h
+	}
 	if req.JSON != nil {
 		// Round-trip through JSON so structs and maps alike become a tree we can walk (and the
 		// caller's value is not modified).
@@ -508,6 +517,9 @@ func compare(java, gor *response, opts CompareOpts) (problems []string, diff str
 		if jh[name] != gh[name] {
 			problems = append(problems, fmt.Sprintf("header %s: java %q, go %q", name, jh[name], gh[name]))
 		}
+	}
+	if opts.IgnoreBody {
+		return problems, ""
 	}
 	jb, jerr := normBody(java, opts)
 	gb, gerr := normBody(gor, opts)

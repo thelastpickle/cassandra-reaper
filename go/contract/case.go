@@ -5,8 +5,9 @@ import (
 	"time"
 )
 
-// Request is one HTTP call. Path, Query values, Form values and JSON string values may hold
-// {{name}} placeholders, replaced per server with values captured earlier (see Capture).
+// Request is one HTTP call. Path, Query values, Form values, Header values and JSON string
+// values may hold {{name}} placeholders, replaced per server with values captured earlier (see
+// Capture).
 type Request struct {
 	Method string // default GET
 	Path   string // e.g. /cluster/{{cluster}}
@@ -59,6 +60,9 @@ const (
 type CompareOpts struct {
 	// StatusOnly compares the status code and nothing else.
 	StatusOnly bool
+	// IgnoreBody compares the status and the headers but not the body (static UI pages, which
+	// differ when the two images embed different UI builds).
+	IgnoreBody bool
 	// Headers lists headers to compare in addition to the default ones (see NormalizeHeaders).
 	Headers []string
 	// UnorderedKeys are object keys whose array values are compared as sets, in addition to

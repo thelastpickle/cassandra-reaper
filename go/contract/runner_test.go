@@ -464,3 +464,37 @@ func TestLookupAll(t *testing.T) {
 		}
 	}
 }
+
+func TestRunner_headerExpand(t *testing.T) {
+	idHandler := func(id string) func(http.ResponseWriter, *http.Request) {
+		return jsonHandler(200, `{"token":"`+id+`"}`)
+	}
+	r, fj, fg := newPair(t, idHandler("J"), idHandler("G"))
+	res := run(r, Case{Name: "cookie",
+		Setup:   []Request{{Path: "/t", Capture: map[string]string{"tok": "token"}}},
+		Request: Request{Path: "/webui/index.html", NoAuth: true, Header: map[string]string{"Cookie": "jwtToken={{tok}}"}}})
+	wantResult(t, res, ResultPass)
+	if got := fj.last().Header.Get("Cookie"); got != "jwtToken=J" {
+		t.Errorf("java Cookie = %q", got)
+	}
+	if got := fg.last().Header.Get("Cookie"); got != "jwtToken=G" {
+		t.Errorf("go Cookie = %q", got)
+	}
+	res = run(r, Case{Name: "unknown", Request: Request{Path: "/x", Header: map[string]string{"Cookie": "{{nope}}"}}})
+	if res.Result != ResultFail || !strings.Contains(strings.Join(res.Problems, " "), `unknown variable "nope"`) {
+		t.Errorf("unknown variable in a header: %s", res)
+	}
+}
+
+// IgnoreBody compares status and headers only (static UI pages of two different UI builds).
+func TestRunner_ignoreBody(t *testing.T) {
+	r, _, _ := newPair(t, textHandler("<html>java build"), textHandler("<html>go build"))
+	wantResult(t, run(r, Case{Name: "b", Request: Request{Path: "/x"}}), ResultFail)
+	wantResult(t, run(r, Case{Name: "b", Request: Request{Path: "/x"}, Compare: CompareOpts{IgnoreBody: true}}), ResultPass)
+	r, _, _ = newPair(t, textHandler("same"), jsonHandler(200, `not json`))
+	res := run(r, Case{Name: "ct", Request: Request{Path: "/x"}, Compare: CompareOpts{IgnoreBody: true}})
+	wantResult(t, res, ResultFail)
+	if !strings.Contains(res.String(), "header Content-Type") || strings.Contains(res.String(), "invalid JSON") {
+		t.Errorf("report = %s", res)
+	}
+}
