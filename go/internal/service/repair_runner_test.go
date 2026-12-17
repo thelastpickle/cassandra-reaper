@@ -1603,8 +1603,9 @@ func segmentsStubRing(t *testing.T, ctx *AppContext, pending int, nodes ...strin
 
 // segmentsRepairs answers TriggerRepair on the proxies of nodes as Java's
 // jmx.triggerRepair(...).then(...): check may refuse the call; otherwise it returns the next
-// repair number and, in a new goroutine, notifies START, SUCCESS and COMPLETE gap apart. It
-// returns the number of calls answered so far.
+// repair number and, in a new goroutine, notifies START, SUCCESS and COMPLETE gap apart, once
+// the SegmentRunner has stored that number (awaitRepairNo). It returns the number of calls
+// answered so far.
 func segmentsRepairs(t *testing.T, ctx *AppContext, gap time.Duration,
 	check func(no int, repairType core.RepairType) error, nodes ...string) func() int {
 	t.Helper()
@@ -1628,6 +1629,7 @@ func segmentsRepairs(t *testing.T, ctx *AppContext, gap time.Duration,
 				}
 			}
 			wg.Go(func() {
+				awaitRepairNo(handler, repairNumber)
 				for i, e := range []management.ProgressEventType{management.ProgressEventStart,
 					management.ProgressEventSuccess, management.ProgressEventComplete} {
 					if i > 0 {
@@ -1643,6 +1645,24 @@ func segmentsRepairs(t *testing.T, ctx *AppContext, gap time.Duration,
 		mu.Lock()
 		defer mu.Unlock()
 		return counter
+	}
+}
+
+// awaitRepairNo waits, at most 10 s, until handler, a *SegmentRunner, has stored repairNo, the
+// number its TriggerRepair call returned. Java's test notifies from a new thread right away and
+// so races runRepair's this.repairNo = coordinator.triggerRepair(...): a notification that wins
+// fails handle's checkArgument(repairNo == this.repairNo) and is dropped, and a dropped SUCCESS
+// leaves the segment waiting for its timeout (30 minutes here). A real proxy cannot notify that
+// early: the HTTP proxy reads notifications in a later poll of the management API. The
+// segment runner tests wait the same way (onTrigger's <-f.parent.triggered).
+func awaitRepairNo(handler management.RepairStatusHandler, repairNo int) {
+	sr, ok := handler.(*SegmentRunner)
+	if !ok {
+		return
+	}
+	deadline := time.Now().Add(10 * time.Second)
+	for sr.repairNo.Load() != int64(repairNo) && time.Now().Before(deadline) {
+		time.Sleep(time.Millisecond)
 	}
 }
 
