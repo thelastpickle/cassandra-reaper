@@ -46,3 +46,19 @@ string matching: number formatting differs from Java (`3` not `3.0`).
   (`docker run --rm --network <net> <image> register-clusters ...`).
 - TLS keystores: the operator mounts them under `/etc/encryption/{mgmt,server}`; any path works,
   the image only needs it readable by its uid.
+
+## Note from batch 8 (manual testing, 2026-12-17)
+
+Running the server by hand against one local node found three bugs the unit tests missed (fixed
+in `c228459f`, `d11d4b37`, `b6b0d161`). Add scenarios that would have caught them:
+
+- **No overlap of runs on one repair unit.** With a manual run of a unit RUNNING (then PAUSED),
+  a due schedule on the same unit logs "postponing current schedule trigger" and starts no run;
+  once the manual run is DONE or ABORTED, the schedule fires. At no point are two runs of the
+  unit RUNNING.
+- **Clean logs.** Fail a scenario on any `level=ERROR` line from the Go container that the
+  scenario does not expect, in particular "illegal multiple 'COMPLETE'" and
+  "RepairRun FAILURE, scheduling retry" after a run reaches DONE.
+- **Keep one RF=1 case.** On RF=1 (or a one-node cluster) Cassandra answers `repair-0` for
+  every segment ("Nothing to repair for segment"): run one schedule through several runs there
+  and check the logs stay clean. The RF=3 scenarios cover real repair sessions.

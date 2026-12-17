@@ -40,6 +40,7 @@ before it.
 - **Batch 6 (engine end):** RGO-30 → 31 → 32 → 33 → 34
 - **Batch 7 (HTTP track):** RGO-35 → 36 → 37 → 41 → 42
 - **Batch 8 (REST API to a runnable server):** RGO-38 → 39 → 40 → 43 → 44
+- **Batch 9 (verification):** RGO-45 → 46 → 47 → 48 → 49
 
 *Order is my call:* storage first because it leads to RGO-19/20 and the engine, the longest pole.
 Batch 2's tickets depend only on work that is already done or in batch 1.
@@ -74,6 +75,16 @@ decisions"): keep `REAPER_MAX_PARALLEL_REPAIRS` and the scheduling interval; rem
 ignored with a warning) and the internal pools. RGO-25, 26, 30, 34 and 41 carry a note saying
 how. This is a decided change in how many segments run at once, so it is not an anti-goal stop;
 everything else in the engine stays a translation of Java.
+
+*The user added* batch 9 (2026-12-17), the last five tickets, to be run in its own session like
+batches 1 to 8. It proves the server rather than porting more of it: the Java-vs-Go contract
+harness (45), its cases for every `reaper-client-go` call (46) and every web UI call and flow
+(47), end-to-end repairs on a real cluster (48), and the k8ssandra-operator drop-in in `kind`
+(49). 46 and 47 need 45 (47 also 42); 48 and 49 need only 44, so they could run first, but they
+go in ticket order. Pre-flight adds `kind`, `helm` and `kubectl` (RGO-49) and `docker compose`
+(RGO-45, 48). A contract case that shows Go differing from Java is a finding, not a test to bend:
+an undecided user-visible difference is an anti-goal stop; a difference the README already
+records as decided or as a fixed Java bug is asserted as that decision.
 
 ### Lessons from batch 2 (apply from batch 3)
 
@@ -123,6 +134,26 @@ everything else in the engine stays a translation of Java.
 - **Agents review their own work.** With no subagents, an agent's final review is a
   self-review. The orchestrator re-runs `make lint test build` before merging and lists the
   agents' judgment calls in the batch report.
+
+### Lessons from batch 8 (apply from batch 9)
+
+- **A real cluster finds what ported tests cannot.** Manual testing on a local node after the
+  batch found three bugs (a schedule starting a second run of a unit while a manual run was
+  RUNNING; the HTTP proxy tracking Cassandra's `repair-0` forever; a FAILURE and retry logged
+  for every completed run). The first two were Java bugs that ported Java tests asserted. The
+  verification tickets judge behaviour on a running cluster, not agreement with the port, and
+  fail on unexpected `level=ERROR` log lines.
+- **Check that recorded fixtures exercise the real path.** The recorded repair job
+  (`httpproxy/testdata/job_status_repair.json`) came from a one-node, RF=1 cluster, so it was a
+  "nothing to repair" `repair-0` job with a single COMPLETE. Repair recordings and scenarios
+  need a replica to repair against (RF ≥ 2), plus one RF=1 case on purpose.
+- **Resume an agent that hit the usage limit.** Send it a message (`SendMessage`) once the
+  limit resets; it continues from its transcript. Don't start a new agent for the ticket.
+- **Take the commit to wait on from git.** Pass `$(git rev-parse HEAD)` to the CI wait, never
+  a typed or remembered SHA: a wrong one waits until the time limit.
+- **`make ui` keeps the tree clean.** Since `fbc06bc7` the placeholder UI lives in
+  `internal/webui/placeholder/` and `dist/` is ignored, so building the UI for a browser check
+  leaves no modified tracked files.
 
 ## Roles
 
@@ -190,4 +221,5 @@ notification, and reports what happened and what's needed.
   README to describe the practice actually used. Each ticket branch is fast-forward merged
   locally and pushed, and there's no per-ticket PR.
 - Approving this design covers pushing `go-rewrite` to `fork` after each green ticket during
-  batches 1 to 8 (batches 7 and 8 approved by the user on 2026-12-16). Nothing is pushed to `origin` or `master`.
+  batches 1 to 8 (batches 7 and 8 approved by the user on 2026-12-16). Batch 9 needs the
+  user's approval before its first push (asked 2026-12-17). Nothing is pushed to `origin` or `master`.
