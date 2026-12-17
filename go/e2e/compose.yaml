@@ -1,0 +1,67 @@
+# End-to-end environment (RGO-48): three Cassandra nodes with the Management API in one DC and
+# the Go Reaper image, storage on a volume. Started and stopped by env_test.go (project
+# reaper-e2e); see README.md. Same base as go/contract/compose.yaml.
+#
+# The nodes bootstrap one at a time: each waits for the previous one to be in NORMAL mode
+# (a compose healthcheck: the Cassandra image has a shell, the Go image has none, so Reaper is
+# polled from the host instead).
+name: reaper-e2e
+
+x-cassandra: &cassandra
+  image: ${E2E_CASSANDRA_IMAGE:-k8ssandra/cass-management-api:4.1.12@sha256:30d9e7a47526d8951b50747ea7ad04126bbd5f98852ed4c81d70a1812a95fabf}
+  # No USE_MGMT_API: with it the entrypoint keeps listen_address localhost, so the node gossips
+  # as 127.0.0.1 and Reaper, which connects to the gossip address, reaches itself (RGO-46).
+  # Without it the node listens and broadcasts on its container address and CASSANDRA_SEEDS works.
+  environment:
+    MAX_HEAP_SIZE: 500M
+    HEAP_NEWSIZE: 100M
+    CASSANDRA_SEEDS: cassandra-1
+  ports:
+    - "127.0.0.1::8080"
+  healthcheck:
+    test: ["CMD-SHELL", "nodetool netstats | grep -q 'Mode: NORMAL'"]
+    interval: 5s
+    timeout: 30s
+    retries: 60
+    start_period: 30s
+
+services:
+  cassandra-1:
+    <<: *cassandra
+
+  cassandra-2:
+    <<: *cassandra
+    depends_on:
+      cassandra-1:
+        condition: service_healthy
+
+  cassandra-3:
+    <<: *cassandra
+    depends_on:
+      cassandra-2:
+        condition: service_healthy
+
+  reaper:
+    image: ${E2E_GO_IMAGE:-cassandra-reaper:e2e-go}
+    environment:
+      REAPER_STORAGE_TYPE: memory
+      REAPER_HTTP_MANAGEMENT_ENABLE: "true"
+      REAPER_AUTH_ENABLED: "true"
+      REAPER_AUTH_USER: admin
+      REAPER_AUTH_PASSWORD: admin
+      JWT_SECRET: e2e-suite-secret-0123456789-0123456789-abcdefgh
+      TZ: UTC
+      # Default 30 s: a shorter interval shortens the waits for segments to start.
+      REAPER_REPAIR_MANAGER_SCHEDULING_INTERVAL_SECONDS: "10"
+    volumes:
+      # reaper.db lives in storage/ (RGO-44): the restart scenario keeps it across SIGKILL.
+      - reaper-storage:/var/lib/cassandra-reaper
+    ports:
+      - "127.0.0.1::8080"
+      - "127.0.0.1::8081"
+    depends_on:
+      cassandra-3:
+        condition: service_healthy
+
+volumes:
+  reaper-storage:

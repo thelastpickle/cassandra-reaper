@@ -5,7 +5,7 @@ STATICCHECK_VERSION ?= v0.8.2
 # Floor for coverage of hand-written code; generated code is reported, not gated.
 COVER_MIN ?= 80
 
-.PHONY: build test lint ui image mgmtapi mgmtapi-check contract
+.PHONY: build test lint ui image mgmtapi mgmtapi-check contract e2e
 
 build:
 	go build -ldflags "-X main.version=$(VERSION)" -o bin/reaper ./cmd/reaper
@@ -20,6 +20,8 @@ lint:
 	go run honnef.co/go/tools/cmd/staticcheck@$(STATICCHECK_VERSION) ./...
 	go vet -tags contract ./contract/...
 	go run honnef.co/go/tools/cmd/staticcheck@$(STATICCHECK_VERSION) -tags contract ./contract/...
+	go vet -tags e2e ./e2e/...
+	go run honnef.co/go/tools/cmd/staticcheck@$(STATICCHECK_VERSION) -tags e2e ./e2e/...
 
 # Regenerate the Management API client (needs java, curl and go; not run in CI).
 mgmtapi:
@@ -49,3 +51,13 @@ ifneq ($(CONTRACT_SKIP_IMAGE),1)
 endif
 	CONTRACT_GO_IMAGE=$(CONTRACT_GO_IMAGE) go test -tags contract -count=1 -timeout 20m -v ./contract/...
 	contract/datacompat.sh
+
+# End-to-end scenarios (RGO-48, needs docker): builds the Go image (skip with E2E_SKIP_IMAGE=1),
+# starts three Cassandra nodes and Reaper (e2e/compose.yaml) and runs real repairs. See
+# e2e/README.md.
+E2E_GO_IMAGE ?= cassandra-reaper:e2e-go
+e2e:
+ifneq ($(E2E_SKIP_IMAGE),1)
+	$(MAKE) image VERSION=e2e IMAGE=$(E2E_GO_IMAGE)
+endif
+	E2E_GO_IMAGE=$(E2E_GO_IMAGE) go test -tags e2e -count=1 -timeout 45m -v ./e2e/...
