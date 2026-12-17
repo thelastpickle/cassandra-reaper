@@ -207,3 +207,15 @@ func TestDefaultMaskedKeys_existInViews(t *testing.T) {
 		}
 	}
 }
+
+func TestNormalize_unmaskKeys(t *testing.T) {
+	a := `{"baseRange":{"start":1,"end":2},"tokenRanges":[{"start":1,"end":2}],"startTime":5}`
+	b := `{"baseRange":{"start":1,"end":3},"tokenRanges":[{"start":1,"end":3}],"startTime":6}`
+	assertSame(t, a, b, CompareOpts{})
+	assertDiffer(t, a, b, CompareOpts{UnmaskKeys: []string{"baseRange"}})
+	assertDiffer(t, a, b, CompareOpts{UnmaskKeys: []string{"tokenRanges"}})
+	// Only the named keys come back: startTime stays masked.
+	assertSame(t, a, strings.Replace(b, "3", "2", 2), CompareOpts{UnmaskKeys: []string{"baseRange", "tokenRanges"}})
+	// A key masked by the case itself stays masked.
+	assertSame(t, `{"x":1}`, `{"x":2}`, CompareOpts{MaskKeys: []string{"x"}, UnmaskKeys: []string{"x"}})
+}

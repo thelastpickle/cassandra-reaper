@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 )
 
 // fake is a server playing Java or Go: handle answers every request but /login.
@@ -356,5 +357,110 @@ func TestRunner_bodyTruncated(t *testing.T) {
 	wantResult(t, res, ResultPass)
 	if len(res.Java.Body) != maxReportBody+len(truncatedMark) || !strings.HasSuffix(res.Java.Body, truncatedMark) {
 		t.Errorf("body length %d", len(res.Java.Body))
+	}
+}
+
+// Java answers many errors with a plain message under Content-Type application/json.
+func TestRunner_textBody(t *testing.T) {
+	r, _, _ := newPair(t, jsonHandler(404, `run 5b6c1a80-dd5e-11ee-9b0c-0242ac120002 not found`),
+		jsonHandler(404, `run 0190f1b2-3c4d-7e8f-9a0b-1c2d3e4f5a6b not found`))
+	wantResult(t, run(r, Case{Name: "t", Request: Request{Path: "/x"}}), ResultFail)
+	wantResult(t, run(r, Case{Name: "t", Request: Request{Path: "/x"}, Compare: CompareOpts{TextBody: true}}), ResultFail)
+	wantResult(t, run(r, Case{Name: "t", Request: Request{Path: "/x"}, Compare: CompareOpts{TextBody: true, Text: TextMaskUUIDs}}), ResultPass)
+	// Expectations are compared as text too.
+	wantResult(t, run(r, Case{Name: "t", Request: Request{Path: "/x"}, Compare: CompareOpts{TextBody: true, Text: TextMaskUUIDs,
+		ExpectDifferent: &Different{Reason: "r", Go: Expect{Status: 404, Body: "run <uuid> not found"}}}}), ResultExpectedDifferent)
+}
+
+// An empty body is empty whatever its Content-Type (Java's 204 for a no-op transition says JSON).
+func TestRunner_emptyBodyUnderJSON(t *testing.T) {
+	r, _, _ := newPair(t, jsonHandler(204, ``), jsonHandler(204, ``))
+	wantResult(t, run(r, Case{Name: "e", Request: Request{Path: "/x"}}), ResultPass)
+	r, _, _ = newPair(t, jsonHandler(200, ``), jsonHandler(200, `{}`))
+	wantResult(t, run(r, Case{Name: "e", Request: Request{Path: "/x"}}), ResultFail)
+}
+
+// stateHandler answers {"state": ...} with the states in turn, repeating the last one.
+func stateHandler(states ...string) (func(http.ResponseWriter, *http.Request), *int) {
+	var mu sync.Mutex
+	n := 0
+	return func(w http.ResponseWriter, _ *http.Request) {
+		mu.Lock()
+		s := states[min(n, len(states)-1)]
+		n++
+		mu.Unlock()
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, s)
+	}, &n
+}
+
+func TestRunner_until(t *testing.T) {
+	jh, jn := stateHandler(`{"state":"RUNNING"}`, `{"state":"RUNNING"}`, `{"state":"PAUSED"}`)
+	gh, gn := stateHandler(`{"state":"PAUSED"}`)
+	r, _, _ := newPair(t, jh, gh)
+	r.UntilInterval = time.Millisecond
+	until := &Until{Path: "state", Values: []string{"PAUSED", "DONE"}, Timeout: time.Second}
+	wantResult(t, run(r, Case{Name: "u", Request: Request{Path: "/run", Until: until}}), ResultPass)
+	if *jn != 3 || *gn != 1 {
+		t.Errorf("requests: java %d, go %d; want 3, 1", *jn, *gn)
+	}
+
+	// In a setup request too.
+	jh, jn = stateHandler(`{"state":"RUNNING"}`, `{"state":"DONE"}`)
+	r, _, _ = newPair(t, jh, gh)
+	r.UntilInterval = time.Millisecond
+	wantResult(t, run(r, Case{Name: "u", Setup: []Request{{Path: "/run", Until: until}}, Request: Request{Path: "/run"}}), ResultFail)
+	if *jn != 3 {
+		t.Errorf("java requests %d, want 3 (2 setup, 1 request)", *jn)
+	}
+}
+
+func TestRunner_untilAnyElement(t *testing.T) {
+	jh, jn := stateHandler(`[{"state":"NOT_STARTED"},{"state":"NOT_STARTED"}]`, `[{"state":"NOT_STARTED"},{"state":"RUNNING"}]`)
+	r, _, _ := newPair(t, jh, jh)
+	r.UntilInterval = time.Millisecond
+	res := run(r, Case{Name: "u", Request: Request{Path: "/segments",
+		Until: &Until{Path: "*.state", Values: []string{"RUNNING", "DONE"}, Timeout: time.Second}}})
+	wantResult(t, res, ResultPass)
+	if *jn != 3 { // java: NOT_STARTED, RUNNING; go: RUNNING
+		t.Errorf("requests %d, want 3", *jn)
+	}
+}
+
+func TestRunner_untilTimeout(t *testing.T) {
+	jh, _ := stateHandler(`{"state":"RUNNING"}`)
+	gh, _ := stateHandler(`{"state":"PAUSED"}`)
+	r, _, _ := newPair(t, jh, gh)
+	r.UntilInterval = time.Millisecond
+	res := run(r, Case{Name: "u", Request: Request{Path: "/run",
+		Until: &Until{Path: "state", Values: []string{"PAUSED"}, Timeout: 20 * time.Millisecond}}})
+	wantResult(t, res, ResultFail)
+	if s := res.String(); !strings.Contains(s, "java") || !strings.Contains(s, `state is "RUNNING"`) || !strings.Contains(s, "PAUSED") {
+		t.Errorf("report = %s", s)
+	}
+	// A path that never exists, or a non-JSON answer, also ends in a timeout naming the problem.
+	res = run(r, Case{Name: "u", Request: Request{Path: "/run",
+		Until: &Until{Path: "nope", Values: []string{"PAUSED"}, Timeout: 20 * time.Millisecond}}})
+	wantResult(t, res, ResultFail)
+	if !strings.Contains(res.String(), `no "nope"`) {
+		t.Errorf("report = %s", res)
+	}
+}
+
+func TestLookupAll(t *testing.T) {
+	var tree any
+	_ = json.Unmarshal([]byte(`{"a":[{"s":"x"},{"t":1},{"s":"y"}],"m":{"k1":{"s":"z"}},"n":3}`), &tree)
+	for path, want := range map[string]string{
+		"a.*.s": "x,y", "m.*.s": "z", "n": "3", "a.0": `{"s":"x"}`, "*.0.s": "x",
+	} {
+		got, err := lookupAll(tree, strings.Split(path, "."))
+		if err != nil || strings.Join(got, ",") != want {
+			t.Errorf("lookupAll(%s) = %v, %v; want %s", path, got, err, want)
+		}
+	}
+	for _, path := range []string{"n.*", "a.*.s.*", "nope.*"} {
+		if got, err := lookupAll(tree, strings.Split(path, ".")); err == nil && len(got) > 0 {
+			t.Errorf("lookupAll(%s) = %v, want no value", path, got)
+		}
 	}
 }

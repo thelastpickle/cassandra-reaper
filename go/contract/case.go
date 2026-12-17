@@ -1,6 +1,9 @@
 package contract
 
-import "net/url"
+import (
+	"net/url"
+	"time"
+)
 
 // Request is one HTTP call. Path, Query values, Form values and JSON string values may hold
 // {{name}} placeholders, replaced per server with values captured earlier (see Capture).
@@ -19,6 +22,18 @@ type Request struct {
 	// Capture stores values of this server's JSON response: variable name → dotted path
 	// ("id", "0.id", "nodes.2"). The response must be 2xx.
 	Capture map[string]string
+	// Until, when set, repeats the request on each server (every Runner.UntilInterval) until
+	// the answer holds one of the expected values, or fails the case after Until.Timeout.
+	Until *Until
+}
+
+// Until is a condition on a JSON answer: the value at Path is one of Values. Path is dotted as
+// in Capture; a "*" part matches any element of an array (or value of an object), so
+// "*.state" holds when any element's state is one of Values.
+type Until struct {
+	Path    string
+	Values  []string
+	Timeout time.Duration
 }
 
 // Case is one contract check: Setup runs against each server first (only capture and status
@@ -55,8 +70,14 @@ type CompareOpts struct {
 	IgnoreKeys []string
 	// MaskKeys are replaced by "<masked>" wherever they appear, in addition to DefaultMaskedKeys.
 	MaskKeys []string
+	// UnmaskKeys are removed from DefaultMaskedKeys for this case (not from MaskKeys), e.g.
+	// baseRange and tokenRanges when both servers must cut the same ring into the same segments.
+	UnmaskKeys []string
 	// Text is the comparison of non-JSON bodies.
 	Text TextMode
+	// TextBody compares the body as text (with Text) even when the Content-Type says JSON: Java
+	// answers many errors with a plain message under application/json.
+	TextBody bool
 	// ExpectDifferent, when set, checks Go's answer against an expectation and only records
 	// Java's.
 	ExpectDifferent *Different

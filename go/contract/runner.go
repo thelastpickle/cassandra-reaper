@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -35,6 +36,8 @@ type Server struct {
 type Runner struct {
 	Java, Go Server
 	Client   *http.Client
+	// UntilInterval is the pause between two tries of a request with Until (default 500 ms).
+	UntilInterval time.Duration
 
 	tokens map[string]string
 	vars   map[string]map[string]string
@@ -48,8 +51,9 @@ func NewRunner(java, gos Server) *Runner {
 			Timeout:       60 * time.Second,
 			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 		},
-		tokens: map[string]string{},
-		vars:   map[string]map[string]string{java.Name: {}, gos.Name: {}},
+		UntilInterval: 500 * time.Millisecond,
+		tokens:        map[string]string{},
+		vars:          map[string]map[string]string{java.Name: {}, gos.Name: {}},
 	}
 }
 
@@ -130,7 +134,7 @@ func side(resp *response, opts CompareOpts) Side {
 // runSide runs the setup requests and the request of c against s.
 func (r *Runner) runSide(ctx context.Context, s Server, c Case) (*response, error) {
 	for _, req := range c.Setup {
-		resp, err := r.send(ctx, s, req)
+		resp, err := r.sendUntil(ctx, s, req)
 		if err != nil {
 			return nil, err
 		}
@@ -141,7 +145,7 @@ func (r *Runner) runSide(ctx context.Context, s Server, c Case) (*response, erro
 			return nil, err
 		}
 	}
-	resp, err := r.send(ctx, s, c.Request)
+	resp, err := r.sendUntil(ctx, s, c.Request)
 	if err != nil {
 		return nil, err
 	}
@@ -154,6 +158,105 @@ func describe(req Request) string {
 		m = http.MethodGet
 	}
 	return m + " " + req.Path
+}
+
+// sendUntil sends req once, or, with req.Until, until the answer meets the condition.
+func (r *Runner) sendUntil(ctx context.Context, s Server, req Request) (*response, error) {
+	u := req.Until
+	if u == nil {
+		return r.send(ctx, s, req)
+	}
+	deadline := time.Now().Add(u.Timeout)
+	for {
+		resp, err := r.send(ctx, s, req)
+		if err != nil {
+			return nil, err
+		}
+		why := untilUnmet(resp, u)
+		if why == "" {
+			return resp, nil
+		}
+		if time.Now().After(deadline) {
+			return nil, fmt.Errorf("%s: %s: not one of %v after %s: %s", s.Name, describe(req), u.Values, u.Timeout, why)
+		}
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-time.After(r.UntilInterval):
+		}
+	}
+}
+
+// untilUnmet says why resp does not meet u, or "" when it does.
+func untilUnmet(resp *response, u *Until) string {
+	dec := json.NewDecoder(bytes.NewReader(resp.body))
+	dec.UseNumber()
+	var tree any
+	if err := dec.Decode(&tree); err != nil {
+		return fmt.Sprintf("status %d, not JSON: %v", resp.status, err)
+	}
+	got, err := lookupAll(tree, strings.Split(u.Path, "."))
+	if err != nil {
+		return err.Error()
+	}
+	for _, g := range got {
+		if slices.Contains(u.Values, g) {
+			return ""
+		}
+	}
+	return fmt.Sprintf("%s is %s", u.Path, quoteAll(got))
+}
+
+func quoteAll(vs []string) string {
+	q := make([]string, len(vs))
+	for i, v := range vs {
+		q[i] = strconv.Quote(v)
+	}
+	return strings.Join(q, ", ")
+}
+
+// lookupAll is lookup with "*" parts matching every element; it returns every value found.
+func lookupAll(tree any, parts []string) ([]string, error) {
+	for i, part := range parts {
+		if part != "*" {
+			continue
+		}
+		prefix := strings.Join(parts[:i], ".")
+		cur := tree
+		if prefix != "" {
+			var err error
+			if cur, err = lookupValue(tree, prefix); err != nil {
+				return nil, err
+			}
+		}
+		var elems []any
+		switch t := cur.(type) {
+		case []any:
+			elems = t
+		case map[string]any:
+			for _, e := range t {
+				elems = append(elems, e)
+			}
+		default:
+			return nil, fmt.Errorf("no \"*\" in path %q: not an object or array", strings.Join(parts, "."))
+		}
+		var out []string
+		for _, e := range elems {
+			// An element without the rest of the path does not match; it is not an error.
+			if vs, err := lookupAll(e, parts[i+1:]); err == nil {
+				out = append(out, vs...)
+			}
+		}
+		return out, nil
+	}
+	if len(parts) == 0 {
+		return []string{render(tree)}, nil
+	}
+	v, err := lookup(tree, strings.Join(parts, "."))
+	if err != nil {
+		return nil, err
+	}
+	return []string{v}, nil
 }
 
 // send expands the variables of req for s and sends it.
@@ -333,40 +436,54 @@ func (r *Runner) capture(s Server, req Request, resp *response) error {
 
 // lookup follows a dotted path (object keys and array indexes) and renders the value as text.
 func lookup(tree any, path string) (string, error) {
+	v, err := lookupValue(tree, path)
+	if err != nil {
+		return "", err
+	}
+	return render(v), nil
+}
+
+// lookupValue follows a dotted path (object keys and array indexes).
+func lookupValue(tree any, path string) (any, error) {
 	cur := tree
 	for _, part := range strings.Split(path, ".") {
 		switch t := cur.(type) {
 		case map[string]any:
 			v, ok := t[part]
 			if !ok {
-				return "", fmt.Errorf("no %q in path %q", part, path)
+				return nil, fmt.Errorf("no %q in path %q", part, path)
 			}
 			cur = v
 		case []any:
 			i, err := strconv.Atoi(part)
 			if err != nil || i < 0 || i >= len(t) {
-				return "", fmt.Errorf("no index %q in path %q (array of %d)", part, path, len(t))
+				return nil, fmt.Errorf("no index %q in path %q (array of %d)", part, path, len(t))
 			}
 			cur = t[i]
 		default:
-			return "", fmt.Errorf("no %q in path %q: not an object or array", part, path)
+			return nil, fmt.Errorf("no %q in path %q: not an object or array", part, path)
 		}
 	}
+	return cur, nil
+}
+
+// render is a looked-up value as text: strings unquoted, numbers as written, the rest as JSON.
+func render(cur any) string {
 	switch t := cur.(type) {
 	case string:
-		return t, nil
+		return t
 	case json.Number:
-		return t.String(), nil
+		return t.String()
 	default:
 		b, _ := json.Marshal(t)
-		return string(b), nil
+		return string(b)
 	}
 }
 
 // normBody returns the comparable form of a body: canonical JSON when the Content-Type says
 // JSON (an error if it is not), the text otherwise.
 func normBody(resp *response, opts CompareOpts) (string, error) {
-	if isJSON(resp.header.Get("Content-Type")) {
+	if len(resp.body) > 0 && !opts.TextBody && isJSON(resp.header.Get("Content-Type")) {
 		v, err := NormalizeJSON(resp.body, opts)
 		if err != nil {
 			return "", err
@@ -421,7 +538,7 @@ func checkExpect(gor *response, want Expect, opts CompareOpts) []string {
 		return append(problems, fmt.Sprintf("go: %v; raw body: %s", err, gor.body))
 	}
 	exp := want.Body
-	if isJSON(gor.header.Get("Content-Type")) {
+	if !opts.TextBody && isJSON(gor.header.Get("Content-Type")) {
 		v, err := NormalizeJSON([]byte(want.Body), opts)
 		if err != nil {
 			return append(problems, fmt.Sprintf("expected body: %v", err))

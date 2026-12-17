@@ -80,8 +80,15 @@ func NormalizeJSON(body []byte, opts CompareOpts) (any, error) {
 	if _, err := dec.Token(); !errors.Is(err, io.EOF) {
 		return nil, errors.New("invalid JSON: data after the top-level value")
 	}
+	masked := toSet(DefaultMaskedKeys)
+	for _, k := range opts.UnmaskKeys {
+		delete(masked, k)
+	}
+	for _, k := range opts.MaskKeys {
+		masked[k] = true
+	}
 	n := normalizer{
-		masked:    toSet(DefaultMaskedKeys, opts.MaskKeys),
+		masked:    masked,
 		unordered: toSet(DefaultUnorderedKeys, opts.UnorderedKeys),
 		ignored:   toSet(opts.IgnoreKeys),
 	}
