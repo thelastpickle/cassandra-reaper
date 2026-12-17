@@ -47,7 +47,7 @@ artifact.
 
 | Service | Image | Notes |
 |---|---|---|
-| `cassandra` | `k8ssandra/cass-management-api:4.1.12` (digest pinned) | one node, Management API on 8080; reachable from the Reapers as `cassandra` |
+| `cassandra` | `k8ssandra/cass-management-api:4.1.12` (digest pinned) | one node, Management API on 8080; reachable from the Reapers as `cassandra`; cluster `Test Cluster` (`testcluster` in Reaper); listens and gossips on its container address (no `USE_MGMT_API`, which would keep it on 127.0.0.1, where the Reapers would reach themselves) |
 | `reaper-java` | `thelastpickle/cassandra-reaper:5.2.1` (digest pinned) | app 8080, admin 8081 |
 | `reaper-go` | `cassandra-reaper:contract-go` | same ports |
 
@@ -111,9 +111,18 @@ func TestRepairRuns(t *testing.T) {
   fails the case, naming the server.
 - `Setup` requests run before the request on each server; they must answer below 400. Only the
   request itself is compared.
+- `Until: &Until{Path: "state", Values: []string{"PAUSED"}, Timeout: time.Minute}` repeats a
+  request (setup or compared) every 500 ms on each server until the JSON value at `Path` is one
+  of `Values`, or fails the case. `Path` is dotted as in `Capture`; a `*` part matches any
+  element (`*.state`: any segment's state). Use it for state that moves on its own (a run
+  reaching PAUSED, a segment starting).
 - `CompareOpts`: `StatusOnly`; `Headers` (more headers to compare); `UnorderedKeys`,
   `UnorderedRoot` (compare arrays, or the root array, as sets); `IgnoreKeys` (deleted
-  everywhere); `MaskKeys` (masked everywhere); `Text`.
+  everywhere); `MaskKeys` (masked everywhere); `UnmaskKeys` (taken out of the default masks,
+  e.g. `baseRange`/`tokenRanges` when both servers must cut the same segments); `Text`;
+  `TextBody` (compare the body as text although the Content-Type says JSON: both servers send
+  most error messages as plain text labelled `application/json`). An empty body is compared as
+  empty whatever its Content-Type.
 - **Expected differences.** `ExpectDifferent: &Different{Reason: "...", Go: Expect{Status: 404,
   Body: "..."}}`: Go's answer must match `Expect` (status if non-zero, body if non-empty, after
   the same normalisation); Java's is recorded in the report but not compared, and the case is
@@ -125,7 +134,19 @@ func TestRepairRuns(t *testing.T) {
   cases: both servers see the same sequence of requests, so their state evolves the same way. A
   case that needs a clean slate (no clusters, no runs) runs before the cases that create state,
   or deletes what it needs gone in its `Setup`. Register the cluster with `seedHost=cassandra`;
-  there is one node so far.
+  there is one node so far. Go runs top-level tests in file-name order: `smoke_test.go` first
+  (no cluster), then the `suite_*` files (`suite_client_go_*`, RGO-46; `suite_webui_*`, RGO-47).
+  Each suite file leaves no cluster, run or schedule behind (and cleans up in `t.Cleanup` on
+  failure). A run whose tables overlap a schedule's with other options is refused by both
+  (409 "An existing repair unit conflicts with your repair run"): schedules go on
+  `contract_sched`, runs on `contract_ks`.
+- **Schema.** `ensureSchema(t)` ([schema_test.go](schema_test.go)) creates, once per process,
+  keyspace `contract_ks` (tables `t1`, `t2`) for runs and `contract_sched` (`t1`) for schedules,
+  with `cqlsh` in the node's container; constants `clusterName`, `seedHost`, `testKeyspace`,
+  `scheduleKeyspace`. Against reused servers it only logs that they must exist.
+- **reaper-client-go.** [client_go_calls.md](client_go_calls.md) lists the calls of the operator's
+  client; `TestClientGoCalls` has a case for each, and `TestClientGo` runs the real client
+  (`github.com/k8ssandra/reaper-client-go`, imported only here) against both servers.
 
 Any difference a case shows is a finding: fix Go, or record a decision, never bend the case. When
 a mismatch needs a unit-level reproduction, add a fixture to
