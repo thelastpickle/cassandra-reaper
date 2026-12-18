@@ -519,7 +519,10 @@ func TestSchedulingManager_manageScheduleNotStartedRunFromAnotherCauseGoExtra(t 
 }
 
 // Counterpart to the above: an in-flight run from this schedule must postpone the trigger rather
-// than start a concurrent run. The schedule still moves to its following activation.
+// than start a concurrent run.
+//
+// Deviation (decision 2026-12-18): the postponed schedule keeps its next activation (Java moves it
+// to the following one; Java's test does not check it).
 func TestSchedulingManager_manageScheduleDoesNotStartNewRunWhenPreviousRunIsActive(t *testing.T) {
 	checkNoGoroutineLeak(t)
 	f := newSchedulingFixture(t)
@@ -528,9 +531,47 @@ func TestSchedulingManager_manageScheduleDoesNotStartNewRunWhenPreviousRunIsActi
 
 	started, err := f.sm.ManageSchedule(context.Background(), schedule)
 	schedulingAssertStarted(t, f, started, err, false)
-	want := schedule.NextActivation.AddDate(0, 0, 7)
-	if got := schedulingGetSchedule(t, f, schedule.ID).NextActivation; !got.Equal(want) {
-		t.Errorf("stored nextActivation = %v, want %v", got, want)
+	if got := schedulingGetSchedule(t, f, schedule.ID).NextActivation; !got.Equal(schedule.NextActivation) {
+		t.Errorf("stored nextActivation = %v, want it kept at %v", got, schedule.NextActivation)
+	}
+}
+
+// Deviation (decision 2026-12-18): a due schedule postponed by an in-flight (RUNNING or PAUSED)
+// run of its unit keeps its next activation, so it stays due and starts a run on the first
+// ManageSchedule after the blocking run ends, then moves to its following activation. Java moves
+// the activation before the check and silently skips a whole cycle.
+func TestSchedulingManager_manageSchedulePostponedTriggerStaysDueGoExtra(t *testing.T) {
+	for _, blocker := range []core.RunState{core.RunStateRunning, core.RunStatePaused} {
+		for _, end := range []core.RunState{core.RunStateDone, core.RunStateAborted} {
+			t.Run(blocker.String()+"_then_"+end.String(), func(t *testing.T) {
+				checkNoGoroutineLeak(t)
+				f := newSchedulingFixture(t)
+				schedule := schedulingDueSchedule(t, f)
+				run := schedulingAddRun(t, f, blocker, "manual run", 0)
+
+				for tick := 0; tick < 2; tick++ { // every tick while blocked: postponed, still due
+					started, err := f.sm.ManageSchedule(context.Background(), schedulingGetSchedule(t, f, schedule.ID))
+					schedulingAssertStarted(t, f, started, err, false)
+					if got := schedulingGetSchedule(t, f, schedule.ID).NextActivation; !got.Equal(schedule.NextActivation) {
+						t.Fatalf("tick %d: stored nextActivation = %v, want it kept at %v", tick, got, schedule.NextActivation)
+					}
+				}
+
+				ended, err := run.With().WithRunState(end).WithEndTime(f.ctx.Clock.Now()).Build(run.ID)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if _, err := f.ctx.Storage.RepairRunDao().UpdateRepairRun(context.Background(), ended); err != nil {
+					t.Fatal(err)
+				}
+				started, err := f.sm.ManageSchedule(context.Background(), schedulingGetSchedule(t, f, schedule.ID))
+				schedulingAssertStarted(t, f, started, err, true)
+				want := schedule.NextActivation.AddDate(0, 0, 7)
+				if got := schedulingGetSchedule(t, f, schedule.ID).NextActivation; !got.Equal(want) {
+					t.Errorf("after the run started: nextActivation = %v, want %v", got, want)
+				}
+			})
+		}
 	}
 }
 

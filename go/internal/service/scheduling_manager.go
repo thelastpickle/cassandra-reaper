@@ -18,7 +18,7 @@ package service
 // run                                  | Run                               | Exceptions are returned errors (and recovered panics), logged as Java logs them.
 // cleanupMetricsRegistry               | cleanupMetricsRegistry            | Java bug fixed (2026-12-16): matches the real RepairScheduleService gauge names, both schedule gauges.
 // manageSchedule                       | ManageSchedule                    | AssertionError and RuntimeExceptions → returned errors; ReaperException logged, as Java.
-// repairRunAlreadyScheduled            | repairRunAlreadyScheduled         |
+// repairRunAlreadyScheduled            | repairRunAlreadyScheduled         | Deviation (2026-12-18): checked before the following activation is stored; a postponed trigger stays due.
 // createNewRunForUnit                  | createNewRunForUnit               |
 // currentReaperIsSchedulingLeader      | currentReaperIsSchedulingLeader   | Always true: the distributed branch is dropped.
 // lastRepairRunIsOldEnough             | lastRepairRunIsOldEnough          | A last run without end time is an error (Java's NullPointerException).
@@ -334,21 +334,29 @@ func (m *SchedulingManager) ManageSchedule(ctx context.Context, schdle core.Repa
 				return false, err
 			}
 
-			// Java ignores updateRepairSchedule's answer.
-			if _, err := m.appCtx.Storage.RepairScheduleDao().UpdateRepairSchedule(ctx, schedule); err != nil {
-				return false, err
-			}
-
 			slog.Default().Info(fmt.Sprintf("repair unit '%s' should be repaired based on RepairSchedule with id '%s'",
 				schedule.RepairUnitID, schedule.ID))
 
 			// Java: if (repairRunAlreadyScheduled(schedule, unit)) return false
+			//
+			// Deviation (decision 2026-12-18): Java stores the following activation first, so a
+			// trigger postponed by an in-flight run of the unit (a manual run, another schedule's
+			// run, or this schedule's own) is lost: the schedule silently skips a whole cycle
+			// (scheduleDaysBetween days). Go checks first and stores nothing when postponed, so
+			// the schedule stays due and fires on the first tick after the blocking run ends.
+			// Every other path keeps Java's order: the activation moves before the run is
+			// created, so a schedule whose run creation fails does not retry every tick.
 			alreadyScheduled, err := m.repairRunAlreadyScheduled(ctx, schedule, unit)
 			if err != nil {
 				return false, err
 			}
 			if alreadyScheduled {
 				return false, nil
+			}
+
+			// Java ignores updateRepairSchedule's answer.
+			if _, err := m.appCtx.Storage.RepairScheduleDao().UpdateRepairSchedule(ctx, schedule); err != nil {
+				return false, err
 			}
 
 			// Java: try { createNewRunForUnit; startRepairRun; return true } catch (ReaperException e)

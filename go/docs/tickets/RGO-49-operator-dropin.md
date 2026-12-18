@@ -99,8 +99,9 @@
 - `POST /repair_schedule` answers 201 with an empty body and a `Location` (as Java).
   `POST /repair_schedule/start/{id}` only sets the next activation to now: the SchedulingManager
   starts the run within its 60 s period, not at once.
-- A due schedule postponed by an in-flight run of its unit has its next activation moved by
-  `scheduleDaysBetween` (Java and Go): it does not fire when the other run ends.
+- A due schedule postponed by an in-flight run of its unit keeps its next activation and fires
+  on the first SchedulingManager tick after that run ends (Go deviation, decision 2026-12-18;
+  Java moves it by `scheduleDaysBetween` and skips the cycle).
 - `GET /cluster/{name}` reports each endpoint's status as `NORMAL - UP` with the Management API.
 - One segment starts per `REAPER_REPAIR_MANAGER_SCHEDULING_INTERVAL_SECONDS` (default 30 s) per
   run: on a 3-node ring with 16 vnodes, 16 segments per node is 48 segments.
