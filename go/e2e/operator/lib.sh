@@ -157,7 +157,7 @@ cql() {
   local user pass
   user=$(secret_field "$SUPERUSER_SECRET" username)
   pass=$(secret_field "$SUPERUSER_SECRET" password)
-  k exec "$CASS_POD" -c cassandra -- cqlsh -u "$user" -p "$pass" -e "$1"
+  k exec "$CASS_POD" -c cassandra -- cqlsh -u "$user" -p "$pass" -e "$1" 2> >(grep -v -e 'password on the command line' -e 'credentials file' >&2)
 }
 
 # make_keyspace <name>: an RF 3 keyspace with one small table (idempotent).
