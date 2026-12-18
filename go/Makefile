@@ -5,7 +5,7 @@ STATICCHECK_VERSION ?= v0.8.2
 # Floor for coverage of hand-written code; generated code is reported, not gated.
 COVER_MIN ?= 80
 
-.PHONY: build test lint ui image mgmtapi mgmtapi-check contract e2e
+.PHONY: build test lint ui image mgmtapi mgmtapi-check contract e2e operator-dropin
 
 build:
 	go build -ldflags "-X main.version=$(VERSION)" -o bin/reaper ./cmd/reaper
@@ -61,3 +61,21 @@ ifneq ($(E2E_SKIP_IMAGE),1)
 	$(MAKE) image VERSION=e2e IMAGE=$(E2E_GO_IMAGE)
 endif
 	E2E_GO_IMAGE=$(E2E_GO_IMAGE) go test -tags e2e -count=1 -timeout 60m -v ./e2e/...
+
+# k8ssandra-operator drop-in test (RGO-49, needs kind, helm, kubectl, jq and docker with about
+# 8 GiB): builds the Go image (skip with OPERATOR_SKIP_IMAGE=1), creates a kind cluster with
+# k8ssandra-operator and a 3-node K8ssandraCluster with the Java Reaper image, checks Java, swaps
+# Java -> Go -> Java, checks Go, then deletes the cluster (KEEP=1 keeps it). See
+# docs/operator-dropin.md.
+OPERATOR_GO_IMAGE ?= cassandra-reaper:dropin-go
+operator-dropin:
+ifneq ($(OPERATOR_SKIP_IMAGE),1)
+	$(MAKE) image VERSION=dropin IMAGE=$(OPERATOR_GO_IMAGE)
+endif
+	@trap '[ "$(KEEP)" = 1 ] || e2e/operator/down.sh' EXIT; \
+	export GO_IMAGE_LOCAL=$(OPERATOR_GO_IMAGE); \
+	e2e/operator/up.sh || exit 1; rc=0; \
+	e2e/operator/check.sh java || rc=1; \
+	e2e/operator/upgrade.sh || rc=1; \
+	e2e/operator/check.sh go || rc=1; \
+	exit $$rc
