@@ -9,13 +9,13 @@ log stays clean), not agreement with the Java port.
 
 ```sh
 cd go
-make e2e                    # build the Go image, then run the scenarios (about 40 minutes)
+make e2e                    # build the Go image, then run the scenarios (about 45 minutes)
 make e2e E2E_SKIP_IMAGE=1   # reuse the image already tagged cassandra-reaper:e2e-go
 ```
 
 Needs Docker with Compose v2 and about 5 GiB of memory for Docker (three nodes with a 500 MB
 heap each). `make e2e` runs `make image VERSION=e2e IMAGE=cassandra-reaper:e2e-go` (skipped with
-`E2E_SKIP_IMAGE=1`), then `go test -tags e2e -count=1 -timeout 45m -v ./e2e/...`.
+`E2E_SKIP_IMAGE=1`), then `go test -tags e2e -count=1 -timeout 60m -v ./e2e/...`.
 
 `TestMain` ([env_test.go](env_test.go)) runs `docker compose down -v`, then `up -d` on
 [compose.yaml](compose.yaml) (project `reaper-e2e`), waits for each node's readiness probe, for
@@ -65,9 +65,9 @@ flush every node.
 
 ## The scenarios
 
-Durations on Docker Desktop (12 CPUs, 7.75 GiB), fresh stack: bootstrap 4m23s, data 1m55s,
-`full` 2m25s, `incremental` 46s, `pause_resume` 8m49s, `restart` 8m34s, `schedule` 2m59s,
-`no_overlap` 2m57s (up to its failing last step), `rf1_clean_logs` 6m9s; 39 minutes in all.
+Durations on Docker Desktop (12 CPUs, 7.75 GiB), fresh stack: bootstrap 4m24s, data 1m55s,
+`full` 2m36s, `incremental` 47s, `pause_resume` 9m8s, `restart` 8m34s, `schedule` 3m6s,
+`no_overlap` 5m21s, `rf1_clean_logs` 5m39s; 41.6 minutes in all (`go test -timeout 60m`).
 Runs of 16 segments per node (48 segments) take about 9 minutes: Reaper starts one segment per
 RepairManager interval (10 s here), as Java does.
 
@@ -83,7 +83,7 @@ one must be listed in the scenario with its reason.
 | `Test04_pause_resume` | 16 segments per node, intensity 0.5; paused once a segment is DONE; for three scheduling intervals the run stays PAUSED and no segment that was `NOT_STARTED` at pause time leaves it; resumed, DONE |
 | `Test05_restart` | `docker compose kill -s KILL reaper` once a segment is DONE and the run RUNNING, then `start`: the run resumes from the stored state (RGO-30) and reaches DONE. Only the log written after the restart is checked |
 | `Test06_schedule` | a schedule with a trigger time one minute in the past starts a run by itself (the SchedulingManager, not `POST /repair_schedule/start`) within one period (60 s + 10 s slack); the run reaches DONE |
-| `Test07_no_overlap` | batch 8: a due schedule on the repair unit of a RUNNING manual run logs "postponing current schedule trigger until next scheduling" and starts nothing; while the manual run is RUNNING, then PAUSED, never two runs of the unit RUNNING (polled every 2 s). Its last step (abort the manual run, the schedule fires within one period) fails: the postponement moves the schedule's next activation by `scheduleDaysBetween`, as in Java; pending a decision (RGO-48 report) |
+| `Test07_no_overlap` | batch 8: a due schedule on the repair unit of a manual run (5 segments per node) logs "postponing current schedule trigger until next scheduling" while the manual run is RUNNING and again while it is PAUSED, and starts nothing; never two runs of the unit RUNNING (polled every 2 s). The postponed trigger stays due (Go deviation, decision 2026-12-18: Java moves it by `scheduleDaysBetween` and skips a cycle): once the manual run is ABORTED, the schedule fires within one period and its run reaches DONE |
 | `Test08_rf1_clean_logs` | batch 8: on RF 1 every segment is Cassandra's "nothing to repair" (`repair-0`); one schedule started three times with `POST /repair_schedule/start/{id}` (which sets the next activation to now, as Java: the SchedulingManager starts the run within a period), each run to DONE; 30 s later the log has no "illegal multiple 'COMPLETE'" and no "RepairRun FAILURE, scheduling retry" at any level, and no ERROR at all |
 
 ## Not covered here

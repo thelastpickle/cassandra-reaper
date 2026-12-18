@@ -55,17 +55,20 @@ func Test06_schedule(t *testing.T) {
 }
 
 // Test07_no_overlap (batch 8): a due schedule on the repair unit of a RUNNING, then PAUSED,
-// manual run postpones its trigger and starts nothing; two runs of the unit are never RUNNING
-// at once. Once the manual run is ABORTED, the schedule fires and its run reaches DONE.
+// manual run postpones its trigger (the log says so in both states) and starts nothing; two runs
+// of the unit are never RUNNING at once. The postponed trigger stays due (decision 2026-12-18):
+// once the manual run is ABORTED, the schedule fires within one period and its run reaches DONE.
+// 5 segments per node (17 segments) keep the manual run RUNNING past the first postponement
+// (one segment per 10 s interval) and the schedule's run short.
 func Test07_no_overlap(t *testing.T) {
 	scenario(t)
-	manual := createRun(t, ksOverlap, map[string]string{"segmentCountPerNode": "16", "intensity": "0.5"})
+	manual := createRun(t, ksOverlap, map[string]string{"segmentCountPerNode": "5", "intensity": "0.5"})
 	setRunState(t, manual.ID, "RUNNING")
 	waitRun(t, manual.ID, "RUNNING", time.Minute)
 
 	created := time.Now()
 	s := createSchedule(t, ksOverlap, created.Add(-time.Minute), map[string]string{
-		"segmentCountPerNode": "16", "intensity": "0.5",
+		"segmentCountPerNode": "5", "intensity": "0.5",
 	})
 	t.Cleanup(func() { deleteSchedule(t, s.ID) })
 	if s.RepairUnitID != manual.RepairUnitID {
@@ -87,8 +90,11 @@ func Test07_no_overlap(t *testing.T) {
 			t.Fatalf("%d runs of unit %s RUNNING at once", running, manual.RepairUnitID)
 		}
 	}
-	postponed := regexp.MustCompile(`there is repair \(id ` + manual.ID + `\) in state '(RUNNING|PAUSED)' for repair unit '` +
-		manual.RepairUnitID + `', postponing current schedule trigger until next scheduling`)
+	postponedIn := func(state string) *regexp.Regexp {
+		return regexp.MustCompile(`there is repair \(id ` + manual.ID + `\) in state '` + state + `' for repair unit '` +
+			manual.RepairUnitID + `', postponing current schedule trigger until next scheduling`)
+	}
+	postponed := postponedIn("RUNNING")
 	err := Poll(context.Background(), "the schedule's trigger postponed", 2*time.Second, schedulingPeriod, func() (bool, error) {
 		checkNoOverlap()
 		return len(reaperLogLines(t, created, postponed)) > 0, nil
@@ -101,11 +107,17 @@ func Test07_no_overlap(t *testing.T) {
 	}
 	t.Logf("postponed: %s", strings.Join(reaperLogLines(t, created, postponed), "\n"))
 
-	// PAUSED: still no second run for one SchedulingManager period.
+	// PAUSED: the trigger, still due, is postponed again; no second run for one period.
 	setRunState(t, manual.ID, "PAUSED")
 	waitRun(t, manual.ID, "PAUSED", time.Minute)
-	for end := time.Now().Add(schedulingPeriod); time.Now().Before(end); time.Sleep(2 * time.Second) {
+	paused := time.Now()
+	for end := paused.Add(schedulingPeriod); time.Now().Before(end); time.Sleep(2 * time.Second) {
 		checkNoOverlap()
+	}
+	if lines := reaperLogLines(t, paused, postponedIn("PAUSED")); len(lines) == 0 {
+		t.Fatalf("no postponement while the manual run was PAUSED (the trigger must stay due)")
+	} else {
+		t.Logf("postponed while PAUSED: %s", lines[0])
 	}
 
 	// ABORTED: the schedule fires within one period.
@@ -114,7 +126,7 @@ func Test07_no_overlap(t *testing.T) {
 	aborted := time.Now()
 	r := waitScheduledRun(t, ksOverlap, s.ID, schedulingPeriod)
 	t.Logf("schedule fired %s after the abort: run %s", time.Since(aborted).Round(time.Second), r.ID)
-	waitRun(t, r.ID, "DONE", 15*time.Minute)
+	waitRun(t, r.ID, "DONE", 10*time.Minute)
 	assertAllSegmentsDone(t, r.ID)
 }
 
