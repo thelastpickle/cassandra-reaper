@@ -1,0 +1,50 @@
+# The K8ssandraCluster of the drop-in test (RGO-49), after k8ssandra-operator v1.35.0's
+# test/testdata/fixtures/single-dc-reaper/k8ssandra.yaml without telemetry or extra env vars.
+# Java and Go differ only in spec.reaper.containerImage: up.sh applies this file (the Java
+# image, the operator's default 5.1.0, spelled out), check.sh and upgrade.sh patch only that
+# field.
+apiVersion: k8ssandra.io/v1alpha1
+kind: K8ssandraCluster
+metadata:
+  name: dropin
+spec:
+  reaper:
+    deploymentMode: SINGLE
+    # The operator's default is "cassandra", which Go Reaper refuses: drop-in needs local
+    # storage (a StatefulSet with a PVC at /var/lib/cassandra-reaper/storage).
+    storageType: local
+    storageConfig:
+      storageClassName: standard
+      accessModes:
+        - ReadWriteOnce
+      resources:
+        requests:
+          storage: 1Gi
+    httpManagement:
+      enabled: true
+    heapSize: 256Mi
+    autoScheduling:
+      enabled: true
+    containerImage:
+      registry: docker.io
+      repository: thelastpickle
+      name: cassandra-reaper
+      tag: 5.1.0
+  cassandra:
+    serverVersion: 4.1.8
+    datacenters:
+      - metadata:
+          name: dc1
+        size: 3
+        storageConfig:
+          cassandraDataVolumeClaimSpec:
+            storageClassName: standard
+            accessModes:
+              - ReadWriteOnce
+            resources:
+              requests:
+                storage: 2Gi
+        config:
+          jvmOptions:
+            heapSize: 384Mi
+    mgmtAPIHeap: 64Mi

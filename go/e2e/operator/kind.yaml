@@ -1,0 +1,10 @@
+# kind cluster for the k8ssandra-operator drop-in test (RGO-49): one control plane and three
+# workers, so cass-operator can put each Cassandra pod on its own worker (its default
+# anti-affinity) and the K8ssandraCluster needs no allowMultipleNodesPerWorker.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+nodes:
+  - role: control-plane
+  - role: worker
+  - role: worker
+  - role: worker
