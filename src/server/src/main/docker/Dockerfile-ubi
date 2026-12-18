@@ -93,10 +93,14 @@ ENV REAPER_SEGMENT_COUNT_PER_NODE=64 \
     REAPER_PURGE_RECORDS_AFTER_IN_DAYS=30
 
 
-RUN microdnf install -y \
+# The bundled pip wheel (pulled in by python3-libs) carries CVEs that updates
+# do not fix and is not used by Reaper, so remove it.
+RUN microdnf update -y \
+  && microdnf install -y \
     java-17-openjdk-headless \
     bash \
     shadow-utils \
+  && rpm -e --nodeps python3-pip-wheel \
   && microdnf clean all
 
 ADD src/server/src/main/docker/cassandra-reaper.yml /etc/cassandra-reaper/cassandra-reaper.yml

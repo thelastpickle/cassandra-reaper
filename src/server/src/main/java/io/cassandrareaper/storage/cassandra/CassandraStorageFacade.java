@@ -42,6 +42,8 @@ import io.cassandrareaper.storage.repairunit.IRepairUnitDao;
 import io.cassandrareaper.storage.snapshot.CassandraSnapshotDao;
 import io.cassandrareaper.storage.snapshot.ISnapshotDao;
 
+import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -52,13 +54,18 @@ import brave.Tracing;
 import com.datastax.oss.driver.api.core.ConsistencyLevel;
 import com.datastax.oss.driver.api.core.CqlSession;
 import com.datastax.oss.driver.api.core.Version;
+import com.datastax.oss.driver.api.core.config.DefaultDriverOption;
 import com.datastax.oss.driver.api.core.cql.PreparedStatement;
 import com.datastax.oss.driver.api.core.cql.ResultSet;
 import com.datastax.oss.driver.api.core.cql.SimpleStatement;
 import com.datastax.oss.driver.api.core.uuid.Uuids;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.dropwizard.cassandra.CassandraFactory;
+import io.dropwizard.cassandra.options.AbstractCassandraOption;
+import io.dropwizard.cassandra.options.CassandraOption;
+import io.dropwizard.cassandra.options.DurationCassandraOption;
 import io.dropwizard.cassandra.request.RequestOptionsFactory;
+import io.dropwizard.cassandra.schema.SchemaOptionsFactory;
 import io.dropwizard.core.setup.Environment;
 import org.joda.time.DateTime;
 import org.slf4j.Logger;
@@ -97,6 +104,7 @@ public final class CassandraStorageFacade implements IStorageDao, IDistributedSt
     CassandraFactory cassandraFactory = config.getCassandraFactory();
     overrideQueryOptions(cassandraFactory, mode);
     overrideRetryPolicy(cassandraFactory);
+    overrideSchemaOptions(cassandraFactory);
 
     // https://docs.datastax.com/en/developer/java-driver/3.5/manual/metrics/#metrics-4-compatibility
     // cassandraFactory.setJmxEnabled(false);
@@ -160,6 +168,67 @@ public final class CassandraStorageFacade implements IStorageDao, IDistributedSt
       LOG.warn("Customization of cassandra's retry policy is not supported and will be overridden");
     }
     cassandraFactory.setRetryPolicy(new ReaperRetryPolicyFactory());
+  }
+
+  /**
+   * Passes the schema agreement timeout and interval to the Java driver as explicit {@link
+   * Duration}s.
+   *
+   * <p>Workaround for https://github.com/dropwizard/dropwizard-cassandra/issues/619:
+   * dropwizard-cassandra 4.0.0 hands {@code agreementTimeoutSeconds} and {@code
+   * agreementIntervalMilliseconds} to the driver as plain integers, which the driver reads as
+   * milliseconds (so {@code agreementTimeoutSeconds: 10} became a 10 ms timeout). Options added
+   * here are applied after those raw integers and therefore take precedence. An option already
+   * present in {@code cassandraOptions} for the same driver key is never overwritten. This can be
+   * removed once a dropwizard-cassandra release converts these values to {@link Duration}s.
+   */
+  public static void overrideSchemaOptions(CassandraFactory cassandraFactory) {
+    SchemaOptionsFactory schemaOptions = cassandraFactory.getSchemaOptions();
+    if (schemaOptions == null) {
+      return;
+    }
+    List<CassandraOption> cassandraOptions = cassandraFactory.getCassandraOptions();
+    List<CassandraOption> updatedOptions =
+        cassandraOptions == null ? new ArrayList<>() : new ArrayList<>(cassandraOptions);
+
+    boolean changed = false;
+    if (schemaOptions.getAgreementTimeoutSeconds() != null) {
+      changed |=
+          addDurationOptionIfAbsent(
+              updatedOptions,
+              DefaultDriverOption.CONTROL_CONNECTION_AGREEMENT_TIMEOUT,
+              Duration.ofSeconds(schemaOptions.getAgreementTimeoutSeconds()));
+    }
+    if (schemaOptions.getAgreementIntervalMilliseconds() != null) {
+      changed |=
+          addDurationOptionIfAbsent(
+              updatedOptions,
+              DefaultDriverOption.CONTROL_CONNECTION_AGREEMENT_INTERVAL,
+              Duration.ofMillis(schemaOptions.getAgreementIntervalMilliseconds()));
+    }
+
+    if (changed) {
+      cassandraFactory.setCassandraOptions(updatedOptions);
+    }
+  }
+
+  private static boolean addDurationOptionIfAbsent(
+      List<CassandraOption> options, DefaultDriverOption driverOption, Duration value) {
+    String name = driverOption.getPath();
+    boolean present =
+        options.stream()
+            .anyMatch(
+                opt ->
+                    opt instanceof AbstractCassandraOption
+                        && name.equals(((AbstractCassandraOption<?>) opt).getName()));
+    if (present) {
+      return false;
+    }
+    DurationCassandraOption option = new DurationCassandraOption();
+    option.setName(name);
+    option.setValue(value);
+    options.add(option);
+    return true;
   }
 
   private void prepareStatements() {
