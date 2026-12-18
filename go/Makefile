@@ -2,10 +2,12 @@ VERSION ?= dev
 # Newest honnef.co/go/tools release supporting the go.mod Go version; run via
 # `go run` so it never enters go.mod.
 STATICCHECK_VERSION ?= v0.8.2
+# golang.org/x/vuln release for `make vuln`, also run via `go run`.
+GOVULNCHECK_VERSION ?= v1.11.0
 # Floor for coverage of hand-written code; generated code is reported, not gated.
 COVER_MIN ?= 80
 
-.PHONY: build test lint ui image mgmtapi mgmtapi-check contract e2e operator-dropin
+.PHONY: build test lint vuln ui image mgmtapi mgmtapi-check contract e2e operator-dropin
 
 build:
 	go build -ldflags "-X main.version=$(VERSION)" -o bin/reaper ./cmd/reaper
@@ -22,6 +24,13 @@ lint:
 	go run honnef.co/go/tools/cmd/staticcheck@$(STATICCHECK_VERSION) -tags contract ./contract/...
 	go vet -tags e2e ./e2e/...
 	go run honnef.co/go/tools/cmd/staticcheck@$(STATICCHECK_VERSION) -tags e2e ./e2e/...
+
+# Known vulnerabilities in the Go modules and standard library that the code actually calls
+# (the Go counterpart of the Java dependency CVE bumps; the image itself is scanned by Trivy in CI).
+vuln:
+	go run golang.org/x/vuln/cmd/govulncheck@$(GOVULNCHECK_VERSION) ./...
+	go run golang.org/x/vuln/cmd/govulncheck@$(GOVULNCHECK_VERSION) -tags contract ./contract/...
+	go run golang.org/x/vuln/cmd/govulncheck@$(GOVULNCHECK_VERSION) -tags e2e ./e2e/...
 
 # Regenerate the Management API client (needs java, curl and go; not run in CI).
 mgmtapi:

@@ -14,7 +14,9 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 REPO="$(cd "$HERE/../../../../.." && pwd)"
 IMAGE="k8ssandra/cass-management-api:4.1.12@sha256:30d9e7a47526d8951b50747ea7ad04126bbd5f98852ed4c81d70a1812a95fabf"
 JRE="eclipse-temurin:17-jre"
-JAR="${JAR:-$REPO/src/server/target/cassandra-reaper-5.2.0-SNAPSHOT.jar}"
+# The jar mvn built, whatever its version (override with JAR=...).
+JAR="${JAR:-$(ls "$REPO"/src/server/target/cassandra-reaper-*.jar 2>/dev/null | grep -v -e -sources -e -javadoc | head -1)}"
+[ -n "$JAR" ] && [ -f "$JAR" ] || { echo "live.sh: no jar in src/server/target; build it or set JAR" >&2; exit 1; }
 
 start_reaper() {
   docker rm -f rgo-cap-reaper >/dev/null 2>&1 || true

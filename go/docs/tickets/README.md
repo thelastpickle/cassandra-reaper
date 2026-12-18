@@ -92,12 +92,24 @@ Run the Java tests for reference: `mvn -pl src/server test -Dtest=SegmentRunnerT
   `go-rewrite` once the dependency merges.
 - **Keeping up with Java.** Merge `master` into `go-rewrite` from time to time, and always after a
   change under `src/server/src/main/resources/db/sqlite/`, because the Go storage embeds those
-  migrations.
+  migrations. Record each sync in "Java changes synced" below.
 - **Landing the rewrite.** `go-rewrite` is merged into `master` only once the contract suite
   (RGO-45 to RGO-47) passes against the Go server.
 - **Remotes.** `thelastpickle/cassandra-reaper` is the upstream. Development may happen on a
   personal copy of the repository that holds `go-rewrite` too; keep its `master` in step with
   upstream (`git fetch origin && git push <fork> origin/master:master`).
+
+### Java changes synced
+
+Each merge of `master` into `go-rewrite`, with what the Java changes mean for Go.
+
+| Date | Master commit | Java change | Effect on Go |
+|---|---|---|---|
+| 2026-12-18 | `5f81725d` (5.2.1) | #1757: Cassandra storage passes the schema agreement timeout (seconds) and interval (milliseconds) to the driver as Durations; before, `agreementTimeoutSeconds: 10` was a 10 ms timeout | None: Go refuses Cassandra storage, and `REAPER_CASS_SCHEMA_AGREEMENT_TIMEOUT` / `_INTERVAL` are only listed. If Cassandra storage ever comes to Go, read them as seconds and milliseconds |
+| 2026-12-18 | `5f81725d` (5.2.1) | #1749 added `/prometheusmetrics`; #1771 reverted it | None (no net change) |
+| 2026-12-18 | `5f81725d` (5.2.1) | #1746, #1741, #1772: Java dependency CVE bumps; the UBI image runs `microdnf update` and drops `python3-pip-wheel` | No port. Go side checked with `govulncheck` (now in the `Go` workflow) and Trivy |
+| 2026-12-18 | `5f81725d` (5.2.1) | Dependabot bumps in `src/ui/theming/bootstrap` | None: `go/internal/webui/build.sh` builds `src/ui` only |
+| 2026-12-18 | `5f81725d` (5.2.1) | 5.2.0 and 5.2.1 releases; master is `5.3.0-SNAPSHOT` | `testdata/java/live.sh` now finds the built jar by pattern. #1735 and #1690 were already in `go-rewrite` |
 
 ## Open decisions that affect tickets
 

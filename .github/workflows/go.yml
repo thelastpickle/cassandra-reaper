@@ -66,6 +66,9 @@ jobs:
       - name: Lint, test and build
         run: make lint test build
 
+      - name: Vulnerability check (govulncheck)
+        run: make vuln
+
       - name: Coverage summary
         if: always() && hashFiles('go/coverage.out') != ''
         run: |
