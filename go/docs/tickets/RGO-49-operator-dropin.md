@@ -88,3 +88,19 @@
   `/webui/login.html`, same as Java); a probe or check that fetches `/webui` without logging in
   gets the redirect, not 200. Every UI call matches Java in the contract suite
   (`go/contract/webui_calls.md`).
+
+## Note from RGO-48
+- `go/e2e/` (build tag `e2e`, `make e2e`) runs three `cass-management-api:4.1.12` nodes plus the
+  Go image under compose; its compose file and `env_test.go` show the sequential bootstrap
+  (healthcheck on `nodetool netstats` mode `NORMAL`), the host-side waits and reading Reaper's
+  log for unexpected `level=ERROR` lines (`UnexpectedErrors` in `go/e2e/logcheck.go`).
+- Reaper's JWT lasts 10 minutes: a client of a long test must log in again on a 401
+  (`go/e2e/client.go` does).
+- `POST /repair_schedule` answers 201 with an empty body and a `Location` (as Java).
+  `POST /repair_schedule/start/{id}` only sets the next activation to now: the SchedulingManager
+  starts the run within its 60 s period, not at once.
+- A due schedule postponed by an in-flight run of its unit has its next activation moved by
+  `scheduleDaysBetween` (Java and Go): it does not fire when the other run ends.
+- `GET /cluster/{name}` reports each endpoint's status as `NORMAL - UP` with the Management API.
+- One segment starts per `REAPER_REPAIR_MANAGER_SCHEDULING_INTERVAL_SECONDS` (default 30 s) per
+  run: on a 3-node ring with 16 vnodes, 16 segments per node is 48 segments.
