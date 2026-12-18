@@ -34,6 +34,7 @@ type segment struct {
 
 type schedule struct {
 	ID           string `json:"id"`
+	KeyspaceName string `json:"keyspace_name"`
 	State        string `json:"state"`
 	RepairUnitID string `json:"repair_unit_id"`
 	Owner        string `json:"owner"`
@@ -212,8 +213,19 @@ func createSchedule(t *testing.T, keyspace string, trigger time.Time, opts map[s
 	for k, v := range opts {
 		q.Set(k, v)
 	}
+	// 201 with an empty body and a Location, as Java: find it by keyspace (one per scenario).
+	call(t, http.MethodPost, "/repair_schedule", q, nil)
+	var all []schedule
+	call(t, http.MethodGet, "/repair_schedule/cluster/"+clusterName, nil, &all)
 	var s schedule
-	call(t, http.MethodPost, "/repair_schedule", q, &s)
+	for _, x := range all {
+		if x.KeyspaceName == keyspace {
+			s = x
+		}
+	}
+	if s.ID == "" {
+		t.Fatalf("no schedule on %s in %+v", keyspace, all)
+	}
 	t.Logf("schedule %s on %s, unit %s", s.ID, keyspace, s.RepairUnitID)
 	return s
 }
