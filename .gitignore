@@ -46,3 +46,5 @@ src/ui/theming/bootstrap/node_modules
 # go/internal/webui/placeholder/, and dist/ keeps only .gitkeep (go:embed needs a file)
 go/internal/webui/dist/*
 !go/internal/webui/dist/.gitkeep
+
+.superpowers/
