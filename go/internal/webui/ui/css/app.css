@@ -16,7 +16,7 @@
   --accent-text: #042f2e;
   --accent-2: #2dd4bf;
   --nav-active-bg: #1e293b;
-  --nav-active: #5eead4;
+  --nav-active: var(--accent-2);
   --track: #1e293b;
   --running-bg: #0c4a6e; --running: #7dd3fc;
   --paused-bg: #422006;  --paused: #fcd34d;

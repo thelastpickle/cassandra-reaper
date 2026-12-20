@@ -88,6 +88,20 @@ async function main() {
     await page.goto(BASE + '/webui/login.html?next=https%3A%2F%2Fevil.example');
     await login(page);
     check('login ignores an unsafe next', page.url().endsWith('#/clusters') && page.url().startsWith(BASE), page.url());
+
+    // A token that turns invalid mid-session: the next polled API call answers 401 and the
+    // client sends the user to login exactly once, keeping the route. Then log in again.
+    await page.goto(BASE + '/webui/index.html#/repairs');
+    await page.waitForLoadState('networkidle');
+    let midLoginNavs = 0;
+    const countLogin = r => { if (r.isNavigationRequest() && r.url().includes('login.html')) midLoginNavs++; };
+    page.on('request', countLogin);
+    await page.context().addCookies([{ name: 'jwtToken', value: 'garbage', url: BASE }]);
+    await page.waitForTimeout(4000);
+    page.off('request', countLogin);
+    check('expired token mid-session goes to login once',
+      page.url().endsWith('/webui/login.html?next=%23%2Frepairs') && midLoginNavs === 1, `${page.url()} navigations=${midLoginNavs}`);
+    if (page.url().includes('login.html')) await login(page);
   }
 
   // Cluster list.
