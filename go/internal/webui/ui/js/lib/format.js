@@ -36,11 +36,13 @@ export function fmtDuration(ms) {
 const relative = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' });
 const steps = [['year', 31536000], ['month', 2592000], ['week', 604800], ['day', 86400], ['hour', 3600], ['minute', 60]];
 
-// fmtRelative is e.g. "5 minutes ago" or "in 2 hours"; '' for no or an invalid date.
-export function fmtRelative(isoOrMillis) {
+// fmtRelative is e.g. "5 minutes ago" or "in 2 hours", seen from now (default: the browser's
+// clock); '' for no or an invalid date.
+export function fmtRelative(isoOrMillis, now) {
   const d = toDate(isoOrMillis);
   if (!d) return '';
-  const secs = Math.round((d.getTime() - Date.now()) / 1000);
+  const base = toDate(now);
+  const secs = Math.round((d.getTime() - (base ? base.getTime() : Date.now())) / 1000);
   for (const [unit, size] of steps) {
     if (Math.abs(secs) >= size) return relative.format(Math.round(secs / size), unit);
   }
@@ -57,4 +59,19 @@ export function fmtBytes(n) {
     i++;
   }
   return (i === 0 ? String(n) : n.toFixed(1)) + ' ' + units[i];
+}
+
+// utcMinute formats a date as UTC YYYY-MM-DDTHH:mm (the schedule trigger time format); '' for
+// no or an invalid date.
+export function utcMinute(dateOrString) {
+  const d = toDate(dateOrString);
+  if (!d) return '';
+  return d.toISOString().slice(0, 16);
+}
+
+// localMinute formats a date as local YYYY-MM-DDTHH:mm, the value of an
+// <input type="datetime-local">.
+export function localMinute(date) {
+  const p = n => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${p(date.getMonth() + 1)}-${p(date.getDate())}T${p(date.getHours())}:${p(date.getMinutes())}`;
 }

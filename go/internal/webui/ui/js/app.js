@@ -4,6 +4,7 @@ import { applyTheme } from './lib/theme.js';
 import { useRoute, hashFor } from './lib/router.js';
 import { Shell } from './components/shell.js';
 import { Clusters } from './screens/clusters.js';
+import { Repairs } from './screens/repairs.js';
 
 applyTheme();
 
@@ -28,7 +29,7 @@ function Placeholder({ title }) {
 // pattern's capture groups are passed to the screen as `args`.
 const ROUTES = [
   { pattern: /^\/clusters$/, active: 'clusters', screen: ({ params }) => html`<${Clusters} params=${params} />` },
-  { pattern: /^\/repairs$/, active: 'repairs', screen: () => html`<${Placeholder} title="Repairs" />` },
+  { pattern: /^\/repairs$/, active: 'repairs', screen: ({ params }) => html`<${Repairs} params=${params} />` },
   { pattern: /^\/repairs\/([^/]+)\/segments$/, active: 'repairs', screen: () => html`<${Placeholder} title="Segments" />` },
   { pattern: /^\/schedules$/, active: 'schedules', screen: () => html`<${Placeholder} title="Schedules" />` },
 ];

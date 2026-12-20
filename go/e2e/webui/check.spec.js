@@ -194,8 +194,64 @@ async function main() {
   const hash = new URL(page.url()).hash;
   check('legacy page redirects', hash === `#/repairs?currentCluster=${CLUSTER}`, page.url());
 
-  // Repair runs and schedules.
-  for (const [name, file, text] of [['repairs', 'repair.html', LIST_TEXT], ['schedules', 'schedules.html', LIST_TEXT]]) {
+  // Repair runs: the run list, then the new-run form (its POST intercepted, answered 409 once
+  // so the Force path runs too).
+  await page.goto(`${BASE}/webui/index.html#/repairs?currentCluster=${CLUSTER}`);
+  await page.waitForLoadState('networkidle');
+  const runRow = page.locator('table.runs tbody tr', { hasText: LIST_TEXT });
+  await runRow.first().waitFor({ timeout: 15000 }).catch(() => {});
+  const runText = (await runRow.count()) > 0 ? (await runRow.first().innerText()).replace(/\s+/g, ' ') : '';
+  check(`repair run list shows the ${LIST_TEXT} entry`, runText.includes(LIST_TEXT) && runText.includes(CLUSTER), runText);
+  await shot('repairs');
+
+  const posts = [];
+  const isRunPost = u => u.pathname.endsWith('/repair_run');
+  await page.route(isRunPost, r => {
+    if (r.request().method() !== 'POST') return r.continue();
+    posts.push(new URL(r.request().url()).searchParams);
+    return posts.length === 1
+      ? r.fulfill({ status: 409, contentType: 'application/json', body: 'An existing repair unit conflicts with your repair run.' })
+      : r.fulfill({ status: 201, json: {} });
+  });
+  let keyspace = '';
+  let conflictShown = false;
+  try {
+    await page.click('button:has-text("Start a new repair")', { timeout: 5000 });
+    await page.selectOption('#in_clusterName', CLUSTER);
+    await page.locator('#in_keyspace option').nth(1).waitFor({ state: 'attached', timeout: 15000 });
+    keyspace = await page.locator('#in_keyspace option').nth(1).getAttribute('value');
+    await page.selectOption('#in_keyspace', keyspace);
+    await page.fill('#in_owner', 'ui-check');
+    await page.click('text=Advanced settings');
+    await page.selectOption('#in_repairType', 'incremental');
+    await shot('repair-form');
+    await page.click('form.repair-form button[type=submit]');
+    const conflict = page.locator('dialog[open]:has-text("Scheduling conflict detected")');
+    await conflict.waitFor({ state: 'visible', timeout: 5000 });
+    conflictShown = (await conflict.locator('text=An existing repair unit conflicts').count()) > 0;
+    await conflict.locator('button:has-text("Force")').click();
+    for (let i = 0; i < 50 && posts.length < 2; i++) await page.waitForTimeout(100);
+  } catch (e) {
+    console.log(`repair form: ${e.message.split('\n')[0]}`);
+  }
+  await page.unroute(isRunPost);
+  const want = {
+    clusterName: CLUSTER, keyspace, owner: 'ui-check', incrementalRepair: 'true', repairParallelism: 'PARALLEL',
+    repairThreadCount: '1', force: 'false', adaptive: 'false', percentUnrepairedThreshold: '-1',
+  };
+  const absent = ['subrangeIncrementalRepair', 'tables', 'blacklistedTables', 'nodes', 'datacenters', 'cause', 'timeout', 'intensity', 'segmentCountPerNode'];
+  const first = posts[0] || new URLSearchParams();
+  const bad = Object.entries(want).filter(([k, v]) => first.get(k) !== v).map(([k, v]) => `${k}=${first.get(k)} want ${v}`)
+    .concat(absent.filter(k => first.has(k)).map(k => `unexpected ${k}=${first.get(k)}`));
+  check("new repair form posts today's parameters", keyspace !== '' && posts.length >= 1 && bad.length === 0,
+    bad.length ? bad.join(', ') : first.toString());
+  const second = posts[1] || new URLSearchParams();
+  check('repair form conflict offers Force and resubmits with force=true',
+    conflictShown && second.get('force') === 'true' && second.get('keyspace') === keyspace && second.get('incrementalRepair') === 'true',
+    `conflict=${conflictShown} posts=${posts.length} second=${second.toString()}`);
+
+  // Schedules.
+  for (const [name, file, text] of [['schedules', 'schedules.html', LIST_TEXT]]) {
     await page.goto(`${BASE}/webui/${file}?currentCluster=${CLUSTER}`);
     await page.waitForLoadState('networkidle');
     await page.waitForSelector(`text=${text}`, { timeout: 15000 }).catch(() => {});

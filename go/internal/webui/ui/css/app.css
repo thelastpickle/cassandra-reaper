@@ -328,3 +328,57 @@ button.node-info { background: var(--running); border-color: var(--running-bg); 
 .alert-warning { background: var(--paused-bg); color: var(--paused); }
 .filters { display: flex; gap: 10px; margin-bottom: 14px; }
 .filters input { flex: 1; max-width: 320px; }
+
+/* Repairs screen and the repair/schedule form */
+.button-small { padding: 3px 8px; font-size: 12px; }
+.link-button, .section-toggle {
+  background: none;
+  border: 0;
+  padding: 4px 0;
+  font: inherit;
+  font-weight: 600;
+  color: var(--accent-2);
+  cursor: pointer;
+}
+.section-toggle { color: var(--text-strong); font-size: 14px; margin-bottom: 6px; }
+.repair-form h2 { margin-bottom: 12px; }
+.form-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 0 18px; }
+.form-grid.advanced { margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--border); }
+.tag-input {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-height: 34px;
+  padding: 3px 6px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.tag-input.disabled { opacity: 0.5; }
+.tag-input input { flex: 1; min-width: 120px; border: 0; padding: 3px 4px; background: transparent; }
+.tag-input input:focus { outline: none; }
+.tag-input:focus-within { outline: 2px solid var(--accent-2); outline-offset: 1px; }
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 7px;
+  border-radius: 4px;
+  background: var(--neutral-bg);
+  color: var(--neutral);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.tag button { display: inline-flex; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; }
+.tag .icon { width: 12px; height: 12px; }
+.tags { display: flex; flex-wrap: wrap; gap: 4px; }
+.runs-section { padding-top: 8px; }
+table.runs td.actions { white-space: nowrap; text-align: right; }
+table.runs td.actions .button { margin-left: 4px; }
+.repaired { display: flex; align-items: center; gap: 8px; white-space: nowrap; font-size: 12px; }
+.inline-field { display: flex; align-items: center; gap: 8px; }
+table.details th { width: 40%; font-size: 12px; color: var(--muted); border-bottom: 1px solid var(--row); vertical-align: top; }
+table.details td { word-break: break-all; }
+table.details input { width: 120px; }
+.metrics { font-family: ui-monospace, monospace; font-size: 11px; }
