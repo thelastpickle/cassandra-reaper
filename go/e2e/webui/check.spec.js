@@ -269,15 +269,75 @@ async function main() {
     conflictShown && second.get('force') === 'true' && second.get('keyspace') === keyspace && second.get('incrementalRepair') === 'true',
     `conflict=${conflictShown} posts=${posts.length} second=${second.toString()}`);
 
-  // Schedules.
-  for (const [name, file, text] of [['schedules', 'schedules.html', LIST_TEXT]]) {
-    await page.goto(`${BASE}/webui/${file}?currentCluster=${CLUSTER}`);
-    await page.waitForLoadState('networkidle');
-    await page.waitForSelector(`text=${text}`, { timeout: 15000 }).catch(() => {});
-    check(`${name} list shows the ${text} entry`, (await page.locator(`text=${text}`).count()) > 0);
-    await page.waitForTimeout(1000);
-    await shot(name);
+  // Schedules: the list, an edit (its PATCH intercepted), then the new-schedule form (its POST
+  // intercepted).
+  await page.goto(`${BASE}/webui/index.html#/schedules?currentCluster=${CLUSTER}`);
+  await page.waitForLoadState('networkidle');
+  const schedRow = page.locator('table.schedules tbody tr', { hasText: LIST_TEXT });
+  await schedRow.first().waitFor({ timeout: 15000 }).catch(() => {});
+  const schedText = (await schedRow.count()) > 0 ? (await schedRow.first().innerText()).replace(/\s+/g, ' ') : '';
+  const schedHeads = (await page.locator('table.schedules th').allInnerTexts()).join(',');
+  check(`repair schedule list shows the ${LIST_TEXT} entry`, schedText.includes(LIST_TEXT) && schedText.includes(CLUSTER)
+    && /State,Cluster,Keyspace,Tables,Blacklist,Repair Type,Interval,Next run/.test(schedHeads), `${schedHeads} | ${schedText}`);
+  await shot('schedules');
+
+  const patches = [];
+  const isSchedPatch = u => /\/repair_schedule\/[^/]+$/.test(u.pathname);
+  await page.route(isSchedPatch, r => {
+    if (r.request().method() !== 'PATCH') return r.continue();
+    patches.push({ type: r.request().headers()['content-type'], body: r.request().postData() });
+    return r.fulfill({ status: 200, json: {} });
+  });
+  try {
+    await schedRow.first().locator('button:has-text("Edit")').click({ timeout: 5000 });
+    const editDialog = page.locator('dialog[open]:has-text("Edit Schedule")');
+    await editDialog.waitFor({ state: 'visible', timeout: 5000 });
+    await editDialog.locator('text=Advanced settings').click();
+    await editDialog.locator('#in_intensity').fill('0');
+    await shot('schedule-edit');
+    await editDialog.locator('button:has-text("Save")').click();
+    for (let i = 0; i < 50 && patches.length < 1; i++) await page.waitForTimeout(100);
+  } catch (e) {
+    console.log(`schedule edit: ${e.message.split('\n')[0]}`);
   }
+  await page.unroute(isSchedPatch);
+  const patchBody = patches[0] ? patches[0].body : '';
+  check('edit sends a PATCH with zero intensity kept', patches.length === 1 && /application\/json/.test(patches[0].type || '')
+    && /"intensity":0[,}]/.test(patchBody) && /"owner":"/.test(patchBody) && /"scheduled_days_between":\d/.test(patchBody), patchBody);
+
+  const schedPosts = [];
+  const isSchedPost = u => u.pathname.endsWith('/repair_schedule');
+  await page.route(isSchedPost, r => {
+    if (r.request().method() !== 'POST') return r.continue();
+    schedPosts.push(new URL(r.request().url()).searchParams);
+    return r.fulfill({ status: 201, json: {} });
+  });
+  let schedKeyspace = '';
+  try {
+    await page.goto(`${BASE}/webui/index.html#/schedules?currentCluster=${CLUSTER}`);
+    await page.click('button:has-text("New schedule")', { timeout: 10000 });
+    await page.selectOption('#in_clusterName', CLUSTER);
+    await page.locator('#in_keyspace option').nth(1).waitFor({ state: 'attached', timeout: 15000 });
+    schedKeyspace = await page.locator('#in_keyspace option').nth(1).getAttribute('value');
+    await page.selectOption('#in_keyspace', schedKeyspace);
+    await page.fill('#in_owner', 'ui-check');
+    await page.fill('#in_intervalDays', '7');
+    await shot('schedule-form');
+    await page.click('form.repair-form button[type=submit]');
+    for (let i = 0; i < 50 && schedPosts.length < 1; i++) await page.waitForTimeout(100);
+  } catch (e) {
+    console.log(`schedule form: ${e.message.split('\n')[0]}`);
+  }
+  await page.unroute(isSchedPost);
+  const sp = schedPosts[0] || new URLSearchParams();
+  const schedWant = {
+    clusterName: CLUSTER, keyspace: schedKeyspace, owner: 'ui-check', scheduleDaysBetween: '7', incrementalRepair: 'false',
+    force: 'false', adaptive: 'false', percentUnrepairedThreshold: '-1',
+  };
+  const schedBad = Object.entries(schedWant).filter(([k, v]) => sp.get(k) !== v).map(([k, v]) => `${k}=${sp.get(k)} want ${v}`);
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(sp.get('scheduleTriggerTime') || '')) schedBad.push(`scheduleTriggerTime=${sp.get('scheduleTriggerTime')}`);
+  check('new schedule form posts the schedule parameters', schedKeyspace !== '' && schedPosts.length === 1 && schedBad.length === 0,
+    schedBad.length ? schedBad.join(', ') : sp.toString());
 
   // Network: no 404, and no request to a dropped feature.
   const notFound = responses.filter(r => r.status === 404);

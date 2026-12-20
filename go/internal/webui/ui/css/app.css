@@ -374,11 +374,13 @@ button.node-info { background: var(--running); border-color: var(--running-bg); 
 .tag .icon { width: 12px; height: 12px; }
 .tags { display: flex; flex-wrap: wrap; gap: 4px; }
 .runs-section { padding-top: 8px; }
-table.runs td.actions { white-space: nowrap; text-align: right; }
-table.runs td.actions .button { margin-left: 4px; }
+table.runs td.actions, table.schedules td.actions { white-space: nowrap; text-align: right; }
+table.runs td.actions .button, table.schedules td.actions .button { margin-left: 4px; }
 table.segments td.actions { white-space: nowrap; text-align: right; }
 table.segments td { word-break: break-all; }
 .repaired { display: flex; align-items: center; gap: 8px; white-space: nowrap; font-size: 12px; }
+table.schedules td { vertical-align: top; }
+.schedule-edit .advanced { margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--border); }
 .inline-field { display: flex; align-items: center; gap: 8px; }
 table.details th { width: 40%; font-size: 12px; color: var(--muted); border-bottom: 1px solid var(--row); vertical-align: top; }
 table.details td { word-break: break-all; }
