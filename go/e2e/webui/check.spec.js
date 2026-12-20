@@ -204,6 +204,25 @@ async function main() {
   check(`repair run list shows the ${LIST_TEXT} entry`, runText.includes(LIST_TEXT) && runText.includes(CLUSTER), runText);
   await shot('repairs');
 
+  // Segments: from the run list to the run's segment tables.
+  let segHash = '';
+  let segRow = '';
+  try {
+    await runRow.first().locator('button:has-text("View segments")').click({ timeout: 5000 });
+    await page.waitForSelector('table.segments tbody tr', { timeout: 15000 });
+    segHash = new URL(page.url()).hash;
+    segRow = (await page.locator('table.segments tbody tr').first().innerText()).replace(/\s+/g, ' ').trim();
+  } catch (e) {
+    console.log(`segments: ${e.message.split('\n')[0]}`);
+  }
+  const segCount = await page.locator('table.segments tbody tr').count();
+  const segHeads = (await page.locator('table.segments').first().locator('th').allInnerTexts()).join(',');
+  check('segments page lists segments', /^#\/repairs\/.+\/segments/.test(segHash) && segCount > 0 && segRow.length > 0
+    && /Start token/.test(segHeads) && /(NOT_STARTED|RUNNING|STARTED|DONE)/.test(segRow), `${segHash} rows=${segCount} heads=${segHeads} first=${segRow}`);
+  await shot('segments');
+  await page.goto(`${BASE}/webui/index.html#/repairs?currentCluster=${CLUSTER}`);
+  await page.waitForLoadState('networkidle');
+
   const posts = [];
   const isRunPost = u => u.pathname.endsWith('/repair_run');
   await page.route(isRunPost, r => {

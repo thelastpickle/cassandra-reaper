@@ -5,6 +5,7 @@ import { useRoute, hashFor } from './lib/router.js';
 import { Shell } from './components/shell.js';
 import { Clusters } from './screens/clusters.js';
 import { Repairs } from './screens/repairs.js';
+import { Segments } from './screens/segments.js';
 
 applyTheme();
 
@@ -30,7 +31,7 @@ function Placeholder({ title }) {
 const ROUTES = [
   { pattern: /^\/clusters$/, active: 'clusters', screen: ({ params }) => html`<${Clusters} params=${params} />` },
   { pattern: /^\/repairs$/, active: 'repairs', screen: ({ params }) => html`<${Repairs} params=${params} />` },
-  { pattern: /^\/repairs\/([^/]+)\/segments$/, active: 'repairs', screen: () => html`<${Placeholder} title="Segments" />` },
+  { pattern: /^\/repairs\/([^/]+)\/segments$/, active: 'repairs', screen: ({ args }) => html`<${Segments} args=${args} />` },
   { pattern: /^\/schedules$/, active: 'schedules', screen: () => html`<${Placeholder} title="Schedules" />` },
 ];
 
