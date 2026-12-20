@@ -1,9 +1,11 @@
 # Web UI browser check
 
-`check.spec.js` drives the web UI in headless Chromium and checks what RGO-42 changed: against the
-Go server the Snapshots and Live Diagnostic pages, the node stats tabs and the JMX fields are
-hidden and never requested; against Java Reaper (no `GET /reaper/features`) everything shows. It
-is a plain Node script on Playwright's library API, not part of `make test`.
+`check.spec.js` drives the web UI in headless Chromium against Go Reaper: login and the return
+location (including an invalid token and an unsafe `next`), the sidebar without Snapshots and Live
+Diagnostic, the version dialog, the server-down banner, the theme toggle, the old page names
+redirecting to hash routes, the cluster, repair and schedule screens, and that no request 404s or
+hits a dropped feature. It is a plain Node script on Playwright's library API, not part of
+`make test`.
 
 It expects one registered cluster (`CLUSTER`, default `testcluster`) with a repair run and a
 schedule on keyspace `reaper_test`, as the live capture setup
@@ -39,17 +41,10 @@ IMG=mcr.microsoft.com/playwright:v1.49.1-noble@sha256:70e367e0cbf60340a5b5fd562f
 docker run --rm -v $PW:/work -w /work $IMG sh -c 'npm init -y && npm i playwright@1.49.1'
 docker run --rm --add-host=host.docker.internal:host-gateway \
   -v $PW:/work -v $PWD/e2e/webui:/check -e NODE_PATH=/work/node_modules \
-  -e MODE=go -e BASE_URL=http://host.docker.internal:18180 \
+  -e BASE_URL=http://host.docker.internal:18180 \
   -e USERNAME=admin -e PASSWORD=adminpw -e SHOTS=/check/screenshots \
   $IMG node /check/check.spec.js
 ```
 
-## Run it against Java Reaper
-
-Rebuild the jar (`mvn -pl src/server -am package -DskipTests`, which builds the same UI),
-`internal/api/testdata/java/live.sh restart`, register `testcluster` and create a run and a
-schedule on port 18080 as above (no auth there), then run the same container with `-e MODE=java
--e BASE_URL=http://host.docker.internal:18080` and no `USERNAME`.
-
-Screenshots land in `screenshots/` (git-ignored), named `<mode>-<page>.png`. The script exits 0
+Screenshots land in `screenshots/` (git-ignored), named `<page>.png`. The script exits 0
 when every check passes and prints each check as PASS or FAIL.

@@ -3,7 +3,6 @@
 //
 // Environment:
 //   BASE_URL   Reaper's app URL, e.g. http://host.docker.internal:18180
-//   MODE       "go" (features hidden) or "java" (every feature visible, /reaper/features 404)
 //   USERNAME, PASSWORD  credentials when access control is on (empty: auth off)
 //   CLUSTER    the registered cluster to look at (default testcluster)
 //   LIST_TEXT  text the repair run and schedule lists must show (default reaper_test, the keyspace)
@@ -13,7 +12,6 @@ const fs = require('fs');
 const path = require('path');
 
 const BASE = (process.env.BASE_URL || 'http://host.docker.internal:18180').replace(/\/$/, '');
-const MODE = process.env.MODE || 'go';
 const USERNAME = process.env.USERNAME || '';
 const PASSWORD = process.env.PASSWORD || '';
 const CLUSTER = process.env.CLUSTER || 'testcluster';
@@ -29,6 +27,16 @@ function check(name, ok, detail) {
   console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${detail ? ': ' + detail : ''}`);
 }
 
+// login fills the login form on the current page and waits until the browser leaves it.
+async function login(page) {
+  await page.fill('#in_username', USERNAME);
+  await page.fill('#in_password', PASSWORD);
+  await Promise.all([
+    page.waitForURL(u => !String(u).includes('login.html'), { timeout: 15000 }).catch(() => {}),
+    page.click('button:has-text("Login")'),
+  ]);
+}
+
 async function main() {
   fs.mkdirSync(SHOTS, { recursive: true });
   const browser = await chromium.launch();
@@ -38,7 +46,7 @@ async function main() {
   const consoleErrors = [];
   page.on('pageerror', e => consoleErrors.push(String(e)));
   const shot = async name => {
-    const file = path.join(SHOTS, `${MODE}-${name}.png`);
+    const file = path.join(SHOTS, `${name}.png`);
     await page.screenshot({ path: file, fullPage: true });
     console.log(`screenshot ${file}`);
   };
@@ -53,14 +61,33 @@ async function main() {
   }
 
   if (USERNAME) {
+    // An invalid token is sent to login exactly once, keeping the route to return to.
+    const ctx = await browser.newContext();
+    await ctx.addCookies([{ name: 'jwtToken', value: 'garbage', url: BASE }]);
+    const p2 = await ctx.newPage();
+    let loginNavs = 0;
+    p2.on('request', r => { if (r.isNavigationRequest() && r.url().includes('login.html')) loginNavs++; });
+    await p2.goto(BASE + '/webui/index.html#/repairs');
+    await p2.waitForLoadState('networkidle');
+    await p2.waitForTimeout(1500);
+    check('invalid token goes to login once',
+      p2.url().endsWith('/webui/login.html?next=%23%2Frepairs') && loginNavs === 1, `${p2.url()} navigations=${loginNavs}`);
+    await ctx.close();
+
     await page.goto(BASE + '/webui/');
     await page.waitForLoadState('networkidle');
     check('unauthenticated /webui/ redirects to login', page.url().endsWith('/webui/login.html'), page.url());
     await shot('login');
-    await page.fill('#in_username', USERNAME);
-    await page.fill('#in_password', PASSWORD);
-    await Promise.all([page.waitForURL(u => !String(u).includes('login.html'), { timeout: 15000 }), page.click('button:has-text("Login")')]);
+    await login(page);
     check('login reaches the UI', !page.url().includes('login.html'), page.url());
+
+    await page.goto(BASE + '/webui/login.html?next=%23%2Fschedules');
+    await login(page);
+    check('login with next returns to the route', page.url().endsWith('/webui/index.html#/schedules'), page.url());
+
+    await page.goto(BASE + '/webui/login.html?next=https%3A%2F%2Fevil.example');
+    await login(page);
+    check('login ignores an unsafe next', page.url().endsWith('#/clusters') && page.url().startsWith(BASE), page.url());
   }
 
   // Cluster list.
@@ -71,23 +98,15 @@ async function main() {
   await page.waitForTimeout(1500); // the node status loads after the list
   await shot('clusters');
 
-  const sidebar = page.locator('.sidebar, .navbar-default.sidebar, nav');
+  const sidebar = page.locator('nav.sidebar');
   check('sidebar is rendered', (await sidebar.locator('a:has-text("Repairs")').count()) > 0);
   const snapshots = await sidebar.locator('a:has-text("Snapshots")').count();
   const diag = await sidebar.locator('a:has-text("Live Diagnostic")').count();
-  if (MODE === 'go') {
-    check('sidebar has no Snapshots and no Live Diagnostic', snapshots === 0 && diag === 0, `snapshots=${snapshots} diag=${diag}`);
-  } else {
-    check('sidebar has Snapshots and Live Diagnostic', snapshots > 0 && diag > 0, `snapshots=${snapshots} diag=${diag}`);
-  }
+  check('sidebar has no Snapshots and no Live Diagnostic', snapshots === 0 && diag === 0, `snapshots=${snapshots} diag=${diag}`);
 
   const jmx = await page.locator('#in_jmx_port, #in_jmx_username').count();
   const seedField = await page.locator('#in_seed_node').count();
-  if (MODE === 'go') {
-    check('add-cluster form has no JMX fields', seedField === 1 && jmx === 0, `seed=${seedField} jmx=${jmx}`);
-  } else {
-    check('add-cluster form has the JMX fields', seedField === 1 && jmx === 2, `seed=${seedField} jmx=${jmx}`);
-  }
+  check('add-cluster form has no JMX fields', seedField === 1 && jmx === 0, `seed=${seedField} jmx=${jmx}`);
 
   // Node popup: the first node button of the cluster's racks.
   const nodeButton = page.locator('.panel-body > span > button').first();
@@ -101,13 +120,43 @@ async function main() {
     await shot('node-popup');
     const tabs = await modal.locator('#node-tab').count();
     const tokens = await modal.locator('h4:has-text("Tokens")').count();
-    if (MODE === 'go') {
-      check('node popup shows tokens and no tabs', tokens === 1 && tabs === 0, `tokens=${tokens} tabs=${tabs}`);
-    } else {
-      check('node popup shows tokens and the tabs', tokens === 1 && tabs === 1, `tokens=${tokens} tabs=${tabs}`);
-    }
+    check('node popup shows tokens and no tabs', tokens === 1 && tabs === 0, `tokens=${tokens} tabs=${tabs}`);
     await page.keyboard.press('Escape');
   }
+
+  // Version dialog, opened from the brand.
+  await page.locator('nav.sidebar .brand').click({ timeout: 5000 }).catch(() => {});
+  const versionDialog = page.locator('dialog[open]:has-text("Version contract")');
+  await versionDialog.waitFor({ state: 'visible', timeout: 5000 }).catch(() => {});
+  check('version dialog', (await versionDialog.count()) > 0);
+  await shot('version');
+  await page.keyboard.press('Escape');
+
+  // Server-down banner: /ping failing shows it, /ping answering again hides it.
+  const banner = page.locator('text=Reaper server is not available');
+  await page.route('**/ping', r => r.abort());
+  await page.waitForTimeout(3000);
+  const shown = await banner.isVisible();
+  await page.unroute('**/ping');
+  await page.waitForTimeout(3000);
+  const hidden = !(await banner.isVisible());
+  check('server-down banner', shown && hidden, `shown=${shown} hidden after=${hidden}`);
+
+  // Theme toggle: light survives a reload; switch back to dark for the remaining screenshots.
+  const theme = () => page.evaluate(() => document.documentElement.dataset.theme);
+  await page.locator('button.theme-toggle').click({ timeout: 5000 }).catch(() => {});
+  await page.reload();
+  await page.waitForLoadState('networkidle');
+  const after = await theme();
+  check('theme toggle persists', after === 'light', `theme=${after}`);
+  await shot('light');
+  if (after === 'light') await page.locator('button.theme-toggle').click();
+
+  // Old page names redirect to the hash routes.
+  await page.goto(`${BASE}/webui/repair.html?currentCluster=${CLUSTER}`);
+  await page.waitForURL(u => String(u).includes('index.html'), { timeout: 10000 }).catch(() => {});
+  const hash = new URL(page.url()).hash;
+  check('legacy page redirects', hash === `#/repairs?currentCluster=${CLUSTER}`, page.url());
 
   // Repair runs and schedules.
   for (const [name, file, text] of [['repairs', 'repair.html', LIST_TEXT], ['schedules', 'schedules.html', LIST_TEXT]]) {
@@ -119,23 +168,16 @@ async function main() {
     await shot(name);
   }
 
-  // Network: no 404 (but Java's /reaper/features), and no request to a dropped feature.
-  const notFound = responses.filter(r => r.status === 404 && !(MODE === 'java' && r.url.endsWith('/reaper/features')));
+  // Network: no 404, and no request to a dropped feature.
+  const notFound = responses.filter(r => r.status === 404);
   check('no 404 response', notFound.length === 0, notFound.map(r => r.url).join(', '));
-  if (MODE === 'go') {
-    const forbidden = responses.filter(r => FORBIDDEN.some(re => re.test(r.url)));
-    check('no request to a dropped feature', forbidden.length === 0, forbidden.map(r => r.url).join(', '));
-    const features = responses.filter(r => r.url.endsWith('/reaper/features'));
-    check('GET /reaper/features answered 200', features.length > 0 && features.every(r => r.status === 200), JSON.stringify(features));
-  } else {
-    const features = responses.filter(r => r.url.endsWith('/reaper/features'));
-    check('GET /reaper/features answered 404', features.length > 0 && features.every(r => r.status === 404), JSON.stringify(features));
-  }
+  const forbidden = responses.filter(r => FORBIDDEN.some(re => re.test(r.url)));
+  check('no request to a dropped feature', forbidden.length === 0, forbidden.map(r => r.url).join(', '));
   check('no page error', consoleErrors.length === 0, consoleErrors.join(' | '));
 
   await browser.close();
   const failed = results.filter(r => !r.ok);
-  console.log(`${results.length - failed.length}/${results.length} checks passed (${MODE})`);
+  console.log(`${results.length - failed.length}/${results.length} checks passed`);
   process.exit(failed.length ? 1 : 0);
 }
 
