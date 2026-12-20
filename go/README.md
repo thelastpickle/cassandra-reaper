@@ -16,7 +16,6 @@ Run all commands from this directory:
 cd go
 make build                 # writes ./bin/reaper, version "dev"
 make build VERSION=x.y.z   # stamps the version through -ldflags "-X main.version=..."
-make ui build              # the same, with the real web UI embedded (make ui needs docker)
 make test                  # go test -race ./...
 make lint                  # go vet, gofmt check, staticcheck (pinned in the Makefile)
 make contract              # Java vs Go contract suite and data round trip (needs docker)
@@ -59,13 +58,11 @@ Any other command prints the usage and exits 2.
 
 [`Dockerfile`](Dockerfile) builds a drop-in for the Java image
 ([`src/server/src/main/docker/Dockerfile`](../src/server/src/main/docker/Dockerfile)). The build
-context is the repository root, and the UI must be built first (`make ui` runs node in its own
-container, so it can't run in a Dockerfile stage; without it the image embeds only the placeholder
-UI):
+context is the repository root (the web UI is committed source, so there is no UI build step):
 
 ```sh
 cd go
-make image                                    # make ui, then docker build -t cassandra-reaper:dev-go
+make image                                    # docker build -t cassandra-reaper:dev-go
 make image VERSION=x.y.z IMAGE=my/reaper:tag  # version stamp and tag of your choice
 docker run -p 8080:8080 -p 8081:8081 \
   -e REAPER_HTTP_MANAGEMENT_ENABLE=true \

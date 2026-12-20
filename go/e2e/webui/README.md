@@ -15,7 +15,7 @@ schedule on keyspace `reaper_test`, as the live capture setup
 
 ```sh
 cd go
-make ui build
+make build
 REAPER_HTTP_MANAGEMENT_ENABLE=true REAPER_HTTP_MANAGEMENT_PORT=18090 \
 REAPER_AUTH_ENABLED=true REAPER_AUTH_USER=admin REAPER_AUTH_PASSWORD=adminpw \
 JWT_SECRET=ThisIsAVeryLongJwtSecretForTheBrowserCheck0123456789 \

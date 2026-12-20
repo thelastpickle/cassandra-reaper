@@ -161,14 +161,18 @@ func TestHandler_head(t *testing.T) {
 	}
 }
 
-// With or without a UI build (the placeholder is served without one), the real Handler serves
-// index.html and login.html, and 404s anything unknown.
+// The real Handler serves the committed UI shells, and 404s anything unknown.
 func TestHandler_embedded(t *testing.T) {
 	h := Handler()
-	for _, p := range []string{"/webui", "/webui/", "/webui/login.html"} {
+	for p, want := range map[string]string{
+		"/webui":            "js/app.js",
+		"/webui/":           "js/app.js",
+		"/webui/index.html": "js/app.js",
+		"/webui/login.html": "js/login.js",
+	} {
 		got := get(h, p)
-		if got.StatusCode != 200 || !strings.Contains(got.body, "<html") {
-			t.Errorf("%s: %d %.60q", p, got.StatusCode, got.body)
+		if got.StatusCode != 200 || !strings.Contains(got.body, "Content-Security-Policy") || !strings.Contains(got.body, want) {
+			t.Errorf("%s: %d %.80q", p, got.StatusCode, got.body)
 		}
 	}
 	if got := get(h, "/webui/nope.js"); got.StatusCode != 404 || got.body != "" {
@@ -176,45 +180,20 @@ func TestHandler_embedded(t *testing.T) {
 	}
 }
 
-func TestNewHandler_noIndex(t *testing.T) {
-	if _, err := newHandler(fstest.MapFS{"a.js": {Data: []byte("x")}}, testModTime); err == nil {
-		t.Error("no error without index.html")
+func TestHandler_cacheControl(t *testing.T) {
+	h := newTestHandler(t)
+	got := get(h, "/webui/index.js")
+	if cc := got.Header.Get("Cache-Control"); cc != "no-cache" {
+		t.Fatalf("200 Cache-Control %q", cc)
+	}
+	got = get(h, "/webui/index.js", "If-None-Match", got.Header.Get("ETag"))
+	if got.StatusCode != 304 || got.Header.Get("Cache-Control") != "no-cache" {
+		t.Fatalf("304: %d %q", got.StatusCode, got.Header.Get("Cache-Control"))
 	}
 }
 
-// Without a UI build, dist holds only .gitkeep and the committed placeholder is served; with a
-// build, dist is served. .gitkeep is never an asset.
-func TestPickUI(t *testing.T) {
-	placeholder := fstest.MapFS{
-		"index.html": {Data: []byte("<html>placeholder</html>")},
-		"login.html": {Data: []byte("<html>placeholder login</html>")},
-	}
-	empty := fstest.MapFS{".gitkeep": {}}
-	built := fstest.MapFS{".gitkeep": {}, "index.html": {Data: []byte("<html>built</html>")}, "index.js": {Data: []byte("x")}}
-
-	for _, c := range []struct {
-		name  string
-		dist  fstest.MapFS
-		index string
-		js    int
-	}{
-		{"no build", empty, "placeholder", 404},
-		{"build", built, "built", 200},
-	} {
-		t.Run(c.name, func(t *testing.T) {
-			h, err := newHandler(pickUI(c.dist, placeholder), testModTime)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if got := get(h, "/webui/"); got.StatusCode != 200 || !strings.Contains(got.body, c.index) {
-				t.Errorf("index: %d %q, want %s", got.StatusCode, got.body, c.index)
-			}
-			if got := get(h, "/webui/index.js"); got.StatusCode != c.js {
-				t.Errorf("index.js: %d, want %d", got.StatusCode, c.js)
-			}
-			if got := get(h, "/webui/.gitkeep"); got.StatusCode != 404 {
-				t.Errorf(".gitkeep: %d, want 404", got.StatusCode)
-			}
-		})
+func TestNewHandler_noIndex(t *testing.T) {
+	if _, err := newHandler(fstest.MapFS{"a.js": {Data: []byte("x")}}, testModTime); err == nil {
+		t.Error("no error without index.html")
 	}
 }

@@ -15,11 +15,10 @@
 
 # Go Reaper image, a drop-in for src/server/src/main/docker/Dockerfile.
 #
-# Build from the repository root, after `make ui` (go/internal/webui/build.sh runs node in
-# its own container, so it can't run in a stage here; without it only the placeholder UI is
-# embedded):
+# Build from the repository root (the web UI is committed source under go/internal/webui/ui,
+# so there is no UI build step):
 #
-#   make -C go ui image                  # or:
+#   make -C go image                     # or:
 #   docker build -f go/Dockerfile --build-arg VERSION=x.y.z -t cassandra-reaper:x.y.z-go .
 
 # Builder: runs on the build platform and cross-compiles, so multi-arch builds need no QEMU.

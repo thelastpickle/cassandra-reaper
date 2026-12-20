@@ -70,7 +70,7 @@ done
 echo "ok: GET /ping 204"
 
 ui="$(code "http://localhost:$APP_PORT/webui/index.js")"
-[ "$ui" = 200 ] || fail "GET /webui/index.js answered $ui, want 200 (real UI embedded? run make ui first)"
+[ "$ui" = 200 ] || fail "GET /webui/index.js answered $ui, want 200"
 echo "ok: GET /webui/index.js 200"
 
 health="$(code "http://localhost:$ADMIN_PORT/healthcheck")"

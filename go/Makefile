@@ -7,7 +7,7 @@ GOVULNCHECK_VERSION ?= v1.11.0
 # Floor for coverage of hand-written code; generated code is reported, not gated.
 COVER_MIN ?= 80
 
-.PHONY: build test lint vuln ui image mgmtapi mgmtapi-check contract e2e operator-dropin
+.PHONY: build test lint vuln image mgmtapi mgmtapi-check contract e2e operator-dropin
 
 build:
 	go build -ldflags "-X main.version=$(VERSION)" -o bin/reaper ./cmd/reaper
@@ -41,13 +41,9 @@ mgmtapi-check: mgmtapi
 	git diff --exit-code -- internal/management/mgmtapi
 	@test -z "$$(git ls-files --others --exclude-standard -- internal/management/mgmtapi)" || (echo "untracked generated files:"; git ls-files --others --exclude-standard -- internal/management/mgmtapi; exit 1)
 
-# Build src/ui in a pinned node container into internal/webui/dist (needs docker).
-ui:
-	internal/webui/build.sh $(VERSION)
-
-# Build the container image from the repository root, with the real UI (`ui` runs first).
+# Build the container image from the repository root.
 IMAGE ?= cassandra-reaper:$(VERSION)-go
-image: ui
+image:
 	docker build -f Dockerfile -t $(IMAGE) --build-arg VERSION=$(VERSION) ..
 
 # Contract suite (RGO-45, needs docker): builds the Go image (skip with CONTRACT_SKIP_IMAGE=1),
