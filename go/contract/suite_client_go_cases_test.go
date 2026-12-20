@@ -219,9 +219,9 @@ func goOnly(t *testing.T, reqs ...Request) {
 
 // cleanupClientGo removes, on both servers, what the client-go tests may have left after a
 // failure: runs (aborted first), schedules (paused first) and the cluster. Errors are logged.
-func cleanupClientGo(t *testing.T) {
+func cleanupClientGo(t *testing.T, extra ...Server) {
 	ctx := context.Background()
-	for _, s := range []Server{runner.Java, runner.Go} {
+	for _, s := range append([]Server{runner.Java, runner.Go}, extra...) {
 		ids := func(path string) []map[string]any {
 			resp, err := runner.do(ctx, s, Request{Path: path})
 			if err != nil || resp.status != http.StatusOK {

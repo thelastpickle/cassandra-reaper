@@ -43,6 +43,13 @@ async function main() {
   const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } });
   const responses = [];
   page.on('response', r => responses.push({ url: r.url(), status: r.status() }));
+  // With auth off nothing may carry an Authorization header and login.html is never requested.
+  const authHeaders = [];
+  const loginRequests = [];
+  page.on('request', r => {
+    if (r.headers()['authorization']) authHeaders.push(`${r.method()} ${r.url()}`);
+    if (r.url().includes('login.html')) loginRequests.push(r.url());
+  });
   const consoleErrors = [];
   page.on('pageerror', e => consoleErrors.push(String(e)));
   const shot = async name => {
@@ -344,6 +351,10 @@ async function main() {
   check('no 404 response', notFound.length === 0, notFound.map(r => r.url).join(', '));
   const forbidden = responses.filter(r => FORBIDDEN.some(re => re.test(r.url)));
   check('no request to a dropped feature', forbidden.length === 0, forbidden.map(r => r.url).join(', '));
+  if (!USERNAME) {
+    check('auth off: no Authorization header sent', authHeaders.length === 0, authHeaders.slice(0, 3).join(', '));
+    check('auth off: login.html never visited', loginRequests.length === 0, loginRequests.join(', '));
+  }
   check('no page error', consoleErrors.length === 0, consoleErrors.join(' | '));
 
   await browser.close();

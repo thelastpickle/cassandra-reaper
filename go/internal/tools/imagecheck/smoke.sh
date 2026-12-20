@@ -15,7 +15,7 @@
 
 # Smoke test of the Go Reaper image (RGO-44), run by CI and by hand:
 #   - it starts with HTTP management and auth set, and GET /ping answers 204;
-#   - the real UI is embedded (GET /webui/index.js answers 200, not the placeholder's 404);
+#   - the real UI is embedded (GET /webui/index.js answers 200);
 #   - GET /healthcheck on the admin port answers 200 (the operator's probe);
 #   - there is no shell (docker exec <c> sh fails);
 #   - the image's user is 1001:1001 (unless EXPECT_USER says otherwise).

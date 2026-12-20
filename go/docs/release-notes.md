@@ -27,7 +27,17 @@ The full list, with the reason for each change: [metrics.md](metrics.md).
 
 ## Web UI
 
-- The same UI is served at `/webui`, embedded in the binary. The Go server answers
+- New UI (Go only; Java keeps building `src/ui`): a Preact + htm app committed as plain source and
+  embedded in the binary, with one vendored file and no node build. Same pages and API calls,
+  hash routes (`#/clusters`, `#/repairs`, `#/schedules`), dark and light themes. The old page
+  names (`repair.html`, `schedules.html`, ...) redirect to the new routes.
+- Login and session fixes: the token is read from the `jwtToken` cookie, a 401 from any call
+  clears it and sends the user to login once, keeping the route to come back to (only to a route
+  of the UI, never to another site), and all redirects honour a URL prefix. With access control
+  off the UI never shows login or sends an `Authorization` header.
+- The session cookie is `SameSite=Strict`: following a link to Reaper from another site arrives
+  without it and lands on the login page.
+- The UI is served at `/webui`. The Go server answers
   `GET /reaper/features` (new, Go only) and the UI hides what it reports absent: the Snapshots
   and Live Diagnostic pages, the node stats tabs other than tokens, and the JMX fields of the
   add-cluster form. Against Java, which has no such endpoint, the UI shows everything as before.

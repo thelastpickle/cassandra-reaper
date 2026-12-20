@@ -38,3 +38,14 @@ services:
     ports:
       - "127.0.0.1::8080"
       - "127.0.0.1::8081"
+
+  # A second Go Reaper with access control off, for the browser check without login (no /login
+  # endpoint, no token). Own memory storage, same Cassandra; the browser check test seeds it.
+  reaper-go-noauth:
+    image: ${CONTRACT_GO_IMAGE:-cassandra-reaper:contract-go}
+    environment:
+      <<: *reaper-env
+      REAPER_AUTH_ENABLED: "false"
+    ports:
+      - "127.0.0.1::8080"
+      - "127.0.0.1::8081"
