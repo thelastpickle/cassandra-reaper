@@ -28,7 +28,7 @@ func testFS() fstest.MapFS {
 
 func newTestHandler(t *testing.T) http.Handler {
 	t.Helper()
-	h, err := newHandler(testFS(), testModTime.Add(123*time.Millisecond))
+	h, err := newHandler(testFS(), testModTime.Add(123*time.Millisecond), BuildInfo{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -163,7 +163,7 @@ func TestHandler_head(t *testing.T) {
 
 // The real Handler serves the committed UI shells, and 404s anything unknown.
 func TestHandler_embedded(t *testing.T) {
-	h := Handler()
+	h := Handler("4.0.0-test")
 	for p, want := range map[string]string{
 		"/webui":            "js/app.js",
 		"/webui/":           "js/app.js",
@@ -193,7 +193,29 @@ func TestHandler_cacheControl(t *testing.T) {
 }
 
 func TestNewHandler_noIndex(t *testing.T) {
-	if _, err := newHandler(fstest.MapFS{"a.js": {Data: []byte("x")}}, testModTime); err == nil {
+	if _, err := newHandler(fstest.MapFS{"a.js": {Data: []byte("x")}}, testModTime, BuildInfo{}); err == nil {
 		t.Error("no error without index.html")
+	}
+}
+
+func TestNewHandler_fillsBuildInfo(t *testing.T) {
+	fsys := fstest.MapFS{"index.html": {Data: []byte(`<meta content="{{VERSION}}|{{GIT_SHA}}|{{BUILD_DATE}}">`)},
+		"a.js": {Data: []byte(`"{{VERSION}}"`)}}
+	h, err := newHandler(fsys, testModTime, BuildInfo{Version: `4.0.0"<x>`, GitSHA: "abc123", BuildDate: "2026-12-20T10:00:00Z"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := get(h, "/webui/").body; got != `<meta content="4.0.0&#34;&lt;x&gt;|abc123|2026-12-20T10:00:00Z">` {
+		t.Fatalf("index %q", got)
+	}
+	if got := get(h, "/webui/a.js").body; got != `"{{VERSION}}"` {
+		t.Fatalf("only index.html is filled: %q", got)
+	}
+}
+
+func TestHandler_embeddedFillsVersion(t *testing.T) {
+	body := get(Handler("4.0.0-test"), "/webui/").body
+	if !strings.Contains(body, `<meta name="reaper-version" content="4.0.0-test">`) || strings.Contains(body, "{{") {
+		t.Fatalf("placeholders not filled: %s", body)
 	}
 }

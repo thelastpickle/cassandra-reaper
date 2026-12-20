@@ -53,7 +53,7 @@ func TestServer_webuiAuth(t *testing.T) {
 	if got := serve(h, httptest.NewRequest("GET", "/webui/login.html", nil)); got.StatusCode != 200 {
 		t.Errorf("login.html without token: %d", got.StatusCode)
 	}
-	// An asset passes the guard; with only the placeholder build it is then a 404, not a 302.
+	// An asset passes the guard; it is then served or 404, not a 302.
 	if got := serve(h, httptest.NewRequest("GET", "/webui/index.js", nil)); got.StatusCode == 302 {
 		t.Errorf("index.js without token redirected")
 	}

@@ -44,6 +44,8 @@ type Options struct {
 	// SchedulingManager pauses and resumes schedules for PUT /repair_schedule/{id}
 	// (Java: AppContext.schedulingManager); nil → that PUT answers Dropwizard's 500.
 	SchedulingManager *service.SchedulingManager
+	// Version is shown by the web UI (index.html meta tag); "" → unknown.
+	Version string
 }
 
 // Server holds the app server (the REST API, optionally HTTPS) and the admin server (health
@@ -108,7 +110,7 @@ func New(opts Options) (*Server, error) {
 	}
 	// The web UI, as Java's AssetsBundle at /webui: both /webui and the /webui/ subtree serve it
 	// (no redirect between them), behind the UI guard when access control is on.
-	ui := s.auth.WebuiFilter(webui.Handler())
+	ui := s.auth.WebuiFilter(webui.Handler(opts.Version))
 	s.appMux.Handle("GET /webui", ui)
 	s.appMux.Handle("GET /webui/", ui)
 	// Go only: the features this server lacks, for the shared UI (RGO-42). Open, it reveals

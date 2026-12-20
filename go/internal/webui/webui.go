@@ -15,9 +15,11 @@ import (
 	"embed"
 	"encoding/hex"
 	"errors"
+	"html"
 	"io/fs"
 	"net/http"
 	"path"
+	"runtime/debug"
 	"strconv"
 	"strings"
 	"time"
@@ -29,14 +31,38 @@ var ui embed.FS
 // prefix is the URL path the UI is served under.
 const prefix = "/webui"
 
+// BuildInfo is what index.html reports through its reaper-* meta tags; empty means unknown.
+type BuildInfo struct{ Version, GitSHA, BuildDate string }
+
+// fill replaces the {{VERSION}}, {{GIT_SHA}} and {{BUILD_DATE}} placeholders, HTML-escaped.
+func fill(b []byte, info BuildInfo) []byte {
+	return []byte(strings.NewReplacer(
+		"{{VERSION}}", html.EscapeString(info.Version),
+		"{{GIT_SHA}}", html.EscapeString(info.GitSHA),
+		"{{BUILD_DATE}}", html.EscapeString(info.BuildDate),
+	).Replace(string(b)))
+}
+
 // Handler serves the embedded UI for requests whose path is /webui or under /webui/. Its
-// Last-Modified is the time Handler is called.
-func Handler() http.Handler {
+// Last-Modified is the time Handler is called. version fills index.html; the git revision and
+// date come from the binary's build info.
+func Handler(version string) http.Handler {
+	info := BuildInfo{Version: version}
+	if bi, ok := debug.ReadBuildInfo(); ok {
+		for _, s := range bi.Settings {
+			switch s.Key {
+			case "vcs.revision":
+				info.GitSHA = s.Value
+			case "vcs.time":
+				info.BuildDate = s.Value
+			}
+		}
+	}
 	sub, err := fs.Sub(ui, "ui")
 	if err != nil {
 		panic(err) // the embed pattern guarantees ui exists
 	}
-	h, err := newHandler(sub, time.Now())
+	h, err := newHandler(sub, time.Now(), info)
 	if err != nil {
 		panic(err) // ui/index.html is committed
 	}
@@ -59,7 +85,7 @@ type handler struct {
 // clients: the ETag is the first 8 hex digits of the content's SHA-256 (Java: a murmur3 hash),
 // and Last-Modified is modTime truncated to seconds (Java: the jar entry's time; embed keeps no
 // modification times).
-func newHandler(fsys fs.FS, modTime time.Time) (*handler, error) {
+func newHandler(fsys fs.FS, modTime time.Time, info BuildInfo) (*handler, error) {
 	h := &handler{assets: map[string]asset{}, lastModified: modTime.UTC().Truncate(time.Second)}
 	h.lastModHdr = h.lastModified.Format(http.TimeFormat)
 	err := fs.WalkDir(fsys, ".", func(p string, d fs.DirEntry, err error) error {
@@ -69,6 +95,9 @@ func newHandler(fsys fs.FS, modTime time.Time) (*handler, error) {
 		b, err := fs.ReadFile(fsys, p)
 		if err != nil {
 			return err
+		}
+		if p == "index.html" {
+			b = fill(b, info)
 		}
 		sum := sha256.Sum256(b)
 		h.assets[p] = asset{

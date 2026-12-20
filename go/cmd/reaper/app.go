@@ -172,6 +172,7 @@ func (a *app) start() (err error) {
 		Metrics:           metrics.Handler(reg, logger),
 		App:               a.appCtx,
 		SchedulingManager: a.sm,
+		Version:           version,
 	})
 	if err != nil {
 		return err
