@@ -91,9 +91,16 @@ function RunDetails({ run, onClose, onIntensity }) {
     <//>`;
 }
 
-function RunRow({ run, onState, onAsk, onDetails, keep }) {
+// Actions per state as repair-list.jsx: no Abort/Delete for RUNNING, Abort for PAUSED, Delete
+// otherwise; both fire at once, without a confirmation (as today).
+function destructiveAction(state) {
+  if (state === 'RUNNING') return null;
+  return state === 'PAUSED' ? 'Abort' : 'Delete';
+}
+
+function RunRow({ run, onState, onDestroy, onDetails, keep }) {
   const t = run.state === 'ABORTED' ? null : toggle(run.state);
-  const destructive = run.state === 'RUNNING' || run.state === 'PAUSED' ? 'Abort' : 'Delete';
+  const destructive = destructiveAction(run.state);
   return html`
     <tr>
       <td><${Pill} state=${run.state} /></td>
@@ -110,7 +117,7 @@ function RunRow({ run, onState, onAsk, onDetails, keep }) {
         <button type="button" class="button button-small"
           onClick=${() => navigate(hashFor('/repairs/' + encodeURIComponent(run.id) + '/segments', keep))}>View segments</button>
         ${t && html`<button type="button" class="button button-small button-primary" onClick=${() => onState(run, t.to)}>${t.label}</button>`}
-        <button type="button" class="button button-small button-danger" onClick=${() => onAsk(run, destructive)}>${destructive}</button>
+        ${destructive && html`<button type="button" class="button button-small button-danger" onClick=${() => onDestroy(run, destructive)}>${destructive}</button>`}
       </td>
     </tr>`;
 }
@@ -142,7 +149,6 @@ export function Repairs({ params }) {
   const [runningOpen, setRunningOpen] = useState(true);
   const [doneOpen, setDoneOpen] = useState(false);
   const [detailsId, setDetailsId] = useState(null);
-  const [ask, setAsk] = useState(null); // {run, action: 'Abort' | 'Delete'}
 
   const { data, error, refresh } = usePoll(
     () => api('GET', '/repair_run', { query: { cluster_name: current || 'all', limit } }), 2000, [current, limit]);
@@ -161,9 +167,7 @@ export function Repairs({ params }) {
     if (value === '') return;
     call('PUT', `${runPath(run.id)}/intensity/${encodeURIComponent(value)}`, undefined, 'Intensity updated');
   };
-  const confirm = () => {
-    const { run, action } = ask;
-    setAsk(null);
+  const onDestroy = (run, action) => {
     if (action === 'Abort') call('PUT', `${runPath(run.id)}/state/ABORTED`, undefined, 'Repair run aborted');
     else call('DELETE', runPath(run.id), { query: { owner: run.owner } }, 'Repair run deleted');
   };
@@ -172,7 +176,7 @@ export function Repairs({ params }) {
   const running = all && all.filter(r => ACTIVE.includes(r.state)).sort(byDesc('start_time'));
   const done = all && all.filter(r => !ACTIVE.includes(r.state)).sort(byDesc('end_time')).slice(0, limit);
   const details = detailsId && all && all.find(r => r.id === detailsId);
-  const rowProps = { onState, onAsk: (run, action) => setAsk({ run, action }), onDetails: setDetailsId, keep };
+  const rowProps = { onState, onDestroy, onDetails: setDetailsId, keep };
 
   return html`
     <div class="page-header">
@@ -193,15 +197,5 @@ export function Repairs({ params }) {
       empty="No running repair runs found" ...${rowProps} />
     <${Section} title="Done" open=${doneOpen} onToggle=${() => setDoneOpen(!doneOpen)} runs=${done}
       empty="No past repair runs found" ...${rowProps} />
-    ${details && html`<${RunDetails} key=${details.id} run=${details} onClose=${() => setDetailsId(null)} onIntensity=${onIntensity} />`}
-    <${Dialog} open=${ask !== null} title=${ask ? ask.action + ' repair run' : ''} onClose=${() => setAsk(null)}>
-      ${ask && html`
-        <p>${ask.action === 'Abort'
-          ? `Abort the repair run of ${ask.run.keyspace_name} on ${ask.run.cluster_name}? An aborted run cannot be resumed.`
-          : `Delete the repair run of ${ask.run.keyspace_name} on ${ask.run.cluster_name}? Its segments are removed too.`}</p>
-        <div class="form-actions">
-          <button type="button" class="button button-danger" onClick=${confirm}>${ask.action}</button>
-          <button type="button" class="button button-ghost" onClick=${() => setAsk(null)}>Cancel</button>
-        </div>`}
-    <//>`;
+    ${details && html`<${RunDetails} key=${details.id} run=${details} onClose=${() => setDetailsId(null)} onIntensity=${onIntensity} />`}`;
 }
