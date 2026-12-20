@@ -46,3 +46,15 @@ export function fmtRelative(isoOrMillis) {
   }
   return relative.format(secs, 'second');
 }
+
+// fmtBytes formats a byte count in binary units: 0 B, 1.5 KiB, 3.2 GiB.
+export function fmtBytes(n) {
+  if (!Number.isFinite(n) || n < 0) return '';
+  const units = ['B', 'KiB', 'MiB', 'GiB', 'TiB', 'PiB'];
+  let i = 0;
+  while (n >= 1024 && i < units.length - 1) {
+    n /= 1024;
+    i++;
+  }
+  return (i === 0 ? String(n) : n.toFixed(1)) + ' ' + units[i];
+}

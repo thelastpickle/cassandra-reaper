@@ -107,8 +107,9 @@ async function main() {
   // Cluster list.
   await page.goto(`${BASE}/webui/index.html?currentCluster=${CLUSTER}`);
   await page.waitForLoadState('networkidle');
-  await page.waitForSelector(`text=${CLUSTER}`, { timeout: 15000 }).catch(() => {});
-  check('cluster list shows the cluster', (await page.locator(`text=${CLUSTER}`).count()) > 0);
+  const clusterCard = page.locator('.cluster-card h3', { hasText: CLUSTER });
+  await clusterCard.first().waitFor({ timeout: 15000 }).catch(() => {});
+  check('cluster list shows the cluster', (await clusterCard.count()) > 0);
   await page.waitForTimeout(1500); // the node status loads after the list
   await shot('clusters');
 
@@ -118,25 +119,45 @@ async function main() {
   const diag = await sidebar.locator('a:has-text("Live Diagnostic")').count();
   check('sidebar has no Snapshots and no Live Diagnostic', snapshots === 0 && diag === 0, `snapshots=${snapshots} diag=${diag}`);
 
+  await page.locator('button:has-text("Add cluster")').first().click({ timeout: 5000 }).catch(() => {});
   const jmx = await page.locator('#in_jmx_port, #in_jmx_username').count();
   const seedField = await page.locator('#in_seed_node').count();
   check('add-cluster form has no JMX fields', seedField === 1 && jmx === 0, `seed=${seedField} jmx=${jmx}`);
 
   // Node popup: the first node button of the cluster's racks.
-  const nodeButton = page.locator('.panel-body > span > button').first();
+  const nodeButton = page.locator('button.node').first();
+  await nodeButton.waitFor({ timeout: 15000 }).catch(() => {});
   if ((await nodeButton.count()) === 0) {
-    check('node popup opens', false, 'no node button');
+    check('node popup shows tokens and no tabs', false, 'no node button');
   } else {
     await nodeButton.click();
-    const modal = page.locator('.modal-dialog:has(h4:has-text("Host id"))');
+    const modal = page.locator('dialog.node-dialog');
     await modal.waitFor({ state: 'visible', timeout: 10000 });
-    await page.waitForTimeout(1500);
+    await modal.locator('.tokens div').first().waitFor({ timeout: 10000 }).catch(() => {});
     await shot('node-popup');
-    const tabs = await modal.locator('#node-tab').count();
-    const tokens = await modal.locator('h4:has-text("Tokens")').count();
-    check('node popup shows tokens and no tabs', tokens === 1 && tabs === 0, `tokens=${tokens} tabs=${tabs}`);
+    const hostId = await modal.locator('text=Host id').count();
+    const tabs = await modal.locator('[role=tab]').count();
+    const tokens = await modal.locator('.tokens').count();
+    check('node popup shows tokens and no tabs', hostId > 0 && tokens === 1 && tabs === 0, `hostId=${hostId} tokens=${tokens} tabs=${tabs}`);
     await page.keyboard.press('Escape');
   }
+
+  // A cluster name is text, never markup. The bogus name's own status request is answered too.
+  const evil = '<img src=x onerror=window.__xss=1>';
+  await page.route('**/cluster', r => r.request().method() === 'GET' ? r.fulfill({ json: [evil] }) : r.continue());
+  await page.route('**/cluster/*', r => r.request().method() === 'GET' ? r.fulfill({ json: {} }) : r.continue());
+  await page.goto(`${BASE}/webui/index.html#/clusters`);
+  await page.reload();
+  await page.waitForLoadState('networkidle');
+  const evilHeading = page.locator('.cluster-card h3', { hasText: evil });
+  await evilHeading.first().waitFor({ timeout: 10000 }).catch(() => {});
+  const xss = await page.evaluate(() => window.__xss);
+  check('cluster name is rendered as text', xss === undefined && (await evilHeading.count()) === 1, `xss=${xss}`);
+  await page.unroute('**/cluster');
+  await page.unroute('**/cluster/*');
+  await page.goto(`${BASE}/webui/index.html#/clusters`);
+  await page.reload();
+  await page.waitForLoadState('networkidle');
 
   // Version dialog, opened from the brand.
   await page.locator('nav.sidebar .brand').click({ timeout: 5000 }).catch(() => {});

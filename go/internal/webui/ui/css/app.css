@@ -300,3 +300,29 @@ td { padding: 8px; border-bottom: 1px solid var(--row); vertical-align: middle; 
   color: var(--text-strong);
 }
 .login-brand .logo { color: var(--accent-2); }
+
+/* Clusters screen */
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; margin-bottom: 14px; }
+.card-header { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.card-header h3 { flex: 1; margin: 0; font-size: 16px; color: var(--text-strong); word-break: break-all; }
+.cluster-stats { display: flex; gap: 20px; color: var(--muted-2); margin-bottom: 12px; }
+.cluster-stats b { color: var(--text); margin-left: 4px; }
+.datacenters { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; }
+.datacenter { flex: 1 1 220px; border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; }
+.dc-name { font-weight: 600; margin-bottom: 6px; }
+.rack { margin-bottom: 6px; }
+.rack-name { font-size: 12px; color: var(--muted-2); margin-bottom: 3px; }
+.nodes { display: flex; flex-wrap: wrap; gap: 3px; }
+button.node { width: 22px; height: 22px; padding: 0; border-radius: 4px; border: 1px solid transparent; cursor: pointer; }
+button.node-up { background: var(--done); border-color: var(--done-bg); }
+button.node-down { background: var(--error); border-color: var(--error-bg); }
+button.node-info { background: var(--running); border-color: var(--running-bg); }
+.running-repair { display: flex; align-items: center; gap: 10px; margin-top: 10px; color: var(--muted-2); }
+.cluster-form { max-width: 420px; margin: 0; }
+.form-actions { display: flex; gap: 8px; margin-top: 12px; }
+.fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 20px; margin: 0 0 12px; }
+.fields dt { font-size: 12px; color: var(--muted); }
+.fields dd { margin: 2px 0 0; word-break: break-all; }
+.section-title { font-size: 13px; margin: 8px 0 6px; color: var(--muted-2); }
+.tokens { max-height: 200px; overflow: auto; font-family: ui-monospace, monospace; font-size: 12px; border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; }
+.alert-warning { background: var(--paused-bg); color: var(--paused); }
