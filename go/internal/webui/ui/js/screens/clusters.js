@@ -14,12 +14,12 @@ function sum(list, f) {
   return list.reduce((t, x) => t + (f(x) || 0), 0);
 }
 
-function Rack({ name, nodes, avg, onPick }) {
+function Rack({ name, nodes, avg, onPick, nodeFilter }) {
   return html`
     <div class="rack">
       <div class="rack-name">${name} <span class="muted">${fmtBytes(sum(nodes, n => n.load))}</span></div>
       <div class="nodes">
-        ${nodes.map(n => {
+        ${nodes.filter(n => n.endpoint.includes(nodeFilter)).map(n => {
           const kind = n.type === 'STARGATE' ? 'info' : nodeUp(n) ? 'up' : 'down';
           const opacity = avg > 0 ? Math.min(1, Math.max(0.35, 0.7 * (n.load / avg))) : 1;
           return html`<button type="button" key=${n.endpoint} class=${'node node-' + kind}
@@ -30,18 +30,18 @@ function Rack({ name, nodes, avg, onPick }) {
     </div>`;
 }
 
-function Datacenter({ name, racks, onPick }) {
+function Datacenter({ name, racks, onPick, nodeFilter }) {
   const all = Object.values(racks).flat();
   const avg = all.length ? sum(all, n => n.load) / all.length : 0;
   return html`
     <div class="datacenter">
       <div class="dc-name">${name} <span class="muted">${fmtBytes(sum(all, n => n.load))}</span></div>
-      ${Object.keys(racks).sort().map(r => html`<${Rack} key=${r} name=${r} nodes=${racks[r]} avg=${avg} onPick=${onPick} />`)}
+      ${Object.keys(racks).sort().map(r => html`<${Rack} key=${r} name=${r} nodes=${racks[r]} avg=${avg} onPick=${onPick} nodeFilter=${nodeFilter} />`)}
     </div>`;
 }
 
-function ClusterCard({ name, onForget }) {
-  const { data } = usePoll(() => api('GET', '/cluster/' + encodeURIComponent(name)), 2000, [name]);
+function ClusterCard({ name, onForget, nodeFilter }) {
+  const { data, error } = usePoll(() => api('GET', '/cluster/' + encodeURIComponent(name)), 2000, [name]);
   const [picked, setPicked] = useState(null);
   const [confirm, setConfirm] = useState(false);
 
@@ -58,13 +58,14 @@ function ClusterCard({ name, onForget }) {
         <button type="button" class="button button-ghost" onClick=${() => navigate(hashFor('/repairs', { currentCluster: name }))}>Repairs</button>
         <button type="button" class="button button-danger" onClick=${() => setConfirm(true)}>Forget cluster</button>
       </header>
+      ${error && html`<div class="alert alert-error">Could not load the cluster status${data ? ' (showing the last data)' : ''}: ${error.message}</div>`}
       <div class="cluster-stats">
         <span>Nodes <b>${nodes.length}</b></span>
         <span>Total load <b>${fmtBytes(state ? state.totalLoad : 0)}</b></span>
         <span>Running repairs <b>${running.length}</b></span>
       </div>
       <div class="datacenters">
-        ${Object.keys(dcs).sort().map(dc => html`<${Datacenter} key=${dc} name=${dc} racks=${dcs[dc]} onPick=${setPicked} />`)}
+        ${Object.keys(dcs).sort().map(dc => html`<${Datacenter} key=${dc} name=${dc} racks=${dcs[dc]} onPick=${setPicked} nodeFilter=${nodeFilter} />`)}
       </div>
       ${running.map(r => html`<div class="running-repair" key=${r.id}><span>${r.keyspace_name}</span><${Progress} value=${r.segments_repaired} max=${r.total_segments} /></div>`)}
       ${node && html`<${NodeDialog} cluster=${name} node=${node} onClose=${() => setPicked(null)} />`}
@@ -79,8 +80,10 @@ function ClusterCard({ name, onForget }) {
 }
 
 export function Clusters({ params }) {
-  const { data: names, refresh } = usePoll(() => api('GET', '/cluster'), 2000, []);
+  const { data: names, error, refresh } = usePoll(() => api('GET', '/cluster'), 2000, []);
   const current = params.get('currentCluster');
+  const [clusterFilter, setClusterFilter] = useState('');
+  const [nodeFilter, setNodeFilter] = useState('');
 
   const forget = async name => {
     try {
@@ -94,9 +97,14 @@ export function Clusters({ params }) {
   };
 
   const list = Array.isArray(names) ? names.slice().sort() : null;
-  const shown = list && (current ? list.filter(n => n === current) : list);
+  const shown = list && (current ? list.filter(n => n === current) : list).filter(n => n.includes(clusterFilter));
   return html`
     <div class="page-header"><span class="muted">${current ? 'Cluster ' + current : 'All clusters'}</span><${ClusterForm} onAdded=${refresh} /></div>
+    <div class="filters">
+      <input type="text" id="in_clusterFilter" placeholder="Start typing to filter clusters..." value=${clusterFilter} onInput=${e => setClusterFilter(e.target.value)} />
+      <input type="text" id="in_nodeFilter" placeholder="Start typing to filter nodes..." value=${nodeFilter} onInput=${e => setNodeFilter(e.target.value)} />
+    </div>
+    ${error && html`<div class="alert alert-error">Could not load the clusters${names ? ' (showing the last data)' : ''}: ${error.message}</div>`}
     ${shown && shown.length === 0 && html`<p class="muted">No clusters found</p>`}
-    ${shown && shown.map(n => html`<${ClusterCard} key=${n} name=${n} onForget=${forget} />`)}`;
+    ${shown && shown.map(n => html`<${ClusterCard} key=${n} name=${n} onForget=${forget} nodeFilter=${nodeFilter} />`)}`;
 }

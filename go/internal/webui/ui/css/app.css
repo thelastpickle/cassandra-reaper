@@ -326,3 +326,5 @@ button.node-info { background: var(--running); border-color: var(--running-bg); 
 .section-title { font-size: 13px; margin: 8px 0 6px; color: var(--muted-2); }
 .tokens { max-height: 200px; overflow: auto; font-family: ui-monospace, monospace; font-size: 12px; border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; }
 .alert-warning { background: var(--paused-bg); color: var(--paused); }
+.filters { display: flex; gap: 10px; margin-bottom: 14px; }
+.filters input { flex: 1; max-width: 320px; }

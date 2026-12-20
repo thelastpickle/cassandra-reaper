@@ -11,6 +11,7 @@ export function nodeUp(node) {
 
 export function NodeDialog({ cluster, node, onClose }) {
   const [tokens, setTokens] = useState(null);
+  const [tokenError, setTokenError] = useState('');
   const [availability, setAvailability] = useState('ALL');
   const stargate = node.type === 'STARGATE';
 
@@ -19,7 +20,7 @@ export function NodeDialog({ cluster, node, onClose }) {
     if (!stargate) {
       api('GET', `/node/tokens/${encodeURIComponent(cluster)}/${encodeURIComponent(node.endpoint)}`)
         .then(t => alive && setTokens(Array.isArray(t) ? t : []))
-        .catch(() => alive && setTokens([]));
+        .catch(e => alive && setTokenError(e.message || 'failed'));
     }
     api('GET', '/reaper/datacenterAvailability')
       .then(c => alive && c && setAvailability(c.datacenterAvailability || 'ALL'))
@@ -43,6 +44,6 @@ export function NodeDialog({ cluster, node, onClose }) {
       </dl>
       ${!stargate && html`
         <h3 class="section-title">Tokens${tokens ? ` (${tokens.length})` : ''}</h3>
-        <div class="tokens">${tokens === null ? 'Loading...' : tokens.map(t => html`<div key=${t}>${t}</div>`)}</div>`}
+        <div class="tokens">${tokenError ? 'Could not load the tokens: ' + tokenError : tokens === null ? 'Loading...' : tokens.length === 0 ? 'No tokens' : tokens.map(t => html`<div key=${t}>${t}</div>`)}</div>`}
     <//>`;
 }

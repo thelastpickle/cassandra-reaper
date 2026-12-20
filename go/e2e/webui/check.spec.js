@@ -134,11 +134,12 @@ async function main() {
     const modal = page.locator('dialog.node-dialog');
     await modal.waitFor({ state: 'visible', timeout: 10000 });
     await modal.locator('.tokens div').first().waitFor({ timeout: 10000 }).catch(() => {});
+    const tokenEntries = await modal.locator('.tokens div').count();
     await shot('node-popup');
     const hostId = await modal.locator('text=Host id').count();
     const tabs = await modal.locator('[role=tab]').count();
     const tokens = await modal.locator('.tokens').count();
-    check('node popup shows tokens and no tabs', hostId > 0 && tokens === 1 && tabs === 0, `hostId=${hostId} tokens=${tokens} tabs=${tabs}`);
+    check('node popup shows tokens and no tabs', hostId > 0 && tokens === 1 && tokenEntries > 0 && tabs === 0, `hostId=${hostId} tokens=${tokens} entries=${tokenEntries} tabs=${tabs}`);
     await page.keyboard.press('Escape');
   }
 
