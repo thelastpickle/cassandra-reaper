@@ -21,7 +21,7 @@ make lint                  # go vet, gofmt check, staticcheck, golangci-lint (pi
 make complexity            # the 20 most complex functions, as a Markdown table
 make vuln                  # govulncheck
 make fuzz                  # every fuzz target for 1 minute each (FUZZTIME=2m to change it)
-make race-repeat           # every test 5 times, shuffled, with -race (RACE_COUNT=1 to change it)
+make race-repeat           # every test 5 times, in one random order, with -race (RACE_COUNT=1 to change it)
 make mutation PKG=internal/core   # mutation testing of one package (needs jq)
 make e2e                   # end-to-end repairs on three Cassandra nodes (needs docker)
 go run ./cmd/reaper        # run without building
@@ -206,7 +206,7 @@ other branches.
 | `make lint` | `go.yml` | a linter of [`.golangci.yml`](.golangci.yml) finds something, a production function is above cognitive complexity 30, or production code is duplicated |
 | `make test` | `go.yml` | a test fails under `-race`, or coverage of hand-written code is below 80% |
 | `make fuzz FUZZTIME=2m` | `go-quality.yml` | an input crashes a fuzz target |
-| `make race-repeat` | `go-quality.yml` | one of 5 shuffled runs of a test fails or races |
+| `make race-repeat` | `go-quality.yml` | a test fails or races in one of 5 rounds, which all use the same random order (a new one per run) |
 | `make mutation PKG=...` | `go-quality.yml`, one job per package | test efficacy or mutant coverage is below 90%, or the run is incomplete |
 
 Complexity, duplication and the two mutation floors (90/90) take no exemptions: change the code or
@@ -214,9 +214,14 @@ add tests. The scores per package are in [docs/quality-baseline.md](docs/quality
 
 Mutation testing (gremlins) changes one operator at a time and expects a test to fail. *Test
 efficacy* is the share of the changes that ran which a test caught, *mutant coverage* the share
-which some test reaches. A pull request only tests the lines it changes. A run is incomplete when a
-mutant got no verdict (a full disk does that) or when more than 5% of them timed out; the scores
-then mean nothing, and the run fails with the reason in the log.
+which some test reaches. A run is incomplete when a mutant got no verdict (a full disk does that) or
+when more than 5% of them timed out (3 are always allowed); the scores then mean nothing, and the
+run fails with the reason in the log.
+
+A pull request only tests the production lines it changes. One that only weakens or deletes tests
+therefore has nothing to mutate and passes; the full run after the push to `go` is what catches it.
+A pull request whose only mutants are up to 3 that time out passes too, since no test can stop an
+endless loop from being one.
 
 ### Reproducing a failure
 

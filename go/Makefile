@@ -29,8 +29,9 @@ test:
 	go test -race -coverprofile=coverage.out ./...
 	@go run ./internal/tools/covergate -profile coverage.out -owned coverage.owned.out -min $(COVER_MIN)
 
-# Every test RACE_COUNT times under the race detector, in random order (go test prints the seed as
-# "-test.shuffle N"; pass it back with -shuffle=N), to catch flaky tests and rare races.
+# Every test RACE_COUNT times under the race detector, to catch flaky tests and rare races. The order
+# is random, but Go shuffles once per test binary, so all RACE_COUNT rounds of a run use the same one
+# (printed as "-test.shuffle N"; pass it back with -shuffle=N).
 race-repeat:
 	go test -race -count=$(RACE_COUNT) -shuffle=on -timeout 80m ./...
 

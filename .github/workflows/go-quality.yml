@@ -88,7 +88,7 @@ jobs:
           go-version-file: go/go.mod
           cache-dependency-path: go/go.mod
 
-      - name: Every test several times, shuffled, with the race detector
+      - name: Every test several times with the race detector
         run: make race-repeat
 
   mutation:
@@ -115,11 +115,13 @@ jobs:
         with:
           fetch-depth: 0
 
+      # No cache: the key is shared with go.yml, and this job would save gigabytes of mutants' builds
+      # under it.
       - name: Setup Go
         uses: actions/setup-go@v5
         with:
           go-version-file: go/go.mod
-          cache-dependency-path: go/go.mod
+          cache: false
 
       # Every mutant is built anew: internal/service alone adds about 11 GB to the Go build cache, and
       # the runner may have only 14 GB free. Drop preinstalled SDKs that this job does not use.
@@ -128,13 +130,10 @@ jobs:
           sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc
           df -h /
 
-      # A pull request only tests the mutants on the lines it changes. GOCACHE is moved for this step
-      # because the mutants' builds add gigabytes that setup-go would otherwise save and share with
-      # the other jobs.
+      # A pull request only tests the mutants on the lines it changes.
       - name: Mutation testing
         env:
           DIFF: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || '' }}
-          GOCACHE: ${{ runner.temp }}/mutation-gocache
         run: |
           { make -s mutation-header; make -s mutation PKG=${{ matrix.pkg }} DIFF="$DIFF"; } >> "$GITHUB_STEP_SUMMARY"
 

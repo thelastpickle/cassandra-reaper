@@ -22,7 +22,9 @@
 #
 # Prints one Markdown row: | dir | efficacy % | mutant coverage % | killed | lived | not covered | timed out |
 # Exits with gremlins' code, except 20 (the diff touched no file that the run walks), which becomes 0,
-# printing a "no changed files" row; a diff that touched nothing here (exit 0) prints it too.
+# printing a "no changed production files" row; a diff that changed no line of a non-test Go file
+# here (exit 0) prints it too. Exit 19 (no mutant judged) also becomes 0, with a note on stderr, in
+# the one case described below.
 # The full report is written to go/mutation-<dir with / as ->.json. Needs jq.
 #
 # An incomplete run fails too, after the row and with the reason on stderr, because the scores only
@@ -33,6 +35,10 @@
 #   - too many mutants timed out: more than TIMED_OUT_PERCENT of those that ran, or than
 #     TIMED_OUT_MIN if that is more. Endless-loop mutants always time out (0 to 5 per complete run
 #     so far), and --retry-timed-out runs each one again alone, so that a busy machine adds few.
+#
+# A diff whose only mutants timed out, within that limit, passes although gremlins exits 19: they are
+# endless loops, such as a changed `j++`, and no test could give them another result. A lost or an
+# uncovered mutant, or a full run, keeps the 19.
 set -euo pipefail
 
 TIMED_OUT_PERCENT=5
@@ -79,7 +85,7 @@ rc=0
 # the run walked. The mutant counts cannot tell this case: a diff that only changes a comment of
 # this package has no mutant to test either.
 if [ "$rc" -eq 20 ] || { [ -n "$REF" ] && [ "$rc" -eq 0 ] && [ -s "$OUT" ] && [ "$(jq '.verdict.matched_files' "$OUT")" = 0 ]; }; then
-  echo "| $DIR | no changed files | | | | | |"
+  echo "| $DIR | no changed production files | | | | | |"
   exit 0
 fi
 
@@ -116,5 +122,8 @@ if [ -n "$incomplete" ]; then
     echo "mutation.sh: $DIR: incomplete run, the scores do not count: $reason" >&2
   done <<< "$incomplete"
   [ "$rc" -ne 0 ] || rc=12
+elif [ "$rc" -eq 19 ] && [ -n "$REF" ] && [ "$(jq '.mutants_not_covered' "$OUT")" = 0 ]; then
+  echo "mutation.sh: $DIR: passed: every mutant of this diff timed out, within the limit (exit 19 ignored)" >&2
+  rc=0
 fi
 exit "$rc"
