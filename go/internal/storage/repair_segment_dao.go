@@ -379,23 +379,7 @@ func nullIfEmpty(s string) any {
 
 // querySegments runs a SELECT * FROM repair_segment query and reads every row.
 func (d *SQLRepairSegmentDAO) querySegments(ctx context.Context, javaMsg, query string, args ...any) ([]core.RepairSegment, error) {
-	rows, err := d.db.SQL.QueryContext(ctx, query, args...)
-	if err != nil {
-		return nil, sqlError(javaMsg, err)
-	}
-	defer rows.Close()
-	segs := []core.RepairSegment{}
-	for rows.Next() {
-		s, err := scanRepairSegment(rows)
-		if err != nil {
-			return nil, sqlError(javaMsg, err)
-		}
-		segs = append(segs, s)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, sqlError(javaMsg, err)
-	}
-	return segs, nil
+	return queryRows(ctx, d.db, scanRepairSegment, javaMsg, query, args...)
 }
 
 // scanRepairSegment reads a SELECT * row, in the column order of 001_init_schema.sql.

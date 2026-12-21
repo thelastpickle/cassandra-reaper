@@ -4,10 +4,12 @@ import (
 	"context"
 	"errors"
 	"math"
+	"slices"
 	"testing"
 	"time"
 
 	"github.com/thelastpickle/cassandra-reaper/go/internal/core"
+	"github.com/thelastpickle/cassandra-reaper/go/internal/storage"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/testutil/enginetest"
 )
 
@@ -558,4 +560,128 @@ func TestRepairScheduleService_conflictingAndIdenticalGoExtra(t *testing.T) {
 	check(unit.With().WithColumnFamilies([]string{"table1", "table2"}), true, false)
 	check(unit.With(), true, true)
 	check(unit.With().WithKeyspaceName("other-keyspace"), false, false)
+}
+
+// scheduleSvcReads records the reads of ConflictingRepairSchedule and IdenticalRepairUnit. It
+// answers schedules (or listErr), and for each unit id what units says.
+type scheduleSvcReads struct {
+	storage.RepairScheduleDAO
+	schedules []core.RepairSchedule
+	listErr   error
+	events    []string
+}
+
+func (r *scheduleSvcReads) GetRepairSchedulesForClusterAndKeyspace(_ context.Context, cluster, keyspace string) ([]core.RepairSchedule, error) {
+	r.events = append(r.events, "schedules of "+cluster+"/"+keyspace)
+	return r.schedules, r.listErr
+}
+
+type scheduleSvcUnitReads struct {
+	storage.RepairUnitDAO
+	reads *scheduleSvcReads
+	units map[core.UUID]core.RepairUnit
+	names map[core.UUID]string
+}
+
+func (r scheduleSvcUnitReads) GetRepairUnit(_ context.Context, id core.UUID) (core.RepairUnit, error) {
+	r.reads.events = append(r.reads.events, "unit "+r.names[id])
+	unit, ok := r.units[id]
+	if !ok {
+		return core.RepairUnit{}, errSegmentFault
+	}
+	return unit, nil
+}
+
+// Both lookups read the schedules, then one unit at a time until the first match or failure, and
+// a failure returns no schedule. The builder is "same"; "different" repairs another table.
+func TestRepairScheduleService_scheduleLookupPathsGoExtra(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	ctx, same := scheduleSvcFixture(t)
+	svc := scheduleSvcNew(t, ctx)
+	var illegalState *IllegalStateError
+
+	edited := func(edit func(*core.RepairUnit)) core.RepairUnit {
+		u := same
+		u.ID = core.NewTimeUUID()
+		edit(&u)
+		return u
+	}
+	fixtures := map[string]core.RepairUnit{
+		"same":           same,
+		"same again":     edited(func(*core.RepairUnit) {}),
+		"different":      edited(func(u *core.RepairUnit) { u.ColumnFamilies = []string{"table2"} }),
+		"other cluster":  edited(func(u *core.RepairUnit) { u.ClusterName = "other" }),
+		"other keyspace": edited(func(u *core.RepairUnit) { u.KeyspaceName = "other" }),
+		"unreadable":     {ID: core.NewTimeUUID()},
+	}
+	units, names := map[core.UUID]core.RepairUnit{}, map[core.UUID]string{}
+	for name, u := range fixtures {
+		names[u.ID] = name
+		if name != "unreadable" {
+			units[u.ID] = u
+		}
+	}
+
+	lookups := map[string]func(context.Context, core.Cluster, core.RepairUnitBuilder) (core.RepairSchedule, bool, error){
+		"ConflictingRepairSchedule": svc.ConflictingRepairSchedule,
+		"IdenticalRepairUnit":       svc.IdenticalRepairUnit,
+	}
+	for _, tc := range []struct {
+		name      string
+		scheduled []string // the units of the stored schedules
+		listErr   error
+		found     int // index in scheduled, -1 when none is returned
+		wantState bool
+		wantErr   error
+		reads     int // how many units are read
+	}{
+		{"no schedule", nil, nil, -1, false, nil, 0},
+		{"schedules not readable", []string{"same"}, errSegmentFault, -1, false, errSegmentFault, 0},
+		{"no match", []string{"different", "different"}, nil, -1, false, nil, 2},
+		{"first of two matches", []string{"different", "same", "same again", "unreadable"}, nil, 1, false, nil, 2},
+		{"unit not readable", []string{"different", "unreadable", "same"}, nil, -1, false, errSegmentFault, 2},
+		{"unit of another cluster", []string{"different", "other cluster", "same"}, nil, -1, true, nil, 2},
+		{"unit of another keyspace", []string{"different", "other keyspace", "same"}, nil, -1, true, nil, 2},
+	} {
+		for lookupName, lookup := range lookups {
+			t.Run(tc.name+"/"+lookupName, func(t *testing.T) {
+				reads := &scheduleSvcReads{listErr: tc.listErr}
+				want := []string{"schedules of test-cluster/test-keyspace"}
+				for i, name := range tc.scheduled {
+					reads.schedules = append(reads.schedules, core.RepairSchedule{ID: core.NewTimeUUID(), RepairUnitID: fixtures[name].ID})
+					if i < tc.reads {
+						want = append(want, "unit "+name)
+					}
+				}
+				storage.WithFaults(ctx.Storage, storage.Faults{
+					RepairScheduleDao: func(real storage.RepairScheduleDAO) storage.RepairScheduleDAO {
+						reads.RepairScheduleDAO = real
+						return reads
+					},
+					RepairUnitDao: func(real storage.RepairUnitDAO) storage.RepairUnitDAO {
+						return scheduleSvcUnitReads{RepairUnitDAO: real, reads: reads, units: units, names: names}
+					},
+				})
+
+				got, found, err := lookup(context.Background(), scheduleSvcCluster(), same.With())
+				if tc.wantState {
+					if !errors.As(err, &illegalState) || illegalState.Error() != "" {
+						t.Errorf("err = %v, want an IllegalStateError without message", err)
+					}
+				} else if err != tc.wantErr {
+					t.Errorf("err = %v, want %v", err, tc.wantErr)
+				}
+				var wantID core.UUID
+				if tc.found >= 0 {
+					wantID = reads.schedules[tc.found].ID
+				}
+				if found != (tc.found >= 0) || got.ID != wantID {
+					t.Errorf("schedule = %s, %v; want %s, %v", got.ID, found, wantID, tc.found >= 0)
+				}
+				if !slices.Equal(reads.events, want) {
+					t.Errorf("reads = %q, want %q", reads.events, want)
+				}
+			})
+		}
+	}
 }

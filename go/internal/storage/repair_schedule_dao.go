@@ -274,23 +274,7 @@ func scheduleColumns(s core.RepairSchedule) []any {
 // querySchedules runs a SELECT of repair_schedule columns and reads every row. The caller holds
 // db.mu.
 func (d *SQLRepairScheduleDAO) querySchedules(ctx context.Context, javaMsg, query string, args ...any) ([]core.RepairSchedule, error) {
-	rows, err := d.db.SQL.QueryContext(ctx, query, args...)
-	if err != nil {
-		return nil, sqlError(javaMsg, err)
-	}
-	defer rows.Close()
-	schedules := []core.RepairSchedule{}
-	for rows.Next() {
-		s, err := scanRepairSchedule(rows)
-		if err != nil {
-			return nil, sqlError(javaMsg, err)
-		}
-		schedules = append(schedules, s)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, sqlError(javaMsg, err)
-	}
-	return schedules, nil
+	return queryRows(ctx, d.db, scanRepairSchedule, javaMsg, query, args...)
 }
 
 // scanRepairSchedule reads a SELECT * (or s.*) row, in the column order of 001_init_schema.sql.

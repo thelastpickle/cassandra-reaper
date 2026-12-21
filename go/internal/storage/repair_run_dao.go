@@ -359,23 +359,7 @@ func (d *SQLRepairRunDAO) GetRepairRunIDsForCluster(ctx context.Context, cluster
 
 // queryRuns runs a SELECT * FROM repair_run query and reads every row. The caller holds db.mu.
 func (d *SQLRepairRunDAO) queryRuns(ctx context.Context, javaMsg, query string, args ...any) ([]core.RepairRun, error) {
-	rows, err := d.db.SQL.QueryContext(ctx, query, args...)
-	if err != nil {
-		return nil, sqlError(javaMsg, err)
-	}
-	defer rows.Close()
-	runs := []core.RepairRun{}
-	for rows.Next() {
-		r, err := scanRepairRun(rows)
-		if err != nil {
-			return nil, sqlError(javaMsg, err)
-		}
-		runs = append(runs, r)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, sqlError(javaMsg, err)
-	}
-	return runs, nil
+	return queryRows(ctx, d.db, scanRepairRun, javaMsg, query, args...)
 }
 
 // scanRepairRun reads a SELECT * row, in the column order of 001_init_schema.sql.

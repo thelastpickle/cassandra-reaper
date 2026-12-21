@@ -82,32 +82,7 @@ func NewRepairScheduleService(ctx context.Context, appCtx *AppContext, repairRun
 //
 // Java: RepairScheduleService.conflictingRepairSchedule
 func (s *RepairScheduleService) ConflictingRepairSchedule(ctx context.Context, cluster core.Cluster, repairUnit core.RepairUnitBuilder) (core.RepairSchedule, bool, error) {
-	repairSchedules, err := s.appCtx.Storage.RepairScheduleDao().
-		GetRepairSchedulesForClusterAndKeyspace(ctx, repairUnit.ClusterName, repairUnit.KeyspaceName)
-	if err != nil {
-		return core.RepairSchedule{}, false, err
-	}
-	for _, sched := range repairSchedules {
-		repairUnitForSched, err := s.appCtx.Storage.RepairUnitDao().GetRepairUnit(ctx, sched.RepairUnitID)
-		if err != nil {
-			return core.RepairSchedule{}, false, err
-		}
-		if repairUnitForSched.ClusterName != repairUnit.ClusterName {
-			return core.RepairSchedule{}, false, &IllegalStateError{}
-		}
-		if repairUnitForSched.KeyspaceName != repairUnit.KeyspaceName {
-			return core.RepairSchedule{}, false, &IllegalStateError{}
-		}
-
-		conflicting, err := s.repairUnitService.ConflictingUnits(ctx, cluster, repairUnitForSched, repairUnit)
-		if err != nil {
-			return core.RepairSchedule{}, false, err
-		}
-		if conflicting {
-			return sched, true, nil
-		}
-	}
-	return core.RepairSchedule{}, false, nil
+	return s.firstMatchingSchedule(ctx, cluster, repairUnit, s.repairUnitService.ConflictingUnits)
 }
 
 // IdenticalRepairUnit returns the first schedule on the builder's cluster and keyspace whose
@@ -115,6 +90,16 @@ func (s *RepairScheduleService) ConflictingRepairSchedule(ctx context.Context, c
 //
 // Java: RepairScheduleService.identicalRepairUnit
 func (s *RepairScheduleService) IdenticalRepairUnit(ctx context.Context, cluster core.Cluster, repairUnit core.RepairUnitBuilder) (core.RepairSchedule, bool, error) {
+	// if the schedule is identical, return immediately
+	return s.firstMatchingSchedule(ctx, cluster, repairUnit, s.repairUnitService.IdenticalUnits)
+}
+
+// unitMatcher compares a stored unit with a builder on the same cluster and keyspace.
+type unitMatcher func(ctx context.Context, cluster core.Cluster, unit core.RepairUnit, builder core.RepairUnitBuilder) (bool, error)
+
+// firstMatchingSchedule returns the first schedule on the builder's cluster and keyspace whose
+// unit matches the builder. The units of the schedules after it are not read.
+func (s *RepairScheduleService) firstMatchingSchedule(ctx context.Context, cluster core.Cluster, repairUnit core.RepairUnitBuilder, matches unitMatcher) (core.RepairSchedule, bool, error) {
 	repairSchedules, err := s.appCtx.Storage.RepairScheduleDao().
 		GetRepairSchedulesForClusterAndKeyspace(ctx, repairUnit.ClusterName, repairUnit.KeyspaceName)
 	if err != nil {
@@ -132,12 +117,11 @@ func (s *RepairScheduleService) IdenticalRepairUnit(ctx context.Context, cluster
 			return core.RepairSchedule{}, false, &IllegalStateError{}
 		}
 
-		// if the schedule is identical, return immediately
-		identical, err := s.repairUnitService.IdenticalUnits(ctx, cluster, repairUnitForSched, repairUnit)
+		matching, err := matches(ctx, cluster, repairUnitForSched, repairUnit)
 		if err != nil {
 			return core.RepairSchedule{}, false, err
 		}
-		if identical {
+		if matching {
 			return sched, true, nil
 		}
 	}

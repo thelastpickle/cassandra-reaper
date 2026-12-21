@@ -83,27 +83,11 @@ func checkRequestForAddRepair(ctx context.Context, appCtx *service.AppContext, q
 	if _, ok := optString(q, "owner"); !ok {
 		return missingArgument("owner")
 	}
-	if n, present, _ := optInt(q, "segmentCountPerNode"); present && (n < 0 || n > 1000) {
-		return 400, `invalid query parameter "segmentCountPerNode", maximum value is 100000`, nil
+	if status, msg := checkRepairSettings(q); status != 0 {
+		return status, msg, nil
 	}
-	if p, ok := optString(q, "repairParallelism"); ok {
-		if msg, ok := checkRepairParallelismString(p); !ok {
-			slog.Default().Error(msg)
-			return 400, msg, nil
-		}
-	}
-	if s, ok := optString(q, "intensity"); ok {
-		if _, msg := parseIntensity(s); msg != "" {
-			return 400, msg, nil
-		}
-	}
-	incrementalRepairStr, hasIncremental := optString(q, "incrementalRepair")
-	if hasIncremental && !isJavaBooleanString(incrementalRepairStr) {
-		return 400, `invalid query parameter "incrementalRepair", expecting [True,False]`, nil
-	}
-	subrangeIncrementalStr, hasSubrange := optString(q, "subrangeIncrementalRepair")
-	if hasSubrange && !isJavaBooleanString(subrangeIncrementalStr) {
-		return 400, `invalid query parameter "subrangeIncrementalStr", expecting [True,False]`, nil
+	if status, msg := checkIncrementalFlags(q); status != 0 {
+		return status, msg, nil
 	}
 
 	cluster, err := appCtx.Storage.ClusterDao().GetCluster(ctx, core.ToSymbolicName(clusterName))
@@ -117,47 +101,103 @@ func checkRequestForAddRepair(ctx context.Context, appCtx *service.AppContext, q
 	if _, hasNodes := optString(q, "nodes"); hasDatacenters && hasNodes {
 		return 400, `Parameters "datacenters" and "nodes" are mutually exclusive.`, nil
 	}
-	checkVersion := func(minVersion, tooOld string) (int, string, error) {
-		version, err := appCtx.ClusterFacade.GetCassandraVersion(ctx, cluster)
-		if err != nil {
-			msg := fmt.Sprintf("find version of cluster %s failed", cluster.Name)
-			slog.Default().Error(msg, "error", err)
-			return 500, msg, nil
-		}
-		if version == "" { // Java: null
-			return 0, "", nil
-		}
-		c, err := management.VersionCompare(version, minVersion)
-		if err != nil {
-			// Java: versionCompare's IllegalArgumentException, caught with the cluster lookup's.
-			return 404, `No cluster found with name "` + clusterName + `"`, nil
-		}
-		if c < 0 {
-			return 400, tooOld, nil
-		}
-		return 0, "", nil
+	if status, msg := checkIncrementalSupported(ctx, appCtx, cluster, q); status != 0 {
+		return status, msg, nil
 	}
-	if hasSubrange && strings.EqualFold(subrangeIncrementalStr, "true") {
-		if status, msg, err := checkVersion("4.0.0", "Subrange incremental repair does not work with Cassandra versions before 4.0.0"); status != 0 || err != nil {
-			return status, msg, err
-		}
-	} else if hasIncremental && strings.EqualFold(incrementalRepairStr, "true") {
-		if status, msg, err := checkVersion("2.1.0", "Incremental repair does not work with Cassandra versions before 2.1"); status != 0 || err != nil {
-			return status, msg, err
-		}
-	}
+	status, msg = checkTablesForceAndTimeout(q)
+	return status, msg, nil
+}
 
+// checkRepairSettings checks segmentCountPerNode, repairParallelism and intensity. status is 0
+// when they pass.
+func checkRepairSettings(q url.Values) (status int, msg string) {
+	if n, present, _ := optInt(q, "segmentCountPerNode"); present && (n < 0 || n > 1000) {
+		return 400, `invalid query parameter "segmentCountPerNode", maximum value is 100000`
+	}
+	if p, ok := optString(q, "repairParallelism"); ok {
+		if msg, ok := checkRepairParallelismString(p); !ok {
+			slog.Default().Error(msg)
+			return 400, msg
+		}
+	}
+	if s, ok := optString(q, "intensity"); ok {
+		if _, msg := parseIntensity(s); msg != "" {
+			return 400, msg
+		}
+	}
+	return 0, ""
+}
+
+// checkIncrementalFlags checks that incrementalRepair and subrangeIncrementalRepair are
+// booleans. status is 0 when they pass.
+func checkIncrementalFlags(q url.Values) (status int, msg string) {
+	incrementalRepairStr, hasIncremental := optString(q, "incrementalRepair")
+	if hasIncremental && !isJavaBooleanString(incrementalRepairStr) {
+		return 400, `invalid query parameter "incrementalRepair", expecting [True,False]`
+	}
+	subrangeIncrementalStr, hasSubrange := optString(q, "subrangeIncrementalRepair")
+	if hasSubrange && !isJavaBooleanString(subrangeIncrementalStr) {
+		return 400, `invalid query parameter "subrangeIncrementalStr", expecting [True,False]`
+	}
+	return 0, ""
+}
+
+// checkIncrementalSupported checks that the cluster's Cassandra version supports the incremental
+// repair the request asks for. The version is only read when it asks for one; an unknown version
+// passes. status is 0 when the request passes.
+func checkIncrementalSupported(ctx context.Context, appCtx *service.AppContext, cluster core.Cluster, q url.Values) (status int, msg string) {
+	minVersion, tooOld := incrementalMinVersion(q)
+	if minVersion == "" {
+		return 0, ""
+	}
+	version, err := appCtx.ClusterFacade.GetCassandraVersion(ctx, cluster)
+	if err != nil {
+		msg := fmt.Sprintf("find version of cluster %s failed", cluster.Name)
+		slog.Default().Error(msg, "error", err)
+		return 500, msg
+	}
+	if version == "" { // Java: null
+		return 0, ""
+	}
+	c, err := management.VersionCompare(version, minVersion)
+	if err != nil {
+		// Java: versionCompare's IllegalArgumentException, caught with the cluster lookup's.
+		clusterName, _ := optString(q, "clusterName") // as the request spells it
+		return 404, `No cluster found with name "` + clusterName + `"`
+	}
+	if c < 0 {
+		return 400, tooOld
+	}
+	return 0, ""
+}
+
+// incrementalMinVersion is the oldest Cassandra version that supports the incremental repair the
+// request asks for, and the message for an older one. minVersion is "" when it asks for none.
+// Subrange incremental repair wins over incrementalRepair, which is then not looked at.
+func incrementalMinVersion(q url.Values) (minVersion, tooOld string) {
+	if s, ok := optString(q, "subrangeIncrementalRepair"); ok && strings.EqualFold(s, "true") {
+		return "4.0.0", "Subrange incremental repair does not work with Cassandra versions before 4.0.0"
+	}
+	if s, ok := optString(q, "incrementalRepair"); ok && strings.EqualFold(s, "true") {
+		return "2.1.0", "Incremental repair does not work with Cassandra versions before 2.1"
+	}
+	return "", ""
+}
+
+// checkTablesForceAndTimeout checks that tables and blacklistedTables are not both given, then
+// force and timeout. status is 0 when they pass.
+func checkTablesForceAndTimeout(q url.Values) (status int, msg string) {
 	_, hasTables := optString(q, "tables")
 	if _, hasBlacklist := optString(q, "blacklistedTables"); hasTables && hasBlacklist {
-		return 400, "invalid to specify a table list and a blacklist", nil
+		return 400, "invalid to specify a table list and a blacklist"
 	}
 	if force, ok := optString(q, "force"); ok && !isJavaBooleanString(force) {
-		return 400, `invalid query parameter "force", expecting [True,False]`, nil
+		return 400, `invalid query parameter "force", expecting [True,False]`
 	}
 	if timeout, present, _ := optInt(q, "timeout"); present && timeout == 0 {
-		return 400, `invalid query parameter "timeout", should be higher than 0`, nil
+		return 400, `invalid query parameter "timeout", should be higher than 0`
 	}
-	return 0, "", nil
+	return 0, ""
 }
 
 // isJavaBooleanString is Java's s.toUpperCase() equal to "TRUE" or "FALSE".

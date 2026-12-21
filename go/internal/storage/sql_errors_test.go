@@ -220,3 +220,74 @@ func TestRealClock_isWallClock(t *testing.T) {
 		t.Errorf("realClock.Now() = %v, %v from time.Now()", got, d)
 	}
 }
+
+// TestDAOs_queriesReadEveryRowOrFail pins what the row queries of the run, schedule and segment
+// DAOs do beyond a plain read: no row is an empty, non-nil slice, and a row that cannot be read
+// or a query that fails after its first row returns no row at all, with Java's message around the
+// cause. Each failure must also release the only connection, or the next query would hang.
+func TestDAOs_queriesReadEveryRowOrFail(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	s := newStorageT(t, "", nil)
+	sd := seedStorage(t, s, []string{"127.0.0.1"}, []string{"127.0.0.2"})
+	// A second run and schedule, so that every table has two rows.
+	if _, err := s.RepairRunDao().AddRepairRun(ctx, core.NewRepairRunBuilder("test_cluster", sd.unit.ID).
+		WithIntensity(0.5).WithSegmentCount(10).WithRepairParallelism(core.RepairParallelismSequential).
+		WithTables([]string{"table1"}), nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.RepairScheduleDao().AddRepairSchedule(ctx, javaSchedule(sd.unit.ID, "second")); err != nil {
+		t.Fatal(err)
+	}
+	runs := NewRepairRunDAO(s.db, nil, nil)
+	schedules := NewRepairScheduleDAO(s.db, nil)
+	segments := NewRepairSegmentDAO(s.db, nil)
+
+	for _, tc := range []struct {
+		table string
+		query func(query string) (n int, isNil bool, err error)
+	}{
+		{"repair_run", func(query string) (int, bool, error) {
+			got, err := runs.queryRuns(ctx, "Java's message", query)
+			return len(got), got == nil, err
+		}},
+		{"repair_schedule", func(query string) (int, bool, error) {
+			got, err := schedules.querySchedules(ctx, "Java's message", query)
+			return len(got), got == nil, err
+		}},
+		{"repair_segment", func(query string) (int, bool, error) {
+			got, err := segments.querySegments(ctx, "Java's message", query)
+			return len(got), got == nil, err
+		}},
+	} {
+		t.Run(tc.table, func(t *testing.T) {
+			all := "SELECT * FROM " + tc.table
+			wantFailure := func(what, query, cause string) {
+				t.Helper()
+				n, isNil, err := tc.query(query)
+				if n != 0 || !isNil || err == nil || !strings.HasPrefix(err.Error(), "Java's message: ") ||
+					!strings.Contains(err.Error(), cause) || errors.Unwrap(err) == nil {
+					t.Errorf("%s = %d rows (nil %v), %v; want nil and an error wrapping %q", what, n, isNil, err, cause)
+				}
+			}
+			if n, _, err := tc.query(all); n != 2 || err != nil {
+				t.Fatalf("all rows = %d, %v; want 2", n, err)
+			}
+			if n, isNil, err := tc.query(all + " WHERE 1 = 0"); n != 0 || isNil || err != nil {
+				t.Errorf("no row = %d (nil %v), %v; want an empty slice", n, isNil, err)
+			}
+			wantFailure("a query that does not compile", "SELECT * FROM nope", "nope")
+			// abs() of the smallest integer overflows, here on the second row only.
+			wantFailure("a query failing on its second row", all+
+				" WHERE abs(CASE WHEN rowid = (SELECT max(rowid) FROM "+tc.table+") THEN -9223372036854775808 ELSE 1 END) = 1",
+				"integer overflow")
+			if _, err := s.db.SQL.ExecContext(ctx, "UPDATE "+tc.table+" SET state = 'BROKEN' WHERE rowid = (SELECT max(rowid) FROM "+tc.table+")"); err != nil {
+				t.Fatal(err)
+			}
+			wantFailure("an unreadable second row", all, "BROKEN")
+			if n, _, err := tc.query(all + " WHERE state <> 'BROKEN'"); n != 1 || err != nil {
+				t.Errorf("after the failures = %d rows, %v; want 1", n, err)
+			}
+		})
+	}
+}

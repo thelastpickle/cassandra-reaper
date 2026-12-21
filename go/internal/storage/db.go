@@ -89,3 +89,26 @@ func initError(err error) error {
 func (d *DB) Close() error {
 	return d.SQL.Close()
 }
+
+// queryRows runs query and reads every row with scan; no row gives an empty, non-nil slice. Any
+// failure returns no rows and an error with Java's message. query must be one of this package's
+// constants, with its values in args. It does not take db.mu: that is left to the caller.
+func queryRows[T any](ctx context.Context, db *DB, scan func(*sql.Rows) (T, error), javaMsg, query string, args ...any) ([]T, error) {
+	rows, err := db.SQL.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, sqlError(javaMsg, err)
+	}
+	defer rows.Close()
+	found := []T{}
+	for rows.Next() {
+		v, err := scan(rows)
+		if err != nil {
+			return nil, sqlError(javaMsg, err)
+		}
+		found = append(found, v)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, sqlError(javaMsg, err)
+	}
+	return found, nil
+}

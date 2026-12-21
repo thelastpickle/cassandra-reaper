@@ -20,6 +20,7 @@ import (
 	"github.com/thelastpickle/cassandra-reaper/go/internal/config"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/core"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/management"
+	"github.com/thelastpickle/cassandra-reaper/go/internal/storage"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/testutil/enginetest"
 )
 
@@ -1223,5 +1224,138 @@ func TestRepairRunResource_rolesGoExtra(t *testing.T) {
 		if got := serve(h, withBearer(httptest.NewRequest(mp[0], mp[1], nil), admin)); got.StatusCode == 401 || got.StatusCode == 403 {
 			t.Errorf("%s %s as operator: %d", mp[0], mp[1], got.StatusCode)
 		}
+	}
+}
+
+// addRepairTrace records, in order, the reads checkRequestForAddRepair makes and, as the writer
+// of a text log handler, the lines it logs.
+type addRepairTrace struct{ events []string }
+
+func (a *addRepairTrace) Write(line []byte) (int, error) {
+	a.events = append(a.events, strings.TrimSpace(string(line)))
+	return len(line), nil
+}
+
+// tracedAddRepairClusters records GetCluster and answers err when it is set.
+type tracedAddRepairClusters struct {
+	storage.ClusterDAO
+	trace *addRepairTrace
+	err   error
+}
+
+func (c tracedAddRepairClusters) GetCluster(ctx context.Context, name string) (core.Cluster, error) {
+	c.trace.events = append(c.trace.events, "GetCluster "+name)
+	if c.err != nil {
+		return core.Cluster{}, c.err
+	}
+	return c.ClusterDAO.GetCluster(ctx, name)
+}
+
+// Requests that break two rules at once get the answer of the first check, and each request reads
+// the cluster and its version, and logs, only when the checks before those pass.
+func TestRepairRunResource_checkRequestForAddRepairOrderGoExtra(t *testing.T) {
+	const (
+		base          = "clusterName=testcluster&keyspace=reaper_test&owner=me"
+		segmentsMsg   = `invalid query parameter "segmentCountPerNode", maximum value is 100000`
+		incMsg        = `invalid query parameter "incrementalRepair", expecting [True,False]`
+		subrangeMsg   = `invalid query parameter "subrangeIncrementalStr", expecting [True,False]`
+		exclusiveMsg  = `Parameters "datacenters" and "nodes" are mutually exclusive.`
+		subrangeOld   = "Subrange incremental repair does not work with Cassandra versions before 4.0.0"
+		incOld        = "Incremental repair does not work with Cassandra versions before 2.1"
+		blacklistMsg  = "invalid to specify a table list and a blacklist"
+		forceMsg      = `invalid query parameter "force", expecting [True,False]`
+		timeoutMsg    = `invalid query parameter "timeout", should be higher than 0`
+		versionFailed = "find version of cluster testcluster failed"
+	)
+	down := errors.New("down")
+	cluster := []string{"GetCluster testcluster"}
+	clusterAndVersion := []string{"GetCluster testcluster", "GetCassandraVersion testcluster"}
+	for _, tc := range []struct {
+		name       string
+		query      string
+		version    string
+		versionErr error
+		storageErr error
+		status     int
+		msg        string
+		events     []string
+	}{
+		{"nothing at all", "", "", nil, nil, 400, "clusterName argument missing", nil},
+		{"no cluster, no keyspace", "owner=me", "", nil, nil, 400, "clusterName argument missing", nil},
+		{"no keyspace, no owner", "clusterName=nope", "", nil, nil, 400, "keyspace argument missing", nil},
+		{"empty keyspace", "clusterName=nope&keyspace=&owner=me", "", nil, nil, 400, "keyspace argument missing", nil},
+		{"no owner, segments", "clusterName=nope&keyspace=k&segmentCountPerNode=1001", "", nil, nil, 400, "owner argument missing", nil},
+		{"segments, parallelism", base + "&segmentCountPerNode=-1&repairParallelism=foo", "", nil, nil, 400, segmentsMsg, nil},
+		{"parallelism, intensity", base + "&repairParallelism=foo&intensity=0", "", nil, nil, 400,
+			`invalid repair parallelism given "foo", must be one of: [sequential, parallel, dc_parallel]`,
+			[]string{`level=ERROR msg="invalid repair parallelism given \"foo\", must be one of: [sequential, parallel, dc_parallel]"`}},
+		{"intensity, incremental", base + "&intensity=2&incrementalRepair=yes", "", nil, nil, 400, `query parameter "intensity" must be in range (0.0, 1.0]: 2`, nil},
+		{"incremental, subrange", base + "&incrementalRepair=yes&subrangeIncrementalRepair=yes", "", nil, nil, 400, incMsg, nil},
+		{"subrange, unknown cluster", "clusterName=nope&keyspace=k&owner=me&subrangeIncrementalRepair=yes", "", nil, nil, 400, subrangeMsg, nil},
+		{"subrange, storage failure", base + "&subrangeIncrementalRepair=yes", "", nil, down, 400, subrangeMsg, nil},
+		{"storage failure, dc and nodes", base + "&datacenters=a&nodes=b", "", nil, down, 0, "", cluster},
+		{"unknown cluster, dc and nodes", "clusterName=Nope&keyspace=k&owner=me&datacenters=a&nodes=b", "", nil, nil, 404,
+			`Cluster "Nope" not found`, []string{"GetCluster nope"}},
+		{"dc and nodes, version", base + "&datacenters=a&nodes=b&subrangeIncrementalRepair=true", "", down, nil, 400, exclusiveMsg, cluster},
+		{"dc and nodes, tables", base + "&datacenters=a&nodes=b&tables=a&blacklistedTables=b", "", nil, nil, 400, exclusiveMsg, cluster},
+		{"subrange old, incremental old", base + "&subrangeIncrementalRepair=true&incrementalRepair=true", "2.0.17", nil, nil, 400, subrangeOld, clusterAndVersion},
+		{"subrange true, incremental not checked", base + "&subrangeIncrementalRepair=true&incrementalRepair=true", "4.0.0", nil, nil, 0, "", clusterAndVersion},
+		{"subrange, just too old", base + "&subrangeIncrementalRepair=true", "3.11.99", nil, nil, 400, subrangeOld, clusterAndVersion},
+		{"incremental old, tables", base + "&incrementalRepair=TRUE&tables=a&blacklistedTables=b", "2.0.17", nil, nil, 400, incOld, clusterAndVersion},
+		{"incremental version unparseable, tables", "clusterName=TestCluster&keyspace=k&owner=me&incrementalRepair=true&tables=a&blacklistedTables=b", "x.y", nil, nil, 404,
+			`No cluster found with name "TestCluster"`, clusterAndVersion},
+		{"version failure, tables", "clusterName=TestCluster&keyspace=k&owner=me&incrementalRepair=true&tables=a&blacklistedTables=b", "", down, nil, 500, versionFailed,
+			append(slices.Clone(clusterAndVersion), `level=ERROR msg="`+versionFailed+`" error=down`)},
+		{"version unknown, tables", base + "&incrementalRepair=true&tables=a&blacklistedTables=b", "", nil, nil, 400, blacklistMsg, clusterAndVersion},
+		{"version not read when both are false", base + "&subrangeIncrementalRepair=false&incrementalRepair=FALSE", "", down, nil, 0, "", cluster},
+		{"tables, timeout", base + "&tables=a&blacklistedTables=b&timeout=0", "", nil, nil, 400, blacklistMsg, cluster},
+		{"force, timeout", base + "&force=yes&timeout=0", "", nil, nil, 400, forceMsg, cluster},
+		{"timeout", base + "&timeout=0&force=TRUE", "", nil, nil, 400, timeoutMsg, cluster},
+		{"empty is absent", base + "&segmentCountPerNode=&repairParallelism=&intensity=&incrementalRepair=&subrangeIncrementalRepair=" +
+			"&datacenters=&nodes=b&tables=&blacklistedTables=b&force=&timeout=", "", down, nil, 0, "", cluster},
+		{"empty is absent, other side", base + "&datacenters=a&nodes=&tables=a&blacklistedTables=", "", nil, nil, 0, "", cluster},
+		// Both callers refuse integers that do not parse before this function; it reads them as 0.
+		{"segments that do not parse", base + "&segmentCountPerNode=99999999999", "", nil, nil, 0, "", cluster},
+		{"timeout that does not parse", base + "&timeout=abc", "", nil, nil, 400, timeoutMsg, cluster},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			trace := &addRepairTrace{}
+			e := newResourceServer(t)
+			e.addCluster(t, "testcluster", core.ClusterStateActive, "127.0.0.1")
+			storage.WithFaults(e.app.Storage, storage.Faults{ClusterDao: func(real storage.ClusterDAO) storage.ClusterDAO {
+				return tracedAddRepairClusters{ClusterDAO: real, trace: trace, err: tc.storageErr}
+			}})
+			e.facade.GetCassandraVersionFn = func(_ context.Context, c core.Cluster) (string, error) {
+				trace.events = append(trace.events, "GetCassandraVersion "+c.Name)
+				return tc.version, tc.versionErr
+			}
+			prev := slog.Default()
+			slog.SetDefault(slog.New(slog.NewTextHandler(trace, &slog.HandlerOptions{
+				Level: slog.LevelDebug,
+				ReplaceAttr: func(_ []string, a slog.Attr) slog.Attr {
+					if a.Key == slog.TimeKey {
+						return slog.Attr{}
+					}
+					return a
+				},
+			})))
+			t.Cleanup(func() { slog.SetDefault(prev) })
+			q, err := url.ParseQuery(tc.query)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			status, msg, err := checkRequestForAddRepair(context.Background(), e.app, q)
+			wantErr := tc.storageErr
+			if tc.status != 0 {
+				wantErr = nil // the request was refused before the failing read
+			}
+			if status != tc.status || msg != tc.msg || err != wantErr {
+				t.Errorf("got %d %q %v, want %d %q %v", status, msg, err, tc.status, tc.msg, wantErr)
+			}
+			if !slices.Equal(trace.events, tc.events) {
+				t.Errorf("events:\n  %s\nwant:\n  %s", strings.Join(trace.events, "\n  "), strings.Join(tc.events, "\n  "))
+			}
+		})
 	}
 }
