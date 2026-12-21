@@ -31,7 +31,7 @@ func run(args []string, stdout io.Writer) int {
 		fmt.Fprintf(stdout, "covergate: %v\n", err)
 		return 2
 	}
-	defer f.Close()
+	defer f.Close() //nolint:errcheck // opened for reading: nothing to flush
 	sum, lines, err := Analyze(f, *root, func(rel string) (bool, error) {
 		return IsGeneratedFile(filepath.Join(*root, rel))
 	})
@@ -40,7 +40,7 @@ func run(args []string, stdout io.Writer) int {
 		return 2
 	}
 	if *owned != "" {
-		if err := os.WriteFile(*owned, []byte(strings.Join(lines, "\n")+"\n"), 0o644); err != nil {
+		if err := os.WriteFile(*owned, []byte(strings.Join(lines, "\n")+"\n"), 0o644); err != nil { //nolint:gosec // G306: a coverage profile, as readable as the one go test writes
 			fmt.Fprintf(stdout, "covergate: %v\n", err)
 			return 2
 		}

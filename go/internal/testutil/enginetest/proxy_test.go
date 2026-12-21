@@ -116,7 +116,7 @@ func TestFakeProxy_fnIsUsedAndCallRecordedWithArgs(t *testing.T) {
 	if dc, _ := p.GetDatacenter(ctx, "a"); dc != "dc-a" {
 		t.Fatalf("GetDatacenter(a) = %q", dc)
 	}
-	if _, err := p.GetDatacenter(ctx, "bad"); err != boom {
+	if _, err := p.GetDatacenter(ctx, "bad"); err != boom { //nolint:errorlint // the fake must return the hook's own error
 		t.Fatalf("GetDatacenter(bad) err = %v", err)
 	}
 	if got := p.GetHost(); got != "translated" {
@@ -236,7 +236,7 @@ func TestFakeProxy_everyFnIsUsed(t *testing.T) {
 	}
 	p.MetricsProxyFn = func(core.Node) management.MetricsProxy { return mp }
 
-	if u, err := p.GetUntranslatedHost(ctx); u != "u" || err != boom {
+	if u, err := p.GetUntranslatedHost(ctx); u != "u" || err != boom { //nolint:errorlint // the fake must return the hook's own error
 		t.Error("GetUntranslatedHostFn not used")
 	}
 	if m, _ := p.GetRangeToEndpointMap(ctx, "ks"); len(m) != 3 {
@@ -266,7 +266,7 @@ func TestFakeProxy_everyFnIsUsed(t *testing.T) {
 	if n, _ := p.GetLiveNodes(ctx); len(n) != 1 {
 		t.Error("GetLiveNodesFn not used")
 	}
-	if _, err := p.GetNodesStatus(ctx); err != boom {
+	if _, err := p.GetNodesStatus(ctx); err != boom { //nolint:errorlint // the fake must return the hook's own error
 		t.Error("GetNodesStatusFn not used")
 	}
 	if len(p.GetTokenToEndpointMap(ctx)) != 1 {
@@ -285,7 +285,7 @@ func TestFakeProxy_everyFnIsUsed(t *testing.T) {
 	if !cancelled.Load() {
 		t.Error("CancelAllRepairsFn not used")
 	}
-	if err := p.ClearSnapshot(ctx, "snap", "ks"); err != boom {
+	if err := p.ClearSnapshot(ctx, "snap", "ks"); err != boom { //nolint:errorlint // the fake must return the hook's own error
 		t.Error("ClearSnapshotFn not used")
 	}
 	p.RemoveRepairStatusHandler(9)
@@ -358,7 +358,7 @@ func TestFakeProxy_triggerRepairFnCapturesHandlerUnderItsNumber(t *testing.T) {
 		[]string, management.RepairStatusHandler, []core.RingRange, int) (int, error) {
 		return 0, boom
 	}
-	if _, err := p.TriggerRepair(context.Background(), "ks", 0, nil, 0, nil, noHandler, nil, 1); err != boom {
+	if _, err := p.TriggerRepair(context.Background(), "ks", 0, nil, 0, nil, noHandler, nil, 1); err != boom { //nolint:errorlint // the fake must return the hook's own error
 		t.Fatalf("err = %v", err)
 	}
 	if p.Handler(0) != nil {

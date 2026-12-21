@@ -317,15 +317,13 @@ func sleepCtx(ctx context.Context, d time.Duration) bool {
 //
 // Java: SegmentRunner.run
 func (r *SegmentRunner) Run(ctx context.Context) {
-	ran := false
 	segment, err := r.getSegment(ctx)
 	if err != nil {
 		slog.Default().Error(fmt.Sprintf("Failed to read segment %s", r.segmentID), "error", err)
 		return
 	}
 	if r.takeLead(segment) {
-		ran = r.runRepair(ctx)
-		if ran {
+		if r.runRepair(ctx) {
 			// keep the lease to apply intensity based delay
 			r.renewLead(segment)
 			if err := r.applyIntensityDelay(ctx, segment); err != nil {
@@ -521,9 +519,9 @@ func (r *SegmentRunner) processTriggeredSegment(ctx context.Context, segment cor
 	// Timeout is extended for each attempt to prevent repairs from blocking if settings aren't
 	// accurate
 	attempt := time.Duration(segment.FailCount + 1)
-	segmentTimeout := r.timeout * attempt
+	segmentTimeout := r.timeout * attempt //nolint:durationcheck // attempt is a count (FailCount+1), not a duration
 	if isIncrementalNonSubrange(r.unit) {
-		segmentTimeout = r.timeout * maxTimeoutExtensions * attempt
+		segmentTimeout = r.timeout * maxTimeoutExtensions * attempt //nolint:durationcheck // attempt and maxTimeoutExtensions are counts, not durations
 	}
 	log.Info(fmt.Sprintf("Repair for segment %s started, status wait will timeout in %d millis",
 		r.segmentID, segmentTimeout.Milliseconds()))

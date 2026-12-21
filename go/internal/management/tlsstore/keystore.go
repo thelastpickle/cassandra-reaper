@@ -49,7 +49,7 @@ var (
 //
 // Java: HttpManagementConnectionFactory.getTrustManagers, createSslContext (KeyStore.load)
 func LoadStore(path, password string) (*Store, error) {
-	data, err := os.ReadFile(path)
+	data, err := os.ReadFile(path) //nolint:gosec // G304: a store path from the configuration, or one ComponentPath builds from a symbolic cluster name, which has no slash
 	if err != nil {
 		return nil, fmt.Errorf("read keystore %s: %w", path, err)
 	}

@@ -244,13 +244,13 @@ func (s *RepairScheduleService) registerScheduleMetrics(ctx context.Context, rep
 	metricName := scheduleMetricName(MillisSinceLastRepairMetricName, repairUnit.ClusterName,
 		repairUnit.KeyspaceName, schedule.ID)
 	// Java: containsKey check. Gauge only errors when the name is taken.
-	_ = s.appCtx.Metrics.Gauge(metricName, s.getMillisSinceLastRepairForSchedule(schedule.ID))
+	_ = s.appCtx.Metrics.Gauge(metricName, s.getMillisSinceLastRepairForSchedule(schedule.ID)) //nolint:contextcheck // a gauge is read by scrapes, long after ctx has ended
 
 	unfulfilledRepairScheduleMetricName := scheduleMetricName(UnfulfilledRepairScheduleMetricName,
 		repairUnit.ClusterName, repairUnit.KeyspaceName, schedule.ID)
 	// Java: containsKey check. Gauge only errors when the name is taken.
 	_ = s.appCtx.Metrics.Gauge(unfulfilledRepairScheduleMetricName,
-		s.unfulfilledGauge(schedule.ID))
+		s.unfulfilledGauge(schedule.ID)) //nolint:contextcheck // a gauge is read by scrapes, long after ctx has ended
 	return nil
 }
 
@@ -470,7 +470,7 @@ func (s *RepairScheduleService) UpdateScheduleMetricsAfterRepair(ctx context.Con
 	// Re-register the unfulfilled metric as well to reflect the latest state
 	s.appCtx.Metrics.Remove(unfulfilledRepairScheduleMetricName)
 	return s.appCtx.Metrics.Gauge(unfulfilledRepairScheduleMetricName,
-		s.unfulfilledGauge(scheduleID))
+		s.unfulfilledGauge(scheduleID)) //nolint:contextcheck // a gauge is read by scrapes, long after ctx has ended
 }
 
 // Java: RepairScheduleService.metricName

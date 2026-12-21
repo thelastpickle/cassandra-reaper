@@ -69,7 +69,7 @@ func recoverMiddleware(logger *slog.Logger, next http.Handler) http.Handler {
 			if v == nil {
 				return
 			}
-			if v == http.ErrAbortHandler {
+			if v == http.ErrAbortHandler { //nolint:errorlint // v is a recover() value, not an error chain; net/http compares it the same way
 				panic(v)
 			}
 			id := newErrorID()

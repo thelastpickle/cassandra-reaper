@@ -91,9 +91,9 @@ func (u UUID) IsZero() bool { return u == UUID{} }
 
 // Compare orders UUIDs like Java's UUID.compareTo (signed longs, msb first).
 func (u UUID) Compare(o UUID) int {
-	a, b := int64(binary.BigEndian.Uint64(u[0:8])), int64(binary.BigEndian.Uint64(o[0:8]))
+	a, b := int64(binary.BigEndian.Uint64(u[0:8])), int64(binary.BigEndian.Uint64(o[0:8])) //nolint:gosec // G115: Java compares the halves as signed longs
 	if a == b {
-		a, b = int64(binary.BigEndian.Uint64(u[8:16])), int64(binary.BigEndian.Uint64(o[8:16]))
+		a, b = int64(binary.BigEndian.Uint64(u[8:16])), int64(binary.BigEndian.Uint64(o[8:16])) //nolint:gosec // G115: Java compares the halves as signed longs
 	}
 	switch {
 	case a < b:
@@ -136,8 +136,8 @@ func NewTimeUUID() UUID {
 	tuLast = ts
 
 	var u UUID
-	binary.BigEndian.PutUint32(u[0:4], uint32(ts))
-	binary.BigEndian.PutUint16(u[4:6], uint16(ts>>32))
+	binary.BigEndian.PutUint32(u[0:4], uint32(ts))     //nolint:gosec // G115: time_low is the low 32 bits of ts
+	binary.BigEndian.PutUint16(u[4:6], uint16(ts>>32)) //nolint:gosec // G115: time_mid is bits 32-47 of ts
 	binary.BigEndian.PutUint16(u[6:8], uint16(ts>>48)&0x0FFF|0x1000)
 	binary.BigEndian.PutUint16(u[8:10], tuClockSeq|0x8000)
 	copy(u[10:], tuNode[:])
@@ -150,5 +150,5 @@ func (u UUID) UnixTimestamp() int64 {
 	mid := uint64(binary.BigEndian.Uint16(u[4:6]))
 	hi := uint64(binary.BigEndian.Uint16(u[6:8]) & 0x0FFF)
 	ts := hi<<48 | mid<<32 | low
-	return int64(ts/10000) - gregorianOffset/10000
+	return int64(ts/10000) - gregorianOffset/10000 //nolint:gosec // G115: ts has 60 bits
 }

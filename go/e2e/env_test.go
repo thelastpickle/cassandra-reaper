@@ -86,7 +86,7 @@ func waitHTTP(url string, want int, limit time.Duration) error {
 	return Poll(context.Background(), url+" to answer "+fmt.Sprint(want), 2*time.Second, limit, func() (bool, error) {
 		resp, err := client.Get(url)
 		if err == nil {
-			resp.Body.Close()
+			resp.Body.Close() //nolint:errcheck // response body, not read
 			if resp.StatusCode == want {
 				return true, nil
 			}

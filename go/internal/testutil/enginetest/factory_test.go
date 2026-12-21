@@ -73,7 +73,7 @@ func TestFakeConnectionFactory_canceledContext(t *testing.T) {
 	f := NewFakeConnectionFactory()
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if _, err := f.ConnectAny(ctx, nodes("a")); err != context.Canceled {
+	if _, err := f.ConnectAny(ctx, nodes("a")); err != context.Canceled { //nolint:errorlint // the fake returns ctx.Err() itself
 		t.Fatalf("err = %v, want context.Canceled", err)
 	}
 }

@@ -48,7 +48,7 @@ func Open(dir string) (*DB, error) {
 			return nil, initError(err)
 		}
 		if _, err := os.Stat(abs); os.IsNotExist(err) {
-			if err := os.MkdirAll(abs, 0o755); err != nil {
+			if err := os.MkdirAll(abs, 0o755); err != nil { //nolint:gosec // G301: what Java's File.mkdirs gives with umask 022
 				return nil, initError(err)
 			}
 			log.Info(fmt.Sprintf("Created storage directory: %s", abs))
@@ -65,7 +65,7 @@ func Open(dir string) (*DB, error) {
 		db.SetMaxOpenConns(1)
 		db.SetMaxIdleConns(1)
 		db.SetConnMaxLifetime(0)
-		if err = db.Ping(); err == nil {
+		if err = db.Ping(); err == nil { //nolint:noctx // Open takes no ctx, and Migrate below runs under context.Background() too
 			err = Migrate(context.Background(), db)
 		}
 		if err != nil {

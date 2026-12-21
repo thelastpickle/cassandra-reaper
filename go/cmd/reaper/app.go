@@ -72,7 +72,7 @@ func runServer(ctx context.Context, environ []string, stdout, stderr io.Writer, 
 		return 1
 	}
 	a := &app{cfg: cfg, logger: logger, deps: deps}
-	if err := a.start(); err != nil {
+	if err := a.start(); err != nil { //nolint:contextcheck // what start builds outlives ctx: shutdown stops it, in order, once ctx has ended
 		logger.Error("Reaper failed to start", "error", err)
 		return 1
 	}
@@ -80,7 +80,7 @@ func runServer(ctx context.Context, environ []string, stdout, stderr io.Writer, 
 	logger.Info("Reaper is shutting down") // Go only
 	sctx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
 	defer cancel()
-	if err := a.shutdown(sctx); err != nil {
+	if err := a.shutdown(sctx); err != nil { //nolint:contextcheck // ctx has ended here: the shutdown needs a live context with its own deadline
 		logger.Error("Reaper did not stop cleanly", "error", err)
 		return 1
 	}

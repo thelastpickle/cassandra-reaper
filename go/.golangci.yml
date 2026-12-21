@@ -1,0 +1,24 @@
+version: "2"
+run:
+  build-tags: [e2e]
+linters:
+  default: standard
+  disable: [staticcheck]   # make lint runs staticcheck itself, which honours //lint:ignore
+  enable: [bodyclose, contextcheck, dupl, durationcheck, errorlint, gocognit, gosec, nilerr,
+           noctx, nolintlint, rowserrcheck, sqlclosecheck, unconvert, wastedassign]
+  settings:
+    gocognit: {min-complexity: 30}
+    dupl: {threshold: 100}
+    errcheck:
+      exclude-functions: [fmt.Fprint, fmt.Fprintf, fmt.Fprintln, (*database/sql.Rows).Close]
+    gosec:
+      excludes: [G706]   # slog structured attributes, not format strings
+    nolintlint: {require-explanation: true, require-specific: true}
+  exclusions:
+    paths: [internal/management/mgmtapi/gen]
+    rules:
+      - path: _test\.go
+        linters: [bodyclose, contextcheck, dupl, gocognit, gosec, noctx]
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0

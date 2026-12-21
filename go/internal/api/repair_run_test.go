@@ -1350,7 +1350,7 @@ func TestRepairRunResource_checkRequestForAddRepairOrderGoExtra(t *testing.T) {
 			if tc.status != 0 {
 				wantErr = nil // the request was refused before the failing read
 			}
-			if status != tc.status || msg != tc.msg || err != wantErr {
+			if status != tc.status || msg != tc.msg || err != wantErr { //nolint:errorlint // the storage error must come back itself, not wrapped
 				t.Errorf("got %d %q %v, want %d %q %v", status, msg, err, tc.status, tc.msg, wantErr)
 			}
 			if !slices.Equal(trace.events, tc.events) {

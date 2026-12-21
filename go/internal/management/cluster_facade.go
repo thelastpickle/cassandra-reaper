@@ -648,11 +648,11 @@ func (f *ClusterFacade) connectImpl(ctx context.Context, cluster core.Cluster, e
 	proxy, err := f.factory.ConnectAny(ctx, nodes)
 	if err != nil {
 		if ctx.Err() == nil {
-			f.markClusterUnreachable(cluster)
+			f.markClusterUnreachable(cluster) //nolint:contextcheck // the update runs later on the async worker and must outlive the caller's request
 		}
 		return nil, err
 	}
-	f.markClusterActive(cluster)
+	f.markClusterActive(cluster) //nolint:contextcheck // the update runs later on the async worker and must outlive the caller's request
 	return proxy, nil
 }
 

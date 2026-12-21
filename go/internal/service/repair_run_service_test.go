@@ -434,7 +434,7 @@ func TestRepairRunService_failRepairRunCreationTest(t *testing.T) {
 	cause := "cause"
 	_, err := s.RegisterRepairRun(context.Background(), cluster, registerUnit(t, cluster, false), &cause, "owner",
 		10, core.RepairParallelismSequential, 1, false)
-	assertReaperErrorAny(t, err)
+	_ = assertReaperErrorAny(t, err)
 	if dao.calls != 1 {
 		t.Fatalf("AddRepairRun calls = %d, want 1", dao.calls)
 	}
@@ -452,7 +452,7 @@ func TestRepairRunService_failIncrRepairRunCreationTest(t *testing.T) {
 	cause := "cause"
 	_, err := s.RegisterRepairRun(context.Background(), cluster, registerUnit(t, cluster, true), &cause, "owner",
 		10, core.RepairParallelismSequential, 1, false)
-	assertReaperErrorAny(t, err)
+	_ = assertReaperErrorAny(t, err)
 	if dao.calls != 1 {
 		t.Fatalf("AddRepairRun calls = %d, want 1", dao.calls)
 	}
@@ -563,7 +563,7 @@ func TestRepairRunService_createRepairSegmentsForIncrementalRepairTest(t *testin
 	// Deviation: Java NPEs on a node without a host ID; Go returns a ReaperError.
 	delete(ids, "127.0.0.2")
 	_, err = createRepairSegmentsForIncrementalRepair(context.Background(), nodes, unit, cluster, f)
-	assertReaperErrorAny(t, err)
+	_ = assertReaperErrorAny(t, err)
 }
 
 func TestRepairRunService_getClusterNodesFailTest(t *testing.T) {

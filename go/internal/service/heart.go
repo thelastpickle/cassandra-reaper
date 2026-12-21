@@ -68,7 +68,7 @@ type Heart struct {
 //
 // Java: Heart.create(context)
 func NewHeart(appCtx *AppContext) *Heart {
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(context.Background()) //nolint:gosec // G118: cancel is kept in h.cancel and Close calls it
 	h := &Heart{
 		appCtx:         appCtx,
 		metricsService: NewMetricsService(appCtx),

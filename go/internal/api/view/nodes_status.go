@@ -202,7 +202,7 @@ func parseJavaDouble(s string) (float64, error) {
 	// The grammar ends in exponent digits or a plain digit/dot, so only the suffix is trimmed.
 	f, err := strconv.ParseFloat(strings.TrimRight(s, "fFdD"), 64)
 	var numErr *strconv.NumError
-	if errors.As(err, &numErr) && numErr.Err == strconv.ErrRange {
+	if errors.As(err, &numErr) && numErr.Err == strconv.ErrRange { //nolint:errorlint // ParseFloat sets NumError.Err to the ErrRange sentinel itself
 		// Java rounds out-of-range values to ±Infinity or ±0 instead of failing.
 		return f, nil
 	}

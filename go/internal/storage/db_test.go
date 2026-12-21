@@ -119,7 +119,7 @@ func TestOpen_foreignKeysEnforced(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer conn.Close()
+	defer conn.Close() //nolint:errcheck // only read from
 	if err := conn.QueryRowContext(ctx, "PRAGMA foreign_keys").Scan(&fk); err != nil || fk != 1 {
 		t.Errorf("PRAGMA foreign_keys on a new connection = %d, %v; want 1", fk, err)
 	}

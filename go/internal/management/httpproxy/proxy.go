@@ -85,7 +85,7 @@ func (p *Proxy) MetricsProxy(node core.Node) management.MetricsProxy {
 // getNodesStatus check for that as Java does; the other methods, where Java would throw a
 // NullPointerException, see no entries.
 func (p *Proxy) endpointStates(ctx context.Context) (*mgmtapi.EndpointStates, error) {
-	states, _, err := p.api().GetEndpointStates(ctx).Execute()
+	states, _, err := p.api().GetEndpointStates(ctx).Execute() //nolint:bodyclose // Execute has already read and closed the body (mgmtapi/api_default.go)
 	return states, err
 }
 
@@ -132,7 +132,7 @@ func (p *Proxy) GetTokens(ctx context.Context) []*big.Int {
 
 // Java: HttpCassandraManagementProxy.getRangeToEndpointMap
 func (p *Proxy) GetRangeToEndpointMap(ctx context.Context, keyspace string) (management.RangeToEndpoints, error) {
-	resp, _, err := p.api().GetRangeToEndpointMapV2(ctx).KeyspaceName(keyspace).Execute()
+	resp, _, err := p.api().GetRangeToEndpointMapV2(ctx).KeyspaceName(keyspace).Execute() //nolint:bodyclose // Execute has already read and closed the body (mgmtapi/api_default.go)
 	if err != nil {
 		slog.Default().Error("Failed to retrieve token range to endpoint mapping", "error", err)
 		return nil, fmt.Errorf("Failed to retrieve token range to endpoint mapping: %w", err) //lint:ignore ST1005 Java's log message
@@ -254,7 +254,7 @@ func toJSON(v any) string {
 
 // Java: HttpCassandraManagementProxy.getKeyspaces
 func (p *Proxy) GetKeyspaces(ctx context.Context) []string {
-	keyspaces, _, err := p.api().ListKeyspaces(ctx).KeyspaceName("").Execute()
+	keyspaces, _, err := p.api().ListKeyspaces(ctx).KeyspaceName("").Execute() //nolint:bodyclose // Execute has already read and closed the body (mgmtapi/api_default.go)
 	if err != nil {
 		slog.Default().Error("Failed to list keyspaces", "error", err)
 		return []string{}
@@ -269,7 +269,7 @@ func (p *Proxy) GetKeyspaces(ctx context.Context) []string {
 //
 // Java: HttpCassandraManagementProxy.getTablesForKeyspace
 func (p *Proxy) GetTablesForKeyspace(ctx context.Context, keyspace string) ([]core.Table, error) {
-	tables, _, err := p.api().ListTablesV1(ctx).KeyspaceName(keyspace).Execute()
+	tables, _, err := p.api().ListTablesV1(ctx).KeyspaceName(keyspace).Execute() //nolint:bodyclose // Execute has already read and closed the body (mgmtapi/api_default.go)
 	if err != nil {
 		return nil, fmt.Errorf("Error querying table data: %w", err) //lint:ignore ST1005 Java's exception message
 	}
@@ -313,14 +313,14 @@ func (p *Proxy) IsRepairRunning(context.Context) (bool, error) {
 
 // Java: HttpCassandraManagementProxy.cancelAllRepairs
 func (p *Proxy) CancelAllRepairs(ctx context.Context) {
-	if _, _, err := p.api().DeleteRepairsV2(ctx).Execute(); err != nil {
+	if _, _, err := p.api().DeleteRepairsV2(ctx).Execute(); err != nil { //nolint:bodyclose // Execute has already read and closed the body (mgmtapi/api_default.go)
 		slog.Default().Error("Failed to cancel all repairs", "error", err)
 	}
 }
 
 // Java: HttpCassandraManagementProxy.clearSnapshot
 func (p *Proxy) ClearSnapshot(ctx context.Context, snapshotName string, keyspaces ...string) error {
-	if _, _, err := p.api().ClearSnapshots(ctx).SnapshotNames([]string{snapshotName}).Keyspaces(keyspaces).Execute(); err != nil {
+	if _, _, err := p.api().ClearSnapshots(ctx).SnapshotNames([]string{snapshotName}).Keyspaces(keyspaces).Execute(); err != nil { //nolint:bodyclose // Execute has already read and closed the body (mgmtapi/api_default.go)
 		slog.Default().Error("Failed to clear snapshots", "error", err)
 		return fmt.Errorf("clear snapshots: %w", err)
 	}
@@ -332,11 +332,11 @@ func (p *Proxy) ClearSnapshot(ctx context.Context, snapshotName string, keyspace
 // Java: HttpCassandraManagementProxy.listTablesByKeyspace
 func (p *Proxy) ListTablesByKeyspace(ctx context.Context) (map[string][]string, error) {
 	tablesByKeyspace := map[string][]string{}
-	keyspaces, _, err := p.api().ListKeyspaces(ctx).KeyspaceName("").Execute()
+	keyspaces, _, err := p.api().ListKeyspaces(ctx).KeyspaceName("").Execute() //nolint:bodyclose // Execute has already read and closed the body (mgmtapi/api_default.go)
 	if err == nil {
 		for _, keyspace := range keyspaces {
 			var tables []string
-			tables, _, err = p.api().ListTables(ctx).KeyspaceName(keyspace).Execute()
+			tables, _, err = p.api().ListTables(ctx).KeyspaceName(keyspace).Execute() //nolint:bodyclose // Execute has already read and closed the body (mgmtapi/api_default.go)
 			if err != nil {
 				break
 			}
@@ -352,7 +352,7 @@ func (p *Proxy) ListTablesByKeyspace(ctx context.Context) (map[string][]string, 
 
 // Java: HttpCassandraManagementProxy.getCassandraVersion
 func (p *Proxy) GetCassandraVersion(ctx context.Context) string {
-	version, _, err := p.api().GetReleaseVersion(ctx).Execute()
+	version, _, err := p.api().GetReleaseVersion(ctx).Execute() //nolint:bodyclose // Execute has already read and closed the body (mgmtapi/api_default.go)
 	if err != nil {
 		slog.Default().Error("Failed to get Cassandra version", "error", err)
 		// should not get here
@@ -437,7 +437,7 @@ func compactionAsMap(c *mgmtapi.Compaction) map[string]string {
 
 // Java: HttpCassandraManagementProxy.getCompactions
 func (p *Proxy) GetCompactions(ctx context.Context) []map[string]string {
-	compactions, _, err := p.api().GetCompactions(ctx).Execute()
+	compactions, _, err := p.api().GetCompactions(ctx).Execute() //nolint:bodyclose // Execute has already read and closed the body (mgmtapi/api_default.go)
 	if err != nil {
 		slog.Default().Error("Failed to get compactions", "error", err)
 		return []map[string]string{}

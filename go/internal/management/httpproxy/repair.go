@@ -64,9 +64,9 @@ func (p *Proxy) TriggerRepair(ctx context.Context, keyspace string, repairParall
 	req.SetFullRepair(repairType.IsFull())
 	req.SetTables(tables)
 	req.SetRepairParallelism(repairParallelism.Name())
-	req.SetRepairThreadCount(int32(repairThreadCount))
+	req.SetRepairThreadCount(int32(repairThreadCount)) //nolint:gosec // G115: within int32, the API parses the count with ParseInt(raw, 10, 32) and auto-scheduling uses 1
 	req.SetAssociatedTokens(ranges)
-	resp, _, err := p.api().PutRepairV2(ctx).RepairRequest(*req).Execute()
+	resp, _, err := p.api().PutRepairV2(ctx).RepairRequest(*req).Execute() //nolint:bodyclose // Execute has already read and closed the body (mgmtapi/api_default.go)
 	if err != nil {
 		return 0, fmt.Errorf("Failed to trigger repair: %w", err) //lint:ignore ST1005 Java's ReaperException wraps the ApiException
 	}
@@ -116,7 +116,7 @@ func parseRepairNumber(jobID string) (int, error) {
 // javaLongValue is BigInteger.longValue(): the low 64 bits in two's complement.
 func javaLongValue(x *big.Int) int64 {
 	var mask = new(big.Int).SetUint64(^uint64(0))
-	return int64(new(big.Int).And(x, mask).Uint64())
+	return int64(new(big.Int).And(x, mask).Uint64()) //nolint:gosec // G115: BigInteger.longValue() keeps the low 64 bits as two's complement
 }
 
 // Java: HttpCassandraManagementProxy.removeRepairStatusHandler
@@ -145,7 +145,7 @@ func (p *Proxy) RemoveRepairStatusHandler(repairNo int) {
 // Java: HttpCassandraManagementProxy.getJobStatus
 func (p *Proxy) getJobStatus(ctx context.Context, id string) (*mgmtapi.Job, error) {
 	// Poll with HTTP client the job's status
-	job, _, err := p.api().GetJobStatus(ctx).JobId(id).Execute()
+	job, _, err := p.api().GetJobStatus(ctx).JobId(id).Execute() //nolint:bodyclose // Execute has already read and closed the body (mgmtapi/api_default.go)
 	return job, err
 }
 

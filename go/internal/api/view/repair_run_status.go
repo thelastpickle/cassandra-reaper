@@ -105,7 +105,7 @@ func newRepairRunStatus(s RepairRunStatus, now time.Time) RepairRunStatus {
 			nowMs := now.UnixMilli()
 			currentDuration := nowMs - s.StartTime.UnixMilli()
 			millisecondsPerSegment := currentDuration / int64(s.SegmentsRepaired)
-			segmentsLeft := int64(int32(s.TotalSegments - s.SegmentsRepaired))
+			segmentsLeft := int64(int32(s.TotalSegments - s.SegmentsRepaired)) //nolint:gosec // G115: Java subtracts the two as int, which wraps the same way
 			s.EstimatedTimeOfArrival = time.UnixMilli(nowMs + millisecondsPerSegment*segmentsLeft).UTC()
 		}
 	}

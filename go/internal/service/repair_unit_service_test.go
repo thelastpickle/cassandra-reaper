@@ -214,7 +214,7 @@ func TestRepairUnitService_getTablesToRepairRemoveAllFromListFailingTest(t *test
 		WithBlacklistedTables([]string{"table1", "table2", "table3"}))
 
 	_, err := service.GetTablesToRepair(context.Background(), cluster, unit)
-	assertIllegalState(t, err)
+	_ = assertIllegalState(t, err)
 }
 
 func TestRepairUnitService_findBlacklistedCompactionStrategyTablesTest(t *testing.T) {
@@ -276,7 +276,7 @@ func TestRepairUnitService_conflictingRepairUnitsDiffKSTest(t *testing.T) {
 		WithIncrementalRepair(false)
 
 	_, err := service.ConflictingUnits(context.Background(), cluster, unit, builder)
-	assertIllegalState(t, err)
+	_ = assertIllegalState(t, err)
 }
 
 func TestRepairUnitService_conflictingRepairUnitsNoTablesTest(t *testing.T) {

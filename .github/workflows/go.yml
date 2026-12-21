@@ -50,12 +50,22 @@ jobs:
 
       - name: Setup Go
         uses: actions/setup-go@v5
+        id: setup-go
         with:
           go-version-file: go/go.mod
           cache-dependency-path: go/go.mod
 
       - name: Lint, test and build
         run: make lint test build
+
+      # Also after a failed lint, to show what is over the gate; skipped when setup itself failed.
+      - name: Complexity hotspots
+        if: always() && steps.setup-go.outcome == 'success'
+        run: |
+          {
+            echo '### Cognitive complexity, top 20 (gate: 30)'
+            make complexity
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Vulnerability check (govulncheck)
         run: make vuln

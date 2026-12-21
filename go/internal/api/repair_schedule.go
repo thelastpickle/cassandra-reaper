@@ -519,7 +519,7 @@ func (r *repairScheduleResource) startRepairSchedule(w http.ResponseWriter, req 
 		return
 	}
 	r.logger.Debug(fmt.Sprintf("start repair_schedule called with: id = %s", repairScheduleID))
-	r.answerSchedule(w, req, repairScheduleID, func(s core.RepairSchedule) (core.RepairSchedule, error) {
+	r.answerSchedule(w, req, repairScheduleID, func(s core.RepairSchedule) (core.RepairSchedule, error) { //nolint:contextcheck // the closure stores with req.Context()
 		newSchedule, err := s.With().WithNextActivation(r.appCtx.Clock.Now()).Build(repairScheduleID)
 		if err != nil {
 			return core.RepairSchedule{}, err

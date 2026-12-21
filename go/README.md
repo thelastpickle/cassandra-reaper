@@ -17,7 +17,8 @@ cd go
 make build                 # writes ./bin/reaper, version "dev"
 make build VERSION=x.y.z   # stamps the version through -ldflags "-X main.version=..."
 make test                  # go test -race ./..., with an 80% coverage floor on owned code
-make lint                  # go vet, gofmt check, staticcheck (pinned in the Makefile), e2e included
+make lint                  # go vet, gofmt check, staticcheck, golangci-lint (pinned in the Makefile), e2e included
+make complexity            # the 20 most complex functions, as a Markdown table
 make vuln                  # govulncheck
 make e2e                   # end-to-end repairs on three Cassandra nodes (needs docker)
 go run ./cmd/reaper        # run without building

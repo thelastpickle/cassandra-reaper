@@ -22,7 +22,7 @@ func dockerfileEnvAt(t *testing.T, path string) map[string]string {
 	if err != nil {
 		t.Fatalf("open %s: %v", path, err)
 	}
-	defer f.Close()
+	defer f.Close() //nolint:errcheck // opened for reading
 	env := map[string]string{}
 	in := false
 	sc := bufio.NewScanner(f)

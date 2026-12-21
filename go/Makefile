@@ -2,6 +2,10 @@ VERSION ?= dev
 # Newest honnef.co/go/tools release supporting the go.mod Go version; run via
 # `go run` so it never enters go.mod.
 STATICCHECK_VERSION ?= v0.8.2
+# golangci-lint release for `make lint` (configured in .golangci.yml), also run via `go run`.
+GOLANGCI_LINT_VERSION ?= v2.16.0
+# gocognit release for `make complexity`, also run via `go run`.
+GOCOGNIT_VERSION ?= v1.3.0
 # golang.org/x/vuln release for `make vuln`, also run via `go run`.
 GOVULNCHECK_VERSION ?= v1.11.0
 # gremlins release for `make mutation`, installed into GOPATH/bin by the script, never in go.mod.
@@ -12,7 +16,7 @@ MUTATION_COVERAGE ?= 90
 # Floor for coverage of hand-written code; generated code is reported, not gated.
 COVER_MIN ?= 80
 
-.PHONY: build test lint vuln image mgmtapi mgmtapi-check e2e operator-dropin mutation mutation-header
+.PHONY: build test lint vuln image mgmtapi mgmtapi-check e2e operator-dropin mutation mutation-header complexity
 
 build:
 	go build -ldflags "-X main.version=$(VERSION)" -o bin/reaper ./cmd/reaper
@@ -27,6 +31,17 @@ lint:
 	go run honnef.co/go/tools/cmd/staticcheck@$(STATICCHECK_VERSION) ./...
 	go vet -tags e2e ./e2e/...
 	go run honnef.co/go/tools/cmd/staticcheck@$(STATICCHECK_VERSION) -tags e2e ./e2e/...
+	go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(GOLANGCI_LINT_VERSION) run ./...
+	@! grep -rniE 'nolint:[^/]*(gocognit|dupl)' --include='*.go' . || (echo 'complexity and duplication take no exemptions'; exit 1)
+
+# The 20 most complex functions of hand-written production code, as a Markdown table (`make lint`
+# fails above 30). The generated Management API client is skipped by file name: gocognit does not
+# read its "Code generated" marker, as golangci-lint does.
+COMPLEXITY_IGNORE = _test|mgmtapi/(gen/|api_|client[.]go|configuration[.]go|model_|response[.]go|utils[.]go)
+complexity:
+	@out="$$(go run github.com/uudashr/gocognit/cmd/gocognit@$(GOCOGNIT_VERSION) -top 20 -ignore '$(COMPLEXITY_IGNORE)' .)" || exit 1; \
+	echo "$$out" | awk 'BEGIN { print "| Cognitive complexity | Function | Location |"; print "|---|---|---|" } \
+		{ printf "| %s | `%s.%s` | %s |\n", $$1, $$2, $$3, $$4 }'
 
 # Known vulnerabilities in the Go modules and standard library that the code actually calls
 # (the Go counterpart of the Java dependency CVE bumps; the image itself is scanned by Trivy in CI).

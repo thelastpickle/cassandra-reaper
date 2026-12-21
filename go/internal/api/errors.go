@@ -33,7 +33,7 @@ func internalErrorMessage(id uint64) string {
 }
 
 // newErrorID is the random ID LoggingExceptionMapper puts in the message and the log line.
-func newErrorID() uint64 { return rand.Uint64() }
+func newErrorID() uint64 { return rand.Uint64() } //nolint:gosec // G404: an ID to find the log line with, not a secret
 
 // writeError answers {"code":status,"message":msg} with Content-Type application/json.
 func writeError(w http.ResponseWriter, status int, msg string) {
@@ -88,5 +88,5 @@ func writeBody(w http.ResponseWriter, status int, contentType string, body []byt
 	h.Set("Content-Type", contentType)
 	h.Set("Content-Length", strconv.Itoa(len(body)))
 	w.WriteHeader(status)
-	_, _ = w.Write(body)
+	_, _ = w.Write(body) //nolint:gosec // G705: every caller passes application/json or text/plain, never HTML
 }

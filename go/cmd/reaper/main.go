@@ -39,7 +39,7 @@ func run(ctx context.Context, args, environ []string, stdout, stderr io.Writer) 
 	case "", "cassandra-reaper":
 		return runServer(ctx, environ, stdout, stderr, appDeps{})
 	case "schema-migration":
-		return runSchemaMigration(environ, stdout, stderr)
+		return runSchemaMigration(environ, stdout, stderr) //nolint:contextcheck // the statements autocommit: a first signal must not leave a half-applied schema, a second one exits
 	case "register-clusters":
 		return runRegisterClusters(ctx, args[1:], environ, stdout)
 	case "--version", "version":

@@ -668,7 +668,7 @@ func TestRepairScheduleService_scheduleLookupPathsGoExtra(t *testing.T) {
 					if !errors.As(err, &illegalState) || illegalState.Error() != "" {
 						t.Errorf("err = %v, want an IllegalStateError without message", err)
 					}
-				} else if err != tc.wantErr {
+				} else if err != tc.wantErr { //nolint:errorlint // the storage error must come back itself, not wrapped
 					t.Errorf("err = %v, want %v", err, tc.wantErr)
 				}
 				var wantID core.UUID

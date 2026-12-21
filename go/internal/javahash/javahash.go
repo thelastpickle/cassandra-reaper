@@ -91,13 +91,13 @@ func (m *hashMap) order(hashes []int32) ([]int, error) {
 
 // hashMapHash is HashMap.hash: h ^ (h >>> 16).
 func hashMapHash(h int32) int32 {
-	return h ^ int32(uint32(h)>>16)
+	return h ^ int32(uint32(h)>>16) //nolint:gosec // G115: reinterprets the bits, for Java's >>>
 }
 
 // tableSizeFor is HashMap.tableSizeFor.
 func tableSizeFor(c int32) int32 {
 	// -1 >>> numberOfLeadingZeros(cap - 1); Java masks the shift distance to 5 bits.
-	n := int32(^uint32(0) >> (uint(bits.LeadingZeros32(uint32(c-1))) & 31))
+	n := int32(^uint32(0) >> (uint(bits.LeadingZeros32(uint32(c-1))) & 31)) //nolint:gosec // G115: reinterprets the bits, as numberOfLeadingZeros does
 	switch {
 	case n < 0:
 		return 1
@@ -113,7 +113,7 @@ func (m *hashMap) putVal(e node) error {
 	if len(m.table) == 0 {
 		m.resize()
 	}
-	n := int32(len(m.table))
+	n := int32(len(m.table)) //nolint:gosec // G115: a table has at most maximumCapacity (1<<30) bins
 	i := (n - 1) & e.hash
 	bin := m.table[i]
 	m.table[i] = append(bin, e)
@@ -144,7 +144,7 @@ func (m *hashMap) treeifyBin() error {
 // resize is HashMap.resize with the order-preserving lo/hi split of list bins.
 func (m *hashMap) resize() {
 	oldTab := m.table
-	oldCap := int32(len(oldTab))
+	oldCap := int32(len(oldTab)) //nolint:gosec // G115: a table has at most maximumCapacity (1<<30) bins
 	oldThr := m.threshold
 	var newCap, newThr int32
 	if oldCap > 0 {
@@ -213,9 +213,9 @@ func ConcurrentHashMapOrder(hashes []int32) ([]int, error) {
 				n = sizeCtl
 			}
 			table = make([][]node, n)
-			sizeCtl = n - int32(uint32(n)>>2)
+			sizeCtl = n - int32(uint32(n)>>2) //nolint:gosec // G115: n is in 1..1<<30
 		}
-		n := int32(len(table))
+		n := int32(len(table)) //nolint:gosec // G115: a table has at most maximumCapacity (1<<30) bins
 		idx := (n - 1) & e.hash
 		binCount := len(table[idx]) // nodes walked before linking at the tail
 		table[idx] = append(table[idx], e)
@@ -227,7 +227,7 @@ func ConcurrentHashMapOrder(hashes []int32) ([]int, error) {
 		count++
 		for count >= int64(sizeCtl) && len(table) < maximumCapacity {
 			table = transfer(table)
-			n := int32(len(table)) / 2
+			n := int32(len(table)) / 2 //nolint:gosec // G115: a table has at most maximumCapacity (1<<30) bins
 			sizeCtl = (n << 1) - int32(uint32(n)>>1)
 		}
 	}
@@ -236,13 +236,13 @@ func ConcurrentHashMapOrder(hashes []int32) ([]int, error) {
 
 // spread is ConcurrentHashMap.spread.
 func spread(h int32) int32 {
-	return (h ^ int32(uint32(h)>>16)) & concurrentHashBits
+	return (h ^ int32(uint32(h)>>16)) & concurrentHashBits //nolint:gosec // G115: reinterprets the bits, for Java's >>>
 }
 
 // transfer is ConcurrentHashMap.transfer for list bins: the nodes from lastRun to the end keep
 // their order; every node before lastRun is prepended to its half, so those reverse.
 func transfer(tab [][]node) [][]node {
-	n := int32(len(tab))
+	n := int32(len(tab)) //nolint:gosec // G115: a table has at most maximumCapacity (1<<30) bins
 	next := make([][]node, n<<1)
 	for i := n - 1; i >= 0; i-- {
 		bin := tab[i]

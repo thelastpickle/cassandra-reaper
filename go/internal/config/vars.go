@@ -54,7 +54,7 @@ const (
 	envAuthEnabled      = "REAPER_AUTH_ENABLED"
 	envJWTSecret        = "JWT_SECRET"
 	envAuthUser         = "REAPER_AUTH_USER"
-	envAuthPassword     = "REAPER_AUTH_PASSWORD"
+	envAuthPassword     = "REAPER_AUTH_PASSWORD" //nolint:gosec // G101: the name of an environment variable, not a credential
 	envReadUser         = "REAPER_READ_USER"
 	envReadUserPassword = "REAPER_READ_USER_PASSWORD"
 

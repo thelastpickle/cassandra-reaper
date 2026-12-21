@@ -129,7 +129,7 @@ func (w *Watcher) compute() string {
 	for _, p := range paths {
 		b.WriteString(p)
 		b.WriteByte('=')
-		if data, err := os.ReadFile(p); err == nil {
+		if data, err := os.ReadFile(p); err == nil { //nolint:gosec // G304: the configured stores and the files ReadDir lists; only their hash is kept
 			sum := sha256.Sum256(data)
 			b.WriteString(hex.EncodeToString(sum[:]))
 		} else {

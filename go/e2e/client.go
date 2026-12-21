@@ -101,7 +101,7 @@ func (c *Client) send(req *http.Request) (int, []byte, error) {
 	if err != nil {
 		return 0, nil, err
 	}
-	defer resp.Body.Close()
+	defer resp.Body.Close() //nolint:errcheck // response body, only read
 	body, err := io.ReadAll(resp.Body)
 	return resp.StatusCode, body, err
 }

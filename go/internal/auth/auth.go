@@ -215,11 +215,11 @@ func javaDuration(d time.Duration) string {
 	b.WriteString("PT")
 	if h := d / time.Hour; h > 0 {
 		fmt.Fprintf(&b, "%dH", h)
-		d -= h * time.Hour
+		d -= h * time.Hour //nolint:durationcheck // h is a count of hours (d / time.Hour)
 	}
 	if m := d / time.Minute; m > 0 {
 		fmt.Fprintf(&b, "%dM", m)
-		d -= m * time.Minute
+		d -= m * time.Minute //nolint:durationcheck // m is a count of minutes (d / time.Minute)
 	}
 	if d > 0 {
 		s := strconv.FormatFloat(d.Seconds(), 'f', -1, 64)

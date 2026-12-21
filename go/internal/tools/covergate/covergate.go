@@ -24,11 +24,11 @@ type Summary struct{ OwnedStmts, OwnedCovered, GenStmts, GenCovered int }
 
 // IsGeneratedFile reports whether the file at path carries the generated-code marker.
 func IsGeneratedFile(path string) (bool, error) {
-	f, err := os.Open(path)
+	f, err := os.Open(path) //nolint:gosec // G304: a source file of the profile, on the developer's machine or in CI
 	if err != nil {
 		return false, err
 	}
-	defer f.Close()
+	defer f.Close() //nolint:errcheck // opened for reading: nothing to flush
 	sc := bufio.NewScanner(f)
 	sc.Buffer(make([]byte, 0, 64*1024), 16*1024*1024)
 	for sc.Scan() {
@@ -153,7 +153,7 @@ func parseLine(line string) (key string, stmts, count int, err error) {
 // modulePath reads the module line of root/go.mod.
 func modulePath(root string) (string, error) {
 	path := filepath.Join(root, "go.mod")
-	data, err := os.ReadFile(path)
+	data, err := os.ReadFile(path) //nolint:gosec // G304: go.mod under the -root flag
 	if err != nil {
 		return "", err
 	}

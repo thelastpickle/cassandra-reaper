@@ -89,7 +89,7 @@ func TestServer_recoverAbortHandlerPropagatesGoExtra(t *testing.T) {
 		panic(http.ErrAbortHandler)
 	}))
 	defer func() {
-		if v := recover(); v != http.ErrAbortHandler {
+		if v := recover(); v != http.ErrAbortHandler { //nolint:errorlint // v is a recover() value
 			t.Errorf("recovered %v, want http.ErrAbortHandler", v)
 		}
 	}()

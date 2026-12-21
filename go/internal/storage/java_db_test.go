@@ -134,7 +134,7 @@ func fileSHA256(t *testing.T, path string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer f.Close()
+	defer f.Close() //nolint:errcheck // opened for reading
 	h := sha256.New()
 	if _, err := io.Copy(h, f); err != nil {
 		t.Fatal(err)
@@ -181,7 +181,7 @@ func rawRows(t *testing.T, dir, table string, cols []string, orderBy string) [][
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer db.Close()
+	defer db.Close() //nolint:errcheck // opened read-only (mode=ro)
 	sel := make([]string, 0, 2*len(cols))
 	for _, c := range cols {
 		sel = append(sel, "typeof("+c+")", c)

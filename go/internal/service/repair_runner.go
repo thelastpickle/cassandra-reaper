@@ -115,7 +115,7 @@ var _ repairRunServiceForRunner = (*RepairRunService)(nil)
 // incrementalCoordinatorSleep is the random sleep of repairSegment's incremental branch, Java's
 // ThreadLocalRandom.current().nextInt(10, 100) * 100 ms. Tests replace it.
 var incrementalCoordinatorSleep = func() time.Duration {
-	return time.Duration(10+rand.IntN(90)) * 100 * time.Millisecond
+	return time.Duration(10+rand.IntN(90)) * 100 * time.Millisecond //nolint:gosec // G404: random sleep that spreads coordinators, not a secret
 }
 
 func loadFloat32(a *atomic.Uint32) float32     { return math.Float32frombits(a.Load()) }
@@ -618,7 +618,7 @@ func (r *RepairRunner) maybeAdaptRepairSchedule(ctx context.Context) error {
 	extendedSegments := 0
 	for _, segment := range segments {
 		// Java: (int) (end millis - start millis) / 60_000, the cast before the division
-		d := int(int32(segment.EndTime.UnixMilli()-segment.StartTime.UnixMilli())) / 60_000
+		d := int(int32(segment.EndTime.UnixMilli()-segment.StartTime.UnixMilli())) / 60_000 //nolint:gosec // G115: Java's (int) cast, which wraps the same way
 		maxSegmentDurationInMins = max(maxSegmentDurationInMins, d)
 		if segment.FailCount > 0 {
 			extendedSegments++
@@ -784,7 +784,7 @@ func (r *RepairRunner) startNextSegment(ctx context.Context) error {
 	if nextRepairSegment == nil {
 		msg := "All nodes are busy or have too many pending compactions for the remaining candidate segments."
 		log.Info(msg)
-		r.UpdateLastEvent(msg)
+		r.UpdateLastEvent(msg) //nolint:contextcheck // the event is stored even when ctx is cancelled: a Java interrupt does not stop the write
 	} else {
 		log.Info(fmt.Sprintf("Next segment to run : %s", nextRepairSegment.ID))
 		if scheduleRetry, err = r.repairSegment(ctx, nextRepairSegment.ID, nextRepairSegment.TokenRange,
@@ -1006,7 +1006,7 @@ func (r *RepairRunner) nodesReadyForNewRepair(ctx context.Context, coordinator m
 				msg := fmt.Sprintf(
 					"postponed repair segment %s because of too many pending compactions (Optional[%d] > %d) on host %s",
 					segmentID, *pendingCompactions, maxPendingCompactions, node)
-				r.UpdateLastEvent(msg)
+				r.UpdateLastEvent(msg) //nolint:contextcheck // the event is stored even when ctx is cancelled: a Java interrupt does not stop the write
 				return false, nil
 			}
 			continue
@@ -1037,7 +1037,7 @@ func (r *RepairRunner) nodesReadyForNewRepair(ctx context.Context, coordinator m
 	msg := fmt.Sprintf(
 		"Postponed repair segment %s on repair run with id %s because we couldn't get %shosts metrics on %s",
 		segment.ID, segment.RunID, datacenter, strings.Join(unreachable, " "))
-	r.UpdateLastEvent(msg)
+	r.UpdateLastEvent(msg) //nolint:contextcheck // the event is stored even when ctx is cancelled: a Java interrupt does not stop the write
 	return false, nil
 }
 

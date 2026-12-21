@@ -145,7 +145,7 @@ func do(t *testing.T, method, target string, form url.Values) (int, string, http
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer resp.Body.Close()
+	defer resp.Body.Close() //nolint:errcheck // response body, only read
 	b, _ := io.ReadAll(resp.Body)
 	return resp.StatusCode, string(b), resp.Header
 }
@@ -257,7 +257,7 @@ func TestServer_portInUseExits1(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer ln.Close()
+	defer ln.Close() //nolint:errcheck // test listener, nothing to flush
 	_, port, _ := net.SplitHostPort(ln.Addr().String())
 	env := append([]string{"REAPER_SERVER_APP_PORT=" + port}, validEnviron(t)...)
 	var out, errOut syncBuffer

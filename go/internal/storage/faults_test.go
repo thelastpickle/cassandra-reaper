@@ -37,10 +37,10 @@ func TestWithFaults_segmentDaoInterceptsOneMethodOthersReachSQLite(t *testing.T)
 	sd := seedStorage(t, s, []string{"127.0.0.1"}, []string{"127.0.0.2"})
 
 	segs := s.RepairSegmentDao()
-	if _, err := segs.GetNextFreeSegments(ctx, sd.run.ID); err != errInjected {
+	if _, err := segs.GetNextFreeSegments(ctx, sd.run.ID); err != errInjected { //nolint:errorlint // the injected error must come back itself
 		t.Fatalf("GetNextFreeSegments err = %v, want the injected error", err)
 	}
-	if err := segs.AddRepairSegments(ctx, nil, sd.run.ID); err != errInjected {
+	if err := segs.AddRepairSegments(ctx, nil, sd.run.ID); err != errInjected { //nolint:errorlint // the injected error must come back itself
 		t.Fatalf("AddRepairSegments err = %v, want the injected error", err)
 	}
 	n, err := segs.GetSegmentAmountForRepairRun(ctx, sd.run.ID)
@@ -98,13 +98,13 @@ func TestWithFaults_everyDao(t *testing.T) {
 	if c, err := s.ClusterDao().GetCluster(ctx, "test_cluster"); err != nil || c.Name != "test_cluster" || gets != 1 {
 		t.Fatalf("GetCluster = %v, %v (gets %d)", c, err, gets)
 	}
-	if _, err := s.RepairUnitDao().GetRepairUnit(ctx, sd.unit.ID); err != errInjected {
+	if _, err := s.RepairUnitDao().GetRepairUnit(ctx, sd.unit.ID); err != errInjected { //nolint:errorlint // the injected error must come back itself
 		t.Fatalf("GetRepairUnit err = %v", err)
 	}
-	if _, _, err := s.RepairRunDao().GetRepairRun(ctx, sd.run.ID); err != errInjected {
+	if _, _, err := s.RepairRunDao().GetRepairRun(ctx, sd.run.ID); err != errInjected { //nolint:errorlint // the injected error must come back itself
 		t.Fatalf("GetRepairRun err = %v", err)
 	}
-	if _, err := s.RepairScheduleDao().GetAllRepairSchedules(ctx); err != errInjected {
+	if _, err := s.RepairScheduleDao().GetAllRepairSchedules(ctx); err != errInjected { //nolint:errorlint // the injected error must come back itself
 		t.Fatalf("GetAllRepairSchedules err = %v", err)
 	}
 	// Unwrapped DAO: segments still plain.

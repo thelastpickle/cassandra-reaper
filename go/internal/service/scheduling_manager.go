@@ -509,5 +509,5 @@ func (m *SchedulingManager) MaybeRegisterRepairRunCompleted(ctx context.Context,
 
 // randomInitialDelay is Java's ThreadLocalRandom.current().nextLong(1000, 2000) milliseconds.
 func randomInitialDelay() time.Duration {
-	return time.Duration(1000+rand.Int64N(1000)) * time.Millisecond
+	return time.Duration(1000+rand.Int64N(1000)) * time.Millisecond //nolint:gosec // G404: start-up jitter of the scheduler, not a secret
 }

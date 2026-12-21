@@ -212,14 +212,14 @@ func (s *Server) HealthCheck() *HealthCheck { return s.health }
 func (s *Server) Start() error {
 	appAddr := net.JoinHostPort(s.cfg.App.BindHost, strconv.Itoa(s.cfg.App.Port))
 	adminAddr := net.JoinHostPort(s.cfg.Admin.BindHost, strconv.Itoa(s.cfg.Admin.Port))
-	appLn, err := net.Listen("tcp", appAddr)
+	appLn, err := net.Listen("tcp", appAddr) //nolint:noctx // Start has no ctx, and Listen's would only bound resolving the bind address
 	if err != nil {
 		return fmt.Errorf("listen on %s: %w", appAddr, err)
 	}
 	s.mu.Lock()
 	s.appAddr = appLn.Addr()
 	s.mu.Unlock()
-	adminLn, err := net.Listen("tcp", adminAddr)
+	adminLn, err := net.Listen("tcp", adminAddr) //nolint:noctx // Start has no ctx, and Listen's would only bound resolving the bind address
 	if err != nil {
 		_ = appLn.Close()
 		return fmt.Errorf("listen on %s: %w", adminAddr, err)

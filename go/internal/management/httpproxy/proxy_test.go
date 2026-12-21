@@ -133,7 +133,7 @@ func (f *fakeAPI) recordedHTTP(key, name string) {
 	if err != nil {
 		f.t.Fatal(err)
 	}
-	defer resp.Body.Close()
+	defer resp.Body.Close() //nolint:errcheck // body of an in-memory response
 	body, err := io.ReadAll(resp.Body)
 	if err != nil {
 		f.t.Fatal(err)

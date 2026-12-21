@@ -164,7 +164,7 @@ func (r *reaperCaller) postForm(ctx context.Context, endpoint, token string, for
 		fmt.Fprintf(r.out, "# HTTP request failed with err: %v\n", err)
 		return nil, false
 	}
-	defer resp.Body.Close()
+	defer resp.Body.Close() //nolint:errcheck // response body, only read: ReadAll's error is the one that matters
 	body, err := io.ReadAll(resp.Body)
 	if resp.StatusCode < 200 || resp.StatusCode > 299 {
 		fmt.Fprintf(r.out, "# HTTP request failed with err: %s for url: %s\n", resp.Status, target)

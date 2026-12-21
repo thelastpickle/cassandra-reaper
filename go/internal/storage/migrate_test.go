@@ -97,6 +97,9 @@ func tableNames(t *testing.T, db *sql.DB) []string {
 		}
 		out = append(out, n)
 	}
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
+	}
 	return out
 }
 
