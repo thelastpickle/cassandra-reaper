@@ -304,10 +304,11 @@ func (m *SchedulingManager) ManageSchedule(ctx context.Context, schdle core.Repa
 		percentRepairedMetrics := m.appCtx.Storage.GetPercentRepairedMetrics(
 			unit.ClusterName, schdle.ID, m.appCtx.Clock.Now().Add(-interval).UnixMilli())
 		maxRepaired := 100 // Java: .max().orElse(100)
-		for i, metric := range percentRepairedMetrics {
-			if i == 0 || metric.PercentRepaired > maxRepaired {
-				maxRepaired = metric.PercentRepaired
-			}
+		if len(percentRepairedMetrics) > 0 {
+			maxRepaired = percentRepairedMetrics[0].PercentRepaired
+		}
+		for _, metric := range percentRepairedMetrics {
+			maxRepaired = max(maxRepaired, metric.PercentRepaired)
 		}
 		maxUnrepairedPercent := 100 - maxRepaired
 		slog.Default().Debug(fmt.Sprintf("Current unrepaired percent for schedule %s is %d and threshold is %d",

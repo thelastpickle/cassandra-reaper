@@ -218,15 +218,10 @@ func newRepairRunnerWithService(ctx context.Context, appCtx *AppContext, repairR
 
 // javaInt is Java's (int) cast of a float: truncation, NaN to 0, saturating at the int range.
 func javaInt(f float32) int32 {
-	switch {
-	case f != f:
+	if f != f {
 		return 0
-	case f >= math.MaxInt32:
-		return math.MaxInt32
-	case f <= math.MinInt32:
-		return math.MinInt32
 	}
-	return int32(f)
+	return int32(max(math.MinInt32, min(math.MaxInt32, float64(f))))
 }
 
 // Java: RepairRunner.okToRepairSegment
@@ -1313,13 +1308,9 @@ func (r *RepairRunner) updateScheduleMetricsIfScheduled(ctx context.Context, rep
 			}
 		}()
 		// Extract schedule ID from cause string: "scheduled run (schedule id <UUID>)"
-		startIdx := strings.Index(cause, "schedule id ") + len("schedule id ")
-		endIdx := strings.IndexByte(cause[startIdx:], ')')
-		if endIdx >= 0 {
-			endIdx += startIdx
-		}
-		if startIdx > 0 && endIdx > startIdx {
-			scheduleID, err := core.ParseUUID(cause[startIdx:endIdx])
+		rest := strings.TrimPrefix(cause, scheduledRunCausePrefix)
+		if endIdx := strings.IndexByte(rest, ')'); endIdx > 0 {
+			scheduleID, err := core.ParseUUID(rest[:endIdx])
 			if err != nil {
 				return err
 			}

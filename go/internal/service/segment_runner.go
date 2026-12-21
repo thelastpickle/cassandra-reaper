@@ -911,15 +911,10 @@ func javaLong(f float64) int64 {
 // javaIntFromDouble is Java's (int) cast of a double: truncation, NaN to 0, saturating at the
 // int range.
 func javaIntFromDouble(f float64) int32 {
-	switch {
-	case math.IsNaN(f):
+	if math.IsNaN(f) {
 		return 0
-	case f >= math.MaxInt32:
-		return math.MaxInt32
-	case f <= math.MinInt32:
-		return math.MinInt32
 	}
-	return int32(f)
+	return int32(max(math.MinInt32, min(math.MaxInt32, f)))
 }
 
 // javaDateTime renders t as Joda's DateTime.toString, "null" for the zero time.

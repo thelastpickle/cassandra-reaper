@@ -169,7 +169,7 @@ func (g *SegmentGenerator) GenerateSegments(
 			g.log().Info(fmt.Sprintf("Dividing token range [%s,%s) into %d segments", start, stop, segmentCount))
 
 			// All the endpoints for the repair segments, including both start and stop.
-			endpointTokens := make([]*big.Int, 0, segmentCount+1)
+			var endpointTokens []*big.Int
 			count := big.NewInt(int64(segmentCount))
 			for j := 0; j <= segmentCount; j++ {
 				offset := new(big.Int).Mul(rs, big.NewInt(int64(j)))

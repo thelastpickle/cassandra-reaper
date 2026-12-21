@@ -28,6 +28,7 @@ Below the floors: `internal/management/httpproxy` (efficacy 86.36) and `internal
 | Package | Efficacy % (before -> after) | Mutant coverage % (before -> after) | Killed | Lived | Not covered | Timed out |
 |---|---|---|---|---|---|---|
 | internal/management/httpproxy | 86.36 -> 97.16 | 100 -> 100 | 152 -> 171 | 24 -> 5 | 0 -> 0 | 1 -> 1 |
+| internal/service | 85.93 -> 98.34 | 97.18 -> 99.18 | 623 -> 711 | 102 -> 12 | 21 -> 6 | 5 -> 3 |
 
 Measured 2026-12-21 at the default floors (`make mutation PKG=internal/management/httpproxy` exits 0,
 2 min 50 s). The Baseline table above keeps the "before" values.
