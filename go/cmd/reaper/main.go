@@ -47,8 +47,8 @@ func run(ctx context.Context, args, environ []string, stdout, stderr io.Writer) 
 		fmt.Fprintf(stdout, "reaper %s\n", version)
 		return 0
 	default:
-		// Deviation: entrypoint.sh ends with exec "$@", running any command. The distroless
-		// image has nothing else to run, so an unknown command is a usage error.
+		// Deviation: entrypoint.sh ends with exec "$@", running any command. Here an unknown
+		// command is a usage error (docker run --entrypoint runs anything else).
 		fmt.Fprintf(stderr, "reaper: unknown command %q\n%s", cmd, usage)
 		return 2
 	}

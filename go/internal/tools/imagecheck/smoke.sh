@@ -17,7 +17,7 @@
 #   - it starts with HTTP management and auth set, and GET /ping answers 204;
 #   - the real UI is embedded (GET /webui/js/app.js, a public asset, answers 200);
 #   - GET /healthcheck on the admin port answers 200 (the operator's probe);
-#   - there is no shell (docker exec <c> sh fails);
+#   - the CA bundle is where RHEL's Go and OpenSSL look for it;
 #   - the image's user is 1001:1001 (unless EXPECT_USER says otherwise).
 #
 # Usage: smoke.sh <image> [extra docker run args...]
@@ -77,10 +77,9 @@ health="$(code "http://localhost:$ADMIN_PORT/healthcheck")"
 [ "$health" = 200 ] || fail "GET :8081/healthcheck answered $health, want 200"
 echo "ok: GET :8081/healthcheck 200"
 
-if docker exec "$NAME" sh -c true >/dev/null 2>&1; then
-  fail "docker exec sh succeeded: the image has a shell"
-fi
-echo "ok: no shell"
+# ubi-micro has coreutils, so the check runs in the image itself.
+docker exec "$NAME" test -s /etc/pki/tls/certs/ca-bundle.crt || fail "no CA bundle at /etc/pki/tls/certs/ca-bundle.crt"
+echo "ok: CA bundle"
 
 # Only Reaper's own directories belong to 1001; system directories stay root's.
 listing="$(docker export "$NAME" | tar --numeric-owner -tvf - 2>/dev/null)"

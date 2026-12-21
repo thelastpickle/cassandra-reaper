@@ -88,8 +88,9 @@ What it keeps from the Java image:
   [`internal/config/dockerfile_test.go`](internal/config/dockerfile_test.go) fails if the block
   drifts from the Java image's or from the Go defaults.
 
-What differs: the base is `gcr.io/distroless/static-debian12:nonroot` (no shell, no package
-manager, no `bash` or `curl`), there is no `entrypoint.sh` or `cassandra-reaper.yml` (the binary
+What differs: the base is `registry.access.redhat.com/ubi10/ubi-micro:latest` (no package manager
+and no `curl`; the CA bundle is copied in from the builder, and the time zone database is built
+into the binary), there is no `entrypoint.sh` or `cassandra-reaper.yml` (the binary
 reads the variables itself), no `/var/log/cassandra-reaper` (logs go to stdout), and only
 `/var/lib/cassandra-reaper` is a declared `VOLUME` (Java also declares `/etc/cassandra-reaper/shiro`
 and `/etc/cassandra-reaper/config`; they stay as empty directories).
@@ -124,7 +125,7 @@ skipped.
 Local acceptance, 2026-12-16 (`make image` at `VERSION=dev`, Trivy 0.77.0):
 
 - smoke test: `/ping` 204, `/webui/index.js` 200 (real UI), `:8081/healthcheck` 200, `docker exec
-  <c> sh` fails, system directories root-owned and Reaper's 1001-owned, image user `1001:1001`;
+  <c> sh` fails (distroless base at the time), system directories root-owned and Reaper's 1001-owned, image user `1001:1001`;
 - operator-like run (`--read-only --user 1000:1000`, tmpfs on `/tmp`, `/var/tmp/cassandra-reaper`
   and `/etc/cassandra-reaper/config`, a volume group-owned by 1000 as `fsGroup` leaves it, at
   `/var/lib/cassandra-reaper/storage`): passes the same checks, `reaper.db` written as 1000:1000;

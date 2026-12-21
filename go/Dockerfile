@@ -13,7 +13,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-# Go Reaper image, a drop-in for src/server/src/main/docker/Dockerfile.
+# Go Reaper image, a drop-in for the Java Reaper image (same variables, ports, user and volumes).
 #
 # Build from the repository root (the web UI is committed source under go/internal/webui/ui,
 # so there is no UI build step):
@@ -32,10 +32,11 @@ COPY go/go.mod go/go.sum ./
 RUN --mount=type=cache,target=/go/pkg/mod go mod download
 COPY go/ ./
 # modernc.org/sqlite is pure Go, so CGO_ENABLED=0 gives a static binary on every arch.
+# timetzdata embeds the zone database: ubi-micro ships none, and TZ must still work.
 RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
     CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
-    go build -trimpath -ldflags "-s -w -X main.version=$VERSION" -o /out/reaper ./cmd/reaper
-# The final stage has no shell: make the directories here, as the Java image does, owned by
+    go build -trimpath -tags timetzdata -ldflags "-s -w -X main.version=$VERSION" -o /out/reaper ./cmd/reaper
+# RUN in the final stage would need QEMU for a foreign arch: make the directories here, owned by
 # 1001:1001 (COPY --chown). The leaves are group-writable, so an fsGroup (the operator's is
 # 1000) works too; the COPY targets themselves get 0755, as Java's mkdir gives them.
 RUN mkdir -p /out/rootfs/var/lib/cassandra-reaper/storage \
@@ -46,9 +47,10 @@ RUN mkdir -p /out/rootfs/var/lib/cassandra-reaper/storage \
                /out/rootfs/etc/cassandra-reaper/config \
                /out/rootfs/etc/cassandra-reaper/shiro
 
-# gcr.io/distroless/static-debian12:nonroot, multi-arch index digest: CA certificates, tzdata,
-# /etc/passwd, no shell and no package manager.
-FROM gcr.io/distroless/static-debian12:nonroot@sha256:afa5c872c891853ca7fcf1f12c3edb23f7eeef36189728842dd51042ff57f7ab
+# Red Hat UBI 10 micro (multi-arch): no package manager, and no CA certificates, which come from
+# the builder at the path RHEL uses. Tracks the latest tag on purpose.
+FROM registry.access.redhat.com/ubi10/ubi-micro:latest
+COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/pki/tls/certs/ca-bundle.crt
 
 # The Java image's ENV block, minus JAVA_OPTS. Every value equals the Go default
 # (internal/config/dockerfile_test.go checks it), so this only keeps `docker inspect` familiar.

@@ -5,12 +5,19 @@
 - The binary takes the image's commands: none or `cassandra-reaper` (the server),
   `schema-migration` and `register-clusters`. `version` and `--version` are new.
 - Any other command prints the usage and exits 2. The Java image's `entrypoint.sh` ran it
-  (`exec "$@"`); the Go image has no shell or other program to run.
+  (`exec "$@"`); in the Go image, use `--entrypoint` to run anything else.
 - `register-clusters` refuses a seed without a numeric port (exit 1) instead of waiting for it
   forever.
 - Logs are written once at startup with the effective configuration (secrets redacted), and
   `Reaper is shutting down` / `Reaper stopped` mark a SIGTERM shutdown, which finishes within
   30 s.
+
+## Image
+
+- Based on Red Hat UBI 10 micro (`registry.access.redhat.com/ubi10/ubi-micro:latest`) instead of
+  Eclipse Temurin: no JVM and no package manager. The CA bundle sits at
+  `/etc/pki/tls/certs/ca-bundle.crt` and time zones are built into the binary, so `TZ` works.
+  Same variables, ports, user (1001:1001) and volume as the Java image.
 
 ## Metrics
 
