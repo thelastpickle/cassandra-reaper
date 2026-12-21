@@ -777,67 +777,9 @@ func (r *RepairRunner) startNextSegment(ctx context.Context) error {
 		nextRepairSegments[i], nextRepairSegments[j] = nextRepairSegments[j], nextRepairSegments[i]
 	})
 	log.Debug(fmt.Sprintf("Next repair segments: %d", len(nextRepairSegments)))
-	var nextRepairSegment *core.RepairSegment
-	// Java declares potentialReplicas before the loop: it accumulates across candidates.
-	potentialReplicas := map[string]bool{}
-	for _, segment := range nextRepairSegments {
-		nonSubrangeIncremental := r.repairUnit.IncrementalRepair && !r.repairUnit.SubrangeIncrementalRepair
-		// Non-subrange incremental segments hold all of a node's ranges, which have different
-		// replica sets and cannot be validated as one; only the base range's replicas are used.
-		segmentForReplicas := segment.TokenRange
-		if nonSubrangeIncremental {
-			if segmentForReplicas, err = core.NewSegmentBuilder().WithTokenRange(segment.TokenRange.BaseRange).Build(); err != nil {
-				return err
-			}
-		}
-		potentialReplicaMap, err := r.repairRunService.getDCsByNodeForRepairSegment(
-			ctx, r.cluster, segmentForReplicas, r.repairUnit.KeyspaceName, r.repairUnit)
-		if err != nil {
-			return err
-		}
-		if nonSubrangeIncremental {
-			endpointHostIDMap, err := r.clusterFacade.GetEndpointToHostID(ctx, r.cluster)
-			if err != nil {
-				return err
-			}
-			if segment.HostID.IsZero() {
-				return &core.ReaperError{Message: fmt.Sprintf("No host ID for repair segment %s", segment.ID)}
-			}
-			for endpoint, hostID := range endpointHostIDMap {
-				if hostID == segment.HostID.String() {
-					potentialReplicas[endpoint] = true
-				}
-			}
-		} else {
-			for node := range potentialReplicaMap {
-				potentialReplicas[node] = true
-			}
-		}
-		replicas := javaHashSetOrder(slices.Sorted(maps.Keys(potentialReplicas)))
-		if len(potentialReplicas) == 0 {
-			log.Debug(fmt.Sprintf("No potential replicas for segment %s: %s", segment.ID, javaList(replicas)))
-			// Java goes on after this call, with no replica to connect to.
-			if err := r.failRepairDueToOutdatedSegment(ctx, segment.ID, segment.TokenRange); err != nil {
-				return err
-			}
-		}
-		log.Debug(fmt.Sprintf("Potential replicas for segment %s: %s", segment.ID, javaList(replicas)))
-		coordinator, err := r.clusterFacade.ConnectEndpoints(ctx, r.cluster, slices.Sorted(maps.Keys(potentialReplicas)))
-		if err != nil {
-			return err
-		}
-		ready, err := r.nodesReadyForNewRepair(ctx, coordinator, segment, potentialReplicaMap, r.repairRunID)
-		if err != nil {
-			return err
-		}
-		if ready {
-			log.Debug(fmt.Sprintf("Ready for segment %s: %s", segment.ID, javaList(replicas)))
-			nextRepairSegment = &segment
-			break
-		}
-		log.Debug(fmt.Sprintf("Not ready for segment %s: %s", segment.ID, javaList(replicas)))
-		lockedSegments := r.appCtx.Storage.GetLockedSegmentsForRun(r.repairRunID)
-		log.Debug(fmt.Sprintf("Locked segments for run %s: %s", r.repairRunID, javaList(lockedSegments)))
+	nextRepairSegment, potentialReplicas, err := r.chooseSegmentReadyForRepair(ctx, nextRepairSegments)
+	if err != nil {
+		return err
 	}
 	if nextRepairSegment == nil {
 		msg := "All nodes are busy or have too many pending compactions for the remaining candidate segments."
@@ -866,20 +808,11 @@ func (r *RepairRunner) startNextSegment(ctx context.Context) error {
 	}
 	storeFloat32(&r.segmentsDone, float32(done))
 	if !repairStarted {
-		total, err := segmentDao.GetSegmentAmountForRepairRun(bookkeeping, r.repairRunID)
+		ended, err := r.endRepairRunIfAllSegmentsDone(bookkeeping, done)
 		if err != nil {
 			return err
 		}
-		storeFloat32(&r.segmentsTotal, float32(total))
-
-		log.Info(fmt.Sprintf("Repair amount done %v", javaFloat(float32(done))))
-		// float32 division as Java: 0/0 is NaN.
-		storeFloat32(&r.repairProgress, loadFloat32(&r.segmentsDone)/loadFloat32(&r.segmentsTotal))
-
-		if loadFloat32(&r.segmentsDone) == loadFloat32(&r.segmentsTotal) {
-			if err := r.endRepairRun(bookkeeping); err != nil {
-				return err
-			}
+		if ended {
 			scheduleRetry = false
 		}
 	}
@@ -888,6 +821,121 @@ func (r *RepairRunner) startNextSegment(ctx context.Context) error {
 		r.appCtx.RepairManager.scheduleRetry(r)
 	}
 	return nil
+}
+
+// chooseSegmentReadyForRepair returns the first of candidates whose nodes are ready for a repair,
+// or nil when there is none, and the potential replicas of the candidates it looked at.
+func (r *RepairRunner) chooseSegmentReadyForRepair(ctx context.Context, candidates []core.RepairSegment) (*core.RepairSegment, map[string]bool, error) {
+	// Java declares potentialReplicas before the loop: it accumulates across candidates.
+	potentialReplicas := map[string]bool{}
+	for _, segment := range candidates {
+		ready, err := r.segmentReadyForRepair(ctx, segment, potentialReplicas)
+		if err != nil {
+			return nil, nil, err
+		}
+		if ready {
+			return &segment, potentialReplicas, nil
+		}
+	}
+	return nil, potentialReplicas, nil
+}
+
+// segmentReadyForRepair adds segment's potential replicas to potentialReplicas, connects to one
+// of them and reports whether the segment's nodes are ready for a repair. A segment that leaves
+// potentialReplicas empty is handled as outdated first.
+func (r *RepairRunner) segmentReadyForRepair(ctx context.Context, segment core.RepairSegment, potentialReplicas map[string]bool) (bool, error) {
+	log := slog.Default()
+	potentialReplicaMap, err := r.addPotentialReplicas(ctx, segment, potentialReplicas)
+	if err != nil {
+		return false, err
+	}
+	replicas := javaHashSetOrder(slices.Sorted(maps.Keys(potentialReplicas)))
+	if len(potentialReplicas) == 0 {
+		log.Debug(fmt.Sprintf("No potential replicas for segment %s: %s", segment.ID, javaList(replicas)))
+		// Java goes on after this call, with no replica to connect to.
+		if err := r.failRepairDueToOutdatedSegment(ctx, segment.ID, segment.TokenRange); err != nil {
+			return false, err
+		}
+	}
+	log.Debug(fmt.Sprintf("Potential replicas for segment %s: %s", segment.ID, javaList(replicas)))
+	coordinator, err := r.clusterFacade.ConnectEndpoints(ctx, r.cluster, slices.Sorted(maps.Keys(potentialReplicas)))
+	if err != nil {
+		return false, err
+	}
+	ready, err := r.nodesReadyForNewRepair(ctx, coordinator, segment, potentialReplicaMap, r.repairRunID)
+	if err != nil {
+		return false, err
+	}
+	if ready {
+		log.Debug(fmt.Sprintf("Ready for segment %s: %s", segment.ID, javaList(replicas)))
+		return true, nil
+	}
+	log.Debug(fmt.Sprintf("Not ready for segment %s: %s", segment.ID, javaList(replicas)))
+	lockedSegments := r.appCtx.Storage.GetLockedSegmentsForRun(r.repairRunID)
+	log.Debug(fmt.Sprintf("Locked segments for run %s: %s", r.repairRunID, javaList(lockedSegments)))
+	return false, nil
+}
+
+// addPotentialReplicas adds the nodes that can repair segment to potentialReplicas: its replicas,
+// or the node of its host ID for non-subrange incremental repair. It returns the datacenter of
+// each replica.
+func (r *RepairRunner) addPotentialReplicas(ctx context.Context, segment core.RepairSegment, potentialReplicas map[string]bool) (map[string]string, error) {
+	nonSubrangeIncremental := r.repairUnit.IncrementalRepair && !r.repairUnit.SubrangeIncrementalRepair
+	// Non-subrange incremental segments hold all of a node's ranges, which have different
+	// replica sets and cannot be validated as one; only the base range's replicas are used.
+	segmentForReplicas := segment.TokenRange
+	if nonSubrangeIncremental {
+		var err error
+		if segmentForReplicas, err = core.NewSegmentBuilder().WithTokenRange(segment.TokenRange.BaseRange).Build(); err != nil {
+			return nil, err
+		}
+	}
+	potentialReplicaMap, err := r.repairRunService.getDCsByNodeForRepairSegment(
+		ctx, r.cluster, segmentForReplicas, r.repairUnit.KeyspaceName, r.repairUnit)
+	if err != nil {
+		return nil, err
+	}
+	if nonSubrangeIncremental {
+		endpointHostIDMap, err := r.clusterFacade.GetEndpointToHostID(ctx, r.cluster)
+		if err != nil {
+			return nil, err
+		}
+		if segment.HostID.IsZero() {
+			return nil, &core.ReaperError{Message: fmt.Sprintf("No host ID for repair segment %s", segment.ID)}
+		}
+		for endpoint, hostID := range endpointHostIDMap {
+			if hostID == segment.HostID.String() {
+				potentialReplicas[endpoint] = true
+			}
+		}
+	} else {
+		for node := range potentialReplicaMap {
+			potentialReplicas[node] = true
+		}
+	}
+	return potentialReplicaMap, nil
+}
+
+// endRepairRunIfAllSegmentsDone publishes the run's segment count and progress, given its number
+// of DONE segments, and ends the run when they all are. It returns whether it ended the run.
+func (r *RepairRunner) endRepairRunIfAllSegmentsDone(ctx context.Context, done int) (bool, error) {
+	total, err := r.appCtx.Storage.RepairSegmentDao().GetSegmentAmountForRepairRun(ctx, r.repairRunID)
+	if err != nil {
+		return false, err
+	}
+	storeFloat32(&r.segmentsTotal, float32(total))
+
+	slog.Default().Info(fmt.Sprintf("Repair amount done %v", javaFloat(float32(done))))
+	// float32 division as Java: 0/0 is NaN.
+	storeFloat32(&r.repairProgress, loadFloat32(&r.segmentsDone)/loadFloat32(&r.segmentsTotal))
+
+	if loadFloat32(&r.segmentsDone) != loadFloat32(&r.segmentsTotal) {
+		return false, nil
+	}
+	if err := r.endRepairRun(ctx); err != nil {
+		return false, err
+	}
+	return true, nil
 }
 
 // javaFloat formats f as Java's Float.toString does for whole numbers ("3.0").

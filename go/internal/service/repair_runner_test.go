@@ -1997,3 +1997,450 @@ func TestRepairRunner_updateScheduleMetricsGoExtra(t *testing.T) {
 		t.Errorf("%s = %v, %v; want 60000", name, v, ok)
 	}
 }
+
+// eventTrace records, in order, the messages logged through slog and the events tests add (DAO
+// and facade calls), so a test can assert the exact sequence of a method's side effects.
+type eventTrace struct {
+	mu     sync.Mutex
+	events []string
+}
+
+// traceEvents sends the default logger to a new eventTrace until cleanup. Tests using it must
+// not run in parallel.
+func traceEvents(t *testing.T) *eventTrace {
+	t.Helper()
+	tr := &eventTrace{}
+	prev := slog.Default()
+	slog.SetDefault(slog.New(tr))
+	t.Cleanup(func() { slog.SetDefault(prev) })
+	return tr
+}
+
+func (e *eventTrace) add(event string) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.events = append(e.events, event)
+}
+
+func (e *eventTrace) Enabled(context.Context, slog.Level) bool { return true }
+func (e *eventTrace) WithAttrs([]slog.Attr) slog.Handler       { return e }
+func (e *eventTrace) WithGroup(string) slog.Handler            { return e }
+func (e *eventTrace) Handle(_ context.Context, r slog.Record) error {
+	e.add(r.Level.String() + " " + r.Message)
+	return nil
+}
+
+// assert compares the recorded events with want, after replacing old, new pairs in the events.
+func (e *eventTrace) assert(t *testing.T, want []string, oldnew ...string) {
+	t.Helper()
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	replacer := strings.NewReplacer(oldnew...)
+	got := make([]string, len(e.events))
+	for i, event := range e.events {
+		got[i] = replacer.Replace(event)
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("events:\n  %s\nwant:\n  %s", strings.Join(got, "\n  "), strings.Join(want, "\n  "))
+	}
+}
+
+// tracedSegmentDao records the calls startNextSegment makes and fails the one named by fail.
+// afterFree, when set, runs once the free segments were read.
+type tracedSegmentDao struct {
+	storage.RepairSegmentDAO
+	trace     *eventTrace
+	fail      string
+	afterFree func()
+}
+
+func (d *tracedSegmentDao) call(name string) error {
+	d.trace.add("DAO " + name)
+	if name == d.fail {
+		return errSegmentFault
+	}
+	return nil
+}
+
+func (d *tracedSegmentDao) GetNextFreeSegments(ctx context.Context, runID core.UUID) ([]core.RepairSegment, error) {
+	if err := d.call("GetNextFreeSegments"); err != nil {
+		return nil, err
+	}
+	segs, err := d.RepairSegmentDAO.GetNextFreeSegments(ctx, runID)
+	if d.afterFree != nil {
+		d.afterFree()
+	}
+	return segs, err
+}
+
+func (d *tracedSegmentDao) GetSegmentAmountForRepairRun(ctx context.Context, runID core.UUID) (int, error) {
+	if err := d.call("GetSegmentAmountForRepairRun"); err != nil {
+		return 0, err
+	}
+	return d.RepairSegmentDAO.GetSegmentAmountForRepairRun(ctx, runID)
+}
+
+func (d *tracedSegmentDao) GetSegmentAmountForRepairRunWithState(ctx context.Context, runID core.UUID, state core.SegmentState) (int, error) {
+	if err := d.call("GetSegmentAmountForRepairRunWithState " + state.String()); err != nil {
+		return 0, err
+	}
+	return d.RepairSegmentDAO.GetSegmentAmountForRepairRunWithState(ctx, runID, state)
+}
+
+func (d *tracedSegmentDao) install(f *repairRunnerFixture) {
+	storage.WithFaults(f.ctx.Storage, storage.Faults{RepairSegmentDao: func(real storage.RepairSegmentDAO) storage.RepairSegmentDAO {
+		return &tracedSegmentDao{RepairSegmentDAO: real, trace: d.trace, fail: d.fail, afterFree: d.afterFree}
+	}})
+}
+
+// tracedReplicaService answers replica 127.0.0.<n> (dc1) to its nth call, or err. It keeps the
+// segments asked for.
+type tracedReplicaService struct {
+	trace     *eventTrace
+	err       error
+	requested []core.Segment
+}
+
+func (s *tracedReplicaService) getDCsByNodeForRepairSegment(_ context.Context, _ core.Cluster, seg core.Segment,
+	_ string, _ core.RepairUnit) (map[string]string, error) {
+	s.trace.add("getDCsByNodeForRepairSegment")
+	s.requested = append(s.requested, seg)
+	if s.err != nil {
+		return nil, s.err
+	}
+	return map[string]string{fmt.Sprintf("127.0.0.%d", len(s.requested)): "dc1"}, nil
+}
+
+// tracedRunner is a runner of f on service whose coordinator is 127.0.0.1 (dc1) for any
+// endpoints. Only 127.0.0.<ready> has no pending compaction.
+func (f *repairRunnerFixture) tracedRunner(t *testing.T, trace *eventTrace, service repairRunServiceForRunner, ready int) *RepairRunner {
+	t.Helper()
+	coordinator := enginetest.NewFakeProxy("127.0.0.1")
+	coordinator.GetUntranslatedHostFn = func(context.Context) (string, error) { return "127.0.0.1", nil }
+	coordinator.GetDatacenterFn = func(context.Context, string) (string, error) { return "dc1", nil }
+	facade := testFacade(t, f.ctx)
+	facade.ConnectEndpointsFn = func(_ context.Context, _ core.Cluster, endpoints []string) (management.CassandraManagementProxy, error) {
+		trace.add(fmt.Sprintf("ConnectEndpoints %v", endpoints))
+		return coordinator, nil
+	}
+	facade.TokenRangeToEndpointFn = func(context.Context, core.Cluster, string, core.Segment) []string {
+		return []string{"127.0.0.1"}
+	}
+	facade.GetDatacenterFn = func(context.Context, core.Cluster, string) (string, error) { return "dc1", nil }
+	facade.ListActiveCompactionsFn = func(_ context.Context, _ core.Cluster, n core.Node) (core.CompactionStats, error) {
+		pending := 100
+		if n.Hostname == fmt.Sprintf("127.0.0.%d", ready) {
+			pending = 0
+		}
+		return core.CompactionStats{PendingCompactions: &pending}, nil
+	}
+	r, err := newRepairRunnerWithService(context.Background(), f.ctx, f.run.ID, facade, f.ctx.Storage.RepairRunDao(), service)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return r
+}
+
+// The exact sequence of side effects when the first candidate is busy and the second one starts:
+// the replicas accumulate over the candidates, and the third candidate is not looked at. ctx is
+// cancelled as the segment is submitted: the bookkeeping after it still reads storage.
+func TestRepairRunner_startNextSegmentSecondCandidateGoExtra(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	resetSegmentRunners(t)
+	f := newRepairRunnerFixture(t, "test", 3)
+	f.setRunState(t, core.RunStateRunning)
+	trace := traceEvents(t)
+	service := &tracedReplicaService{trace: trace}
+	r := f.tracedRunner(t, trace, service, 2)
+	(&tracedSegmentDao{trace: trace}).install(f)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	submits := &segmentsSubmitRecorder{}
+	f.manager.submitSegmentHook = func(sr *SegmentRunner) (<-chan struct{}, error) {
+		trace.add("submitSegment")
+		cancel()
+		return submits.hook(sr)
+	}
+	segs, err := f.ctx.Storage.RepairSegmentDao().GetRepairSegmentsForRun(context.Background(), f.run.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := r.startNextSegment(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	if len(service.requested) != 2 || submits.count() != 1 {
+		t.Fatalf("candidates looked at = %d, segments submitted = %d; want 2, 1", len(service.requested), submits.count())
+	}
+	names := []string{f.run.ID.String(), "RUN"}
+	for i, requested := range service.requested {
+		for _, s := range segs {
+			if s.TokenRange.BaseRange.Start.Cmp(requested.BaseRange.Start) == 0 {
+				names = append(names, s.ID.String(), fmt.Sprintf("SEGMENT%d", i+1))
+			}
+		}
+	}
+	trace.assert(t, []string{
+		"DEBUG Creating RepairRunner for run with ID RUN",
+		"INFO Attempting to run new segment...",
+		"DAO GetNextFreeSegments",
+		"DEBUG Next repair segments: 3",
+		"getDCsByNodeForRepairSegment",
+		"DEBUG Potential replicas for segment SEGMENT1: [127.0.0.1]",
+		"ConnectEndpoints [127.0.0.1]",
+		"DEBUG Nodes involved in segment RUN: [127.0.0.1]",
+		"DEBUG getMetricsForHost 127.0.0.1 / dc1 / dc1",
+		"INFO postponed repair segment RUN because of too many pending compactions (Optional[100] > 20) on host 127.0.0.1",
+		"DEBUG Not ready for segment SEGMENT1: [127.0.0.1]",
+		"DEBUG Locked segments for run RUN: []",
+		"getDCsByNodeForRepairSegment",
+		"DEBUG Potential replicas for segment SEGMENT2: [127.0.0.2, 127.0.0.1]",
+		"ConnectEndpoints [127.0.0.1 127.0.0.2]",
+		"DEBUG Nodes involved in segment RUN: [127.0.0.2]",
+		"DEBUG getMetricsForHost 127.0.0.2 / dc1 / dc1",
+		"DEBUG Ok to repair segment 'SEGMENT2' on repair run with id 'RUN'",
+		"DEBUG Ready for segment SEGMENT2: [127.0.0.2, 127.0.0.1]",
+		"INFO Next segment to run : SEGMENT2",
+		"DAO GetSegmentAmountForRepairRunWithState DONE",
+		"DEBUG preparing to repair segment SEGMENT2 on run with id RUN",
+		"DEBUG [getNodeDatacenterPair] node/datacenter association (127.0.0.1,dc1)",
+		"DEBUG [filterPotentialCoordinatorsByDatacenters] coordinators filtered by dc []. Before : [127.0.0.1] / After : [127.0.0.1]",
+		"submitSegment",
+		"DAO GetSegmentAmountForRepairRun",
+		"DAO GetSegmentAmountForRepairRunWithState DONE",
+	}, names...)
+	if n := f.manager.pendingRetries(); n != 1 {
+		t.Errorf("pendingRetries = %d, want 1", n)
+	}
+}
+
+// Non-subrange incremental candidates accumulate the nodes of their hosts too, and the segment
+// is repaired with all of them.
+func TestRepairRunner_startNextSegmentIncrementalAccumulatesGoExtra(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	resetSegmentRunners(t)
+	segmentsNoIncrementalSleep(t)
+	f, hostIDs := newIncrementalRepairRunnerFixture(t, true, true)
+	trace := traceEvents(t)
+	r := f.tracedRunner(t, trace, &tracedReplicaService{trace: trace}, 2)
+	facade := testFacade(t, f.ctx)
+	facade.GetEndpointToHostIDFn = func(context.Context, core.Cluster) (map[string]string, error) {
+		return map[string]string{"127.0.0.8": hostIDs[0].String(), "127.0.0.9": hostIDs[1].String(),
+			"127.0.0.7": core.NewTimeUUID().String()}, nil
+	}
+	submits := &segmentsSubmitRecorder{}
+	f.manager.submitSegmentHook = submits.hook
+
+	if err := r.startNextSegment(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+
+	calls := facade.Calls("ConnectEndpoints")
+	if len(calls) != 2 || len(calls[0].Args[1].([]string)) != 1 {
+		t.Fatalf("ConnectEndpoints calls = %v, want one host, then both", calls)
+	}
+	both := []string{"127.0.0.8", "127.0.0.9"}
+	if got := calls[1].Args[1].([]string); !slices.Equal(got, both) {
+		t.Errorf("second candidate connected to %v, want %v", got, both)
+	}
+	if submits.count() != 1 {
+		t.Fatalf("segments submitted = %d, want 1", submits.count())
+	}
+	if got := submits.runners[0].potentialCoordinators; !slices.Equal(got, both) {
+		t.Errorf("segment coordinators = %v, want %v", got, both)
+	}
+}
+
+// newIncrementalRepairRunnerFixture is a RUNNING non-subrange incremental run with one segment
+// per element of withHost, with a host ID where it is true.
+func newIncrementalRepairRunnerFixture(t *testing.T, withHost ...bool) (*repairRunnerFixture, []core.UUID) {
+	t.Helper()
+	f := newRepairRunnerFixture(t, "test", 1, enginetest.UnitIncremental(true), enginetest.UnitSubrangeIncremental(false))
+	hostIDs := make([]core.UUID, len(withHost))
+	builders := make([]core.RepairSegmentBuilder, len(withHost))
+	for i := range withHost {
+		seg, err := core.NewSegmentBuilder().WithTokenRange(
+			core.NewRingRange(big.NewInt(int64(100*i)), big.NewInt(int64(100*i+100)))).Build()
+		if err != nil {
+			t.Fatal(err)
+		}
+		builders[i] = core.NewRepairSegmentBuilder(seg, f.unit.ID)
+		if withHost[i] {
+			hostIDs[i] = core.NewTimeUUID()
+			builders[i] = builders[i].WithHostID(hostIDs[i])
+		}
+	}
+	run, err := f.ctx.Storage.RepairRunDao().AddRepairRun(context.Background(),
+		core.NewRepairRunBuilder(f.cluster.Name, f.unit.ID).WithIntensity(0.5).WithSegmentCount(len(withHost)).
+			WithRepairParallelism(core.RepairParallelismParallel).WithTables([]string{"table1"}), builders)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.run = run
+	f.setRunState(t, core.RunStateRunning)
+	return f, hostIDs
+}
+
+// Every failure of startNextSegment ends it there: no later call and no retry of its own.
+func TestRepairRunner_startNextSegmentFailuresGoExtra(t *testing.T) {
+	// What startNextSegment does up to each failure.
+	free := []string{
+		"DEBUG Creating RepairRunner for run with ID RUN",
+		"INFO Attempting to run new segment...",
+		"DAO GetNextFreeSegments",
+	}
+	replicas := slices.Concat(free, []string{"DEBUG Next repair segments: 1", "getDCsByNodeForRepairSegment"})
+	hostIDs := slices.Concat(replicas, []string{"GetEndpointToHostID"})
+	connected := slices.Concat(replicas, []string{
+		"DEBUG Potential replicas for segment SEGMENT: [127.0.0.1]",
+		"ConnectEndpoints [127.0.0.1]",
+		"DEBUG Nodes involved in segment RUN: [127.0.0.1]",
+		"DEBUG getMetricsForHost 127.0.0.1 / dc1 / dc1",
+	})
+	started := []string{
+		"DEBUG Ok to repair segment 'SEGMENT' on repair run with id 'RUN'",
+		"DEBUG Ready for segment SEGMENT: [127.0.0.1]",
+		"INFO Next segment to run : SEGMENT",
+		"DAO GetSegmentAmountForRepairRunWithState DONE",
+		"DEBUG preparing to repair segment SEGMENT on run with id RUN",
+		"DEBUG [getNodeDatacenterPair] node/datacenter association (127.0.0.1,dc1)",
+		"DEBUG [filterPotentialCoordinatorsByDatacenters] coordinators filtered by dc []. Before : [127.0.0.1] / After : [127.0.0.1]",
+		"submitSegment",
+	}
+	busy := []string{
+		"INFO postponed repair segment RUN because of too many pending compactions (Optional[100] > 20) on host 127.0.0.1",
+		"DEBUG Not ready for segment SEGMENT: [127.0.0.1]",
+		"DEBUG Locked segments for run RUN: []",
+		"INFO All nodes are busy or have too many pending compactions for the remaining candidate segments.",
+		"INFO All nodes are busy or have too many pending compactions for the remaining candidate segments.",
+		"DAO GetSegmentAmountForRepairRunWithState DONE",
+	}
+	cases := []struct {
+		name        string
+		incremental bool
+		ready       int // the node without pending compactions
+		failDao     string
+		replicasErr error
+		hostIDsErr  error
+		wantErr     string
+		want        []string
+	}{
+		{name: "free segments", failDao: "GetNextFreeSegments", wantErr: errSegmentFault.Error(), want: free},
+		{name: "replicas", replicasErr: errSegmentFault, wantErr: errSegmentFault.Error(), want: replicas},
+		{name: "host IDs", incremental: true, hostIDsErr: errSegmentFault, wantErr: errSegmentFault.Error(), want: hostIDs},
+		{name: "segment without host ID", incremental: true, wantErr: "No host ID for repair segment SEGMENT", want: hostIDs},
+		{name: "start of the segment", ready: 1, failDao: "GetSegmentAmountForRepairRunWithState DONE",
+			wantErr: errSegmentFault.Error(), want: slices.Concat(connected, started[:4])},
+		{name: "segment count after a start", ready: 1, failDao: "GetSegmentAmountForRepairRun",
+			wantErr: errSegmentFault.Error(), want: slices.Concat(connected, started, []string{"DAO GetSegmentAmountForRepairRun"})},
+		{name: "done count", failDao: "GetSegmentAmountForRepairRunWithState DONE", wantErr: errSegmentFault.Error(), want: slices.Concat(connected, busy)},
+		{name: "segment count without a start", failDao: "GetSegmentAmountForRepairRun",
+			wantErr: errSegmentFault.Error(), want: slices.Concat(connected, busy, []string{"DAO GetSegmentAmountForRepairRun"})},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			checkNoGoroutineLeak(t)
+			resetSegmentRunners(t)
+			var f *repairRunnerFixture
+			if c.incremental {
+				f, _ = newIncrementalRepairRunnerFixture(t, false)
+			} else {
+				f = newRepairRunnerFixture(t, "test", 1)
+				f.setRunState(t, core.RunStateRunning)
+			}
+			segs, err := f.ctx.Storage.RepairSegmentDao().GetRepairSegmentsForRun(context.Background(), f.run.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			trace := traceEvents(t)
+			r := f.tracedRunner(t, trace, &tracedReplicaService{trace: trace, err: c.replicasErr}, c.ready)
+			(&tracedSegmentDao{trace: trace, fail: c.failDao}).install(f)
+			testFacade(t, f.ctx).GetEndpointToHostIDFn = func(context.Context, core.Cluster) (map[string]string, error) {
+				trace.add("GetEndpointToHostID")
+				return map[string]string{}, c.hostIDsErr
+			}
+			f.manager.submitSegmentHook = func(*SegmentRunner) (<-chan struct{}, error) {
+				trace.add("submitSegment")
+				return make(chan struct{}), nil
+			}
+
+			err = r.startNextSegment(context.Background())
+
+			if err == nil || strings.ReplaceAll(err.Error(), segs[0].ID.String(), "SEGMENT") != c.wantErr {
+				t.Errorf("startNextSegment = %v, want %q", err, c.wantErr)
+			}
+			trace.assert(t, c.want, f.run.ID.String(), "RUN", segs[0].ID.String(), "SEGMENT")
+			if n := f.manager.pendingRetries(); n != 0 {
+				t.Errorf("pendingRetries = %d, want 0", n)
+			}
+		})
+	}
+}
+
+// When the run of a segment without replicas cannot be failed, startNextSegment stops there
+// instead of connecting to the empty replica list.
+func TestRepairRunner_startNextSegmentOutdatedSegmentFailureGoExtra(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	f := newRepairRunnerFixture(t, "test", 1)
+	f.setRunState(t, core.RunStateRunning)
+	segmentsBusyCluster(t, f.ctx)
+	facade := testFacade(t, f.ctx)
+	r, err := newRepairRunnerWithService(context.Background(), f.ctx, f.run.ID, facade,
+		runnerFailingUpdateRunDao{f.ctx.Storage.RepairRunDao()}, repairRunnerEmptyReplicas{})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := r.startNextSegment(context.Background()); !errors.Is(err, errSegmentFault) {
+		t.Errorf("startNextSegment = %v, want the injected error", err)
+	}
+	if n := len(facade.Calls("ConnectEndpoints")); n != 0 {
+		t.Errorf("ConnectEndpoints calls = %d, want 0", n)
+	}
+	if n := f.manager.pendingRetries(); n != 0 {
+		t.Errorf("pendingRetries = %d, want 0", n)
+	}
+}
+
+// The run is ended, and no retry armed, although ctx was cancelled once the segments were read.
+func TestRepairRunner_startNextSegmentEndsRunWithCancelledContextGoExtra(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	f := newRepairRunnerFixture(t, "test", 1)
+	f.setRunState(t, core.RunStateRunning)
+	segs, err := f.ctx.Storage.RepairSegmentDao().GetRepairSegmentsForRun(context.Background(), f.run.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	repairRunnerMarkDone(t, f.ctx, segs...)
+	trace := traceEvents(t)
+	r := f.tracedRunner(t, trace, &tracedReplicaService{trace: trace}, 1)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	(&tracedSegmentDao{trace: trace, afterFree: cancel}).install(f)
+
+	if err := r.startNextSegment(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	if got := f.getRun(t).RunState; got != core.RunStateDone {
+		t.Errorf("run state = %s, want DONE", got)
+	}
+	if n := f.manager.pendingRetries(); n != 0 {
+		t.Errorf("pendingRetries = %d, want 0", n)
+	}
+	trace.assert(t, []string{
+		"DEBUG Creating RepairRunner for run with ID RUN",
+		"INFO Attempting to run new segment...",
+		"DAO GetNextFreeSegments",
+		"DEBUG Next repair segments: 0",
+		"INFO All nodes are busy or have too many pending compactions for the remaining candidate segments.",
+		"INFO All nodes are busy or have too many pending compactions for the remaining candidate segments.",
+		"DAO GetSegmentAmountForRepairRunWithState DONE",
+		"DAO GetSegmentAmountForRepairRun",
+		"INFO Repair amount done 1.0",
+		"INFO Repairs for repair run #RUN done",
+		"DAO GetSegmentAmountForRepairRun",
+		"DEBUG Repair run RUN segment count already correct (1), no update needed",
+	}, f.run.ID.String(), "RUN")
+}

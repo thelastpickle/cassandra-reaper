@@ -719,24 +719,7 @@ func (r *SegmentRunner) handleJmxNotificationForCassandra22(ctx context.Context,
 
 	switch *progress {
 	case management.ProgressEventStart:
-		// dropped: distributed-only (catch AssertionError)
-		// avoid changing state to RUNNING if later notifications have already arrived
-		if !r.successOrFailedNotified.Load() &&
-			currentSegment.State == core.SegmentStateStarted &&
-			r.renewLead(currentSegment) {
-
-			running, err := currentSegment.With().WithState(core.SegmentStateRunning).WithID(r.segmentID).Build()
-			if err != nil {
-				return failOutsideSynchronizedBlock, err
-			}
-			if _, err := r.appCtx.Storage.RepairSegmentDao().UpdateRepairSegment(ctx, running); err != nil {
-				return failOutsideSynchronizedBlock, err
-			}
-
-			log.Debug(fmt.Sprintf("updated segment %s with state %s", r.segmentID, core.SegmentStateRunning))
-			break
-		}
-		r.segmentFailed.Store(true)
+		return failOutsideSynchronizedBlock, r.setSegmentRunningOrFailed(ctx, currentSegment)
 
 	case management.ProgressEventSuccess:
 		if r.successOrFailedNotified.Load() {
@@ -745,37 +728,7 @@ func (r *SegmentRunner) handleJmxNotificationForCassandra22(ctx context.Context,
 		}
 		r.successOrFailedNotified.Store(true)
 
-		// dropped: distributed-only (catch AssertionError)
-		if r.segmentFailed.Load() {
-			log.Debug(fmt.Sprintf("Got SUCCESS for segment with id '%s' and repair number '%d', but it had already timed out",
-				r.segmentID, repairNumber))
-		} else if r.renewLead(currentSegment) {
-			log.Debug(fmt.Sprintf("repair session succeeded for segment with id '%s' and repair number '%d'",
-				r.segmentID, repairNumber))
-
-			done, err := currentSegment.With().
-				WithState(core.SegmentStateDone).
-				WithEndTime(r.appCtx.Clock.Now()).
-				WithID(r.segmentID).
-				Build()
-			if err != nil {
-				return failOutsideSynchronizedBlock, err
-			}
-			if _, err := r.appCtx.Storage.RepairSegmentDao().UpdateRepairSegment(ctx, done); err != nil {
-				return failOutsideSynchronizedBlock, err
-			}
-
-			// Since we can get out of order notifications,
-			// we need to exit if we already got the COMPLETE notification.
-			if r.completeNotified.Load() {
-				log.Debug(fmt.Sprintf("Complete was already notified for segment %s. Signaling the condition object...",
-					r.segmentID))
-				r.condition.signalAll()
-				proxy.RemoveRepairStatusHandler(repairNumber)
-			}
-			break
-		}
-		r.segmentFailed.Store(true)
+		return failOutsideSynchronizedBlock, r.setSegmentDoneOrFailed(ctx, currentSegment, repairNumber, proxy)
 
 	case management.ProgressEventError, management.ProgressEventAbort:
 		if r.successOrFailedNotified.Load() {
@@ -821,6 +774,69 @@ func (r *SegmentRunner) handleJmxNotificationForCassandra22(ctx context.Context,
 			*progress, r.segmentID, repairNumber))
 	}
 	return failOutsideSynchronizedBlock, nil
+}
+
+// setSegmentRunningOrFailed applies a START notification: it sets the segment RUNNING, or marks
+// it failed when the segment can no longer start. Called with r.condition held.
+func (r *SegmentRunner) setSegmentRunningOrFailed(ctx context.Context, currentSegment core.RepairSegment) error {
+	// dropped: distributed-only (catch AssertionError)
+	// avoid changing state to RUNNING if later notifications have already arrived
+	if !r.successOrFailedNotified.Load() &&
+		currentSegment.State == core.SegmentStateStarted &&
+		r.renewLead(currentSegment) {
+
+		running, err := currentSegment.With().WithState(core.SegmentStateRunning).WithID(r.segmentID).Build()
+		if err != nil {
+			return err
+		}
+		if _, err := r.appCtx.Storage.RepairSegmentDao().UpdateRepairSegment(ctx, running); err != nil {
+			return err
+		}
+
+		slog.Default().Debug(fmt.Sprintf("updated segment %s with state %s", r.segmentID, core.SegmentStateRunning))
+		return nil
+	}
+	r.segmentFailed.Store(true)
+	return nil
+}
+
+// setSegmentDoneOrFailed applies the first SUCCESS notification: it sets the segment DONE, or
+// marks it failed when it had already timed out or its lead is lost. Called with r.condition held.
+func (r *SegmentRunner) setSegmentDoneOrFailed(ctx context.Context, currentSegment core.RepairSegment, repairNumber int,
+	proxy management.CassandraManagementProxy) error {
+	log := slog.Default()
+	// dropped: distributed-only (catch AssertionError)
+	if r.segmentFailed.Load() {
+		log.Debug(fmt.Sprintf("Got SUCCESS for segment with id '%s' and repair number '%d', but it had already timed out",
+			r.segmentID, repairNumber))
+	} else if r.renewLead(currentSegment) {
+		log.Debug(fmt.Sprintf("repair session succeeded for segment with id '%s' and repair number '%d'",
+			r.segmentID, repairNumber))
+
+		done, err := currentSegment.With().
+			WithState(core.SegmentStateDone).
+			WithEndTime(r.appCtx.Clock.Now()).
+			WithID(r.segmentID).
+			Build()
+		if err != nil {
+			return err
+		}
+		if _, err := r.appCtx.Storage.RepairSegmentDao().UpdateRepairSegment(ctx, done); err != nil {
+			return err
+		}
+
+		// Since we can get out of order notifications,
+		// we need to exit if we already got the COMPLETE notification.
+		if r.completeNotified.Load() {
+			log.Debug(fmt.Sprintf("Complete was already notified for segment %s. Signaling the condition object...",
+				r.segmentID))
+			r.condition.signalAll()
+			proxy.RemoveRepairStatusHandler(repairNumber)
+		}
+		return nil
+	}
+	r.segmentFailed.Store(true)
+	return nil
 }
 
 // tryClearSnapshots attempts to clear snapshots that are possibly left behind after failed

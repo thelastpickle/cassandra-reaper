@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"math/big"
 	"strings"
@@ -898,5 +899,158 @@ func TestSegmentRunner_intensityBasedDelayMillisGoExtra(t *testing.T) {
 func TestGetOpenFilesAmountGoExtra(t *testing.T) {
 	if n := getOpenFilesAmount(); n == 0 || n < -1 {
 		t.Fatalf("getOpenFilesAmount() = %d", n)
+	}
+}
+
+// segmentNotificationCase is one notification of TestSegmentRunner_notificationEffectsGoExtra:
+// the state it finds and the effects it must have, in order.
+type segmentNotificationCase struct {
+	name           string
+	progress       management.ProgressEventType
+	noStartTime    bool // which makes the RUNNING and DONE segments invalid
+	noLead         bool
+	updateErr      error
+	resultNotified bool // successOrFailedNotified before
+	completed      bool // completeNotified before
+	failed         bool // segmentFailed before
+
+	want               []string
+	wantErr            string
+	wantFailOutside    bool // whatever was given
+	wantRenewals       int64
+	wantResultNotified bool
+	wantCompleted      bool
+	wantFailed         bool
+}
+
+func (c segmentNotificationCase) run(t *testing.T, failOutside bool) {
+	resetSegmentRunners(t)
+	f := newSegmentRunnerFixture(t)
+	trace := traceEvents(t)
+	f.injectSegmentFaults(nil, func(s core.RepairSegment) error {
+		trace.add("UpdateRepairSegment " + s.State.String())
+		return c.updateErr
+	})
+	sr := f.newRunner(t, time.Second, 0.5)
+	f.proxy.RemoveRepairStatusHandlerFn = func(repairNo int) {
+		trace.add(fmt.Sprintf("RemoveRepairStatusHandler %d, signaled %v", repairNo, sr.condition.isSignaled()))
+	}
+	segment := f.segment(t)
+	segment.State = core.SegmentStateStarted
+	if !c.noStartTime {
+		segment.StartTime = f.ctx.Clock.Now()
+	}
+	if !c.noLead && !sr.takeLead(segment) {
+		t.Fatal("takeLead failed")
+	}
+	sr.successOrFailedNotified.Store(c.resultNotified)
+	sr.completeNotified.Store(c.completed)
+	sr.segmentFailed.Store(c.failed)
+
+	sr.condition.Lock()
+	got, err := sr.handleJmxNotificationForCassandra22(context.Background(), &c.progress, segment, 7, failOutside, f.proxy)
+	sr.condition.Unlock()
+
+	ids := []string{f.runID.String(), "RUN", f.segmentID.String(), "SEGMENT"}
+	if want := failOutside || c.wantFailOutside; got != want {
+		t.Errorf("fail outside the synchronized block = %v, want %v", got, want)
+	}
+	gotErr := ""
+	if err != nil {
+		gotErr = strings.NewReplacer(ids...).Replace(err.Error())
+	}
+	if gotErr != c.wantErr {
+		t.Errorf("err = %q, want %q", gotErr, c.wantErr)
+	}
+	trace.assert(t, c.want, ids...)
+	if n := testMetrics(t, f.ctx).TimerCount("io.cassandrareaper.service.SegmentRunner.renewLead"); n != c.wantRenewals {
+		t.Errorf("lead renewals = %d, want %d", n, c.wantRenewals)
+	}
+	flags := [3]bool{sr.successOrFailedNotified.Load(), sr.completeNotified.Load(), sr.segmentFailed.Load()}
+	if want := [3]bool{c.wantResultNotified, c.wantCompleted, c.wantFailed}; flags != want {
+		t.Errorf("result notified, complete notified, segment failed = %v, want %v", flags, want)
+	}
+}
+
+// The exact effects of each progress notification, with the lead held unless noLead is set. Each
+// case runs with failOutsideSynchronizedBlock false and true: only ERROR and ABORT change it, and
+// every other path, errors included, answers it as it was given.
+func TestSegmentRunner_notificationEffectsGoExtra(t *testing.T) {
+	const illegalResult = "illegal multiple 'SUCCESS' and 'FAILURE', RUN:SEGMENT"
+	// A renewal that fails releases the lead.
+	releasedLead := []string{
+		"INFO Releasing locks for runId: RUN, segmentId: SEGMENT, replicas: [127.0.0.1]",
+		"DEBUG releasing lock for replica: 127.0.0.1RUN",
+		"DEBUG Locked replicas after release: []",
+	}
+	cases := []segmentNotificationCase{
+		{name: "START", progress: management.ProgressEventStart, wantRenewals: 1,
+			want: []string{"UpdateRepairSegment RUNNING", "DEBUG updated segment SEGMENT with state RUNNING"}},
+		{name: "START after a result", progress: management.ProgressEventStart, resultNotified: true,
+			wantResultNotified: true, wantFailed: true},
+		{name: "START without the lead", progress: management.ProgressEventStart, noLead: true, wantRenewals: 1, wantFailed: true,
+			want: releasedLead},
+		{name: "START of an invalid segment", progress: management.ProgressEventStart, noStartTime: true, wantRenewals: 1,
+			wantErr: "startTime must be set if segment is RUNNING or DONE"},
+		{name: "START not stored", progress: management.ProgressEventStart, updateErr: errSegmentFault, wantRenewals: 1,
+			want: []string{"UpdateRepairSegment RUNNING"}, wantErr: errSegmentFault.Error()},
+
+		{name: "SUCCESS", progress: management.ProgressEventSuccess, wantRenewals: 1, wantResultNotified: true,
+			want: []string{
+				"DEBUG repair session succeeded for segment with id 'SEGMENT' and repair number '7'",
+				"UpdateRepairSegment DONE"}},
+		{name: "SUCCESS after COMPLETE", progress: management.ProgressEventSuccess, completed: true, wantRenewals: 1,
+			wantResultNotified: true, wantCompleted: true,
+			want: []string{
+				"DEBUG repair session succeeded for segment with id 'SEGMENT' and repair number '7'",
+				"UpdateRepairSegment DONE",
+				"DEBUG Complete was already notified for segment SEGMENT. Signaling the condition object...",
+				"RemoveRepairStatusHandler 7, signaled true"}},
+		{name: "SUCCESS after a result", progress: management.ProgressEventSuccess, resultNotified: true, completed: true,
+			wantResultNotified: true, wantCompleted: true, wantErr: illegalResult},
+		{name: "SUCCESS after the timeout", progress: management.ProgressEventSuccess, failed: true, completed: true,
+			wantResultNotified: true, wantCompleted: true, wantFailed: true,
+			want: []string{"DEBUG Got SUCCESS for segment with id 'SEGMENT' and repair number '7', but it had already timed out"}},
+		{name: "SUCCESS without the lead", progress: management.ProgressEventSuccess, noLead: true, completed: true, wantRenewals: 1,
+			wantResultNotified: true, wantCompleted: true, wantFailed: true, want: releasedLead},
+		{name: "SUCCESS of an invalid segment", progress: management.ProgressEventSuccess, noStartTime: true, completed: true,
+			wantRenewals: 1, wantResultNotified: true, wantCompleted: true,
+			want:    []string{"DEBUG repair session succeeded for segment with id 'SEGMENT' and repair number '7'"},
+			wantErr: "if endTime is set, so must startTime be set"},
+		{name: "SUCCESS not stored", progress: management.ProgressEventSuccess, updateErr: errSegmentFault, completed: true,
+			wantRenewals: 1, wantResultNotified: true, wantCompleted: true,
+			want: []string{
+				"DEBUG repair session succeeded for segment with id 'SEGMENT' and repair number '7'",
+				"UpdateRepairSegment DONE"},
+			wantErr: errSegmentFault.Error()},
+
+		{name: "ERROR", progress: management.ProgressEventError, wantFailOutside: true, wantResultNotified: true,
+			want: []string{"WARN repair session failed for segment with id 'SEGMENT' and repair number '7'"}},
+		{name: "ABORT after COMPLETE", progress: management.ProgressEventAbort, completed: true, wantFailOutside: true,
+			wantResultNotified: true, wantCompleted: true,
+			want: []string{
+				"WARN repair session failed for segment with id 'SEGMENT' and repair number '7'",
+				"RemoveRepairStatusHandler 7, signaled true"}},
+		{name: "ERROR after a result", progress: management.ProgressEventError, resultNotified: true, completed: true,
+			wantResultNotified: true, wantCompleted: true, wantErr: illegalResult},
+
+		{name: "COMPLETE", progress: management.ProgressEventComplete, wantCompleted: true,
+			want: []string{"DEBUG repair session finished for segment with id 'SEGMENT' and repair number '7'"}},
+		{name: "COMPLETE after a result", progress: management.ProgressEventComplete, resultNotified: true,
+			wantResultNotified: true, wantCompleted: true,
+			want: []string{
+				"DEBUG repair session finished for segment with id 'SEGMENT' and repair number '7'",
+				"DEBUG Success was already notified for segment SEGMENT. Signaling the condition object...",
+				"RemoveRepairStatusHandler 7, signaled true"}},
+		{name: "COMPLETE twice", progress: management.ProgressEventComplete, resultNotified: true, completed: true,
+			wantResultNotified: true, wantCompleted: true, wantErr: "illegal multiple 'COMPLETE', RUN:SEGMENT"},
+
+		{name: "PROGRESS", progress: management.ProgressEventProgress,
+			want: []string{"DEBUG Unidentified progressStatus PROGRESS for segment with id 'SEGMENT' and repair number '7'"}},
+	}
+	for _, c := range cases {
+		for _, failOutside := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s/%v", c.name, failOutside), func(t *testing.T) { c.run(t, failOutside) })
+		}
 	}
 }
