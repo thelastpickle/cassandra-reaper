@@ -30,14 +30,7 @@ func TestRepairRunner_startNextSegmentEndFailureGoExtra(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	done, err := segs[0].With().WithState(core.SegmentStateDone).
-		WithStartTime(f.ctx.Clock.Now()).WithEndTime(f.ctx.Clock.Now()).Build()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := f.ctx.Storage.RepairSegmentDao().UpdateRepairSegment(bg, done); err != nil {
-		t.Fatal(err)
-	}
+	repairRunnerMarkDone(t, f.ctx, segs[0])
 	r, err := NewRepairRunner(bg, f.ctx, f.run.ID, f.ctx.ClusterFacade, runnerFailingUpdateRunDao{f.ctx.Storage.RepairRunDao()})
 	if err != nil {
 		t.Fatal(err)
@@ -63,6 +56,7 @@ func TestSegmentRunner_resetSegmentAbortFailureGoExtra(t *testing.T) {
 		return nil
 	})
 	var wg sync.WaitGroup
+	var sr *SegmentRunner
 	f.proxy.TriggerRepairFn = func(_ context.Context, _ string, _ core.RepairParallelism, _ []string, _ core.RepairType,
 		_ []string, _ management.RepairStatusHandler, _ []core.RingRange, _ int) (int, error) {
 		wg.Go(func() {
@@ -71,10 +65,14 @@ func TestSegmentRunner_resetSegmentAbortFailureGoExtra(t *testing.T) {
 				return b.WithState(core.SegmentStateNotStarted).WithStartTime(time.Time{})
 			})
 			armed.Store(true)
+			// End the wait by event, not by the timeout.
+			sr.condition.Lock()
+			sr.condition.signalAll()
+			sr.condition.Unlock()
 		})
 		return 1, nil
 	}
-	sr := f.newRunner(t, 100*time.Millisecond, 0.5)
+	sr = f.newRunner(t, 30*time.Second, 0.5)
 
 	sr.Run(context.Background())
 	wg.Wait()

@@ -300,9 +300,9 @@ func (m *SchedulingManager) ManageSchedule(ctx context.Context, schdle core.Repa
 	overUnrepairedThreshold := false
 	// Java: if (unit.getIncrementalRepair() && schdle.getPercentUnrepairedThreshold() > 0)
 	if unit.IncrementalRepair && schdle.PercentUnrepairedThreshold > 0 {
-		interval := time.Duration(m.appCtx.Config.PercentRepairedCheckIntervalMinutes+1) * time.Minute
-		percentRepairedMetrics := m.appCtx.Storage.GetPercentRepairedMetrics(
-			unit.ClusterName, schdle.ID, m.appCtx.Clock.Now().Add(-interval).UnixMilli())
+		// Java passes now minus (PercentRepairedCheckIntervalMinutes + 1) minutes as `since`; the
+		// only storage, PercentRepairedStore, ignores it, as in Java, so 0 is the same answer.
+		percentRepairedMetrics := m.appCtx.Storage.GetPercentRepairedMetrics(unit.ClusterName, schdle.ID, 0)
 		maxRepaired := 100 // Java: .max().orElse(100)
 		if len(percentRepairedMetrics) > 0 {
 			maxRepaired = percentRepairedMetrics[0].PercentRepaired

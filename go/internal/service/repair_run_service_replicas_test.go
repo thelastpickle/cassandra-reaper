@@ -71,3 +71,41 @@ func TestRepairRunService_getDCsByNodeRetryGoExtra(t *testing.T) {
 		})
 	}
 }
+
+// A ring with no token has no segment: only an incremental (non-subrange) repair accepts that,
+// as the ring's coverage is not checked for it.
+func TestRepairRunService_generateSegmentsWithoutTokensGoExtra(t *testing.T) {
+	cases := []struct {
+		name    string
+		unit    func(core.RepairUnitBuilder) core.RepairUnitBuilder
+		wantErr bool
+	}{
+		{"full", full, true},
+		{"subrange incremental", func(b core.RepairUnitBuilder) core.RepairUnitBuilder {
+			return b.WithIncrementalRepair(true).WithSubrangeIncrementalRepair(true)
+		}, true},
+		{"incremental", func(b core.RepairUnitBuilder) core.RepairUnitBuilder {
+			return b.WithIncrementalRepair(true).WithSubrangeIncrementalRepair(false)
+		}, false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			logs := repairRunnerLogs(t)
+			_, f, s := newRunServiceTest(t)
+			cluster := runServiceCluster(t)
+			stubRing(f, rte(re("0", "100", threeNodes...)), nil)
+			f.GetTokensFn = func(context.Context, core.Cluster) ([]*big.Int, error) { return nil, nil }
+			unit := buildUnit(t, c.unit(unitBuilder(cluster, "test", 4)))
+
+			got, err := s.generateSegments(context.Background(), cluster, 10, unit)
+
+			if (err != nil) != c.wantErr || (err == nil && len(got) != 0) {
+				t.Errorf("generateSegments = %d segments, %v; want error %v", len(got), err, c.wantErr)
+			}
+			// The generator itself refuses the uncovered ring unless the repair is incremental.
+			if refused := strings.Contains(logs.String(), "Not entire ring would get repaired"); refused != c.wantErr {
+				t.Errorf("generator refused the ring = %v, want %v:\n%s", refused, c.wantErr, logs)
+			}
+		})
+	}
+}

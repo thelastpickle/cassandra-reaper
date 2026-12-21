@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"math"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -268,8 +269,14 @@ func TestSegmentRunner_waitStorageErrorGoExtra(t *testing.T) {
 		return nil
 	}, nil)
 	var wg sync.WaitGroup
-	f.startAndWait(t, &wg, nil)
-	sr := f.newRunner(t, 100*time.Millisecond, 0.5)
+	var sr *SegmentRunner
+	// A long timeout: START ends the wait by event, so its timing cannot change the outcome.
+	f.startAndWait(t, &wg, func(management.RepairStatusHandler) {
+		sr.condition.Lock()
+		sr.condition.signalAll()
+		sr.condition.Unlock()
+	})
+	sr = f.newRunner(t, 30*time.Second, 0.5)
 
 	sr.Run(context.Background())
 	wg.Wait()
@@ -344,46 +351,70 @@ func TestSegmentRunner_abortFailureGoExtra(t *testing.T) {
 	}
 }
 
-// While waiting, the lead is renewed after each slice unless the segment is DONE.
+// While waiting, the lead is renewed after each slice unless the segment is DONE. The runner
+// holds the lead (Run takes it first), so START and SUCCESS are applied: START renews, SUCCESS
+// renews, the DONE segment breaks the wait without a renewal, and the end of
+// processTriggeredSegment renews.
 func TestSegmentRunner_waitRenewsLeadGoExtra(t *testing.T) {
-	cases := []struct {
-		name    string
-		succeed bool
-		want    int64
-	}{
-		// START renews, the wait slice renews, and the end of processTriggeredSegment renews.
-		{"running", false, 3},
-		// START and SUCCESS renew, the DONE segment breaks the wait, the end renews.
-		{"done", true, 3},
+	checkNoGoroutineLeak(t)
+	resetSegmentRunners(t)
+	shortSleeps(t)
+	logs := repairRunnerLogs(t)
+	f := newSegmentRunnerFixture(t)
+	clock := testClock(t, f.ctx)
+	var wg sync.WaitGroup
+	// SUCCESS without COMPLETE does not signal the condition, so the wait ends by its timeout.
+	f.startAndWait(t, &wg, func(h management.RepairStatusHandler) {
+		clock.Advance(7 * time.Second)
+		h.Handle(1, progress(management.ProgressEventSuccess), "Repair session succeeded in command 1", f.proxy)
+	})
+	sr := f.newRunner(t, 500*time.Millisecond, 0.5)
+	if !sr.takeLead(f.segment(t)) {
+		t.Fatal("takeLead failed")
 	}
-	for _, c := range cases {
-		t.Run(c.name, func(t *testing.T) {
-			checkNoGoroutineLeak(t)
-			resetSegmentRunners(t)
-			shortSleeps(t)
-			f := newSegmentRunnerFixture(t)
-			var wg sync.WaitGroup
-			var extra func(management.RepairStatusHandler)
-			if c.succeed {
-				extra = func(h management.RepairStatusHandler) {
-					h.Handle(1, progress(management.ProgressEventSuccess), "Repair session succeeded in command 1", f.proxy)
-				}
-			}
-			f.startAndWait(t, &wg, extra)
-			sr := f.newRunner(t, 200*time.Millisecond, 0.5)
-			// Count the repair's own renewals: stop before the intensity delay can add some.
-			ran := sr.runRepair(context.Background())
-			wg.Wait()
 
-			if !ran {
-				t.Fatal("runRepair = false")
-			}
-			got := testMetrics(t, f.ctx).TimerCount("io.cassandrareaper.service.SegmentRunner.renewLead")
-			if got != c.want {
-				t.Errorf("renewLead calls = %d, want %d", got, c.want)
-			}
-		})
+	ran := sr.runRepair(context.Background())
+	wg.Wait()
+
+	if !ran {
+		t.Fatal("runRepair = false")
 	}
+	f.assertState(t, core.SegmentStateDone, 0)
+	if got := testMetrics(t, f.ctx).TimerCount("io.cassandrareaper.service.SegmentRunner.renewLead"); got != 3 {
+		t.Errorf("renewLead calls = %d, want 3", got)
+	}
+	if !strings.Contains(logs.String(), "was repaired in 7 seconds") {
+		t.Errorf("repair duration not logged as 7 seconds:\n%s", logs)
+	}
+}
+
+// After a failure and its COMPLETE the wait ends at once; it does not keep polling until the
+// segment timeout.
+func TestSegmentRunner_waitEndsAfterFailureGoExtra(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	resetSegmentRunners(t)
+	shortSleeps(t)
+	f := newSegmentRunnerFixture(t)
+	var wg sync.WaitGroup
+	f.onTrigger(t, &wg, func(h management.RepairStatusHandler) {
+		h.Handle(1, progress(management.ProgressEventStart), "Repair command 1 has started", f.proxy)
+		h.Handle(1, progress(management.ProgressEventError), "Repair command 1 has failed", f.proxy)
+		h.Handle(1, progress(management.ProgressEventComplete), "Repair command 1 has finished", f.proxy)
+	})
+	sr := f.newRunner(t, 30*time.Second, 0.5)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		sr.Run(context.Background())
+	}()
+
+	select {
+	case <-done:
+	case <-time.After(10 * time.Second):
+		t.Fatal("Run kept waiting for the segment timeout after the repair failed and completed")
+	}
+	wg.Wait()
+	f.assertState(t, core.SegmentStateNotStarted, 2)
 }
 
 // A failing snapshot clean-up after a failed session is logged, a successful one is not.
@@ -558,5 +589,15 @@ func TestJavaConversionsSaturateGoExtra(t *testing.T) {
 func TestGetOpenFilesAmountCountsDescriptorsGoExtra(t *testing.T) {
 	if n := getOpenFilesAmount(); n < 3 {
 		t.Fatalf("getOpenFilesAmount() = %d, want the process's descriptors (at least stdin, stdout, stderr)", n)
+	}
+}
+
+// javaLong saturates at 2^63 itself, whose plain conversion is undefined.
+func TestJavaLongAtTheEdgesGoExtra(t *testing.T) {
+	if got := javaLong(math.Ldexp(1, 63)); got != math.MaxInt64 {
+		t.Errorf("javaLong(2^63) = %d", got)
+	}
+	if got := javaLong(-math.Ldexp(1, 63)); got != math.MinInt64 {
+		t.Errorf("javaLong(-2^63) = %d", got)
 	}
 }

@@ -14,7 +14,7 @@ import (
 // first `running` of them RUNNING and the rest STARTED, all on 127.0.0.1.
 func managerAddStuckRun(t *testing.T, f *repairRunnerFixture, state core.RunState, n, running int) (core.RepairRun, []core.RepairSegment) {
 	t.Helper()
-	run, segs := enginetestAddRun(t, f, n)
+	run, segs := enginetest.AddRunWithSegments(t, f.ctx.Storage, f.unit, n)
 	now := f.ctx.Clock.Now()
 	b := run.With().WithRunState(state).WithStartTime(now)
 	if state == core.RunStatePaused {
@@ -37,11 +37,6 @@ func managerAddStuckRun(t *testing.T, f *repairRunnerFixture, state core.RunStat
 		})
 	}
 	return run, segs
-}
-
-func enginetestAddRun(t *testing.T, f *repairRunnerFixture, n int) (core.RepairRun, []core.RepairSegment) {
-	t.Helper()
-	return enginetest.AddRunWithSegments(t, f.ctx.Storage, f.unit, n)
 }
 
 func managerAssertSegments(t *testing.T, f *repairRunnerFixture, run core.RepairRun, segs []core.RepairSegment, want core.SegmentState) {
@@ -166,4 +161,22 @@ type managerRunDaoWithoutRuns struct{ storage.RepairRunDAO }
 
 func (managerRunDaoWithoutRuns) GetRepairRun(context.Context, core.UUID) (core.RepairRun, bool, error) {
 	return core.RepairRun{}, false, errors.New("the run must not be read")
+}
+
+// StartRepairRun answers the run it started, not an empty one.
+func TestRepairManager_startRepairRunReturnsTheRunGoExtra(t *testing.T) {
+	for _, from := range []core.RunState{core.RunStateNotStarted, core.RunStateError} {
+		t.Run(from.String(), func(t *testing.T) {
+			checkNoGoroutineLeak(t)
+			f := newRepairRunnerFixture(t, "test", 1)
+			segmentsBusyCluster(t, f.ctx)
+			run := f.setRunState(t, from)
+
+			got, err := f.manager.StartRepairRun(context.Background(), run)
+
+			if err != nil || got.ID != run.ID {
+				t.Errorf("StartRepairRun = %s, %v; want run %s", got.ID, err, run.ID)
+			}
+		})
+	}
 }

@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/thelastpickle/cassandra-reaper/go/internal/core"
-	"github.com/thelastpickle/cassandra-reaper/go/internal/management"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/storage"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/testutil"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/testutil/enginetest"
@@ -189,14 +188,7 @@ func TestRepairRunner_repairSegmentSubmitGoExtra(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			done, err := segs[1].With().WithState(core.SegmentStateDone).
-				WithStartTime(f.ctx.Clock.Now()).WithEndTime(f.ctx.Clock.Now()).Build()
-			if err != nil {
-				t.Fatal(err)
-			}
-			if _, err := f.ctx.Storage.RepairSegmentDao().UpdateRepairSegment(bg, done); err != nil {
-				t.Fatal(err)
-			}
+			repairRunnerMarkDone(t, f.ctx, segs[1])
 			if c.state == core.SegmentStateRunning {
 				running, err := segs[0].With().WithState(core.SegmentStateRunning).
 					WithStartTime(f.ctx.Clock.Now()).Build()
@@ -224,8 +216,13 @@ func TestRepairRunner_repairSegmentSubmitGoExtra(t *testing.T) {
 					return strings.Contains(logs.String(), "triggerRepair on segment "+segs[0].ID.String()+" ended with state")
 				}, 10*time.Second, "handleResult called")
 			}
-			if got := strings.Contains(logs.String(), "Executing SegmentRunner failed"); got != c.wantFailure {
-				t.Errorf("logged a failure = %v, want %v:\n%s", got, c.wantFailure, logs)
+			// The failure of a segment left RUNNING is logged by the callback goroutine, after the
+			// debug line above.
+			if c.wantFailure {
+				testutil.Eventually(t, func() bool { return strings.Contains(logs.String(), "Executing SegmentRunner failed") },
+					10*time.Second, "failure logged")
+			} else if strings.Contains(logs.String(), "Executing SegmentRunner failed") {
+				t.Errorf("logged a failure for a segment left NOT_STARTED:\n%s", logs)
 			}
 			if c.submitErr != nil && strings.Contains(logs.String(), "ended with state") {
 				t.Errorf("the result of a refused segment was checked:\n%s", logs)
@@ -324,16 +321,7 @@ func TestRepairRunner_startNextSegmentProgressGoExtra(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		for _, s := range segs[:doneSegments] {
-			done, err := s.With().WithState(core.SegmentStateDone).
-				WithStartTime(f.ctx.Clock.Now()).WithEndTime(f.ctx.Clock.Now()).Build()
-			if err != nil {
-				t.Fatal(err)
-			}
-			if _, err := f.ctx.Storage.RepairSegmentDao().UpdateRepairSegment(bg, done); err != nil {
-				t.Fatal(err)
-			}
-		}
+		repairRunnerMarkDone(t, f.ctx, segs[:doneSegments]...)
 		r := f.newRunner(t)
 		f.manager.addRunner(r)
 
@@ -420,4 +408,17 @@ func TestRepairRunner_updateScheduleMetricsEmptyIDGoExtra(t *testing.T) {
 	}
 }
 
-var _ = management.ProgressEventStart
+// repairRunnerMarkDone stores segs as DONE, started and ended now.
+func repairRunnerMarkDone(t *testing.T, ctx *AppContext, segs ...core.RepairSegment) {
+	t.Helper()
+	for _, s := range segs {
+		done, err := s.With().WithState(core.SegmentStateDone).
+			WithStartTime(ctx.Clock.Now()).WithEndTime(ctx.Clock.Now()).Build()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := ctx.Storage.RepairSegmentDao().UpdateRepairSegment(context.Background(), done); err != nil {
+			t.Fatal(err)
+		}
+	}
+}

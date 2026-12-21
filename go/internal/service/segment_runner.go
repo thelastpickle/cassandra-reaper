@@ -902,10 +902,8 @@ func javaLong(f float64) int64 {
 		return 0
 	case f >= math.MaxInt64:
 		return math.MaxInt64
-	case f <= math.MinInt64:
-		return math.MinInt64
 	}
-	return int64(f)
+	return int64(max(math.MinInt64, f))
 }
 
 // javaIntFromDouble is Java's (int) cast of a double: truncation, NaN to 0, saturating at the
