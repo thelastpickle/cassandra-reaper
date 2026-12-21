@@ -15,8 +15,10 @@ MUTATION_EFFICACY ?= 90
 MUTATION_COVERAGE ?= 90
 # Floor for coverage of hand-written code; generated code is reported, not gated.
 COVER_MIN ?= 80
+# How long `make fuzz` runs each fuzz target (a Go duration, or Nx for N executions).
+FUZZTIME ?= 1m
 
-.PHONY: build test lint vuln image mgmtapi mgmtapi-check e2e operator-dropin mutation mutation-header complexity
+.PHONY: build test lint vuln image mgmtapi mgmtapi-check e2e operator-dropin mutation mutation-header complexity fuzz
 
 build:
 	go build -ldflags "-X main.version=$(VERSION)" -o bin/reaper ./cmd/reaper
@@ -106,3 +108,8 @@ mutation:
 mutation-header:
 	@echo "| Package | Efficacy % | Mutant coverage % | Killed | Lived | Not covered | Timed out |"
 	@echo "|---|---|---|---|---|---|---|"
+
+# Every fuzz target of the module (internal/tools/quality/fuzz.sh), FUZZTIME each, stopping at the
+# first failure. A failing input is kept under <package>/testdata/fuzz/<target>/.
+fuzz:
+	FUZZTIME=$(FUZZTIME) internal/tools/quality/fuzz.sh
