@@ -15,7 +15,7 @@
 
 # Smoke test of the Go Reaper image (RGO-44), run by CI and by hand:
 #   - it starts with HTTP management and auth set, and GET /ping answers 204;
-#   - the real UI is embedded (GET /webui/index.js answers 200);
+#   - the real UI is embedded (GET /webui/js/app.js, a public asset, answers 200);
 #   - GET /healthcheck on the admin port answers 200 (the operator's probe);
 #   - there is no shell (docker exec <c> sh fails);
 #   - the image's user is 1001:1001 (unless EXPECT_USER says otherwise).
@@ -69,9 +69,9 @@ done
 [ "$ping" = 204 ] || fail "GET /ping answered $ping, want 204"
 echo "ok: GET /ping 204"
 
-ui="$(code "http://localhost:$APP_PORT/webui/index.js")"
-[ "$ui" = 200 ] || fail "GET /webui/index.js answered $ui, want 200"
-echo "ok: GET /webui/index.js 200"
+ui="$(code "http://localhost:$APP_PORT/webui/js/app.js")"
+[ "$ui" = 200 ] || fail "GET /webui/js/app.js answered $ui, want 200"
+echo "ok: GET /webui/js/app.js 200"
 
 health="$(code "http://localhost:$ADMIN_PORT/healthcheck")"
 [ "$health" = 200 ] || fail "GET :8081/healthcheck answered $health, want 200"

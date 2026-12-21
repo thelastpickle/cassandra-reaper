@@ -1,5 +1,10 @@
 # REST calls of the web UI
 
+> **Note.** This file describes the old UI (`src/ui`, which Java still builds), not the Preact UI
+> the Go server embeds (`go/internal/webui/ui`). The new UI makes the same calls except
+> `GET /reaper/features`, which it no longer sends; see
+> [the design](../docs/specs/2026-12-20-webui-rewrite-design.md).
+
 Every HTTP call the web UI (`src/ui/app`) makes, one row per call site, grouped by endpoint.
 Read from the sources: `observable.js` (the shared Rx streams) and every `jsx` with `$.ajax`,
 `fetch` or `EventSource`. The contract cases are in
@@ -9,7 +14,8 @@ and `TestWebUIFlow` (the UI's main flow in sequence, with the token its own logi
 `CONTRACT_PLAYWRIGHT=1`) runs `go/e2e/webui/check.spec.js` in a browser against the compose Go
 Reaper.
 
-Every kept call answered the same on Java and Go (status, compared headers, normalised body).
+Every kept call answered the same on Java and Go (status, compared headers, normalised body),
+except `GET /webui` with a token (recorded expected difference: Go redirects to `webui/`).
 
 Status: **kept** (the UI on Go makes it; it has a contract case), **N/A** (hidden on Go: a
 dropped feature, RGO-42; the Go UI never makes it), **Go-only** (Java has no such route).
@@ -75,6 +81,7 @@ dropped feature, RGO-42; the Go UI never makes it), **Go-only** (Java has no suc
 
 | Path | Notes | Status | Covered by |
 |---|---|---|---|
-| `GET /webui`, `/webui/`, `/webui/index.html`, `repair.html`, `schedules.html`, `segments.html` | with the `jwtToken` cookie: 200 HTML; without: 302 to `/webui/login.html` | kept (status, `Content-Type`, `Location`; the two images embed different UI builds) | `webui-page-root*`, `webui-page-index*`, `webui-page-repair`, `webui-page-schedules`, `webui-page-segments`, `flow-page-index` |
+| `GET /webui` | with the `jwtToken` cookie: Java 200 HTML, Go 302 to the relative `webui/` (expected difference, decision 2026-12-20); without: 302 to `/webui/login.html` | kept | `webui-page-root`, `webui-page-root-no-cookie` |
+| `GET /webui/`, `/webui/index.html`, `repair.html`, `schedules.html`, `segments.html` | with the `jwtToken` cookie: 200 HTML; without: 302 to `/webui/login.html` | kept (status, `Content-Type`, `Location`; the two images embed different UI builds) | `webui-page-root-slash`, `webui-page-index*`, `webui-page-repair`, `webui-page-schedules`, `webui-page-segments`, `flow-page-index` |
 | `GET /webui/login.html` | no token needed | kept (status, `Content-Type`) | `webui-page-login` |
 | `snapshot.html` | page of a hidden feature: the Go sidebar has no link to it (the `events.js` bundle has no page of its own in `webpack.config.js`) | N/A | — |

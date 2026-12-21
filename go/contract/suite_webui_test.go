@@ -146,7 +146,10 @@ func TestWebUICalls(t *testing.T) {
 			Compare: CompareOpts{Headers: []string{"Set-Cookie"}}},
 
 		// The pages with the jwtToken cookie the login set.
-		{Name: "webui-page-root", Request: page("/webui", "{{jwt}}"), Compare: staticPage},
+		{Name: "webui-page-root", Request: page("/webui", "{{jwt}}"),
+			Compare: CompareOpts{ExpectDifferent: &Different{
+				Reason: "Go redirects /webui to the relative webui/: the UI's relative asset paths miss at /webui (decision 2026-12-20, webui rewrite)",
+				Go:     Expect{Status: http.StatusFound}}}},
 		{Name: "webui-page-root-slash", Request: page("/webui/", "{{jwt}}"), Compare: staticPage},
 		{Name: "webui-page-index", Request: page("/webui/index.html", "{{jwt}}"), Compare: staticPage},
 		{Name: "webui-page-repair", Request: page("/webui/repair.html", "{{jwt}}"), Compare: staticPage},

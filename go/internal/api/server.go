@@ -113,8 +113,8 @@ func New(opts Options) (*Server, error) {
 	ui := s.auth.WebuiFilter(webui.Handler(opts.Version))
 	s.appMux.Handle("GET /webui", ui)
 	s.appMux.Handle("GET /webui/", ui)
-	// Go only: the features this server lacks, for the shared UI (RGO-42). Open, it reveals
-	// nothing. Java has no such route; the UI treats its absence as "all features on".
+	// Go only: the features this server lacks (RGO-42). Open, it reveals nothing. Java has no
+	// such route. Kept for API compatibility; the bundled UI no longer calls it.
 	s.appMux.Handle("GET /reaper/features", featuresHandler())
 	if opts.App != nil {
 		if err := registerResources(s, opts.App, opts.SchedulingManager); err != nil {

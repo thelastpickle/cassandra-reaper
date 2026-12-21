@@ -37,9 +37,11 @@ The full list, with the reason for each change: [metrics.md](metrics.md).
   off the UI never shows login or sends an `Authorization` header.
 - The session cookie is `SameSite=Strict`: following a link to Reaper from another site arrives
   without it and lands on the login page.
-- The UI is served at `/webui`. The Go server answers
-  `GET /reaper/features` (new, Go only) and the UI hides what it reports absent: the Snapshots
-  and Live Diagnostic pages, the node stats tabs other than tokens, and the JMX fields of the
-  add-cluster form. Against Java, which has no such endpoint, the UI shows everything as before.
+- The UI is served at `/webui/`; `GET /webui` (no trailing slash) redirects to the relative
+  location `webui/`, so a URL prefix in front is kept (Java serves the page there, but its
+  relative asset paths then miss).
+- The Go server answers `GET /reaper/features` (new, Go only), kept for API compatibility: the
+  bundled UI no longer calls it, and has no Snapshots or Live Diagnostic pages, no node stats tabs
+  other than tokens and no JMX fields in the add-cluster form.
 - `ETag` values differ from Java's (a SHA-256 prefix instead of murmur3), `Last-Modified` is the
   process start time, and a `POST` to a UI path gets the JSON 405 instead of Jetty's HTML page.

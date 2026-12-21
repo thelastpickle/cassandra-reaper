@@ -9,5 +9,6 @@
 // recovery → mux. Routes are added with HandleApp and HandleAdmin.
 //
 // New also registers the web UI (package webui) at /webui and /webui/, behind auth.WebuiFilter,
-// and the Go-only GET /reaper/features the UI reads to hide features this server lacks.
+// and the Go-only GET /reaper/features, kept for API compatibility (the bundled UI no longer
+// calls it).
 package api

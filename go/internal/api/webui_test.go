@@ -6,12 +6,15 @@ import (
 	"testing"
 )
 
-// The UI is served at /webui and /webui/ through the whole app chain: no redirect between the
-// two (Java's AssetsBundle answers both with index.html), no trailing-slash stripping of
-// /webui/, and other methods get the router's 405.
+// The UI is served at /webui/ through the whole app chain: /webui redirects to the relative
+// webui/ (deviation: Java's AssetsBundle answers both with index.html), no trailing-slash
+// stripping of /webui/, and other methods get the router's 405.
 func TestServer_webui(t *testing.T) {
 	h := newTestServer(t, testConfig()).AppHandler()
-	for _, p := range []string{"/webui", "/webui/", "/webui/index.html", "/webui/login.html"} {
+	if got := serve(h, httptest.NewRequest("GET", "/webui", nil)); got.StatusCode != 302 || got.Header.Get("Location") != "webui/" {
+		t.Errorf("GET /webui: %d %q", got.StatusCode, got.Header.Get("Location"))
+	}
+	for _, p := range []string{"/webui/", "/webui/index.html", "/webui/login.html"} {
 		got := serve(h, httptest.NewRequest("GET", p, nil))
 		if got.StatusCode != 200 || got.Header.Get("Content-Type") != "text/html;charset=utf-8" {
 			t.Errorf("GET %s: %d %q", p, got.StatusCode, got.Header.Get("Content-Type"))

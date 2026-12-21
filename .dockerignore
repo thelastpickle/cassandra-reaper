@@ -1,7 +1,7 @@
 # Build context: the repository root, for go/Dockerfile and the Java Dockerfiles
 # (src/server/src/main/docker/). The Java images ADD the shaded jar from src/server/target/,
-# so only go/**/target is excluded, never src/server/target. go/internal/webui/dist/ holds
-# the UI built by `make ui` and must stay in the context.
+# so only go/**/target is excluded, never src/server/target. go/internal/webui/ui/ holds the
+# committed UI sources the Go binary embeds (no UI build step) and must stay in the context.
 .git
 src/ui/node_modules
 src/ui/bower_components

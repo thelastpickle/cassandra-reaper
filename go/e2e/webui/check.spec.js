@@ -58,13 +58,16 @@ async function main() {
     console.log(`screenshot ${file}`);
   };
 
-  // /webui and /webui/ both serve the UI.
+  // /webui/ serves the UI; /webui redirects to the relative webui/ (so its relative asset paths
+  // resolve and a URL prefix is kept).
   for (const p of ['/webui', '/webui/']) {
     const r = await page.request.get(BASE + p, { maxRedirects: 0 });
     const loc = r.headers()['location'] || '';
-    const redirectsToLogin = r.status() >= 300 && r.status() < 400 && loc.endsWith('/webui/login.html');
-    check(`GET ${p} serves the UI${USERNAME ? ' or redirects to login' : ''}`,
-      r.status() === 200 || (USERNAME !== '' && redirectsToLogin), `status ${r.status()} ${loc}`);
+    const redirect = r.status() >= 300 && r.status() < 400;
+    const redirectsToLogin = redirect && loc.endsWith('/webui/login.html');
+    const ok = p === '/webui' ? (redirect && loc === 'webui/') : r.status() === 200;
+    check(`GET ${p} ${p === '/webui' ? 'redirects to webui/' : 'serves the UI'}${USERNAME ? ' or redirects to login' : ''}`,
+      ok || (USERNAME !== '' && redirectsToLogin), `status ${r.status()} ${loc}`);
   }
 
   if (USERNAME) {
@@ -110,6 +113,11 @@ async function main() {
       page.url().endsWith('/webui/login.html?next=%23%2Frepairs') && midLoginNavs === 1, `${page.url()} navigations=${midLoginNavs}`);
     if (page.url().includes('login.html')) await login(page);
   }
+
+  // /webui without the trailing slash renders the UI (logged in when auth is on).
+  await page.goto(`${BASE}/webui`);
+  await page.locator('nav.sidebar').first().waitFor({ timeout: 15000 }).catch(() => {});
+  check('/webui renders the UI', (await page.locator('nav.sidebar').count()) > 0, page.url());
 
   // Cluster list.
   await page.goto(`${BASE}/webui/index.html?currentCluster=${CLUSTER}`);

@@ -158,10 +158,12 @@ The operator's log shows `failed to connect to reaper` only while a new pod is n
 (the Service has no endpoint during the 45 s probe delay), for both images; after that its
 reconciles succeed.
 
-Two Java 5.1.0 artefacts the check tolerates (on Java only):
+The browser check now runs for the Go image only: `check.spec.js` knows only the new Go UI's
+markup, and Java bundles the old UI, so `check.sh java` reports it as SKIP (the Java column above
+predates the new UI).
 
-- Its bundled UI never requests `/reaper/features`, which `check.spec.js` in `MODE=java` expects
-  to see answer 404 (the 5.2.1 UI does request it). All other 13 browser checks pass.
+A Java 5.1.0 artefact the check tolerates (on Java only):
+
 - At the end of every run it logs `ERROR … RepairRunner - RepairRun FAILURE, scheduling retry`
   (`ReaperException: no host could be reached through HTTP`, caused by an
   `InterruptedIOException`: its own Management API call interrupted as the run finishes); the

@@ -8,7 +8,8 @@
 #     registered cluster can be one period, 10 minutes, away)
 #   - a repair run created through the REST API reaches DONE
 #   - UI login with the operator's credentials: POST /login, /webui with and without the cookie,
-#     then the browser check go/e2e/webui/check.spec.js (Playwright in Docker)
+#     then, for the Go image only, the browser check go/e2e/webui/check.spec.js (Playwright in
+#     Docker; it knows only the Go UI's markup)
 #   - management-API TLS when the config enables it (it does not here: reported as SKIP)
 #   - the Reaper logs hold no error and no refused variable
 # Environment: SKIP_BROWSER=1 skips the Playwright check.
@@ -88,6 +89,8 @@ if [[ "$noauth" == 302\ */webui/login.html ]]; then pass "GET /webui/index.html 
 
 if [[ "${SKIP_BROWSER:-0}" == 1 ]]; then
   echo "SKIP browser check (SKIP_BROWSER=1)"
+elif [[ "$MODE" != go ]]; then
+  echo "SKIP browser check (check.spec.js knows only the Go UI; Java bundles the old UI)"
 else
   # Same image and npm cache as go/contract/webui_playwright_test.go. The port-forward listens
   # on the host's loopback, which Docker Desktop reaches as host.docker.internal.
@@ -99,15 +102,12 @@ else
   mkdir -p "$WORK/shots"
   if USERNAME="$ui_user" PASSWORD="$ui_pass" docker run --rm \
     -v reaper-contract-playwright:/work -v "$HERE/../webui:/check:ro" -v "$WORK/shots:/shots" \
-    -e NODE_PATH=/work/node_modules -e MODE="$MODE" -e BASE_URL="http://host.docker.internal:$PORT" \
+    -e NODE_PATH=/work/node_modules -e BASE_URL="http://host.docker.internal:$PORT" \
     -e USERNAME -e PASSWORD -e CLUSTER="$CLUSTER" -e LIST_TEXT="$KS" -e SHOTS=/shots \
     "$pw" node /check/check.spec.js >"$WORK/browser-$MODE.log" 2>&1; then
-    pass "browser check go/e2e/webui/check.spec.js (MODE=$MODE): $(grep -c '^PASS' "$WORK/browser-$MODE.log") checks"
-  elif [[ "$MODE" == java && "$(grep '^FAIL' "$WORK/browser-$MODE.log")" == "FAIL GET /reaper/features answered 404: []" ]]; then
-    # Java 5.1.0's UI never asks for /reaper/features (check.spec.js expects 5.2.1's 404).
-    pass "browser check go/e2e/webui/check.spec.js (MODE=java): $(grep -c '^PASS' "$WORK/browser-$MODE.log") checks; 5.1.0's UI makes no /reaper/features request"
+    pass "browser check go/e2e/webui/check.spec.js: $(grep -c '^PASS' "$WORK/browser-$MODE.log") checks"
   else
-    fail "browser check (MODE=$MODE): $(grep -E '^FAIL|Error' "$WORK/browser-$MODE.log" | head -5 | tr '\n' ';')"
+    fail "browser check: $(grep -E '^FAIL|Error' "$WORK/browser-$MODE.log" | head -5 | tr '\n' ';')"
   fi
   unset ui_user ui_pass
 fi

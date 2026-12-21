@@ -7,7 +7,7 @@ package webui
 // Java member                          | Go member     | Notes
 // -------------------------------------|---------------|------------------------------------------
 // AssetsBundle("/assets/", "/webui",…) | Handler       | Root and index file fixed.
-// AssetServlet.doGet                   | handler       | Ranges and gzip are not implemented.
+// AssetServlet.doGet                   | handler       | Ranges and gzip are not implemented; /webui redirects to webui/.
 // AssetServlet.isCachedClientSide      | notModified   |
 
 import (
@@ -152,12 +152,21 @@ func contentType(name string) string {
 }
 
 // ServeHTTP answers GET and HEAD (the router sends no other method). The path after /webui:
-// empty or "/" is index.html; another path ending in "/" (a directory) and a missing file are
-// 404 with an empty body, as AssetServlet answers them.
+// empty is a 302 to the relative location webui/; "/" is index.html; another path ending in "/"
+// (a directory) and a missing file are 404 with an empty body, as AssetServlet answers them.
 func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	rest, ok := strings.CutPrefix(r.URL.Path, prefix)
 	if !ok || (rest != "" && !strings.HasPrefix(rest, "/")) {
 		notFound(w)
+		return
+	}
+	if rest == "" {
+		// Deviation (decision 2026-12-20): AssetServlet serves index.html at /webui, where its
+		// relative css/ and js/ paths miss. The relative Location keeps a URL prefix in front;
+		// http.Redirect would make it absolute.
+		w.Header().Set("Location", "webui/")
+		w.Header().Set("Content-Length", "0")
+		w.WriteHeader(http.StatusFound)
 		return
 	}
 	name := strings.TrimPrefix(rest, "/")

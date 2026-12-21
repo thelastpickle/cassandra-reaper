@@ -36,7 +36,7 @@ func compose(args ...string) (string, error) {
 }
 
 func composeLogs() {
-	for _, svc := range []string{"cassandra", "reaper-java", "reaper-go"} {
+	for _, svc := range []string{"cassandra", "reaper-java", "reaper-go", "reaper-go-noauth"} {
 		out, _ := compose("logs", "--no-color", "--tail", "50", svc)
 		fmt.Fprintf(os.Stderr, "--- last 50 lines of %s\n%s\n", svc, out)
 	}

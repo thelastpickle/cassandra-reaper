@@ -56,11 +56,11 @@ func get(h http.Handler, path string, hdr ...string) response {
 	return do(h, r)
 }
 
-// /webui, /webui/ and /webui/index.html all answer index.html with the same ETag, no redirect.
+// /webui/ and /webui/index.html answer index.html with the same ETag.
 func TestHandler_indexPaths(t *testing.T) {
 	h := newTestHandler(t)
 	var etag string
-	for _, p := range []string{"/webui", "/webui/", "/webui/index.html"} {
+	for _, p := range []string{"/webui/", "/webui/index.html"} {
 		got := get(h, p)
 		if got.StatusCode != 200 || got.body != "<html>index</html>" {
 			t.Fatalf("%s: %d %q", p, got.StatusCode, got.body)
@@ -85,6 +85,18 @@ func TestHandler_indexPaths(t *testing.T) {
 	}
 	if e := get(h, "/webui/login.html").Header.Get("ETag"); e == etag {
 		t.Errorf("login.html has index.html's ETag %q", e)
+	}
+}
+
+// /webui (no slash) redirects to the relative webui/, so the page's relative asset paths resolve
+// and a URL prefix in front is kept; HEAD the same, without a body.
+func TestHandler_rootRedirect(t *testing.T) {
+	h := newTestHandler(t)
+	for _, m := range []string{"GET", "HEAD"} {
+		got := do(h, httptest.NewRequest(m, "/webui", nil))
+		if got.StatusCode != 302 || got.Header.Get("Location") != "webui/" || got.body != "" {
+			t.Errorf("%s /webui: %d %q %q", m, got.StatusCode, got.Header.Get("Location"), got.body)
+		}
 	}
 }
 
@@ -165,7 +177,6 @@ func TestHandler_head(t *testing.T) {
 func TestHandler_embedded(t *testing.T) {
 	h := Handler("4.0.0-test")
 	for p, want := range map[string]string{
-		"/webui":            "js/app.js",
 		"/webui/":           "js/app.js",
 		"/webui/index.html": "js/app.js",
 		"/webui/login.html": "js/login.js",
