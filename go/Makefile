@@ -4,10 +4,15 @@ VERSION ?= dev
 STATICCHECK_VERSION ?= v0.8.2
 # golang.org/x/vuln release for `make vuln`, also run via `go run`.
 GOVULNCHECK_VERSION ?= v1.11.0
+# gremlins release for `make mutation`, installed into GOPATH/bin by the script, never in go.mod.
+GREMLINS_VERSION ?= v0.10.0
+# Per-package mutation floors: test efficacy and mutant coverage, in percent.
+MUTATION_EFFICACY ?= 90
+MUTATION_COVERAGE ?= 90
 # Floor for coverage of hand-written code; generated code is reported, not gated.
 COVER_MIN ?= 80
 
-.PHONY: build test lint vuln image mgmtapi mgmtapi-check e2e operator-dropin
+.PHONY: build test lint vuln image mgmtapi mgmtapi-check e2e operator-dropin mutation mutation-header
 
 build:
 	go build -ldflags "-X main.version=$(VERSION)" -o bin/reaper ./cmd/reaper
@@ -70,3 +75,12 @@ endif
 	e2e/operator/upgrade.sh || rc=1; \
 	e2e/operator/check.sh go || rc=1; \
 	exit $$rc
+
+# Mutation testing of one package: make mutation PKG=internal/core [DIFF=<git ref>]
+mutation:
+	@test -n "$(PKG)" || (echo "usage: make mutation PKG=<dir> [DIFF=<git ref>]"; exit 2)
+	GREMLINS_VERSION=$(GREMLINS_VERSION) MUTATION_EFFICACY=$(MUTATION_EFFICACY) MUTATION_COVERAGE=$(MUTATION_COVERAGE) ./internal/tools/quality/mutation.sh $(PKG) $(DIFF)
+
+mutation-header:
+	@echo "| Package | Efficacy % | Mutant coverage % | Killed | Lived | Not covered | Timed out |"
+	@echo "|---|---|---|---|---|---|---|"

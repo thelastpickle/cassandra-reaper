@@ -1,3 +1,4 @@
 bin/
 coverage.out
 coverage.owned.out
+mutation-*.json

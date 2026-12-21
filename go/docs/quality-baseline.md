@@ -1,0 +1,29 @@
+# Quality baseline
+
+Mutation-testing scores per package, measured with gremlins (`make mutation PKG=<dir>`) on a
+12-CPU machine with 12 workers. The floor for each package is test efficacy >= 90% and mutant
+coverage >= 90%. "Timed out" counts TIMED OUT plus RUN TIMED OUT mutants. Updated as the
+packages are raised to the floors.
+
+| Package | Efficacy % | Mutant coverage % | Killed | Lived | Not covered | Timed out | Wall time |
+|---|---|---|---|---|---|---|---|
+| internal/core | 93.92 | 95.77 | 170 | 11 | 8 | 0 | 1 min 32 s |
+| internal/config | 96.27 | 100 | 129 | 5 | 0 | 2 | 1 min 16 s |
+| internal/management/httpproxy | 85.63 | 100 | 137 | 23 | 0 | 1 | 4 min 19 s |
+| internal/api | 93.65 | 98.84 | 560 | 38 | 7 | 2 | 9 min 47 s |
+| internal/storage | 91.58 | 100 | 250 | 23 | 0 | 2 | 4 min 5 s |
+| internal/service | 85.93 | 97.18 | 623 | 102 | 21 | 5 | 15 min 54 s |
+
+Measured 2026-12-21 at the baseline commit, with `MUTATION_EFFICACY=0 MUTATION_COVERAGE=0` so each
+run completes (`internal/core` ran at the default floors and passed).
+
+Below the floors: `internal/management/httpproxy` (efficacy 85.63) and `internal/service`
+(efficacy 85.93). The other four already meet both floors.
+
+## Wall time with 4 workers
+
+All runs above used 12 workers. The longest, `internal/service`, took 15 min 54 s; mutation
+scales sub-linearly with workers (`internal/core` took 1 min 52 s with 4 workers against
+1 min 32 s with 12), so 4 workers is bounded by about 4x, roughly 64 minutes at worst. This is
+well under 200 minutes, so no package needs the sharding fallback of Task 12. The 4-worker figure
+is an estimate, not a measurement.
