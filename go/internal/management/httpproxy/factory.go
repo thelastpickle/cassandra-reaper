@@ -268,11 +268,16 @@ func (f *Factory) newProxy(node core.Node) (*Proxy, error) {
 	return p, nil
 }
 
+// newDialer is OkHttp's connect timeout with a 30 s TCP keep-alive.
+func newDialer() *net.Dialer {
+	return &net.Dialer{Timeout: okHTTPTimeout, KeepAlive: 30 * time.Second}
+}
+
 // newHTTPClient is an OkHttpClient with its default timeouts and the given TLS config (nil:
 // none).
 func newHTTPClient(tlsCfg *tls.Config) *http.Client {
 	return &http.Client{Transport: &http.Transport{
-		DialContext:           (&net.Dialer{Timeout: okHTTPTimeout, KeepAlive: 30 * time.Second}).DialContext,
+		DialContext:           newDialer().DialContext,
 		TLSClientConfig:       tlsCfg,
 		TLSHandshakeTimeout:   okHTTPTimeout,
 		ResponseHeaderTimeout: okHTTPTimeout,

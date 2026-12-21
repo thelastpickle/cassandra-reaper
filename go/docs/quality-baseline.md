@@ -20,6 +20,15 @@ run completes (`internal/core` ran at the default floors and passed).
 Below the floors: `internal/management/httpproxy` (efficacy 85.63) and `internal/service`
 (efficacy 85.93). The other four already meet both floors.
 
+## After raising to the floors
+
+| Package | Efficacy % (before -> after) | Mutant coverage % (before -> after) | Killed | Lived | Not covered | Timed out |
+|---|---|---|---|---|---|---|
+| internal/management/httpproxy | 85.63 -> 97.73 | 100 -> 100 | 137 -> 172 | 23 -> 4 | 0 -> 0 | 1 -> 1 |
+
+Measured 2026-12-21 at the default floors (`make mutation PKG=internal/management/httpproxy` exits 0,
+2 min 40 s). The Baseline table above keeps the "before" values.
+
 ## Wall time with 4 workers
 
 All runs above used 12 workers. The longest, `internal/service`, took 15 min 54 s; mutation

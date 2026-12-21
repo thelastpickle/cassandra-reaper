@@ -166,7 +166,7 @@ func (m *MetricsProxy) parsePrometheusMetrics(metricPrefix, metrics string, keys
 
 		// check if there are any labels and parse them
 		labels := map[string]string{}
-		if match[4] >= 0 {
+		if match[4] != -1 {
 			for _, l := range labelPattern.FindAllStringSubmatch(metrics[match[4]:match[5]], -1) {
 				labels[l[1]] = l[2]
 			}
