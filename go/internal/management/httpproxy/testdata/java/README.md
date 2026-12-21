@@ -1,5 +1,7 @@
 # Java request-body captures
 
+> **Frozen fixture.** It was generated from the Java Reaper, which this branch no longer contains. The generator and the steps below live in the history of the `master` branch; Go tests read the data as it is.
+
 `CaptureRepairRequests.java` calls Java's real `HttpCassandraManagementProxy.triggerRepair` against
 a local `com.sun.net.httpserver.HttpServer` that records each `PUT /api/v2/repairs` body, and
 writes them to `../put_repair_v2_<case>.json`. `repair_test.go`'s `TestTriggerRepair_javaBodies`

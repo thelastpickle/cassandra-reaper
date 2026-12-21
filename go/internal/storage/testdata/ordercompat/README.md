@@ -1,5 +1,7 @@
 # Repair run and schedule ordering fixture
 
+> **Frozen fixture.** It was generated from the Java Reaper, which this branch no longer contains. The generator and the steps below live in the history of the `master` branch; Go tests read the data as it is.
+
 `fixture.json` records what Java's `MemoryRepairRunDao` and `MemoryRepairScheduleDao` write and
 list, so the Go DAOs can be checked against them (`order_fixture_test.go`):
 

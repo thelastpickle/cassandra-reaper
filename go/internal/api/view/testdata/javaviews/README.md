@@ -1,5 +1,7 @@
 # Java view golden files
 
+> **Frozen fixture.** It was generated from the Java Reaper, which this branch no longer contains. The generator and the steps below live in the history of the `master` branch; Go tests read the data as it is.
+
 Each `.json` file here is the exact `ObjectMapper.writeValueAsString` output of Java Reaper for one
 fixed input, written by `ViewGoldenFixture.java` with the mapper the server builds
 (`Jackson.newObjectMapper()` plus `JavaTimeModule` and `JodaModule`, as in

@@ -1,5 +1,7 @@
 # SegmentGenerator differential fixture
 
+> **Frozen fixture.** It was generated from the Java Reaper, which this branch no longer contains. The generator and the steps below live in the history of the `master` branch; Go tests read the data as it is.
+
 `fixture.json` holds inputs and outputs of Java's `io.cassandrareaper.service.SegmentGenerator`
 for 20 random rings (fixed seed) plus 4 hand-picked edge cases. `TestSegmentGenerator_differentialFixture`
 runs the Go `SegmentGenerator` on every case and requires the exact same segments, in the same order,

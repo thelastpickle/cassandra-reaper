@@ -29,6 +29,7 @@ printed.
 | `E2E_GO_IMAGE` | Go image (default `cassandra-reaper:e2e-go`) |
 | `E2E_CASSANDRA_IMAGE` | Cassandra image (default `k8ssandra/cass-management-api:4.1.12`, digest pinned) |
 | `E2E_KEEP=1` | leave the stack up after the run (`docker compose -p reaper-e2e port reaper 8080` gives the address) |
+| `E2E_PLAYWRIGHT=1` | also run `TestWebUI` ([webui_test.go](webui_test.go)), the browser check [webui/check.spec.js](webui/check.spec.js) in the pinned Playwright image on the compose network, against `reaper` (access control on) and `reaper-noauth` (off; compose profile `webui`, started by the test). Playwright's npm package is cached in the Docker volume `reaper-e2e-playwright`. Alone: `E2E_PLAYWRIGHT=1 go test -tags e2e -count=1 -run TestWebUI ./e2e/` |
 | `E2E_REUSE=1` | keep the running Cassandra nodes (from an `E2E_KEEP=1` run) and their data; recreate only Reaper, with empty storage. Saves the three-node bootstrap (about 4 minutes) when iterating |
 
 There is no "use this Reaper URL" mode: the scenarios kill and start the Reaper container and
@@ -38,7 +39,7 @@ The untagged files (REST client, poll helper, log checker, metrics parser) are o
 tests in `make test`; `make lint` vets and staticchecks the `e2e` tag too.
 
 CI: [`.github/workflows/go-e2e.yml`](../../.github/workflows/go-e2e.yml) runs `make e2e`
-nightly, by hand, and on pushes to `go-rewrite` touching this directory. On a failure the
+nightly, by hand, and on pushes to `go` touching this directory. On a failure the
 compose logs are uploaded as the `e2e-logs` artifact.
 
 ## The environment
@@ -91,8 +92,5 @@ one must be listed in the scenario with its reason.
 - **TLS to the Management API.** The ticket's TLS scenario is "if configured"; it is not
   configured here. RGO-49 runs Reaper under k8ssandra-operator, which sets up the management
   API's mTLS keystores.
-- **Differential check (Java vs Go segments).** Not repeated: the contract suite's `run-segments`
-  case (RGO-46, `go/contract/suite_client_go_cases_test.go`) already compares the token ranges
-  and replicas of the segments both servers cut on the same ring.
 - **Cassandra 5.0.** CI runs 4.1 only (CI time). For a 5.0 run, point `E2E_CASSANDRA_IMAGE` at a
   `k8ssandra/cass-management-api:5.0.x` image: `E2E_CASSANDRA_IMAGE=k8ssandra/cass-management-api:5.0.2 make e2e`.

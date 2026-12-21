@@ -1,23 +1,14 @@
 package storage
 
 import (
-	"bytes"
 	"context"
 	"database/sql"
 	"fmt"
 	"io/fs"
-	"os"
 	"path/filepath"
-	"regexp"
 	"slices"
-	"strconv"
 	"testing"
 	"time"
-)
-
-const (
-	javaMigrationsDir = "../../../src/server/src/main/resources/db/sqlite"
-	javaMigrationMgr  = "../../../src/server/src/main/java/io/cassandrareaper/storage/sqlite/SqliteMigrationManager.java"
 )
 
 func embeddedMigrationNames(t *testing.T) []string {
@@ -33,55 +24,13 @@ func embeddedMigrationNames(t *testing.T) []string {
 	return names
 }
 
-func TestMigrations_matchJavaCopy(t *testing.T) {
-	javaPaths, err := filepath.Glob(filepath.Join(javaMigrationsDir, "*.sql"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var javaNames []string
-	for _, p := range javaPaths {
-		javaNames = append(javaNames, filepath.Base(p))
-	}
-	slices.Sort(javaNames)
-	goNames := embeddedMigrationNames(t)
-	const fix = "re-copy them: cp src/server/src/main/resources/db/sqlite/*.sql go/internal/storage/migrations/"
-	if !slices.Equal(goNames, javaNames) {
-		t.Fatalf("embedded migrations %v differ from Java's %v; %s", goNames, javaNames, fix)
-	}
-	for _, n := range goNames {
-		want, err := os.ReadFile(filepath.Join(javaMigrationsDir, n))
-		if err != nil {
-			t.Fatal(err)
-		}
-		got, err := migrationsFS.ReadFile("migrations/" + n)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if !bytes.Equal(got, want) {
-			t.Errorf("migrations/%s differs from the Java original; %s", n, fix)
-		}
-	}
-}
-
-func TestLatestVersion_matchesFilesAndJava(t *testing.T) {
+func TestLatestVersion_matchesFiles(t *testing.T) {
 	var want []string
 	for v := 1; v <= LatestVersion; v++ {
 		want = append(want, fmt.Sprintf("%03d_init_schema.sql", v))
 	}
 	if got := embeddedMigrationNames(t); !slices.Equal(got, want) {
 		t.Errorf("embedded migrations = %v, want %v (contiguous up to LatestVersion=%d)", got, want, LatestVersion)
-	}
-	src, err := os.ReadFile(javaMigrationMgr)
-	if err != nil {
-		t.Fatal(err)
-	}
-	m := regexp.MustCompile(`LATEST_VERSION = (\d+);`).FindSubmatch(src)
-	if m == nil {
-		t.Fatal("LATEST_VERSION not found in SqliteMigrationManager.java")
-	}
-	javaLatest, _ := strconv.Atoi(string(m[1]))
-	if javaLatest != LatestVersion {
-		t.Errorf("LatestVersion = %d, Java LATEST_VERSION = %d", LatestVersion, javaLatest)
 	}
 }
 

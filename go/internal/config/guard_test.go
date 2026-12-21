@@ -3,55 +3,15 @@ package config
 import (
 	"bufio"
 	"os"
-	"path/filepath"
-	"regexp"
 	"slices"
-	"sort"
 	"strings"
 	"testing"
 )
 
-// dockerDir holds the Java image's Dockerfile, cassandra-reaper.yml and configure-*.sh.
-const dockerDir = "../../../src/server/src/main/docker"
-
-var dockerVarRE = regexp.MustCompile(`\b(REAPER_[A-Z0-9_]+|JWT_SECRET)\b`)
-
-func TestKnownVars_dockerScripts(t *testing.T) {
-	scripts, err := filepath.Glob(filepath.Join(dockerDir, "configure-*.sh"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(scripts) == 0 {
-		t.Fatalf("no configure-*.sh in %s", dockerDir)
-	}
-	files := append([]string{filepath.Join(dockerDir, "Dockerfile"), filepath.Join(dockerDir, "cassandra-reaper.yml")}, scripts...)
-	unknown := map[string]bool{}
-	for _, f := range files {
-		b, err := os.ReadFile(f)
-		if err != nil {
-			t.Fatalf("read %s: %v", f, err)
-		}
-		for _, name := range dockerVarRE.FindAllString(string(b), -1) {
-			if !IsKnownVar(name) {
-				unknown[name] = true
-			}
-		}
-	}
-	if len(unknown) > 0 {
-		names := make([]string, 0, len(unknown))
-		for n := range unknown {
-			names = append(names, n)
-		}
-		sort.Strings(names)
-		t.Errorf("unknown variables in the Docker scripts: %s; add to SupportedVars (RGO-02) or IgnoredVars (RGO-03)",
-			strings.Join(names, ", "))
-	}
-}
-
-// dockerfileEnv parses the Java image's Dockerfile ENV block into name -> unquoted value.
+// dockerfileEnv parses the image's Dockerfile (go/Dockerfile) ENV block into name -> unquoted value.
 func dockerfileEnv(t *testing.T) map[string]string {
 	t.Helper()
-	return dockerfileEnvAt(t, filepath.Join(dockerDir, "Dockerfile"))
+	return dockerfileEnvAt(t, goDockerfile)
 }
 
 // dockerfileEnvAt parses the first ENV block of the Dockerfile at path (one NAME=value per

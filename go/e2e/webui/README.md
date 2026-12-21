@@ -8,10 +8,10 @@ hits a dropped feature. It is a plain Node script on Playwright's library API, n
 `make test`.
 
 It expects one registered cluster (`CLUSTER`, default `testcluster`) with a repair run and a
-schedule on keyspace `reaper_test`, as the live capture setup
-(`internal/api/testdata/java/live.sh start`) provides. `LIST_TEXT` changes the text the run and schedule lists must show
-(default `reaper_test`). The contract suite runs this check against its compose Go Reaper with
-`CONTRACT_PLAYWRIGHT=1` (`go/contract/webui_playwright_test.go`).
+schedule on keyspace `reaper_test`. `LIST_TEXT` changes the text the run and schedule lists must
+show (default `reaper_test`), and `VERSION` the version the version dialog must show (default:
+any). The e2e suite runs this check against its compose Reaper, with access control on and off,
+when `E2E_PLAYWRIGHT=1` (`go/e2e/webui_test.go`, see [../README.md](../README.md)).
 
 ## Run it against the Go server
 

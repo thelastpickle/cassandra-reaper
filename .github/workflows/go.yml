@@ -18,23 +18,19 @@ on:
   push:
     branches:
       - master
-      - go-rewrite
-    # Release tags (bare, like the Java ones: 5.1.0, or v-prefixed). Path filters don't apply
+      - go
+    # Release tags (bare: 5.1.0, or v-prefixed). Path filters don't apply
     # to tag pushes.
     tags:
       - '[0-9]+.[0-9]+.[0-9]+*'
       - 'v[0-9]+.[0-9]+.[0-9]+*'
     paths:
       - 'go/**'
-      - 'src/server/src/main/resources/db/sqlite/**'
-      - 'src/server/src/main/docker/**'
       - '.github/workflows/go.yml'
       - '.dockerignore'
   pull_request:
     paths:
       - 'go/**'
-      - 'src/server/src/main/resources/db/sqlite/**'
-      - 'src/server/src/main/docker/**'
       - '.github/workflows/go.yml'
       - '.dockerignore'
 
@@ -88,7 +84,7 @@ jobs:
 
       # VERSION goes into the binary and the UI navbar. Publishing needs a push to master or a
       # release tag, in the upstream repository, with Docker Hub secrets; anything else (PRs,
-      # go-rewrite, forks without secrets) builds, tests and scans, and skips the push.
+      # the go branch, forks without secrets) builds, tests and scans, and skips the push.
       - name: Compute version, tags and publish gate
         run: |
           sha="$(git rev-parse --short HEAD)"

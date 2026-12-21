@@ -1,45 +1,9 @@
-# Build products and artifacts
-.m2-repository/
-pom.xml.versionsBackup
-target/
-target-ide/
-dependency-reduced-pom.xml
-
-# Stuff from various IDE's and editors
+# Editors and OS files
 *.iml
 *~
-.idea/*
-*.log
-*.log.gz
-nb-configuration.xml
-.metals/
-
-# Mac OS X Finder
+.idea/
+.vscode/
 .DS_Store
-
-.classpath
-.settings/
-.project
-/src/server/build/
-src/packaging/build/
-*.deb
-*.rpm
-
-# frontend dev stuff
-src/ui/bower_components
-src/ui/node_modules
-src/ui/package-lock.json
-src/ui/app/jsx/navbar.jsx
-src/ui/build
-
-# Docker Compose persistent storage directory
-src/packaging/data
-/src/packages/
-
-# SSL stores directory
-src/packaging/ssl-stores
-/src/server/nbproject/
-src/ui/theming/bootstrap/node_modules
-.vscode
+*.log
 
 .superpowers/

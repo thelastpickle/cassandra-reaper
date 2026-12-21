@@ -92,16 +92,16 @@ if [[ "${SKIP_BROWSER:-0}" == 1 ]]; then
 elif [[ "$MODE" != go ]]; then
   echo "SKIP browser check (check.spec.js knows only the Go UI; Java bundles the old UI)"
 else
-  # Same image and npm cache as go/contract/webui_playwright_test.go. The port-forward listens
+  # Same image and npm cache as go/e2e/webui_test.go. The port-forward listens
   # on the host's loopback, which Docker Desktop reaches as host.docker.internal.
   pw=mcr.microsoft.com/playwright:v1.49.1-noble@sha256:70e367e0cbf60340a5b5fd562f6247a34eb3196efab9f88a3dd56482d9fe09d2
-  docker run --rm -v reaper-contract-playwright:/work -w /work "$pw" \
+  docker run --rm -v reaper-e2e-playwright:/work -w /work "$pw" \
     sh -c "test -d node_modules/playwright || (npm init -y >/dev/null && npm i playwright@1.49.1)" >/dev/null
   ui_user=$(secret_field "$UI_SECRET" username)
   ui_pass=$(secret_field "$UI_SECRET" password)
   mkdir -p "$WORK/shots"
   if USERNAME="$ui_user" PASSWORD="$ui_pass" docker run --rm \
-    -v reaper-contract-playwright:/work -v "$HERE/../webui:/check:ro" -v "$WORK/shots:/shots" \
+    -v reaper-e2e-playwright:/work -v "$HERE/../webui:/check:ro" -v "$WORK/shots:/shots" \
     -e NODE_PATH=/work/node_modules -e BASE_URL="http://host.docker.internal:$PORT" \
     -e USERNAME -e PASSWORD -e CLUSTER="$CLUSTER" -e LIST_TEXT="$KS" -e SHOTS=/shots \
     "$pw" node /check/check.spec.js >"$WORK/browser-$MODE.log" 2>&1; then

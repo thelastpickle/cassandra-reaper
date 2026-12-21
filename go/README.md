@@ -18,7 +18,7 @@ make build                 # writes ./bin/reaper, version "dev"
 make build VERSION=x.y.z   # stamps the version through -ldflags "-X main.version=..."
 make test                  # go test -race ./...
 make lint                  # go vet, gofmt check, staticcheck (pinned in the Makefile)
-make contract              # Java vs Go contract suite and data round trip (needs docker)
+make e2e                   # end-to-end repairs on three Cassandra nodes (needs docker)
 go run ./cmd/reaper        # run without building
 ```
 
@@ -56,8 +56,8 @@ Any other command prints the usage and exits 2.
 
 ## Container image
 
-[`Dockerfile`](Dockerfile) builds a drop-in for the Java image
-([`src/server/src/main/docker/Dockerfile`](../src/server/src/main/docker/Dockerfile)). The build
+[`Dockerfile`](Dockerfile) builds a drop-in for the Java image (same variables, ports, user and
+volumes, so existing deployments switch images without other changes). The build
 context is the repository root (the web UI is committed source, so there is no UI build step):
 
 ```sh
@@ -115,9 +115,9 @@ The `image` job in [`go.yml`](../.github/workflows/go.yml) builds the image for 
 the smoke test, and scans it with Trivy: a HIGH or CRITICAL finding with a fixed version fails the
 build (`ignore-unfixed`, since an unfixed one can't be acted on). On a push to `master` or a release
 tag in `thelastpickle/cassandra-reaper`, and only when the `DOCKERHUB_USER` secret is set, it pushes
-linux/amd64 and linux/arm64 to `thelastpickle/cassandra-reaper`, next to the Java image: `<version>-go`
-for a tag, `master-go` and `<sha>-go` for master. Elsewhere (pull requests, `go-rewrite`, forks) the
-push is skipped.
+linux/amd64 and linux/arm64 to `thelastpickle/cassandra-reaper`: `<version>-go` for a tag,
+`master-go` and `<sha>-go` for master. Elsewhere (pull requests, the `go` branch, forks) the push is
+skipped.
 
 ### RGO-44 PR notes
 
@@ -147,13 +147,11 @@ base, waiting on a distroless rebuild.
 ## CI
 
 [`.github/workflows/go.yml`](../.github/workflows/go.yml) runs `make lint test build` on changes
-under `go/**`, under `src/server/src/main/resources/db/sqlite/**` (the SQLite migrations shared with
-the Java server), to `.dockerignore`, or to the workflow file itself, then builds, tests and scans
+under `go/**`, to `.dockerignore`, or to the workflow file itself, then builds, tests and scans
 the image (see [Container image](#container-image)).
 
-[`.github/workflows/go-contract.yml`](../.github/workflows/go-contract.yml) runs `make contract`
-(the Java vs Go contract suite, see [contract/README.md](contract/README.md)) nightly, on PRs
-touching `go/internal/api/**` or `go/contract/**`, and on pushes to `go-rewrite` touching the suite.
+[`.github/workflows/go-e2e.yml`](../.github/workflows/go-e2e.yml) runs `make e2e` (see
+[e2e/README.md](e2e/README.md)) nightly, by hand, and on pushes to `go` touching `go/e2e/**`.
 
 ## Contributing
 
@@ -161,6 +159,4 @@ The work is split into tickets. Read [docs/tickets/README.md](docs/tickets/READM
 out the package layout, the porting rules, the allowed dependencies and the definition of done, and
 it indexes every ticket.
 
-`go-rewrite` is the integration branch. Branch each ticket off it as `rgo-NN-<short-name>` and open
-the PR against `go-rewrite`, not `master`. The details are in the tickets README under "Branching
-and integration".
+`go` is the integration branch. Branch off it and open the PR against `go`, not `master`.

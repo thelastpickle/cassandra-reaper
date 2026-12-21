@@ -6,6 +6,7 @@
 //   USERNAME, PASSWORD  credentials when access control is on (empty: auth off)
 //   CLUSTER    the registered cluster to look at (default testcluster)
 //   LIST_TEXT  text the repair run and schedule lists must show (default reaper_test, the keyspace)
+//   VERSION    the version the version dialog must show (default: any)
 //   SHOTS      directory for the screenshots (default ./screenshots)
 const { chromium } = require('playwright');
 const fs = require('fs');
@@ -16,6 +17,7 @@ const USERNAME = process.env.USERNAME || '';
 const PASSWORD = process.env.PASSWORD || '';
 const CLUSTER = process.env.CLUSTER || 'testcluster';
 const LIST_TEXT = process.env.LIST_TEXT || 'reaper_test';
+const VERSION = process.env.VERSION || ''; // the image's version, as the version dialog shows it (empty: any)
 const SHOTS = process.env.SHOTS || path.join(__dirname, 'screenshots');
 
 // Requests the Go UI must never make: the dropped features.
@@ -177,7 +179,7 @@ async function main() {
 
   // Version dialog, opened from the brand.
   await page.locator('nav.sidebar .brand').click({ timeout: 5000 }).catch(() => {});
-  const versionDialog = page.locator('dialog[open]:has-text("Version contract")');
+  const versionDialog = page.locator(`dialog[open]:has-text("Version ${VERSION}")`);
   await versionDialog.waitFor({ state: 'visible', timeout: 5000 }).catch(() => {});
   check('version dialog', (await versionDialog.count()) > 0);
   await shot('version');
@@ -269,7 +271,8 @@ async function main() {
     check('segments sort, filter and details with exact token ranges', false, `${segDetail}: ${e.message.split('\n')[0]}`);
   }
   await page.keyboard.press('Escape');
-  await page.waitForFunction(() => !document.querySelector('dialog.segments-dialog'), null, { timeout: 5000 }).catch(() => {});
+  // A locator wait, not waitForFunction: that one compiles its predicate in the page, which the CSP refuses.
+  await page.locator('dialog.segments-dialog').waitFor({ state: 'detached', timeout: 5000 }).catch(() => {});
   const closedHash = new URL(page.url()).hash;
   check('closing the segments modal returns to the run list', /^#\/repairs(\?|$)/.test(closedHash)
     && (await page.locator('dialog.segments-dialog').count()) === 0 && (await page.locator('table.runs').count()) > 0, closedHash);

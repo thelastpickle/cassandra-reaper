@@ -24,8 +24,9 @@ import (
 	"github.com/thelastpickle/cassandra-reaper/go/internal/management"
 )
 
-// promMetricsSample is Java's test resource, read in place.
-var promMetricsSample = filepath.Join("..", "..", "..", "..", "src", "server", "src", "test", "resources", "metric-samples", "prom-metrics.txt")
+// promMetricsSample is a Cassandra node's Prometheus scrape (copied from the Java Reaper's test
+// resources).
+var promMetricsSample = filepath.Join("testdata", "prom-metrics.txt")
 
 var testNode = core.Node{ClusterName: "test", Hostname: "172.18.0.3"}
 

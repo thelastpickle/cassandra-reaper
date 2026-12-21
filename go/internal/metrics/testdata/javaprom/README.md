@@ -1,5 +1,7 @@
 # Java Prometheus exposition fixtures
 
+> **Frozen fixture.** It was generated from the Java Reaper, which this branch no longer contains. The generator and the steps below live in the history of the `master` branch; Go tests read the data as it is.
+
 - `java-idle.txt`: `/prometheusMetrics` of an idle Java Reaper (memory storage), captured while
   planning RGO-41. It is the source for `go/docs/metrics.md` (every family Java exports) and for
   the content type (`text/plain; version=0.0.4; charset=utf-8`).

@@ -1,5 +1,7 @@
 # SQLite compatibility fixture
 
+> **Frozen fixture.** It was generated from the Java Reaper, which this branch no longer contains. The generator and the steps below live in the history of the `master` branch; Go tests read the data as it is.
+
 `fixture.json` records what Java's SQLite storage does, so the Go storage can be checked against it:
 
 - `schema`: the `sqlite_master` rows (`type`, `name`, `tbl_name`, `sql`) after

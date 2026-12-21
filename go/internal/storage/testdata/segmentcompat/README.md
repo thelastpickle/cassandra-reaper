@@ -1,5 +1,7 @@
 # Repair segment DAO fixture
 
+> **Frozen fixture.** It was generated from the Java Reaper, which this branch no longer contains. The generator and the steps below live in the history of the `master` branch; Go tests read the data as it is.
+
 `fixture.json` records the rows Java's `MemoryRepairSegmentDao` writes and what it reads back, so
 the Go DAO can be checked against them in both directions (`segment_fixture_test.go`):
 

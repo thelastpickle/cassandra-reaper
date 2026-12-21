@@ -12,8 +12,8 @@
 | sha256 | `e13b68ef69d15b56922b3deb0b874501b3a7fdfbc2c8037a2e5bf09185ac1ba1` |
 | Format | OpenAPI 3.0.1 |
 
-The version matches `management.api.version` in `src/server/pom.xml` (0.1.104, artifact
-`io.k8ssandra:datastax-mgmtapi-client-openapi`), the client the Java server uses.
+The version is 0.1.104 (artifact `io.k8ssandra:datastax-mgmtapi-client-openapi`), the client the
+Java Reaper used.
 
 ## Operations
 

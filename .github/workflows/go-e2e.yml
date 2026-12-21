@@ -25,7 +25,7 @@ on:
   workflow_dispatch:
   push:
     branches:
-      - go-rewrite
+      - go
     paths:
       - 'go/e2e/**'
       - '.github/workflows/go-e2e.yml'

@@ -1,3 +1,0 @@
-[submodule "src/docs/themes/learn"]
-	path = src/docs/themes/learn
-	url = https://github.com/matcornic/hugo-theme-learn.git

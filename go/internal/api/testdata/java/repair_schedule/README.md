@@ -1,5 +1,7 @@
 # Java captures: RepairScheduleResource
 
+> **Frozen fixture.** It was generated from the Java Reaper, which this branch no longer contains. The generator and the steps below live in the history of the `master` branch; Go tests read the data as it is.
+
 `curl -si` output from Java Reaper 5.2.0-SNAPSHOT without the `Date` header, recorded
 2026-12-16 against `../live.sh` (cluster `testcluster`; keyspaces `reaper_test` and
 `reaper_inc`; JVM in UTC). Requests are listed in

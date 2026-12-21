@@ -27,7 +27,7 @@ The full list, with the reason for each change: [metrics.md](metrics.md).
 
 ## Web UI
 
-- New UI (Go only; Java keeps building `src/ui`): a Preact + htm app committed as plain source and
+- New UI: a Preact + htm app committed as plain source and
   embedded in the binary, with one vendored file and no node build. Same pages and API calls,
   hash routes (`#/clusters`, `#/repairs`, `#/schedules`), dark and light themes. The old page
   names (`repair.html`, `schedules.html`, ...) redirect to the new routes.

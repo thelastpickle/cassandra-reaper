@@ -7,7 +7,7 @@ GOVULNCHECK_VERSION ?= v1.11.0
 # Floor for coverage of hand-written code; generated code is reported, not gated.
 COVER_MIN ?= 80
 
-.PHONY: build test lint vuln image mgmtapi mgmtapi-check contract e2e operator-dropin
+.PHONY: build test lint vuln image mgmtapi mgmtapi-check e2e operator-dropin
 
 build:
 	go build -ldflags "-X main.version=$(VERSION)" -o bin/reaper ./cmd/reaper
@@ -20,8 +20,6 @@ lint:
 	go vet ./...
 	@test -z "$$(gofmt -l .)" || (echo "gofmt needed on:"; gofmt -l .; exit 1)
 	go run honnef.co/go/tools/cmd/staticcheck@$(STATICCHECK_VERSION) ./...
-	go vet -tags contract ./contract/...
-	go run honnef.co/go/tools/cmd/staticcheck@$(STATICCHECK_VERSION) -tags contract ./contract/...
 	go vet -tags e2e ./e2e/...
 	go run honnef.co/go/tools/cmd/staticcheck@$(STATICCHECK_VERSION) -tags e2e ./e2e/...
 
@@ -29,7 +27,6 @@ lint:
 # (the Go counterpart of the Java dependency CVE bumps; the image itself is scanned by Trivy in CI).
 vuln:
 	go run golang.org/x/vuln/cmd/govulncheck@$(GOVULNCHECK_VERSION) ./...
-	go run golang.org/x/vuln/cmd/govulncheck@$(GOVULNCHECK_VERSION) -tags contract ./contract/...
 	go run golang.org/x/vuln/cmd/govulncheck@$(GOVULNCHECK_VERSION) -tags e2e ./e2e/...
 
 # Regenerate the Management API client (needs java, curl and go; not run in CI).
@@ -45,17 +42,6 @@ mgmtapi-check: mgmtapi
 IMAGE ?= cassandra-reaper:$(VERSION)-go
 image:
 	docker build -f Dockerfile -t $(IMAGE) --build-arg VERSION=$(VERSION) ..
-
-# Contract suite (RGO-45, needs docker): builds the Go image (skip with CONTRACT_SKIP_IMAGE=1),
-# runs the same requests against Java and Go Reaper (contract/compose.yaml), then the
-# Go-writes/Java-reads data round trip. See contract/README.md.
-CONTRACT_GO_IMAGE ?= cassandra-reaper:contract-go
-contract:
-ifneq ($(CONTRACT_SKIP_IMAGE),1)
-	$(MAKE) image VERSION=contract IMAGE=$(CONTRACT_GO_IMAGE)
-endif
-	CONTRACT_GO_IMAGE=$(CONTRACT_GO_IMAGE) go test -tags contract -count=1 -timeout 20m -v ./contract/...
-	contract/datacompat.sh
 
 # End-to-end scenarios (RGO-48, needs docker): builds the Go image (skip with E2E_SKIP_IMAGE=1),
 # starts three Cassandra nodes and Reaper (e2e/compose.yaml) and runs real repairs. See

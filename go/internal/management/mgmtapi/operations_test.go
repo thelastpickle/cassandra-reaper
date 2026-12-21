@@ -3,22 +3,10 @@ package mgmtapi
 import (
 	"encoding/json"
 	"os"
-	"path/filepath"
-	"regexp"
 	"slices"
 	"strings"
 	"testing"
 )
-
-// javaProxyDir holds the Java classes whose Management API calls this package must cover.
-const javaProxyDir = "../../../../src/server/src/main/java/io/cassandrareaper/management/http"
-
-var javaProxyFiles = []string{
-	"HttpCassandraManagementProxy.java",
-	"HttpManagementConnectionFactory.java",
-}
-
-var apiClientCall = regexp.MustCompile(`apiClient\.(\w+)\(`)
 
 // readList reads a list file with one entry per line. Text after '#' is a comment and
 // blank lines are skipped.
@@ -40,29 +28,7 @@ func readList(t *testing.T, path string) []string {
 	return out
 }
 
-func javaCalls(t *testing.T) []string {
-	t.Helper()
-	set := map[string]bool{}
-	for _, f := range javaProxyFiles {
-		src, err := os.ReadFile(filepath.Join(javaProxyDir, f))
-		if err != nil {
-			t.Fatalf("read Java source: %v", err)
-		}
-		for _, m := range apiClientCall.FindAllStringSubmatch(string(src), -1) {
-			set[m[1]] = true
-		}
-	}
-	return slices.Sorted(func(yield func(string) bool) {
-		for k := range set {
-			if !yield(k) {
-				return
-			}
-		}
-	})
-}
-
-func TestOperations_matchJava(t *testing.T) {
-	java := javaCalls(t)
+func TestOperations_lists(t *testing.T) {
 	kept := readList(t, "gen/operations.txt")
 	dropped := readList(t, "gen/dropped.txt")
 
@@ -73,11 +39,6 @@ func TestOperations_matchJava(t *testing.T) {
 		if slices.Contains(dropped, k) {
 			t.Errorf("%s is both kept and dropped", k)
 		}
-	}
-	union := slices.Sorted(slices.Values(append(slices.Clone(kept), dropped...)))
-	union = slices.Compact(union)
-	if !slices.Equal(java, union) {
-		t.Errorf("Java apiClient calls differ from operations.txt + dropped.txt\njava:   %v\nlisted: %v", java, union)
 	}
 }
 

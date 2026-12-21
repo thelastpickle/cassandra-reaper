@@ -5,41 +5,9 @@ import (
 	"testing"
 )
 
-// The image's ENV block (go/Dockerfile) must stay in step with the Java image's and with the
-// Go defaults: every variable known, Java's value for each, no ignored-variable warning, and
-// the same Config as an empty environment.
+// The image's ENV block (go/Dockerfile) must stay in step with the Go defaults: every variable
+// known, no ignored-variable warning, and the same Config as an empty environment.
 const goDockerfile = "../../Dockerfile"
-
-// javaOnlyVars are the Java image's ENV variables the Go image leaves out on purpose.
-var javaOnlyVars = map[string]string{
-	"JAVA_OPTS": "no JVM",
-}
-
-func TestDockerfileEnv_matchesJavaImage(t *testing.T) {
-	goEnv := dockerfileEnvAt(t, goDockerfile)
-	javaEnv := dockerfileEnv(t)
-	for name, want := range javaEnv {
-		if _, skip := javaOnlyVars[name]; skip {
-			if _, ok := goEnv[name]; ok {
-				t.Errorf("%s: set in go/Dockerfile but left out on purpose (%s)", name, javaOnlyVars[name])
-			}
-			continue
-		}
-		got, ok := goEnv[name]
-		if !ok {
-			t.Errorf("%s: in the Java image's ENV but not in go/Dockerfile", name)
-			continue
-		}
-		if got != want {
-			t.Errorf("%s = %q, Java image has %q", name, got, want)
-		}
-	}
-	for name := range goEnv {
-		if _, ok := javaEnv[name]; !ok {
-			t.Errorf("%s: in go/Dockerfile but not in the Java image's ENV", name)
-		}
-	}
-}
 
 func TestDockerfileEnv_knownAndDefault(t *testing.T) {
 	env := dockerfileEnvAt(t, goDockerfile)

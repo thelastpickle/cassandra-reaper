@@ -1,5 +1,7 @@
 # Java-written `reaper.db` fixture
 
+> **Frozen fixture.** It was generated from the Java Reaper, which this branch no longer contains. The generator and the steps below live in the history of the `master` branch; Go tests read the data as it is.
+
 `reaper.db` is a SQLite database written by Java Reaper's `MemoryStorageFacade`, and
 `golden.json` is Java's view of every entity in it, read back through Java's own DAOs after
 reopening the database in a new facade. `java_db_test.go` copies the database, opens the copy

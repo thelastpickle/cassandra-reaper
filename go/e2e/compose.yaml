@@ -1,6 +1,6 @@
 # End-to-end environment (RGO-48): three Cassandra nodes with the Management API in one DC and
 # the Go Reaper image, storage on a volume. Started and stopped by env_test.go (project
-# reaper-e2e); see README.md. Same base as go/contract/compose.yaml.
+# reaper-e2e); see README.md.
 #
 # The nodes bootstrap one at a time: each waits for the previous one to be in NORMAL mode
 # (a compose healthcheck: the Cassandra image has a shell, the Go image has none, so Reaper is
@@ -59,6 +59,22 @@ services:
     ports:
       - "127.0.0.1::8080"
       - "127.0.0.1::8081"
+    depends_on:
+      cassandra-3:
+        condition: service_healthy
+
+  # Access control off, for the browser check without login (webui_test.go starts it; its own
+  # memory storage, the same cluster).
+  reaper-noauth:
+    image: ${E2E_GO_IMAGE:-cassandra-reaper:e2e-go}
+    profiles: ["webui"]
+    environment:
+      REAPER_STORAGE_TYPE: memory
+      REAPER_HTTP_MANAGEMENT_ENABLE: "true"
+      REAPER_AUTH_ENABLED: "false"
+      TZ: UTC
+    ports:
+      - "127.0.0.1::8080"
     depends_on:
       cassandra-3:
         condition: service_healthy
