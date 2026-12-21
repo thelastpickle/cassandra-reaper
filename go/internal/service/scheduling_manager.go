@@ -297,7 +297,36 @@ func (m *SchedulingManager) ManageSchedule(ctx context.Context, schdle core.Repa
 	if err != nil {
 		return false, err
 	}
-	overUnrepairedThreshold := false
+	overUnrepairedThreshold := m.isOverUnrepairedThreshold(unit, schdle)
+	switch schdle.State {
+	// Java: case ACTIVE
+	case core.ScheduleStateActive:
+		due, err := m.isDue(ctx, schdle, overUnrepairedThreshold)
+		if err != nil {
+			return false, err
+		}
+		if due {
+			return m.startRunUnlessPostponed(ctx, schdle, unit)
+		}
+		// Java: else: remember the soonest activation, for logging
+		if m.nextActivatedSchedule == nil || m.nextActivatedSchedule.NextActivation.After(schdle.NextActivation) {
+			next := schdle
+			m.nextActivatedSchedule = &next
+		}
+		return false, nil
+	// Java: case PAUSED
+	case core.ScheduleStatePaused:
+		slog.Default().Info(fmt.Sprintf("Repair schedule '%s' is paused", schdle.ID))
+		return false, nil
+	// Java: default: throw new AssertionError(..)
+	default:
+		return false, fmt.Errorf("illegal schedule state in call to manageSchedule(..): %s", schdle.State)
+	}
+}
+
+// isOverUnrepairedThreshold tells whether an incremental schedule has a percent unrepaired
+// threshold and its metrics reach it.
+func (m *SchedulingManager) isOverUnrepairedThreshold(unit core.RepairUnit, schdle core.RepairSchedule) bool {
 	// Java: if (unit.getIncrementalRepair() && schdle.getPercentUnrepairedThreshold() > 0)
 	if unit.IncrementalRepair && schdle.PercentUnrepairedThreshold > 0 {
 		// Java passes now minus (PercentRepairedCheckIntervalMinutes + 1) minutes as `since`; the
@@ -314,80 +343,71 @@ func (m *SchedulingManager) ManageSchedule(ctx context.Context, schdle core.Repa
 		slog.Default().Debug(fmt.Sprintf("Current unrepaired percent for schedule %s is %d and threshold is %d",
 			schdle.ID, maxUnrepairedPercent, schdle.PercentUnrepairedThreshold))
 		// Java: if (maxUnrepairedPercent >= schdle.getPercentUnrepairedThreshold())
-		if maxUnrepairedPercent >= schdle.PercentUnrepairedThreshold {
-			overUnrepairedThreshold = true
-		}
+		return maxUnrepairedPercent >= schdle.PercentUnrepairedThreshold
 	}
-	switch schdle.State {
-	// Java: case ACTIVE
-	case core.ScheduleStateActive:
-		due := schdle.NextActivation.Before(m.appCtx.Clock.Now())
-		if !due && overUnrepairedThreshold {
-			// Java: || (overUnrepairedThreshold && lastRepairRunIsOldEnough(schdle)), short-circuited
-			if due, err = m.lastRepairRunIsOldEnough(ctx, schdle); err != nil {
-				return false, err
-			}
-		}
-		// Java: if (schdle.getNextActivation().isBeforeNow() || (overUnrepairedThreshold && ...))
-		if due {
-			schedule, err := schdle.With().WithNextActivation(schdle.FollowingActivation()).Build(schdle.ID)
-			if err != nil {
-				return false, err
-			}
+	return false
+}
 
-			slog.Default().Info(fmt.Sprintf("repair unit '%s' should be repaired based on RepairSchedule with id '%s'",
-				schedule.RepairUnitID, schedule.ID))
+// isDue tells whether an active schedule must start a run now: its next activation has passed,
+// or it is over its unrepaired threshold and its last run is old enough. The last run is read
+// only in the second case.
+func (m *SchedulingManager) isDue(ctx context.Context, schdle core.RepairSchedule, overUnrepairedThreshold bool) (bool, error) {
+	// Java: if (schdle.getNextActivation().isBeforeNow() || (overUnrepairedThreshold && ...))
+	due := schdle.NextActivation.Before(m.appCtx.Clock.Now())
+	if !due && overUnrepairedThreshold {
+		// Java: || (overUnrepairedThreshold && lastRepairRunIsOldEnough(schdle)), short-circuited
+		return m.lastRepairRunIsOldEnough(ctx, schdle)
+	}
+	return due, nil
+}
 
-			// Java: if (repairRunAlreadyScheduled(schedule, unit)) return false
-			//
-			// Deviation (decision 2026-12-18): Java stores the following activation first, so a
-			// trigger postponed by an in-flight run of the unit (a manual run, another schedule's
-			// run, or this schedule's own) is lost: the schedule silently skips a whole cycle
-			// (scheduleDaysBetween days). Go checks first and stores nothing when postponed, so
-			// the schedule stays due and fires on the first tick after the blocking run ends.
-			// Every other path keeps Java's order: the activation moves before the run is
-			// created, so a schedule whose run creation fails does not retry every tick.
-			alreadyScheduled, err := m.repairRunAlreadyScheduled(ctx, schedule, unit)
-			if err != nil {
-				return false, err
-			}
-			if alreadyScheduled {
-				return false, nil
-			}
+// startRunUnlessPostponed moves the due schedule to its following activation, then creates and
+// starts a run. It stores nothing when a run of the unit postpones the schedule. A ReaperError
+// from creating or starting the run is logged, not returned: the answer is then false.
+func (m *SchedulingManager) startRunUnlessPostponed(ctx context.Context, schdle core.RepairSchedule, unit core.RepairUnit) (bool, error) {
+	schedule, err := schdle.With().WithNextActivation(schdle.FollowingActivation()).Build(schdle.ID)
+	if err != nil {
+		return false, err
+	}
 
-			// Java ignores updateRepairSchedule's answer.
-			if _, err := m.appCtx.Storage.RepairScheduleDao().UpdateRepairSchedule(ctx, schedule); err != nil {
-				return false, err
-			}
+	slog.Default().Info(fmt.Sprintf("repair unit '%s' should be repaired based on RepairSchedule with id '%s'",
+		schedule.RepairUnitID, schedule.ID))
 
-			// Java: try { createNewRunForUnit; startRepairRun; return true } catch (ReaperException e)
-			newRepairRun, err := m.createNewRunForUnit(ctx, schedule, unit)
-			if err == nil {
-				_, err = m.appCtx.RepairManager.StartRepairRun(ctx, newRepairRun)
-			}
-			if err == nil {
-				return true, nil
-			}
-			var reaperErr *core.ReaperError
-			if !errors.As(err, &reaperErr) {
-				return false, err // Java: a RuntimeException propagates to run()
-			}
-			slog.Default().Error(reaperErr.Error(), "error", err)
-		} else {
-			// Java: else: remember the soonest activation, for logging
-			if m.nextActivatedSchedule == nil || m.nextActivatedSchedule.NextActivation.After(schdle.NextActivation) {
-				next := schdle
-				m.nextActivatedSchedule = &next
-			}
-		}
-	// Java: case PAUSED
-	case core.ScheduleStatePaused:
-		slog.Default().Info(fmt.Sprintf("Repair schedule '%s' is paused", schdle.ID))
+	// Java: if (repairRunAlreadyScheduled(schedule, unit)) return false
+	//
+	// Deviation (decision 2026-12-18): Java stores the following activation first, so a
+	// trigger postponed by an in-flight run of the unit (a manual run, another schedule's
+	// run, or this schedule's own) is lost: the schedule silently skips a whole cycle
+	// (scheduleDaysBetween days). Go checks first and stores nothing when postponed, so
+	// the schedule stays due and fires on the first tick after the blocking run ends.
+	// Every other path keeps Java's order: the activation moves before the run is
+	// created, so a schedule whose run creation fails does not retry every tick.
+	alreadyScheduled, err := m.repairRunAlreadyScheduled(ctx, schedule, unit)
+	if err != nil {
+		return false, err
+	}
+	if alreadyScheduled {
 		return false, nil
-	// Java: default: throw new AssertionError(..)
-	default:
-		return false, fmt.Errorf("illegal schedule state in call to manageSchedule(..): %s", schdle.State)
 	}
+
+	// Java ignores updateRepairSchedule's answer.
+	if _, err := m.appCtx.Storage.RepairScheduleDao().UpdateRepairSchedule(ctx, schedule); err != nil {
+		return false, err
+	}
+
+	// Java: try { createNewRunForUnit; startRepairRun; return true } catch (ReaperException e)
+	newRepairRun, err := m.createNewRunForUnit(ctx, schedule, unit)
+	if err == nil {
+		_, err = m.appCtx.RepairManager.StartRepairRun(ctx, newRepairRun)
+	}
+	if err == nil {
+		return true, nil
+	}
+	var reaperErr *core.ReaperError
+	if !errors.As(err, &reaperErr) {
+		return false, err // Java: a RuntimeException propagates to run()
+	}
+	slog.Default().Error(reaperErr.Error(), "error", err)
 	return false, nil
 }
 

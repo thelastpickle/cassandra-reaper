@@ -1,6 +1,7 @@
 package service
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"slices"
@@ -12,6 +13,7 @@ import (
 
 	"github.com/thelastpickle/cassandra-reaper/go/internal/core"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/metrics"
+	"github.com/thelastpickle/cassandra-reaper/go/internal/storage"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/testutil/enginetest"
 )
 
@@ -761,5 +763,254 @@ func TestSchedulingManager_startDefaultsGoExtra(t *testing.T) {
 		if d := f.sm.initialDelay(); d < time.Second || d >= 2*time.Second {
 			t.Fatalf("initial delay %v outside [1s, 2s)", d)
 		}
+	}
+}
+
+// schedulingTrace records, in order, every call ManageSchedule makes to storage, the clock and
+// the RepairRunService, and fails the call named by fail.
+type schedulingTrace struct {
+	*eventTrace
+	fail string
+	// lostUpdate makes UpdateRepairSchedule answer false and store nothing.
+	lostUpdate bool
+}
+
+func (s *schedulingTrace) call(name string) error {
+	s.add(name)
+	if name == s.fail {
+		return errSegmentFault
+	}
+	return nil
+}
+
+type tracedSchedulingUnitDao struct {
+	storage.RepairUnitDAO
+	trace *schedulingTrace
+}
+
+func (d tracedSchedulingUnitDao) GetRepairUnit(ctx context.Context, id core.UUID) (core.RepairUnit, error) {
+	if err := d.trace.call("GetRepairUnit"); err != nil {
+		return core.RepairUnit{}, err
+	}
+	return d.RepairUnitDAO.GetRepairUnit(ctx, id)
+}
+
+type tracedSchedulingClusterDao struct {
+	storage.ClusterDAO
+	trace *schedulingTrace
+}
+
+func (d tracedSchedulingClusterDao) GetCluster(ctx context.Context, name string) (core.Cluster, error) {
+	if err := d.trace.call("GetCluster"); err != nil {
+		return core.Cluster{}, err
+	}
+	return d.ClusterDAO.GetCluster(ctx, name)
+}
+
+type tracedSchedulingScheduleDao struct {
+	storage.RepairScheduleDAO
+	trace *schedulingTrace
+}
+
+func (d tracedSchedulingScheduleDao) UpdateRepairSchedule(ctx context.Context, s core.RepairSchedule) (bool, error) {
+	if err := d.trace.call("UpdateRepairSchedule"); err != nil {
+		return false, err
+	}
+	if d.trace.lostUpdate {
+		return false, nil
+	}
+	return d.RepairScheduleDAO.UpdateRepairSchedule(ctx, s)
+}
+
+type tracedSchedulingRunDao struct {
+	storage.RepairRunDAO
+	trace *schedulingTrace
+}
+
+func (d tracedSchedulingRunDao) GetRepairRun(ctx context.Context, id core.UUID) (core.RepairRun, bool, error) {
+	if err := d.trace.call("GetRepairRun"); err != nil {
+		return core.RepairRun{}, false, err
+	}
+	return d.RepairRunDAO.GetRepairRun(ctx, id)
+}
+
+func (d tracedSchedulingRunDao) GetRepairRunsForUnit(ctx context.Context, unitID core.UUID) ([]core.RepairRun, error) {
+	if err := d.trace.call("GetRepairRunsForUnit"); err != nil {
+		return nil, err
+	}
+	return d.RepairRunDAO.GetRepairRunsForUnit(ctx, unitID)
+}
+
+func (d tracedSchedulingRunDao) UpdateRepairRun(ctx context.Context, run core.RepairRun) (bool, error) {
+	if err := d.trace.call("UpdateRepairRun"); err != nil {
+		return false, err
+	}
+	return d.RepairRunDAO.UpdateRepairRun(ctx, run)
+}
+
+type tracedSchedulingClock struct {
+	Clock
+	trace *schedulingTrace
+}
+
+func (c tracedSchedulingClock) Now() time.Time {
+	c.trace.add("clock")
+	return c.Clock.Now()
+}
+
+// tracedSchedulingRegistrar answers run, or err.
+type tracedSchedulingRegistrar struct {
+	trace *schedulingTrace
+	run   core.RepairRun
+	err   error
+}
+
+func (r tracedSchedulingRegistrar) RegisterRepairRun(context.Context, core.Cluster, core.RepairUnit,
+	*string, string, int, core.RepairParallelism, float64, bool) (core.RepairRun, error) {
+	r.trace.add("RegisterRepairRun")
+	return r.run, r.err
+}
+
+// The exact sequence of reads, writes and logs of ManageSchedule on every path, and what each
+// path leaves behind: the stored activation and the remembered next schedule. The unit is
+// incremental, 90% repaired, and its last run ended 25 minutes ago. The run that is registered is
+// PAUSED, so that starting it spawns no runner, whose logs would interleave.
+func TestSchedulingManager_manageScheduleSideEffectsGoExtra(t *testing.T) {
+	const (
+		unrepaired = "DEBUG Current unrepaired percent for schedule SCHEDULE is 10 and threshold is 5"
+		shouldRun  = "INFO repair unit 'UNIT' should be repaired based on RepairSchedule with id 'SCHEDULE'"
+	)
+	checked := []string{"GetRepairUnit", unrepaired}
+	due := slices.Concat(checked, []string{"clock", shouldRun, "GetRepairRunsForUnit"})
+	moved := slices.Concat(due, []string{"UpdateRepairSchedule"})
+	registered := slices.Concat(moved, []string{"GetCluster", "RegisterRepairRun"})
+	starting := slices.Concat(registered, []string{"INFO Starting a run with id #RUN with current state 'PAUSED'"})
+	started := slices.Concat(starting, []string{"UpdateRepairRun"})
+	lastRunRead := slices.Concat(checked, []string{"clock", "GetRepairRun"})
+	lastRunChecked := slices.Concat(lastRunRead, []string{"clock"})
+	registerErr := errors.New("cannot register")
+
+	cases := []struct {
+		name         string
+		state        core.ScheduleState // default ACTIVE
+		in           time.Duration      // next activation, from now
+		threshold    int                // default 5
+		noActivation bool               // a schedule without next activation, which cannot be moved
+		lastRunEnded time.Duration      // default 25 min
+		blocked      bool               // a RUNNING run of the unit
+		fail         string
+		lostUpdate   bool
+		registerErr  error
+		runState     core.RunState // of the registered run, default PAUSED
+		events       []string
+		started      bool
+		err          string
+		moved        bool // the stored next activation is the following one
+		remembered   bool // the schedule is now the next activated one
+	}{
+		{name: "unit read fails", in: -time.Minute, fail: "GetRepairUnit",
+			events: []string{"GetRepairUnit"}, err: errSegmentFault.Error()},
+		{name: "paused, although due", in: -time.Minute, state: core.ScheduleStatePaused,
+			events: slices.Concat(checked, []string{"INFO Repair schedule 'SCHEDULE' is paused"})},
+		{name: "deleted, although due", in: -time.Minute, state: core.ScheduleStateDeleted,
+			events: checked, err: "illegal schedule state in call to manageSchedule(..): DELETED"},
+		{name: "not due, under the threshold", in: time.Hour, threshold: 11,
+			events: []string{"GetRepairUnit", "DEBUG Current unrepaired percent for schedule SCHEDULE is 10 and threshold is 11",
+				"clock"},
+			remembered: true},
+		{name: "not due, last run read fails", in: time.Hour, fail: "GetRepairRun",
+			events: lastRunRead, err: errSegmentFault.Error()},
+		{name: "not due, last run too recent", in: time.Hour, lastRunEnded: time.Minute,
+			events: lastRunChecked, remembered: true},
+		{name: "not due, over the threshold", in: time.Hour,
+			events:  slices.Concat(lastRunChecked, started[len(checked)+1:]),
+			started: true, moved: true},
+		{name: "due, does not read the last run", in: -time.Minute,
+			events: started, started: true, moved: true},
+		{name: "due, cannot be moved", noActivation: true,
+			events: slices.Concat(checked, []string{"clock"}), err: "nextActivation(..) must be called before build(..)"},
+		{name: "due, runs read fails", in: -time.Minute, fail: "GetRepairRunsForUnit",
+			events: due, err: errSegmentFault.Error()},
+		{name: "due, postponed", in: -time.Minute, blocked: true,
+			events: slices.Concat(due, []string{"INFO there is repair (id BLOCKER) in state 'RUNNING' for repair unit 'UNIT', " +
+				"postponing current schedule trigger until next scheduling"})},
+		{name: "due, update fails", in: -time.Minute, fail: "UpdateRepairSchedule",
+			events: moved, err: errSegmentFault.Error()},
+		{name: "due, update stores nothing", in: -time.Minute, lostUpdate: true,
+			events: started, started: true},
+		{name: "due, cluster read fails", in: -time.Minute, fail: "GetCluster",
+			events: slices.Concat(moved, []string{"GetCluster"}), err: errSegmentFault.Error(), moved: true},
+		{name: "due, register fails", in: -time.Minute, registerErr: registerErr,
+			events: registered, err: registerErr.Error(), moved: true},
+		{name: "due, register fails with a ReaperException", in: -time.Minute, registerErr: core.NewReaperError("no nodes"),
+			events: slices.Concat(registered, []string{"ERROR no nodes"}), moved: true},
+		{name: "due, start fails", in: -time.Minute, fail: "UpdateRepairRun",
+			events: started, err: errSegmentFault.Error(), moved: true},
+		{name: "due, start fails with a ReaperException", in: -time.Minute, runState: core.RunStateDone,
+			events: slices.Concat(registered, []string{"INFO Starting a run with id #RUN with current state 'DONE'",
+				"ERROR cannot start run with state: DONE"}), moved: true},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			checkNoGoroutineLeak(t)
+			f := newSchedulingFixture(t, schedulingIncremental()...)
+			f.ctx.Config.PercentRepairedCheckIntervalMinutes = 10
+			last := schedulingAddRun(t, f, core.RunStateDone, "", cmp.Or(c.lastRunEnded, 25*time.Minute))
+			schedule := schedulingAddSchedule(t, f, func(b core.RepairScheduleBuilder) core.RepairScheduleBuilder {
+				return b.WithNextActivation(f.ctx.Clock.Now().Add(c.in)).WithLastRun(last.ID).
+					WithPercentUnrepairedThreshold(cmp.Or(c.threshold, 5)).
+					WithState(cmp.Or(c.state, core.ScheduleStateActive))
+			})
+			stored := schedule
+			if c.noActivation {
+				schedule.NextActivation, schedule.DaysBetween = time.Time{}, 0
+			}
+			schedulingStorePercent(f, schedule.ID, 90)
+			var blocker core.RepairRun
+			if c.blocked {
+				blocker = schedulingAddRun(t, f, core.RunStateRunning, "manual run", 0)
+			}
+			other := *f
+			other.unit = enginetest.AddRepairUnit(t, f.ctx.Storage, enginetest.AddCluster(t, f.ctx.Storage, "other"), "test")
+			run := schedulingAddRun(t, &other, cmp.Or(c.runState, core.RunStatePaused), "", 0)
+
+			trace := &schedulingTrace{eventTrace: traceEvents(t), fail: c.fail, lostUpdate: c.lostUpdate}
+			runDao := tracedSchedulingRunDao{f.ctx.Storage.RepairRunDao(), trace}
+			f.sm = newSchedulingManagerWith(f.ctx, tracedSchedulingRegistrar{trace, run, c.registerErr}, runDao)
+			f.manager.repairRunDao = runDao
+			f.ctx.Clock = tracedSchedulingClock{f.ctx.Clock, trace}
+			storage.WithFaults(f.ctx.Storage, storage.Faults{
+				RepairUnitDao: func(real storage.RepairUnitDAO) storage.RepairUnitDAO {
+					return tracedSchedulingUnitDao{real, trace}
+				},
+				ClusterDao: func(real storage.ClusterDAO) storage.ClusterDAO {
+					return tracedSchedulingClusterDao{real, trace}
+				},
+				RepairScheduleDao: func(real storage.RepairScheduleDAO) storage.RepairScheduleDAO {
+					return tracedSchedulingScheduleDao{real, trace}
+				},
+			})
+
+			got, err := f.sm.ManageSchedule(context.Background(), schedule)
+
+			trace.assert(t, c.events, schedule.ID.String(), "SCHEDULE", f.unit.ID.String(), "UNIT",
+				run.ID.String(), "RUN", blocker.ID.String(), "BLOCKER")
+			if got != c.started {
+				t.Errorf("ManageSchedule = %v, want %v", got, c.started)
+			}
+			if c.err == "" && err != nil || c.err != "" && (err == nil || err.Error() != c.err) {
+				t.Errorf("err = %v, want %q", err, c.err)
+			}
+			want := stored.NextActivation
+			if c.moved {
+				want = stored.FollowingActivation()
+			}
+			if next := schedulingGetSchedule(t, f, schedule.ID).NextActivation; !next.Equal(want) {
+				t.Errorf("stored nextActivation = %v, want %v", next, want)
+			}
+			if next := f.sm.nextActivatedSchedule; (next != nil) != c.remembered || next != nil && next.ID != schedule.ID {
+				t.Errorf("nextActivatedSchedule = %v, want it set: %v", next, c.remembered)
+			}
+		})
 	}
 }

@@ -513,3 +513,85 @@ func TestSegmentGenerator_checkAllTokensCoalescedGoExtra(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// What GenerateSegments logs, in order, and returns on every path, over the ring [0, 99]. A
+// failure returns no segment, not those made so far. An empty ring gives a nil slice.
+func TestGenerateSegments_logsAndResultsGoExtra(t *testing.T) {
+	const (
+		disabled = "INFO Token range coalescing is disabled"
+		ring     = "Tokens (%s) not in range of (0,99)"
+	)
+	firstHalf := []string{"INFO Dividing token range [0,50) into 2 segments",
+		"DEBUG Segment #1: [0,25)", "DEBUG Segment #2: [25,50)"}
+	bothHalves := slices.Concat(firstHalf, []string{"INFO Dividing token range [50,0) into 2 segments",
+		"DEBUG Segment #1: [50,75)", "DEBUG Segment #2: [75,0)"})
+	disordered := []string{
+		"INFO Dividing token range [0,60) into 1 segments", "DEBUG Segment #1: [0,60)",
+		"INFO Dividing token range [60,30) into 1 segments", "DEBUG Segment #1: [60,30)",
+		"INFO Dividing token range [30,0) into 1 segments", "DEBUG Segment #1: [30,0)"}
+
+	cases := []struct {
+		name               string
+		count              int
+		tokens             []string
+		incremental        bool
+		coalescingDisabled bool
+		version            string
+		events             []string
+		segments           []string // nil: a nil slice
+		err                string
+	}{
+		{name: "more segments than tokens", count: 3, tokens: []string{"0", "50"}, version: "4.0.11",
+			events: bothHalves, segments: []string{"(0,25]", "(25,50]", "(50,75]", "(75,0]"}},
+		{name: "more segments than tokens does not ask about coalescing", count: 3, tokens: []string{"0", "50"},
+			coalescingDisabled: true, version: "4.0.11",
+			events: bothHalves, segments: []string{"(0,25]", "(25,50]", "(50,75]", "(75,0]"}},
+		{name: "coalescing disabled", count: 2, tokens: []string{"0", "50"}, coalescingDisabled: true, version: "4.0.11",
+			events: []string{disabled, "INFO Dividing token range [0,50) into 1 segments", "DEBUG Segment #1: [0,50)",
+				"INFO Dividing token range [50,0) into 1 segments", "DEBUG Segment #1: [50,0)"},
+			segments: []string{"(0,50]", "(50,0]"}},
+		{name: "coalescing", count: 2, tokens: []string{"0", "50"}, version: "4.0.11",
+			events: []string{"INFO Less segments required than there are vnode. Coalescing eligible token ranges...",
+				"INFO Coalescing segments for nodes [a]", "DEBUG Coalesced ranges : 1", "DEBUG Total number of ranges : 1"},
+			segments: []string{"(0,50]"}},
+		{name: "start out of range", count: 4, tokens: []string{"-1", "50"},
+			err: strings.Replace(ring, "%s", "-1,50", 1)},
+		{name: "stop out of range, after a first range", count: 4, tokens: []string{"0", "50", "100"},
+			events: firstHalf, err: strings.Replace(ring, "%s", "50,100", 1)},
+		{name: "same token, after a first range", count: 4, tokens: []string{"0", "50", "50"},
+			events: firstHalf, err: "Tokens (50,50): two nodes have the same token"},
+		{name: "same token out of range", count: 4, tokens: []string{"100", "100"},
+			err: strings.Replace(ring, "%s", "100,100", 1)},
+		{name: "ring not covered", count: 1, tokens: []string{"0", "60", "30"}, version: "2.1.22",
+			events: disordered, err: "Not entire ring would get repaired"},
+		{name: "ring not covered, incremental", count: 1, tokens: []string{"0", "60", "30"}, version: "2.1.22",
+			incremental: true, events: disordered, segments: []string{"(0,60]", "(60,30]", "(30,0]"}},
+		{name: "empty ring", count: 1, err: "Not entire ring would get repaired"},
+		{name: "empty ring, incremental", count: 1, incremental: true},
+		{name: "no segment asked for", count: 0, tokens: []string{"-1"}, coalescingDisabled: true,
+			err: "totalSegmentCount must be positive, got 0"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			trace := &eventTrace{}
+			g := forRange(t, 0, 99)
+			g.CoalescingDisabled = c.coalescingDisabled
+			g.Logger = slog.New(trace)
+			replicas := []ReplicaRanges{{Replicas: []string{"a"},
+				Ranges: []core.RingRange{core.NewRingRange(big.NewInt(0), big.NewInt(50))}}}
+
+			segs, err := g.GenerateSegments(c.count, bigs(t, c.tokens...), c.incremental, replicas, c.version)
+
+			trace.assert(t, c.events)
+			if c.err != "" {
+				assertReaperError(t, err, c.err)
+			} else if err != nil {
+				t.Fatal(err)
+			}
+			if (segs == nil) != (c.segments == nil) {
+				t.Errorf("segments = %v, want nil: %v", segs, c.segments == nil)
+			}
+			assertSegments(t, segs, c.segments...)
+		})
+	}
+}

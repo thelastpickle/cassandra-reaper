@@ -133,85 +133,106 @@ func (g *SegmentGenerator) GenerateSegments(
 		return nil, core.NewReaperError(fmt.Sprintf("totalSegmentCount must be positive, got %d", totalSegmentCount))
 	}
 
-	var repairSegments []core.Segment
-	tokenRangeCount := len(ringTokens)
-
-	if tokenRangeCount < totalSegmentCount || !g.supportsSegmentCoalescing(cassandraVersion) {
+	if len(ringTokens) < totalSegmentCount || !g.supportsSegmentCoalescing(cassandraVersion) {
 		// We want more segments than there are token ranges.
 		// Token ranges will be subdivided to match the requirements.
-		total := big.NewInt(int64(totalSegmentCount))
-		for i := 0; i < tokenRangeCount; i++ {
-			start := ringTokens[i]
-			stop := ringTokens[(i+1)%tokenRangeCount]
+		return g.subdivideTokenRanges(totalSegmentCount, ringTokens, incrementalRepair)
+	}
+	// We want less segments than there are token ranges.
+	// Token ranges will be grouped to match the requirements.
+	g.log().Info("Less segments required than there are vnode. Coalescing eligible token ranges...")
+	return g.coalesceTokenRanges(g.getTargetSegmentSize(totalSegmentCount), replicasToRange)
+}
 
-			if !g.inRange(start) || !g.inRange(stop) {
-				return nil, core.NewReaperError(
-					fmt.Sprintf("Tokens (%s,%s) not in range of %s", start, stop, g.partitioner))
-			}
-			if start.Cmp(stop) == 0 && tokenRangeCount != 1 {
-				return nil, core.NewReaperError(
-					fmt.Sprintf("Tokens (%s,%s): two nodes have the same token", start, stop))
-			}
+// subdivideTokenRanges splits each range between consecutive ring tokens in proportion to its
+// size, and checks that the segments cover the whole ring unless the repair is incremental.
+func (g *SegmentGenerator) subdivideTokenRanges(totalSegmentCount int, ringTokens []*big.Int, incrementalRepair bool) ([]core.Segment, error) {
+	var repairSegments []core.Segment
+	tokenRangeCount := len(ringTokens)
+	total := big.NewInt(int64(totalSegmentCount))
+	for i := 0; i < tokenRangeCount; i++ {
+		start := ringTokens[i]
+		stop := ringTokens[(i+1)%tokenRangeCount]
 
-			rs := new(big.Int).Sub(stop, start)
-			if lowerThanOrEqual(rs, big.NewInt(0)) {
-				// wrap around case
-				rs.Add(rs, g.rangeSize)
-			}
-
-			// segmentCount = ceiling((rs / rangeSize) * totalSegmentCount)
-			q, r := new(big.Int).QuoRem(new(big.Int).Mul(rs, total), g.rangeSize, new(big.Int))
-			segmentCount := int(q.Int64())
-			if r.Sign() != 0 {
-				segmentCount++
-			}
-
-			g.log().Info(fmt.Sprintf("Dividing token range [%s,%s) into %d segments", start, stop, segmentCount))
-
-			// All the endpoints for the repair segments, including both start and stop.
-			var endpointTokens []*big.Int
-			count := big.NewInt(int64(segmentCount))
-			for j := 0; j <= segmentCount; j++ {
-				offset := new(big.Int).Mul(rs, big.NewInt(int64(j)))
-				offset.Quo(offset, count)
-				reaperToken := offset.Add(start, offset)
-				if greaterThan(reaperToken, g.rangeMax) {
-					reaperToken.Sub(reaperToken, g.rangeSize)
-				}
-				endpointTokens = append(endpointTokens, reaperToken)
-			}
-
-			// Append the segments between the endpoints.
-			for j := 0; j < segmentCount; j++ {
-				seg, err := core.NewSegmentBuilder().
-					WithTokenRanges([]core.RingRange{core.NewRingRange(endpointTokens[j], endpointTokens[j+1])}).
-					Build()
-				if err != nil {
-					return nil, err
-				}
-				repairSegments = append(repairSegments, seg)
-				g.log().Debug(fmt.Sprintf("Segment #%d: [%s,%s)", j+1, endpointTokens[j], endpointTokens[j+1]))
-			}
+		if !g.inRange(start) || !g.inRange(stop) {
+			return nil, core.NewReaperError(
+				fmt.Sprintf("Tokens (%s,%s) not in range of %s", start, stop, g.partitioner))
+		}
+		if start.Cmp(stop) == 0 && tokenRangeCount != 1 {
+			return nil, core.NewReaperError(
+				fmt.Sprintf("Tokens (%s,%s): two nodes have the same token", start, stop))
 		}
 
-		// verify that the whole range is repaired
-		covered := new(big.Int)
-		for _, segment := range repairSegments {
-			for _, rng := range segment.TokenRanges {
-				covered.Add(covered, rng.Span(g.rangeSize))
-			}
+		segments, err := g.subdivideTokenRange(start, stop, total)
+		if err != nil {
+			return nil, err
 		}
-		if covered.Cmp(g.rangeSize) != 0 && !incrementalRepair {
-			return nil, core.NewReaperError("Not entire ring would get repaired")
-		}
-	} else {
-		// We want less segments than there are token ranges.
-		// Token ranges will be grouped to match the requirements.
-		g.log().Info("Less segments required than there are vnode. Coalescing eligible token ranges...")
-		return g.coalesceTokenRanges(g.getTargetSegmentSize(totalSegmentCount), replicasToRange)
+		repairSegments = append(repairSegments, segments...)
 	}
 
+	// verify that the whole range is repaired
+	covered := new(big.Int)
+	for _, segment := range repairSegments {
+		for _, rng := range segment.TokenRanges {
+			covered.Add(covered, rng.Span(g.rangeSize))
+		}
+	}
+	if covered.Cmp(g.rangeSize) != 0 && !incrementalRepair {
+		return nil, core.NewReaperError("Not entire ring would get repaired")
+	}
 	return repairSegments, nil
+}
+
+// subdivideTokenRange splits the range from start to stop into its share of total segments,
+// rounded up. start == stop is the whole ring. It does not modify its arguments.
+func (g *SegmentGenerator) subdivideTokenRange(start, stop, total *big.Int) ([]core.Segment, error) {
+	rs := new(big.Int).Sub(stop, start)
+	if lowerThanOrEqual(rs, big.NewInt(0)) {
+		// wrap around case
+		rs.Add(rs, g.rangeSize)
+	}
+
+	// segmentCount = ceiling((rs / rangeSize) * totalSegmentCount)
+	q, r := new(big.Int).QuoRem(new(big.Int).Mul(rs, total), g.rangeSize, new(big.Int))
+	segmentCount := int(q.Int64())
+	if r.Sign() != 0 {
+		segmentCount++
+	}
+
+	g.log().Info(fmt.Sprintf("Dividing token range [%s,%s) into %d segments", start, stop, segmentCount))
+
+	endpointTokens := g.endpointTokens(start, rs, segmentCount)
+
+	// Append the segments between the endpoints.
+	var segments []core.Segment
+	for j := 0; j < segmentCount; j++ {
+		seg, err := core.NewSegmentBuilder().
+			WithTokenRanges([]core.RingRange{core.NewRingRange(endpointTokens[j], endpointTokens[j+1])}).
+			Build()
+		if err != nil {
+			return nil, err
+		}
+		segments = append(segments, seg)
+		g.log().Debug(fmt.Sprintf("Segment #%d: [%s,%s)", j+1, endpointTokens[j], endpointTokens[j+1]))
+	}
+	return segments, nil
+}
+
+// endpointTokens returns all the endpoints for the repair segments of the range of size rs from
+// start, including both start and stop. Each one is a new value.
+func (g *SegmentGenerator) endpointTokens(start, rs *big.Int, segmentCount int) []*big.Int {
+	var endpointTokens []*big.Int
+	count := big.NewInt(int64(segmentCount))
+	for j := 0; j <= segmentCount; j++ {
+		offset := new(big.Int).Mul(rs, big.NewInt(int64(j)))
+		offset.Quo(offset, count)
+		reaperToken := offset.Add(start, offset)
+		if greaterThan(reaperToken, g.rangeMax) {
+			reaperToken.Sub(reaperToken, g.rangeSize)
+		}
+		endpointTokens = append(endpointTokens, reaperToken)
+	}
+	return endpointTokens
 }
 
 // Java: SegmentGenerator.coalesceTokenRanges
