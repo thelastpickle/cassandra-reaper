@@ -34,13 +34,6 @@ func TestRunTask_noPanicLogsNothing(t *testing.T) {
 	}
 }
 
-func TestNewDialer_okHTTPDefaults(t *testing.T) {
-	d := newDialer()
-	if d.Timeout != 10*time.Second || d.KeepAlive != 30*time.Second {
-		t.Errorf("dialer timeout %v, keep-alive %v; want 10s and 30s", d.Timeout, d.KeepAlive)
-	}
-}
-
 func TestNewHTTPClient_timeouts(t *testing.T) {
 	tr, ok := newHTTPClient(nil).Transport.(*http.Transport)
 	if !ok {

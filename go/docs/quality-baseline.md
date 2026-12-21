@@ -9,7 +9,7 @@ packages are raised to the floors.
 |---|---|---|---|---|---|---|---|
 | internal/core | 93.92 | 95.77 | 170 | 11 | 8 | 0 | 1 min 32 s |
 | internal/config | 96.27 | 100 | 129 | 5 | 0 | 2 | 1 min 16 s |
-| internal/management/httpproxy | 85.63 | 100 | 137 | 23 | 0 | 1 | 4 min 19 s |
+| internal/management/httpproxy | 86.36 | 100 | 152 | 24 | 0 | 1 | 4 min 19 s (first run) |
 | internal/api | 93.65 | 98.84 | 560 | 38 | 7 | 2 | 9 min 47 s |
 | internal/storage | 91.58 | 100 | 250 | 23 | 0 | 2 | 4 min 5 s |
 | internal/service | 85.93 | 97.18 | 623 | 102 | 21 | 5 | 15 min 54 s |
@@ -17,17 +17,20 @@ packages are raised to the floors.
 Measured 2026-12-21 at the baseline commit, with `MUTATION_EFFICACY=0 MUTATION_COVERAGE=0` so each
 run completes (`internal/core` ran at the default floors and passed).
 
-Below the floors: `internal/management/httpproxy` (efficacy 85.63) and `internal/service`
+The first httpproxy run lost 16 of its 177 mutant verdicts (161 accounted for), so the row was
+re-measured at the baseline commit (0c11c8da); its wall time is still the first run's.
+
+Below the floors: `internal/management/httpproxy` (efficacy 86.36) and `internal/service`
 (efficacy 85.93). The other four already meet both floors.
 
 ## After raising to the floors
 
 | Package | Efficacy % (before -> after) | Mutant coverage % (before -> after) | Killed | Lived | Not covered | Timed out |
 |---|---|---|---|---|---|---|
-| internal/management/httpproxy | 85.63 -> 97.73 | 100 -> 100 | 137 -> 172 | 23 -> 4 | 0 -> 0 | 1 -> 1 |
+| internal/management/httpproxy | 86.36 -> 97.16 | 100 -> 100 | 152 -> 171 | 24 -> 5 | 0 -> 0 | 1 -> 1 |
 
 Measured 2026-12-21 at the default floors (`make mutation PKG=internal/management/httpproxy` exits 0,
-2 min 40 s). The Baseline table above keeps the "before" values.
+2 min 50 s). The Baseline table above keeps the "before" values.
 
 ## Wall time with 4 workers
 
