@@ -17,8 +17,10 @@ MUTATION_COVERAGE ?= 90
 COVER_MIN ?= 80
 # How long `make fuzz` runs each fuzz target (a Go duration, or Nx for N executions).
 FUZZTIME ?= 1m
+# How many times `make race-repeat` runs each test.
+RACE_COUNT ?= 5
 
-.PHONY: build test lint vuln image mgmtapi mgmtapi-check e2e operator-dropin mutation mutation-header complexity fuzz
+.PHONY: build test lint vuln image mgmtapi mgmtapi-check e2e operator-dropin mutation mutation-header complexity fuzz race-repeat
 
 build:
 	go build -ldflags "-X main.version=$(VERSION)" -o bin/reaper ./cmd/reaper
@@ -26,6 +28,11 @@ build:
 test:
 	go test -race -coverprofile=coverage.out ./...
 	@go run ./internal/tools/covergate -profile coverage.out -owned coverage.owned.out -min $(COVER_MIN)
+
+# Every test RACE_COUNT times under the race detector, in random order (go test prints the seed as
+# "-test.shuffle N"; pass it back with -shuffle=N), to catch flaky tests and rare races.
+race-repeat:
+	go test -race -count=$(RACE_COUNT) -shuffle=on -timeout 80m ./...
 
 # The nolint directives `make lint` refuses with grep, because nolintlint lets them through and
 # golangci-lint honours them:

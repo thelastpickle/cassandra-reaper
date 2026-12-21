@@ -2,3 +2,4 @@ bin/
 coverage.out
 coverage.owned.out
 mutation-*.json
+internal/storage/reaper.db

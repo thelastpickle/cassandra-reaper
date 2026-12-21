@@ -20,9 +20,15 @@ make test                  # go test -race ./..., with an 80% coverage floor on 
 make lint                  # go vet, gofmt check, staticcheck, golangci-lint (pinned in the Makefile), e2e included
 make complexity            # the 20 most complex functions, as a Markdown table
 make vuln                  # govulncheck
+make fuzz                  # every fuzz target for 1 minute each (FUZZTIME=2m to change it)
+make race-repeat           # every test 5 times, shuffled, with -race (RACE_COUNT=1 to change it)
+make mutation PKG=internal/core   # mutation testing of one package (needs jq)
 make e2e                   # end-to-end repairs on three Cassandra nodes (needs docker)
 go run ./cmd/reaper        # run without building
 ```
+
+`make lint` downloads and builds golangci-lint the first time, so its first run is slow. The gates
+behind these targets are described under [CI](#ci-2).
 
 `make image` builds the container image; see [Container image](#container-image).
 
@@ -189,6 +195,53 @@ itself, then builds, tests and scans the image (see [Container image](#container
 
 [`.github/workflows/go-e2e.yml`](../.github/workflows/go-e2e.yml) runs `make e2e` (see
 [e2e/README.md](e2e/README.md)) nightly, by hand, and on pushes to `go` touching `go/e2e/**`.
+
+[`.github/workflows/go-quality.yml`](../.github/workflows/go-quality.yml) runs the slower gates
+nightly, by hand, and on pushes to `go` and pull requests touching `go/**`. The nightly run starts
+only once the workflow is on the default branch (`master`), because GitHub schedules nothing from
+other branches.
+
+| Gate | Workflow | Fails when |
+|---|---|---|
+| `make lint` | `go.yml` | a linter of [`.golangci.yml`](.golangci.yml) finds something, a production function is above cognitive complexity 30, or production code is duplicated |
+| `make test` | `go.yml` | a test fails under `-race`, or coverage of hand-written code is below 80% |
+| `make fuzz FUZZTIME=2m` | `go-quality.yml` | an input crashes a fuzz target |
+| `make race-repeat` | `go-quality.yml` | one of 5 shuffled runs of a test fails or races |
+| `make mutation PKG=...` | `go-quality.yml`, one job per package | test efficacy or mutant coverage is below 90%, or the run is incomplete |
+
+Complexity, duplication and the two mutation floors (90/90) take no exemptions: change the code or
+add tests. The scores per package are in [docs/quality-baseline.md](docs/quality-baseline.md).
+
+Mutation testing (gremlins) changes one operator at a time and expects a test to fail. *Test
+efficacy* is the share of the changes that ran which a test caught, *mutant coverage* the share
+which some test reaches. A pull request only tests the lines it changes. A run is incomplete when a
+mutant got no verdict (a full disk does that) or when more than 5% of them timed out; the scores
+then mean nothing, and the run fails with the reason in the log.
+
+### Reproducing a failure
+
+- **Fuzzing.** Go saves the failing input, which the job uploads as the `fuzz-reproducers` artifact.
+  Unpack it here, in `go/`, then run that input alone, with the target and file name from the log:
+
+  ```sh
+  gh run download <run id> -n fuzz-reproducers
+  go test -run 'FuzzParseUUID/<file name>' ./internal/core
+  ```
+
+  Commit the file with the fix: `make test` replays it from then on.
+- **Race repetition.** The log shows the shuffle seed (`-test.shuffle <seed>`):
+
+  ```sh
+  go test -race -count=5 -shuffle=<seed> ./internal/service
+  ```
+- **Mutation.** Run the job's package; on a pull request, add the base branch as `DIFF`. Then list
+  the mutants no test caught from the report (also in the job's `mutation-<package>` artifact):
+
+  ```sh
+  make mutation PKG=internal/core DIFF=origin/go
+  jq -r '.files[] | .file_name as $f | .mutations[] | select(.status == "LIVED" or .status == "NOT COVERED")
+    | "\($f):\(.line):\(.column) \(.type) \(.status)"' mutation-internal-core.json
+  ```
 
 ## Contributing
 

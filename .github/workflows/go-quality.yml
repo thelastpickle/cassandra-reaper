@@ -1,0 +1,154 @@
+# Copyright 2026 The Last Pickle Ltd
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+# The slow quality gates of the Go rewrite, all blocking: fuzzing, repeated race runs and mutation
+# testing. See "CI" in go/README.md for how to reproduce a failure locally.
+name: Go quality
+
+on:
+  # GitHub only runs scheduled workflows from the default branch: the nightly run starts once
+  # this file is on master. Until then it runs on the push and pull request events below, or by
+  # hand.
+  schedule:
+    - cron: '0 3 * * *'
+  workflow_dispatch:
+  push:
+    branches:
+      - go
+    paths:
+      - 'go/**'
+      - '.github/workflows/go-quality.yml'
+  pull_request:
+    paths:
+      - 'go/**'
+      - '.github/workflows/go-quality.yml'
+
+concurrency:
+  group: go-quality-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  fuzz:
+    name: Fuzzing
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: go
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go/go.mod
+          cache-dependency-path: go/go.mod
+
+      - name: Fuzz every target
+        run: make fuzz FUZZTIME=2m
+
+      # The path is relative to the repository root, not to working-directory. The artifact holds
+      # paths from go/ on, so that it can be unpacked there.
+      - name: Upload the failing inputs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fuzz-reproducers
+          path: go/**/testdata/fuzz/**
+
+  race:
+    name: Race repetition
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        working-directory: go
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go/go.mod
+          cache-dependency-path: go/go.mod
+
+      - name: Every test several times, shuffled, with the race detector
+        run: make race-repeat
+
+  mutation:
+    name: Mutation (${{ matrix.pkg }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        pkg:
+          - internal/core
+          - internal/config
+          - internal/api
+          - internal/service
+          - internal/storage
+          - internal/management/httpproxy
+    defaults:
+      run:
+        working-directory: go
+    steps:
+      # The whole history: on a pull request, --diff needs the base branch and the merge base.
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go/go.mod
+          cache-dependency-path: go/go.mod
+
+      # Every mutant is built anew: internal/service alone adds about 11 GB to the Go build cache, and
+      # the runner may have only 14 GB free. Drop preinstalled SDKs that this job does not use.
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc
+          df -h /
+
+      # A pull request only tests the mutants on the lines it changes. GOCACHE is moved for this step
+      # because the mutants' builds add gigabytes that setup-go would otherwise save and share with
+      # the other jobs.
+      - name: Mutation testing
+        env:
+          DIFF: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || '' }}
+          GOCACHE: ${{ runner.temp }}/mutation-gocache
+        run: |
+          { make -s mutation-header; make -s mutation PKG=${{ matrix.pkg }} DIFF="$DIFF"; } >> "$GITHUB_STEP_SUMMARY"
+
+      # Artifact names cannot hold a slash.
+      - name: Name the report
+        if: always()
+        id: report
+        env:
+          PKG: ${{ matrix.pkg }}
+        run: echo "name=mutation-${PKG//\//-}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload the report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.report.outputs.name }}
+          path: go/mutation-*.json

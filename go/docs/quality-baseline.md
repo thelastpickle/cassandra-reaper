@@ -39,6 +39,12 @@ Measured 2026-12-21 at the default floors (`make mutation PKG=internal/managemen
 
 All runs above used 12 workers. The longest, `internal/service`, took 15 min 54 s; mutation
 scales sub-linearly with workers (`internal/core` took 1 min 52 s with 4 workers against
-1 min 32 s with 12), so 4 workers is bounded by about 4x, roughly 64 minutes at worst. This is
+1 min 32 s with 12), so 4 workers is bounded by about 3x, roughly 48 minutes at worst. This is
 well under 200 minutes, so no package needs the sharding fallback of Task 12. The 4-worker figure
 is an estimate, not a measurement.
+
+`mutation.sh` has since gained `--retry-timed-out`, which runs each timed-out mutant again alone.
+With it, `internal/service` gives the same counts in 27 min 19 s with 12 workers (43 mutants were
+retried, 3 still timed out). The retries do not depend on the number of workers, so the 4-worker
+estimate becomes about 60 minutes. That run grew an empty Go build cache to about 11 GB, which is
+why the workflow frees disk space first.

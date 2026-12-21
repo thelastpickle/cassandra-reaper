@@ -39,8 +39,9 @@ if [ "$rc" -gt 1 ]; then
   exit "$rc"
 fi
 
-# "./dir/x_test.go:func FuzzX(f *testing.F) {" becomes "dir FuzzX".
-targets="$(printf '%s\n' "$matches" | grep -v '^\./internal/management/mgmtapi/gen/' | awk -F: '
+# "./dir/x_test.go:func FuzzX(f *testing.F) {" becomes "dir FuzzX". The grep may drop every line,
+# which is checked below.
+targets="$(printf '%s\n' "$matches" | { grep -v '^\./internal/management/mgmtapi/gen/' || true; } | awk -F: '
   NF >= 2 {
     file = $1
     sub(/^\.\//, "", file)
@@ -54,7 +55,7 @@ targets="$(printf '%s\n' "$matches" | grep -v '^\./internal/management/mgmtapi/g
     sub(/^func /, "", name)
     sub(/\(.*/, "", name)
     print dir, name
-  }' | LC_ALL=C sort -u)" || true
+  }' | LC_ALL=C sort -u)"
 
 if [ -z "$targets" ]; then
   echo "fuzz.sh: no fuzz target found" >&2
