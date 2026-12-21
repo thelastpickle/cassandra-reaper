@@ -16,8 +16,9 @@ Run all commands from this directory:
 cd go
 make build                 # writes ./bin/reaper, version "dev"
 make build VERSION=x.y.z   # stamps the version through -ldflags "-X main.version=..."
-make test                  # go test -race ./...
-make lint                  # go vet, gofmt check, staticcheck (pinned in the Makefile)
+make test                  # go test -race ./..., with an 80% coverage floor on owned code
+make lint                  # go vet, gofmt check, staticcheck (pinned in the Makefile), e2e included
+make vuln                  # govulncheck
 make e2e                   # end-to-end repairs on three Cassandra nodes (needs docker)
 go run ./cmd/reaper        # run without building
 ```
@@ -43,7 +44,7 @@ Access control is on by default, as in the image: set `REAPER_AUTH_USER` and
 serves, and stops cleanly on SIGTERM or SIGINT (a second signal exits at once). Logs go to
 stdout; the process zone is UTC whatever `TZ` says, as in Java.
 
-Commands, as the image's `entrypoint.sh` takes them:
+Commands, as the Java image's `entrypoint.sh` took them:
 
 | Command | What it does |
 |---|---|
@@ -86,11 +87,13 @@ What it keeps from the Java image:
   is also the Go default, and the variables Go ignores (`REAPER_CASS_*`, `REAPER_JMX_*`, ...) sit
   at their image defaults, which Go accepts without a warning.
   [`internal/config/dockerfile_test.go`](internal/config/dockerfile_test.go) fails if the block
-  drifts from the Java image's or from the Go defaults.
+  drifts from the Go defaults.
 
-What differs: the base is `registry.access.redhat.com/ubi10/ubi-micro:latest` (no package manager
-and no `curl`; the CA bundle is copied in from the builder, and the time zone database is built
-into the binary), there is no `entrypoint.sh` or `cassandra-reaper.yml` (the binary
+What differs: the base is `registry.access.redhat.com/ubi10/ubi-micro:latest` instead of
+`amazoncorretto:17-alpine`: no JVM, no package manager and no `curl`, but `bash` and coreutils for
+debugging. ubi-micro has no CA certificates, so the build copies the builder's bundle to
+`/etc/pki/tls/certs/ca-bundle.crt`. The `latest` tag is not pinned: each build takes Red Hat's
+current image. There is no `entrypoint.sh` or `cassandra-reaper.yml` (the binary
 reads the variables itself), no `/var/log/cassandra-reaper` (logs go to stdout), and only
 `/var/lib/cassandra-reaper` is a declared `VOLUME` (Java also declares `/etc/cassandra-reaper/shiro`
 and `/etc/cassandra-reaper/config`; they stay as empty directories).
@@ -111,6 +114,38 @@ From `pkg/reaper/deployment.go` of `k8ssandra/k8ssandra-operator` (`main`, 2026-
 - its probes are `GET /healthcheck` on 8081.
 
 ### CI
+
+The `image` job in [`go.yml`](../.github/workflows/go.yml) builds the image for linux/amd64, runs
+the smoke test, and scans it with Trivy: a HIGH or CRITICAL finding with a fixed version fails the
+build (`ignore-unfixed`, since an unfixed one can't be acted on). On a push to `master` or a release
+tag in `thelastpickle/cassandra-reaper`, and only when the `DOCKERHUB_USER` secret is set, it pushes
+linux/amd64 and linux/arm64 to `thelastpickle/cassandra-reaper`: `<version>-go` for a tag,
+`master-go` and `<sha>-go` for master. Elsewhere (pull requests, the `go` branch, forks) the push is
+skipped.
+
+### Image checks
+
+Run by hand on 2026-12-21 (`make image` at `VERSION=dev`, Trivy 0.69.1, `--ignore-unfixed`):
+
+- smoke test (`internal/tools/imagecheck/smoke.sh`, also run by CI): `/ping` 204,
+  `/webui/js/app.js` 200 (the embedded UI), `:8081/healthcheck` 200, the CA bundle present, system
+  directories root-owned and Reaper's 1001-owned, image user `1001:1001`;
+- operator-like run (`--read-only --user 1000:1000`, tmpfs on `/tmp`, `/var/tmp/cassandra-reaper`
+  and `/etc/cassandra-reaper/config`, a volume group-owned by 1000 as `fsGroup` leaves it, at
+  `/var/lib/cassandra-reaper/storage`): passes the smoke test, `reaper.db` written as 1000:1000;
+- Java volume: `thelastpickle/cassandra-reaper:latest` run once on a fresh volume at
+  `/var/lib/cassandra-reaper` (memory storage) writes `storage/reaper.db` as 1001:1001; the Go
+  image then starts on that volume, opens that `reaper.db` and passes the smoke test.
+
+| Image | Size | CRITICAL | HIGH | MEDIUM | LOW |
+|---|---|---|---|---|---|
+| Go (`cassandra-reaper:dev-go`) | 57.5 MB | 0 | 0 | 0 | 0 |
+| Java (`thelastpickle/cassandra-reaper:latest`) | 913.7 MB | 0 | 13 | 17 | 13 |
+
+Sizes are `docker image inspect -f '{{.Size}}'` (linux/amd64). Every finding counted has a fixed
+version.
+
+## CI
 
 The `image` job in [`go.yml`](../.github/workflows/go.yml) builds the image for linux/amd64, runs
 the smoke test, and scans it with Trivy: a HIGH or CRITICAL finding with a fixed version fails the
@@ -147,17 +182,18 @@ base, waiting on a distroless rebuild.
 
 ## CI
 
-[`.github/workflows/go.yml`](../.github/workflows/go.yml) runs `make lint test build` on changes
-under `go/**`, to `.dockerignore`, or to the workflow file itself, then builds, tests and scans
-the image (see [Container image](#container-image)).
+[`.github/workflows/go.yml`](../.github/workflows/go.yml) runs `make lint test build` and
+`make vuln` (govulncheck) on changes under `go/**`, to `.dockerignore`, or to the workflow file
+itself, then builds, tests and scans the image (see [Container image](#container-image)).
 
 [`.github/workflows/go-e2e.yml`](../.github/workflows/go-e2e.yml) runs `make e2e` (see
 [e2e/README.md](e2e/README.md)) nightly, by hand, and on pushes to `go` touching `go/e2e/**`.
 
 ## Contributing
 
-The work is split into tickets. Read [docs/tickets/README.md](docs/tickets/README.md) first. It sets
-out the package layout, the porting rules, the allowed dependencies and the definition of done, and
-it indexes every ticket.
+`go` is the integration branch. Branch off it and open the PR against `go`, not `master`. CI runs
+the same `make lint test build` as above.
 
-`go` is the integration branch. Branch off it and open the PR against `go`, not `master`.
+[docs/tickets/README.md](docs/tickets/README.md) records how the rewrite was split and run (on
+the former `go-rewrite` branch); its package layout, porting rules and allowed dependencies still
+describe the code.

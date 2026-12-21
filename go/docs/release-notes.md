@@ -15,9 +15,9 @@
 ## Image
 
 - Based on Red Hat UBI 10 micro (`registry.access.redhat.com/ubi10/ubi-micro:latest`) instead of
-  Eclipse Temurin: no JVM and no package manager. The CA bundle sits at
-  `/etc/pki/tls/certs/ca-bundle.crt` and time zones are built into the binary, so `TZ` works.
-  Same variables, ports, user (1001:1001) and volume as the Java image.
+  `amazoncorretto:17-alpine`: no JVM and no package manager. The CA bundle sits at
+  `/etc/pki/tls/certs/ca-bundle.crt`. Same variables, ports, user (1001:1001) and volume as the
+  Java image.
 
 ## Metrics
 
