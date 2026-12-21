@@ -92,7 +92,8 @@ export function Clusters({ params }) {
       if (current === name) navigate(hashFor('/clusters', {}));
       refresh();
     } catch (err) {
-      toast(err.message || 'Could not forget the cluster', 'error');
+      // A 401 is already on its way to login (api.js): no toast of its body.
+      if (err.status !== 401) toast(err.message || 'Could not forget the cluster', 'error');
     }
   };
 

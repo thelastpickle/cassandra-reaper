@@ -76,7 +76,7 @@ export function EditSchedule({ row, onClose, onSaved }) {
 
   return html`
     <${Dialog} open=${true} title=${`Edit Schedule: ${row.cluster_name}/${row.keyspace_name}`}
-      onClose=${() => !saving && onClose()} className="schedule-edit">
+      onClose=${onClose} dismissable=${!saving} className="schedule-edit">
       <form class="repair-form" onSubmit=${e => { e.preventDefault(); if (scheduleValid(form)) save(); }}>
         ${error && html`<div class="alert alert-error" role="alert">${error}</div>`}
         <${ReadOnly} id="in_id" label="ID" value=${row.id} />

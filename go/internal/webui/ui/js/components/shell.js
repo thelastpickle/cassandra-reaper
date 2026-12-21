@@ -29,7 +29,7 @@ function meta(name) {
 const BUILD = { version: meta('reaper-version'), sha: meta('reaper-git-sha'), date: meta('reaper-build-date') };
 
 function bugUrl() {
-  return `${REPO}/issues/new?body=` + encodeURIComponent(`**Spotted on ${BUILD.version} (${BUILD.sha})**`);
+  return `${REPO}/issues/new?body=` + encodeURIComponent(`**Spotted on ${BUILD.version}${BUILD.sha ? ` (${BUILD.sha})` : ''}**`);
 }
 
 function VersionDialog({ open, onClose }) {

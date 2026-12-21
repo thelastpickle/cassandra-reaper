@@ -79,7 +79,8 @@ export function Segments({ args }) {
       await api('POST', `/repair_run/${encodeURIComponent(s.runId)}/segments/abort/${encodeURIComponent(s.id)}`);
       toast('Successfully aborted segment ' + s.id, 'success');
     } catch (err) {
-      toast(`Failed aborting segment ${s.id} : ${err.message || 'The request failed'}`, 'error');
+      // A 401 is already on its way to login (api.js): no toast of its body.
+      if (err.status !== 401) toast(`Failed aborting segment ${s.id} : ${err.message || 'The request failed'}`, 'error');
     }
     refresh();
   };

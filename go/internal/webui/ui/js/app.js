@@ -39,8 +39,12 @@ function App() {
   for (const r of ROUTES) {
     const m = r.pattern.exec(path);
     if (m) {
-      route = r;
-      args = m.slice(1).map(decodeURIComponent);
+      try {
+        args = m.slice(1).map(decodeURIComponent);
+        route = r;
+      } catch {
+        // A malformed %-escape in the hash: show the clusters route instead of throwing.
+      }
       break;
     }
   }

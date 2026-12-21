@@ -83,21 +83,22 @@ function ScheduleRow({ schedule: s, onState, onDelete, onRunNow, onEdit, onDetai
 }
 
 export function Schedules({ params }) {
-  const [filter, setFilter] = useState(params.get('currentCluster') || 'all');
+  // The header's cluster selector (hash query currentCluster) is the filter, as on Repairs.
+  const current = params.get('currentCluster') || '';
   const [formOpen, setFormOpen] = useState(false);
   const [detailsId, setDetailsId] = useState(null);
   const [editId, setEditId] = useState(null);
 
   // The old UI asks for every schedule and filters by cluster in the browser.
   const { data, error, refresh } = usePoll(() => api('GET', '/repair_schedule'), 2000, []);
-  const names = usePoll(() => api('GET', '/cluster'), 2000, []);
 
   const call = async (method, path, opts, done) => {
     try {
       await api(method, path, opts);
       if (done) toast(done, 'success');
     } catch (err) {
-      toast(err.message || 'The request failed', 'error');
+      // A 401 is already on its way to login (api.js): no toast of its body.
+      if (err.status !== 401) toast(err.message || 'The request failed', 'error');
     }
     refresh();
   };
@@ -109,35 +110,24 @@ export function Schedules({ params }) {
       await api('POST', '/repair_schedule/start/' + encodeURIComponent(s.id));
       toast(`Repair run for schedule ${s.id} will start shortly.`, 'success');
     } catch (err) {
-      toast('Failed starting repair run for schedule: ' + (err.message || 'the request failed'), 'error');
+      if (err.status !== 401) toast('Failed starting repair run for schedule: ' + (err.message || 'the request failed'), 'error');
     }
     refresh();
   };
 
   const all = Array.isArray(data) ? data.slice().sort(byNextRun) : null;
-  const shown = all && all.filter(s => filter === 'all' || s.cluster_name === filter);
+  const shown = all && all.filter(s => !current || s.cluster_name === current);
   const details = detailsId && all && all.find(s => s.id === detailsId);
   const editing = editId && all && all.find(s => s.id === editId);
-  const clusterNames = Array.isArray(names.data) ? names.data.slice().sort() : [];
-  if (filter !== 'all' && !clusterNames.includes(filter)) clusterNames.unshift(filter);
 
   return html`
     <div class="page-header">
-      <span class="muted">${filter === 'all' ? 'All clusters' : 'Cluster ' + filter}${shown ? ` · ${shown.length} schedules` : ''}</span>
+      <span class="muted">${current ? 'Cluster ' + current : 'All clusters'}${shown ? ` · ${shown.length} schedules` : ''}</span>
       ${!formOpen && html`<button type="button" class="button button-primary" onClick=${() => setFormOpen(true)}>New schedule</button>`}
     </div>
-    ${formOpen && html`<${RepairForm} formType="schedule" cluster=${filter === 'all' ? '' : filter}
+    ${formOpen && html`<${RepairForm} formType="schedule" cluster=${current}
       onDone=${() => { setFormOpen(false); refresh(); }} onCancel=${() => setFormOpen(false)} />`}
-    <div class="filters">
-      <label class="inline-field" for="in_currentCluster">Filter cluster:
-        <select id="in_currentCluster" value=${filter} onChange=${e => setFilter(e.target.value)}>
-          <option value="all">all</option>
-          ${clusterNames.map(n => html`<option key=${n} value=${n}>${n}</option>`)}
-        </select>
-      </label>
-    </div>
     ${error && html`<div class="alert alert-error">Could not load the schedules${data ? ' (showing the last data)' : ''}: ${error.message}</div>`}
-    ${names.error && html`<div class="alert alert-error">Could not load the clusters: ${names.error.message}</div>`}
     <section class="card runs-section">
       ${shown === null ? html`<p class="muted">Loading...</p>`
         : shown.length === 0 ? html`<p class="muted">No schedules found</p>`

@@ -158,7 +158,8 @@ export function Repairs({ params }) {
       await api(method, path, opts);
       if (done) toast(done, 'success');
     } catch (err) {
-      toast(err.message || 'The request failed', 'error');
+      // A 401 is already on its way to login (api.js): no toast of its body.
+      if (err.status !== 401) toast(err.message || 'The request failed', 'error');
     }
     refresh();
   };

@@ -4,7 +4,7 @@ import { url } from './prefix.js';
 
 const COOKIE = 'jwtToken';
 const DAY = 24 * 60 * 60;
-const SAFE_NEXT = /^#\/[A-Za-z0-9\/_\-?=&%.]*$/;
+const SAFE_NEXT = /^#\/[A-Za-z0-9\/_\-?=&%.+*]*$/; // hashFor writes a space as +
 
 export function getToken() {
   for (const part of document.cookie.split(';')) {
