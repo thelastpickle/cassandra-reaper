@@ -240,6 +240,15 @@ td { padding: 8px; border-bottom: 1px solid var(--row); vertical-align: middle; 
   border-radius: 10px;
   box-shadow: var(--shadow);
 }
+.segments-dialog { width: calc(100vw - 32px); max-width: none; }
+.segment-details { width: min(900px, calc(100vw - 32px)); max-width: none; }
+.details-title { font-size: 13px; font-weight: 500; margin: 16px 0 6px; }
+table.token-ranges td { font-variant-numeric: tabular-nums; word-break: break-all; }
+th button.sort { all: unset; cursor: pointer; }
+th button.sort:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 2px; }
+tr.clickable { cursor: pointer; }
+tr.clickable:hover td, tr.clickable:focus-visible td { background: var(--row); }
+tr.clickable:focus-visible { outline: none; }
 .dialog::backdrop { background: rgb(2 6 23 / 0.6); }
 .dialog-header {
   display: flex;

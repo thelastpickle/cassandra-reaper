@@ -41,7 +41,8 @@ export async function api(method, path, opts = {}) {
   const text = await res.text();
   if (!text) return null;
   try {
-    return JSON.parse(text);
+    // bigInts: integers of 16+ digits (64-bit tokens) become strings, which JSON.parse would round.
+    return JSON.parse(opts.bigInts ? text.replace(/([:[,]\s*)(-?\d{16,})(?=\s*[,\]}])/g, '$1"$2"') : text);
   } catch {
     return text;
   }

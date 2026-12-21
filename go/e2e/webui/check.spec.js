@@ -232,9 +232,47 @@ async function main() {
   }
   const segCount = await page.locator('table.segments tbody tr').count();
   const segHeads = (await page.locator('table.segments').first().locator('th').allInnerTexts()).join(',');
-  check('segments page lists segments', /^#\/repairs\/.+\/segments/.test(segHash) && segCount > 0 && segRow.length > 0
-    && /Start token/.test(segHeads) && /(NOT_STARTED|RUNNING|STARTED|DONE)/.test(segRow), `${segHash} rows=${segCount} heads=${segHeads} first=${segRow}`);
+  const segInModal = await page.locator('dialog.segments-dialog[open] table.segments').count();
+  const listBehind = await page.locator('table.runs').count();
+  check('segments modal lists segments over the run list', /^#\/repairs\/.+\/segments/.test(segHash) && segCount > 0 && segRow.length > 0
+    && segInModal > 0 && listBehind > 0
+    && /Start token/.test(segHeads) && /(NOT_STARTED|RUNNING|STARTED|DONE)/.test(segRow), `${segHash} rows=${segCount} modal=${segInModal} runs=${listBehind} heads=${segHeads} first=${segRow}`);
   await shot('segments');
+
+  // Sorting, filtering and a segment's details (token ranges with every digit).
+  let segDetail = 'not run';
+  try {
+    const modal = page.locator('dialog.segments-dialog');
+    await modal.locator('th button:has-text("Start token")').click();
+    const sorted = await modal.locator('th[aria-sort="ascending"]').innerText();
+    const firstId = (await modal.locator('table.segments tbody tr').first().locator('td').first().innerText()).trim();
+    await modal.locator('#in_segmentFilter').fill(firstId);
+    const filtered = await modal.locator('table.segments tbody tr').count();
+    await modal.locator('table.segments tbody tr').first().click();
+    const details = page.locator('dialog.segment-details[open]');
+    await details.waitFor({ timeout: 5000 });
+    const rangeCells = await details.locator('table.token-ranges tbody tr').first().locator('td').allInnerTexts();
+    const raw = await page.evaluate(async path => {
+      const t = (document.cookie.match(/(?:^|; )jwtToken=([^;]*)/) || [])[1];
+      const r = await fetch(path, { headers: t ? { Authorization: 'Bearer ' + decodeURIComponent(t) } : {} });
+      return r.text();
+    }, '/repair_run/' + segHash.split('/')[2] + '/segments');
+    const exact = rangeCells.length === 3 && /^-?\d+$/.test(rangeCells[1]) && raw.includes(':' + rangeCells[1] + ',');
+    await shot('segment-details');
+    await page.keyboard.press('Escape');
+    await details.waitFor({ state: 'hidden', timeout: 5000 });
+    const stillOpen = await modal.locator('table.segments').count();
+    segDetail = `sorted=${sorted.trim()} filtered=${filtered} range=${rangeCells.join('|')} exact=${exact} modalAfterEsc=${stillOpen}`;
+    check('segments sort, filter and details with exact token ranges',
+      /Start token/.test(sorted) && filtered === 1 && exact && stillOpen > 0, segDetail);
+  } catch (e) {
+    check('segments sort, filter and details with exact token ranges', false, `${segDetail}: ${e.message.split('\n')[0]}`);
+  }
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => !document.querySelector('dialog.segments-dialog'), null, { timeout: 5000 }).catch(() => {});
+  const closedHash = new URL(page.url()).hash;
+  check('closing the segments modal returns to the run list', /^#\/repairs(\?|$)/.test(closedHash)
+    && (await page.locator('dialog.segments-dialog').count()) === 0 && (await page.locator('table.runs').count()) > 0, closedHash);
   await page.goto(`${BASE}/webui/index.html#/repairs?currentCluster=${CLUSTER}`);
   await page.waitForLoadState('networkidle');
 

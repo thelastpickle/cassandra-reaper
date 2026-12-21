@@ -6,6 +6,7 @@ import { usePoll } from '../lib/poll.js';
 import { fmtDate, fmtRelative } from '../lib/format.js';
 import { hashFor, navigate } from '../lib/router.js';
 import { Dialog } from '../components/dialog.js';
+import { SegmentsDialog } from './segments.js';
 import { Pill } from '../components/pill.js';
 import { Progress } from '../components/progress.js';
 import { toast } from '../components/toast.js';
@@ -141,7 +142,8 @@ function Section({ title, open, onToggle, runs, empty, ...rowProps }) {
     </section>`;
 }
 
-export function Repairs({ params }) {
+// segmentsOf: a run id from #/repairs/<id>/segments, whose segments show in a modal.
+export function Repairs({ params, segmentsOf }) {
   const current = params.get('currentCluster') || '';
   const keep = current ? { currentCluster: current } : {};
   const [limit, setLimit] = useState(10);
@@ -198,5 +200,6 @@ export function Repairs({ params }) {
       empty="No running repair runs found" ...${rowProps} />
     <${Section} title="Done" open=${doneOpen} onToggle=${() => setDoneOpen(!doneOpen)} runs=${done}
       empty="No past repair runs found" ...${rowProps} />
-    ${details && html`<${RunDetails} key=${details.id} run=${details} onClose=${() => setDetailsId(null)} onIntensity=${onIntensity} />`}`;
+    ${details && html`<${RunDetails} key=${details.id} run=${details} onClose=${() => setDetailsId(null)} onIntensity=${onIntensity} />`}
+    ${segmentsOf && html`<${SegmentsDialog} key=${segmentsOf} runId=${segmentsOf} onClose=${() => navigate(hashFor('/repairs', keep))} />`}`;
 }
