@@ -25,6 +25,13 @@ test:
 	go test -race -coverprofile=coverage.out ./...
 	@go run ./internal/tools/covergate -profile coverage.out -owned coverage.owned.out -min $(COVER_MIN)
 
+# The nolint directives `make lint` refuses with grep, because nolintlint lets them through and
+# golangci-lint honours them:
+#   - a list naming gocognit or dupl (no exemptions), all (nolintlint only sees it in first place)
+#     or nolintlint (it would silence the check of the other directives);
+#   - extra slashes, as in `///nolint`, which nolintlint does not read as a directive.
+# The list ends at the `//` of the reason. Only grep's exit status 1 (no match) passes.
+BANNED_NOLINT = nolint:(([^/]|/[^/])*[^/[:alpha:]])?(gocognit|dupl|all|nolintlint)([^[:alpha:]]|$$)|//[ /]*/ *nolint([ :]|$$)
 lint:
 	go vet ./...
 	@test -z "$$(gofmt -l .)" || (echo "gofmt needed on:"; gofmt -l .; exit 1)
@@ -32,7 +39,7 @@ lint:
 	go vet -tags e2e ./e2e/...
 	go run honnef.co/go/tools/cmd/staticcheck@$(STATICCHECK_VERSION) -tags e2e ./e2e/...
 	go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(GOLANGCI_LINT_VERSION) run ./...
-	@! grep -rniE 'nolint:[^/]*(gocognit|dupl)' --include='*.go' . || (echo 'complexity and duplication take no exemptions'; exit 1)
+	@grep -rniE '$(BANNED_NOLINT)' --include='*.go' .; test $$? -eq 1 || (echo 'lint: a nolint above is refused (names gocognit, dupl, all or nolintlint, or has extra slashes), or grep failed'; exit 1)
 
 # The 20 most complex functions of hand-written production code, as a Markdown table (`make lint`
 # fails above 30). The generated Management API client is skipped by file name: gocognit does not
