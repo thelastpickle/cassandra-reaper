@@ -255,3 +255,15 @@ mk list_items_map autoScheduling.excludedKeyspaces "" "autoScheduling:
   excludedKeyspaces: [{a: 1}]"
 mk list_items_quoted autoScheduling.excludedKeyspaces "" "autoScheduling:
   excludedKeyspaces: ['', 0x10, 1e3, yes]"
+# tabs: SnakeYAML refuses a tab where a token starts
+i=0
+for body in 'persistenceStoragePath:\tb' 'persistenceStoragePath: b\t' 'persistenceStoragePath: b\t# c' 'persistenceStoragePath: b\tc' \
+  '\tpersistenceStoragePath: b' 'persistenceStoragePath: b\n\t\nenforcedLocalNode: c' 'autoScheduling:\n  excludedKeyspaces: [b,\tc]' \
+  'persistenceStoragePath: "b\t"' '# comment\twith tab' 'autoScheduling:\n  excludedKeyspaces:\n\t- b' 'persistenceStoragePath: |\n  x\ty' \
+  'persistenceStoragePath: b \t' 'persistenceStoragePath\t: b' 'autoScheduling:\n  excludedKeyspaces:\n  - a\t' 'persistenceStoragePath: b\n\t# c' \
+  'persistenceStoragePath: b \t\t' 'autoScheduling:\n  excludedKeyspaces: [b\t, c]' 'autoScheduling:\n  excludedKeyspaces: [\tb]' \
+  'autoScheduling: {enabled:\tfalse}' 'persistenceStoragePath: b\n  \tc' 'persistenceStoragePath: >\n  x\n\ty' 'persistenceStoragePath:\n\tb' \
+  "persistenceStoragePath: 'b\n\tc'" 'persistenceStoragePath: &a\tb' 'autoScheduling:\n  excludedKeyspaces:\n  -\tb' 'persistenceStoragePath: |\n\tx'; do
+  i=$((i+1)); mk "tab_$(printf %02d $i)" "persistenceStoragePath, autoScheduling.excludedKeyspaces" "" "$(printf "$body")"
+done
+mk alias_unknown persistenceStoragePath "" "persistenceStoragePath: *nope"
