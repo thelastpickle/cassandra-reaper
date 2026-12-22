@@ -83,7 +83,9 @@ The times are those of the whole job, setup included.
 After the gap-closing tests of 2026-12-22, a local macOS run (12 workers) of `internal/api` at the
 parent commit 8edf3e49 plus those tests gave efficacy 96.98%, mutant coverage 98.84%, 578 killed, 18 lived,
 7 not covered, 0 timed out (2 further mutants at `view/json_types.go:155` hit the run timeout, a memory
-runaway the CI run counts as killed).
+runaway the CI run counts as killed). The same run of `internal/storage` with its gap-closing tests gave
+efficacy 92.51%, mutant coverage 100%, 247 killed, 20 lived, 0 not covered, 2 run timed out (both the
+endless loop at `encode.go:264`, which only CI's memory limit turns into kills).
 
 - The 4-worker estimate above was pessimistic: `internal/service` takes about 30 minutes, half of
   it, and every job is far under its 240-minute limit.
