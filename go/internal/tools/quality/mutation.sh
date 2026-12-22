@@ -111,7 +111,7 @@ incomplete="$(jq -r --arg ref "$REF" --argjson percent "$TIMED_OUT_PERCENT" --ar
     if ($lost | length) > 0 then
       "\($lost | length) of \(.mutants_total) mutants got no verdict ("
       + ($lost | group_by([.status, .reason]) | map("\(length) \(.[0].status), \(.[0].reason // "no reason given")") | join("; "))
-      + "); a full disk or a lack of memory is the usual cause"
+      + "); the usual cause is a full disk, a lack of memory, or a flaky test"
     else empty end,
     if $timed_out > $limit then
       "\($timed_out) of the \($ran) mutants that ran timed out (limit \($limit)); the machine is probably too slow or too busy"

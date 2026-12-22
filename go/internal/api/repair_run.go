@@ -101,7 +101,7 @@ func checkRequestForAddRepair(ctx context.Context, appCtx *service.AppContext, q
 	if _, hasNodes := optString(q, "nodes"); hasDatacenters && hasNodes {
 		return 400, `Parameters "datacenters" and "nodes" are mutually exclusive.`, nil
 	}
-	if status, msg := checkIncrementalSupported(ctx, appCtx, cluster, q); status != 0 {
+	if status, msg := checkIncrementalSupported(ctx, appCtx, cluster, clusterName, q); status != 0 {
 		return status, msg, nil
 	}
 	status, msg = checkTablesForceAndTimeout(q)
@@ -144,8 +144,8 @@ func checkIncrementalFlags(q url.Values) (status int, msg string) {
 
 // checkIncrementalSupported checks that the cluster's Cassandra version supports the incremental
 // repair the request asks for. The version is only read when it asks for one; an unknown version
-// passes. status is 0 when the request passes.
-func checkIncrementalSupported(ctx context.Context, appCtx *service.AppContext, cluster core.Cluster, q url.Values) (status int, msg string) {
+// passes. clusterName is the cluster as the request spells it. status is 0 when the request passes.
+func checkIncrementalSupported(ctx context.Context, appCtx *service.AppContext, cluster core.Cluster, clusterName string, q url.Values) (status int, msg string) {
 	minVersion, tooOld := incrementalMinVersion(q)
 	if minVersion == "" {
 		return 0, ""
@@ -162,7 +162,6 @@ func checkIncrementalSupported(ctx context.Context, appCtx *service.AppContext, 
 	c, err := management.VersionCompare(version, minVersion)
 	if err != nil {
 		// Java: versionCompare's IllegalArgumentException, caught with the cluster lookup's.
-		clusterName, _ := optString(q, "clusterName") // as the request spells it
 		return 404, `No cluster found with name "` + clusterName + `"`
 	}
 	if c < 0 {

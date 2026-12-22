@@ -90,7 +90,6 @@ func (s *RepairScheduleService) ConflictingRepairSchedule(ctx context.Context, c
 //
 // Java: RepairScheduleService.identicalRepairUnit
 func (s *RepairScheduleService) IdenticalRepairUnit(ctx context.Context, cluster core.Cluster, repairUnit core.RepairUnitBuilder) (core.RepairSchedule, bool, error) {
-	// if the schedule is identical, return immediately
 	return s.firstMatchingSchedule(ctx, cluster, repairUnit, s.repairUnitService.IdenticalUnits)
 }
 
@@ -117,6 +116,7 @@ func (s *RepairScheduleService) firstMatchingSchedule(ctx context.Context, clust
 			return core.RepairSchedule{}, false, &IllegalStateError{}
 		}
 
+		// if the schedule is identical, return immediately (conflicting, for ConflictingRepairSchedule)
 		matching, err := matches(ctx, cluster, repairUnitForSched, repairUnit)
 		if err != nil {
 			return core.RepairSchedule{}, false, err

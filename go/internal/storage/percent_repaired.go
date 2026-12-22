@@ -30,6 +30,8 @@ func percentRepairedKey(clusterName string, scheduleID core.UUID) string {
 //
 // Java: MemoryMetricsDao.getPercentRepairedMetrics
 func (p *PercentRepairedStore) GetPercentRepairedMetrics(clusterName string, scheduleID core.UUID, since int64) []core.PercentRepairedMetric {
+	// The scheduler (SchedulingManager.isOverUnrepairedThreshold) passes since = 0 and relies on it
+	// being ignored: revisit that caller if this ever filters on since.
 	_ = since // ignored, as in Java
 	p.mu.Lock()
 	defer p.mu.Unlock()

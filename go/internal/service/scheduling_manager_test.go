@@ -766,8 +766,9 @@ func TestSchedulingManager_startDefaultsGoExtra(t *testing.T) {
 	}
 }
 
-// schedulingTrace records, in order, every call ManageSchedule makes to storage, the clock and
-// the RepairRunService, and fails the call named by fail.
+// schedulingTrace records, in order, the calls ManageSchedule makes to the storage DAOs, the clock
+// and the RepairRunService, and fails the call named by fail. Storage.GetPercentRepairedMetrics is
+// not a DAO call and is not traced.
 type schedulingTrace struct {
 	*eventTrace
 	fail string

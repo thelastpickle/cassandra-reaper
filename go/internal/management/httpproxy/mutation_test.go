@@ -198,3 +198,22 @@ func TestDispatchNotification_successLogsNoFailure(t *testing.T) {
 		t.Errorf("a successful dispatch logged a failure: %s", buf.String())
 	}
 }
+
+// A pass whose job entry is processed without error or panic logs no failure.
+func TestNotificationsTracker_successLogsNoFailure(t *testing.T) {
+	buf := captureLogs(t)
+	api := newRepairAPI(t)
+	api.repairID("repair-6")
+	p := api.proxy()
+	h := &recorder{}
+	repairNo := trigger(t, p, core.RepairTypeSubrangeFull, h, nil)
+	api.job("repair-6", statusJob("repair-6", "START"))
+	p.notificationsTracker(ctx)
+	flush(t, p, repairNo)
+	if n := len(h.calls()); n != 1 {
+		t.Fatalf("handler calls = %d, want 1", n)
+	}
+	if strings.Contains(buf.String(), "Failed to process jobTracker entry") {
+		t.Errorf("a successful pass logged a failure: %s", buf.String())
+	}
+}

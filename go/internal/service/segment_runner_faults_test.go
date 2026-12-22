@@ -363,12 +363,14 @@ func TestSegmentRunner_waitRenewsLeadGoExtra(t *testing.T) {
 	f := newSegmentRunnerFixture(t)
 	clock := testClock(t, f.ctx)
 	var wg sync.WaitGroup
-	// SUCCESS without COMPLETE does not signal the condition, so the wait ends by its timeout.
+	// SUCCESS without COMPLETE does not signal the condition, so the wait ends by its timeout. That
+	// timeout is one real-time slice, and START and SUCCESS must both be handled within it: a late
+	// SUCCESS would add a renewal or an abort. 5 s leaves room on a loaded machine under -race.
 	f.startAndWait(t, &wg, func(h management.RepairStatusHandler) {
 		clock.Advance(7 * time.Second)
 		h.Handle(1, progress(management.ProgressEventSuccess), "Repair session succeeded in command 1", f.proxy)
 	})
-	sr := f.newRunner(t, 500*time.Millisecond, 0.5)
+	sr := f.newRunner(t, 5*time.Second, 0.5)
 	if !sr.takeLead(f.segment(t)) {
 		t.Fatal("takeLead failed")
 	}

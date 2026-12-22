@@ -25,15 +25,31 @@ Below the floors: `internal/management/httpproxy` (efficacy 86.36) and `internal
 
 ## After raising to the floors
 
-| Package | Efficacy % (before -> after) | Mutant coverage % (before -> after) | Killed | Lived | Not covered | Timed out |
-|---|---|---|---|---|---|---|
-| internal/management/httpproxy | 86.36 -> 97.16 | 100 -> 100 | 152 -> 171 | 24 -> 5 | 0 -> 0 | 1 -> 1 |
-| internal/service | 85.93 -> 99.44 | 97.18 -> 99.17 | 623 -> 714 | 102 -> 4 | 21 -> 6 | 5 -> 3 |
-| internal/api | 93.65 -> 94.13 | 98.84 -> 98.84 | 560 -> 561 | 38 -> 35 | 7 -> 7 | 2 -> 2 |
-| internal/storage | 91.58 -> 91.39 | 100 -> 100 | 250 -> 244 | 23 -> 23 | 0 -> 0 | 2 -> 2 |
+| Package | Efficacy % (before -> after) | Mutant coverage % (before -> after) | Killed | Lived | Not covered | Timed out | Measured at |
+|---|---|---|---|---|---|---|---|
+| internal/management/httpproxy | 86.36 -> 97.16 | 100 -> 100 | 152 -> 171 | 24 -> 5 | 0 -> 0 | 1 -> 1 | 9a65c400, older flags |
+| internal/service | 85.93 -> 99.44 | 97.18 -> 99.17 | 623 -> 714 | 102 -> 4 | 21 -> 6 | 5 -> 3 | 92bccdcd, re-run with the final flags at c3d7add8 |
+| internal/api | 93.65 -> 94.13 | 98.84 -> 98.84 | 560 -> 561 | 38 -> 35 | 7 -> 7 | 2 -> 2 | 92bccdcd, older flags |
+| internal/storage | 91.58 -> 91.39 | 100 -> 100 | 250 -> 244 | 23 -> 23 | 0 -> 0 | 2 -> 2 | 92bccdcd, older flags |
 
-Measured 2026-12-21 at the default floors (`make mutation PKG=internal/management/httpproxy` exits 0,
-2 min 50 s). The Baseline table above keeps the "before" values.
+The rows do not all come from one run. All were measured on 2026-12-21 at the default floors with
+12 workers:
+
+- "Older flags" is the first `mutation.sh` (0c11c8da): `--timeout-coefficient 3` and the floors,
+  without `--retry-timed-out`, `--fail-on errored` or the check that the run is complete.
+- "The final flags" is `mutation.sh` from c3d7add8 on: `--retry-timed-out --fail-on errored` and
+  the completeness check (8e08d4cf only changes how a diff run with nothing but timed-out mutants
+  ends, which a full run does not reach).
+- internal/management/httpproxy was measured at 9a65c400 (`make mutation
+  PKG=internal/management/httpproxy` exits 0, 2 min 50 s).
+- internal/api and internal/storage were measured after the refactors of 92bccdcd.
+- internal/service was measured at 92bccdcd, then re-run with the final flags at c3d7add8, with the
+  same counts (see below). internal/core, which was already above the floors and has no row here,
+  was also re-run with the final flags at c3d7add8 and gave its Baseline counts again.
+- Not re-run with the final flags: internal/config (its only figures are the Baseline row, at
+  0c11c8da), internal/api, internal/storage and internal/management/httpproxy.
+
+The Baseline table above keeps the "before" values.
 
 ## Wall time with 4 workers
 

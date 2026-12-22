@@ -37,8 +37,9 @@ race-repeat:
 
 # The nolint directives `make lint` refuses with grep, because nolintlint lets them through and
 # golangci-lint honours them:
-#   - a list naming gocognit or dupl (no exemptions), all (nolintlint only sees it in first place)
-#     or nolintlint (it would silence the check of the other directives);
+#   - a list naming gocognit or dupl (no exemptions), all (nolintlint only checks `all` when it is
+#     the first or only linter of the list, so `nolint:staticcheck,all` slips past it) or nolintlint
+#     (it would silence the check of the other directives);
 #   - extra slashes, as in `///nolint`, which nolintlint does not read as a directive.
 # The list ends at the `//` of the reason. Only grep's exit status 1 (no match) passes.
 BANNED_NOLINT = nolint:(([^/]|/[^/])*[^/[:alpha:]])?(gocognit|dupl|all|nolintlint)([^[:alpha:]]|$$)|//[ /]*/ *nolint([ :]|$$)

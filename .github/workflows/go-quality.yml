@@ -36,7 +36,8 @@ on:
 
 concurrency:
   group: go-quality-${{ github.ref }}
-  cancel-in-progress: true
+  # Only pull requests cancel: every push to go must finish its full mutation run, which catches PRs that only weaken tests.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read

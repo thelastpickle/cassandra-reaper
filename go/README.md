@@ -28,7 +28,7 @@ go run ./cmd/reaper        # run without building
 ```
 
 `make lint` downloads and builds golangci-lint the first time, so its first run is slow. The gates
-behind these targets are described under [CI](#ci-2).
+behind these targets are described under [CI gates](#ci-gates).
 
 `make image` builds the container image; see [Container image](#container-image).
 
@@ -187,7 +187,7 @@ Sizes are `docker image inspect -f '{{.Size}}'`. Every finding listed has a fixe
 image's four are Debian advisories (DLA) for `ca-certificates` and `tzdata` in the pinned distroless
 base, waiting on a distroless rebuild.
 
-## CI
+## CI gates
 
 [`.github/workflows/go.yml`](../.github/workflows/go.yml) runs `make lint test build` and
 `make vuln` (govulncheck) on changes under `go/**`, to `.dockerignore`, or to the workflow file
@@ -222,6 +222,14 @@ A pull request only tests the production lines it changes. One that only weakens
 therefore has nothing to mutate and passes; the full run after the push to `go` is what catches it.
 A pull request whose only mutants are up to 3 that time out passes too, since no test can stop an
 endless loop from being one.
+
+On a pull request the 90/90 floors apply to the mutants on the changed lines only, and those include
+survivors that were there before the PR: gremlins `--diff` selects mutants by line, not by whether
+they are new. Touching a line that carries an old LIVED or NOT COVERED mutant therefore fails the
+PR until a test kills it or the code is restructured so the mutant goes away. The PR's own
+survivors are listed by the `jq` command under [Reproducing a failure](#reproducing-a-failure),
+run on the report of `make mutation PKG=<package> DIFF=origin/go`: in that report every mutant off
+the changed lines is SKIPPED, so the ones listed are the PR's.
 
 ### Reproducing a failure
 
