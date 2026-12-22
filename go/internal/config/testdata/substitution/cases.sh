@@ -33,6 +33,15 @@ c esc_lone 'k: a$b\n'
 c esc_end 'k: a$'
 c esc_bare 'k: $A\n'
 c esc_after_var 'k: ${A}$\n'
+c esc_at_start '$${A}\n'
+c esc_value_then_escape 'k: ${ESC}$${A}\n'
+c esc_value_twice 'k: ${V}${V}\n'
+printf 'X=x\nV=$${X}$${X}\n' >esc_value_twice.env
+c val_grows_then_escape 'k: ${REF}$${A}\n'
+c val_shrinks_then_escape 'k: ${L}$${A}\n'
+printf 'A=alpha\nEMPTY=\nL=${EMPTY}\n' >val_shrinks_then_escape.env
+c val_nested_shrinks_then_escape 'k: ${W}$${A}\n'
+printf 'A=alpha\nEMPTY=\nL=${EMPTY}\nW=${L}${L}$${A}\n' >val_nested_shrinks_then_escape.env
 c nest_default_var 'k: ${UNSET:-${A}}\n'
 c nest_default_unset 'k: ${UNSET:-${UNSET2}}\n'
 c nest_name 'k: ${${NAME_OF_A}}\n'
@@ -93,6 +102,7 @@ c bytes_end_f0_80 'k: \360\200'
 c bytes_end_f4_90 'k: \364\220'
 c bytes_end_f0_9f_41 'k: \360\237A'
 c bytes_end_f8 'k: \370'
+c bytes_end_f4_8f 'k: \364\217'
 
 # Every lead byte 0x80-0xff, followed by up to three bytes from a few classes, one per line.
 oct() { printf '\\%03o' "$1"; }
