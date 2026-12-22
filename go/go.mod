@@ -4,12 +4,11 @@ go 1.26.12
 
 require (
 	github.com/golang-jwt/jwt/v5 v5.4.0
-	github.com/google/uuid v1.6.0
-	github.com/k8ssandra/reaper-client-go v0.4.0
 	github.com/pavlo-v-chernykh/keystore-go/v4 v4.6.0
 	github.com/prometheus/client_golang v1.25.0
 	github.com/prometheus/client_model v0.6.3
 	github.com/prometheus/common v0.72.0
+	go.yaml.in/yaml/v3 v3.0.6
 	modernc.org/sqlite v1.59.0
 	software.sslmate.com/src/go-pkcs12 v0.8.0
 )
@@ -18,7 +17,7 @@ require (
 	github.com/beorn7/perks v1.0.1 // indirect
 	github.com/cespare/xxhash/v2 v2.3.0 // indirect
 	github.com/dustin/go-humanize v1.0.1 // indirect
-	github.com/google/go-querystring v1.1.0 // indirect
+	github.com/google/uuid v1.6.0 // indirect
 	github.com/mattn/go-isatty v0.0.24 // indirect
 	github.com/munnerz/goautoneg v0.0.0-20191010083416-a7dc8b61c822 // indirect
 	github.com/ncruces/go-strftime v1.0.0 // indirect
