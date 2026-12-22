@@ -19,8 +19,8 @@ same variables and comparing the results.
 - The matrix covers at least the golden cases of CFG-03, plus the operator's environment from
   `docs/operator-dropin.md` (local storage and cassandra storage) and every `REAPER_*` variable
   set to a non-default value at least once.
-- A `make image-equivalence` target, run in CI by the workflow that already has Docker
-  (`go-e2e.yml`).
+- A `make image-equivalence` target, run in CI as a job of `go.yml`, which runs on pull requests.
+  GitHub's Ubuntu runners have Docker. `go-e2e.yml` would not do: it does not run on pull requests.
 
 ## Acceptance criteria
 - Every case is equal. A difference is a CFG-03 bug: fix it there, never in the expected file.

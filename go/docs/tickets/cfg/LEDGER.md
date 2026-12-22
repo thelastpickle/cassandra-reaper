@@ -17,10 +17,19 @@ Inherited from [`../README.md`](../README.md) (conventions, definition of done) 
 [the ticket automation design](../../specs/2026-12-14-ticket-automation-design.md), including
 its "Lessons" sections. What differs for this epic:
 
-- **Integration branch: `go`**, published to `origin/go`. Ticket branches are
-  `cfg-NN-<short-name>`, branched from `go`, one ticket per branch. Each one is fast-forward
-  merged into `go` once `make lint test build` passes locally. Then push, and wait for the `Go`
-  workflow to be green on that commit before the next ticket starts.
+- **Epic branch: `go-config-file`**, branched from `go`. A single pull request goes from
+  `go-config-file` into `go`, and the user merges it once the epic is done. Ticket branches are
+  `cfg-NN-<short-name>`, branched from `go-config-file`, one ticket per branch. Each one is
+  fast-forward merged into `go-config-file` once `make lint test build` passes locally, then
+  pushed.
+- **CI gate.** The `Go` and `Go quality` workflows run on the pull request, not on pushes to
+  `go-config-file`, so open the PR (draft) before the first ticket merges. Wait for the PR's
+  checks to be green on the pushed commit before the next ticket starts.
+  - `Go e2e` does not run on pull requests: start it with
+    `gh workflow run go-e2e.yml --ref go-config-file` for tickets that need it (CFG-04, CFG-18).
+  - CFG-04 adds the image-equivalence job to a workflow that also runs on pull requests.
+- **Keeping up with `go`.** Merge `go` into `go-config-file` when `go` moves (never rebase the
+  published branch), and record it in the batch report.
 - **Commit prefix:** `go/config:` (or `go/logging:`, `go/api:` for tickets in those packages).
   Each message ends with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
 - **Java oracle.** Jackson, Dropwizard 5.0.2, logback and the image scripts are never ported
@@ -38,7 +47,7 @@ its "Lessons" sections. What differs for this epic:
   3. dispatches the implementing agent;
   4. re-runs `make lint test build` itself;
   5. writes any missing forward notes;
-  6. merges, pushes, and waits for CI;
+  6. merges into `go-config-file`, pushes, and waits for the PR's checks;
   7. updates this ledger in the same push (`go/docs:` commit).
 
 ## Status
@@ -133,7 +142,8 @@ reopen them in a plan.
 | `server.type: simple`, context paths, appender types other than console and file, and a custom request-log format are refused | Claude, in the approved spec | 07, 11, 14 |
 | `%t` prints the `thread` attribute, or `main` | Claude, settling the spec's builder item | 09, 12 |
 | Logger names live in a new `internal/logging` package, which `config` imports | Claude, settling the spec's builder item | 09–15 |
-| Ticket prefix `CFG`, directory `go/docs/tickets/cfg/`, integration branch `go` | Claude | all |
+| Ticket prefix `CFG`, directory `go/docs/tickets/cfg/` | Claude | all |
+| The epic lands through one PR from `go-config-file` into `go` (2026-12-22) | user | all |
 
 New decisions go here, dated, with who made them.
 
