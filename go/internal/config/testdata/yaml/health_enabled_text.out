@@ -1,0 +1,4 @@
+ERROR
+health_enabled_text.yml has an error:
+  * Incorrect type of value at: health.enabled; is of type: String, expected: boolean
+

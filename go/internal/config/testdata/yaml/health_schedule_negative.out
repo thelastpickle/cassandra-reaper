@@ -1,0 +1,5 @@
+ERROR
+health_schedule_negative.yml has the following errors:
+  * health.healthChecks[0].schedule.failureAttempts must be greater than or equal to 0
+  * health.healthChecks[0].schedule.successAttempts must be greater than or equal to 0
+

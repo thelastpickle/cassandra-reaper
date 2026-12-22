@@ -1,0 +1,4 @@
+ERROR
+autoscheduling_duration_text.yml has an error:
+  * Incorrect type of value at: autoScheduling.initialDelayPeriod; is of type: String, expected: Duration
+

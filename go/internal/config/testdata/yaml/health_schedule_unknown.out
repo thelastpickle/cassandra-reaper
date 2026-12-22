@@ -1,0 +1,10 @@
+ERROR
+health_schedule_unknown.yml has an error:
+  * Unrecognized field at: health.healthChecks.[0].schedule.fooBar
+    Did you mean?:
+      - initialDelay
+      - checkInterval
+      - failureAttempts
+      - downtimeInterval
+      - successAttempts
+

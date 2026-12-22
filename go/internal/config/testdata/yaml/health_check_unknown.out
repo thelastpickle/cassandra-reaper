@@ -1,0 +1,10 @@
+ERROR
+health_check_unknown.yml has an error:
+  * Unrecognized field at: health.healthChecks.[0].fooBar
+    Did you mean?:
+      - type
+      - name
+      - critical
+      - schedule
+      - initialState
+

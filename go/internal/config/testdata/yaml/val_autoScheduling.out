@@ -1,0 +1,4 @@
+OK
+autoScheduling.enabled=false
+autoScheduling.excludedKeyspaces=[]
+autoScheduling.adaptive=false

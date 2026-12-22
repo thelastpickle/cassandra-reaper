@@ -1,0 +1,4 @@
+ERROR
+httpclientconf_retries_text.yml has an error:
+  * Incorrect type of value at: httpClientConfiguration.retries; is of type: String, expected: int
+

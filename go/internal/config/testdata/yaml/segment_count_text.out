@@ -1,0 +1,4 @@
+ERROR
+segment_count_text.yml has an error:
+  * Incorrect type of value at: segmentCount; is of type: String, expected: int
+

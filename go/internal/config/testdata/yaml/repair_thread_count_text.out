@@ -1,0 +1,4 @@
+ERROR
+repair_thread_count_text.yml has an error:
+  * Incorrect type of value at: repairThreadCount; is of type: String, expected: Integer
+

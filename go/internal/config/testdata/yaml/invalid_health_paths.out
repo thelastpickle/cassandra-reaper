@@ -1,0 +1,4 @@
+ERROR
+invalid_health_paths.yml has an error:
+  * health.healthCheckUrlPaths size must be between 1 and 2147483647
+

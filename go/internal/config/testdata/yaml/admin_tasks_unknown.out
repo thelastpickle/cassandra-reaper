@@ -1,0 +1,6 @@
+ERROR
+admin_tasks_unknown.yml has an error:
+  * Unrecognized field at: admin.tasks.fooBar
+    Did you mean?:
+      - printStackTraceOnError
+

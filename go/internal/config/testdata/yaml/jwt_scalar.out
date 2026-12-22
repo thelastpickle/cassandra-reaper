@@ -1,0 +1,5 @@
+ERROR
+jwt_scalar.yml has an error:
+  * Failed to parse configuration at: accessControl.jwt; Cannot construct instance of `io.cassandrareaper.ReaperApplicationConfiguration$JwtConfiguration` (although at least one Creator exists): no String-argument constructor/factory method to deserialize from String value ('s')
+ at [Source: UNKNOWN; byte offset: #UNKNOWN] (through reference chain: io.cassandrareaper.ReaperApplicationConfiguration["accessControl"]->io.cassandrareaper.ReaperApplicationConfiguration$AccessControlConfiguration["jwt"])
+

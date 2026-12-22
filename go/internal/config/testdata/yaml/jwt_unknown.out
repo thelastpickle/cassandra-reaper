@@ -1,0 +1,6 @@
+ERROR
+jwt_unknown.yml has an error:
+  * Unrecognized field at: accessControl.jwt.fooBar
+    Did you mean?:
+      - secret
+

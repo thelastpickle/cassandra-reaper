@@ -1,0 +1,4 @@
+ERROR
+admin_hc_text.yml has an error:
+  * Incorrect type of value at: admin.healthChecks.minThreads; is of type: String, expected: int
+

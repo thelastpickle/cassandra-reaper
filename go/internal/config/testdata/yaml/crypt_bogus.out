@@ -1,0 +1,5 @@
+ERROR
+crypt_bogus.yml has an error:
+  * Failed to parse configuration at: cryptograph; Could not resolve type id 'bogus' as a subtype of `io.cassandrareaper.crypto.CryptographFactory`: known type ids = [symmetric] (for POJO property 'cryptograph')
+ at [Source: UNKNOWN; byte offset: #UNKNOWN] (through reference chain: io.cassandrareaper.ReaperApplicationConfiguration["cryptograph"])
+

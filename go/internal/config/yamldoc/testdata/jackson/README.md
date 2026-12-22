@@ -18,7 +18,7 @@ logback 1.5), Java 17.
 1. Build the jar from a master checkout, with Java 17:
    `mvn -pl src/server package -DskipTests -Denforcer.skip=true`.
 2. In this directory: `./cases.sh .` writes the `.yml` files, then
-   `./capture.sh <checkout>/src/server/target/cassandra-reaper-<version>.jar` writes the `.out`
+   `./capture.sh <checkout>/src/server/target/cassandra-reaper-<version>.jar [dir]` writes the `.out`
    files. `Capture.java` loads each file exactly as `ReaperApplication check <file>` does
    (same bootstrap, same configuration factory), but prints the probed values.
 

@@ -1,0 +1,9 @@
+ERROR
+admin_hc_unknown.yml has an error:
+  * Unrecognized field at: admin.healthChecks.fooBar
+    Did you mean?:
+      - maxThreads
+      - minThreads
+      - workQueueSize
+      - servletEnabled
+

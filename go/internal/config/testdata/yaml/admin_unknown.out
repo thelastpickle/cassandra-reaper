@@ -1,0 +1,7 @@
+ERROR
+admin_unknown.yml has an error:
+  * Unrecognized field at: admin.fooBar
+    Did you mean?:
+      - tasks
+      - healthChecks
+

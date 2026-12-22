@@ -1,0 +1,4 @@
+ERROR
+admin_servlet_text.yml has an error:
+  * Incorrect type of value at: admin.healthChecks.servletEnabled; is of type: String, expected: boolean
+

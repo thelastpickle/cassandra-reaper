@@ -6,10 +6,11 @@
 //   OK, then one line <path>=<value> per path of the first-line comment "# probe: <path>, ...";
 //   or ERROR, then the exception message exactly as getMessage() gives it.
 //
-// A probe path is read with getters: segments are separated by dots, "name[i]" indexes a list,
+// A probe path is read with getters: segments are separated by dots, "name[i]" indexes a list (null past its end),
 // a map takes the longest remaining dotted key it holds, Optional is unwrapped. "logging" and
-// "server" read getLoggingFactory() and getServerFactory(). A path ending in "@level" prints the
-// logback level DefaultLoggingFactory.toLevel gives for the text.
+// "server" read getLoggingFactory() and getServerFactory(). A segment ending in "()" calls the
+// method of that exact name ("isEnableCrossOrigin()", "getMetricsFactory()"). A path ending in
+// "@level" prints the logback level DefaultLoggingFactory.toLevel gives for the text.
 
 import io.cassandrareaper.ReaperApplication;
 import io.cassandrareaper.ReaperApplicationConfiguration;
@@ -100,7 +101,8 @@ public class Capture {
       }
       cur = unwrap(property(cur, part));
       if (index != null && cur != null) {
-        cur = unwrap(((List<?>) cur).get(index));
+        List<?> list = (List<?>) cur;
+        cur = index < list.size() ? unwrap(list.get(index)) : null;
       }
     }
     if (level) {
@@ -116,6 +118,9 @@ public class Capture {
   }
 
   static Object property(Object obj, String name) throws Exception {
+    if (name.endsWith("()")) {
+      return method(obj, name.substring(0, name.length() - 2));
+    }
     String cap = Character.toUpperCase(name.charAt(0)) + name.substring(1);
     List<String> getters = new ArrayList<>(List.of("get" + cap, "is" + cap, name));
     if (name.equals("logging")) {
@@ -144,5 +149,18 @@ public class Capture {
       }
     }
     throw new IllegalArgumentException("no property " + name + " on " + obj.getClass());
+  }
+
+  static Object method(Object obj, String name) throws Exception {
+    for (Class<?> c = obj.getClass(); c != null; c = c.getSuperclass()) {
+      try {
+        Method m = c.getDeclaredMethod(name);
+        m.setAccessible(true);
+        return m.invoke(obj);
+      } catch (NoSuchMethodException e) {
+        // next class up
+      }
+    }
+    throw new IllegalArgumentException("no method " + name + " on " + obj.getClass());
   }
 }

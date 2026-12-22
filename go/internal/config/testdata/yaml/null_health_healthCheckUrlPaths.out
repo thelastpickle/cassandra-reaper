@@ -1,0 +1,4 @@
+ERROR
+null_health_healthCheckUrlPaths.yml has an error:
+  * health.healthCheckUrlPaths must not be null
+

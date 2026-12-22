@@ -1,0 +1,5 @@
+ERROR
+jmxports_list.yml has an error:
+  * Failed to parse configuration at: jmxPorts; Cannot deserialize value of type `java.util.LinkedHashMap<java.lang.String,java.lang.Integer>` from Array value (token `JsonToken.START_ARRAY`)
+ at [Source: UNKNOWN; byte offset: #UNKNOWN] (through reference chain: io.cassandrareaper.ReaperApplicationConfiguration["jmxPorts"])
+
