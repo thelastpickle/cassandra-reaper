@@ -17,7 +17,7 @@ Inherited from [`../README.md`](../README.md) (conventions, definition of done) 
 [the ticket automation design](../../specs/2026-12-14-ticket-automation-design.md), including
 its "Lessons" sections. What differs for this epic:
 
-- **Epic branch: `go-config-file`**, branched from `go`. A single pull request goes from
+- **Epic branch: `go-config-file`**, branched from `go`. A single pull request ([#1777](https://github.com/thelastpickle/cassandra-reaper/pull/1777), draft) goes from
   `go-config-file` into `go`, and the user merges it once the epic is done. Ticket branches are
   `cfg-NN-<short-name>`, branched from `go-config-file`, one ticket per branch. Each one is
   fast-forward merged into `go-config-file` once `make lint test build` passes locally, then
