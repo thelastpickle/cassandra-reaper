@@ -47,3 +47,12 @@ then read it like any hand-written file. This is what lets one path serve both m
 ## Acceptance criteria
 - Each golden render, after `Substitute` and `yamldoc.Parse`, gives the expected tree.
 - The Go image contains `/etc/cassandra-reaper/cassandra-reaper.yml`, readable by uid 1001.
+
+## Note from CFG-01
+
+- **Aliases and merge keys are not resolved, as in Java.** An alias reads as a string holding the
+  anchor's name, and `<<` is an ordinary key. Only the first document of a file is read. YAML 1.1
+  words (`yes`, `off`) are booleans, and `010` is octal. Strings read numbers as Jackson prints them
+  (`1e3` gives `"1000.0"`).
+- **Paths use Jackson's form:** `server.applicationConnectors.[0].port`. Map them back to `REAPER_*`
+  variables in that form.

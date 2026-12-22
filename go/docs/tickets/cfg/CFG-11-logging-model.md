@@ -53,3 +53,25 @@ appenders per logger with additivity, and a threshold per appender.
 
 ## Acceptance criteria
 - The startup log in Docker mode is unchanged by this ticket, byte for byte.
+
+## Note from CFG-01
+
+- **Paths use Jackson's form, with a dot before an index:** `server.applicationConnectors.[0].port`.
+  Messages and tests use that form, not `[0]` without the dot.
+- **Null is not always absent.** A primitive setter (`int`, `boolean`, `double`) turns an explicit
+  null, `""` or `"null"` into 0 or false, and the key then passes `@NotNull`. A wrapper setter
+  leaves the field null, so the getter default applies. An explicit null also replaces a
+  field-initializer default with null. Tell the cases apart with `n != nil` alongside `present`.
+- **Enums are case-insensitive** (`parallel`): read them with `Str()` and match by name.
+- **Java reports the first error in document order.** Calling `CheckKeys` before reading values
+  can report an unknown key where Java reports an earlier type error. The file is refused either
+  way.
+- **More captures:** `internal/config/yamldoc/testdata/jackson/Capture.java` probes getters by path
+  (`@level` gives a logback level). Run `./cases.sh .`, then `./capture.sh <jar>`.
+- **Polymorphic lists:** a missing or unknown `type` fails at the item's path
+  (`server.applicationConnectors.[0]`). Each type then has its own key set.
+- **Dropwizard durations and sizes must be text.** A bare `10` is refused. Duration units are
+  case-sensitive; size units are not.
+- **`logging.loggers` values** are a level or a logger object: walk `Entries()`, not
+  `StringMap()`. `Level()` follows Dropwizard: unquoted `off` is OFF, `on` is TRACE, and an unknown
+  name is INFO without error. `logging.loggers: ~` fails binding in Java.

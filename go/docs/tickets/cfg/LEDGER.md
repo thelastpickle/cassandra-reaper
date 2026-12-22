@@ -56,7 +56,7 @@ Status values: `todo` · `planned` · `in progress` · `merged` (CI pending) · 
 
 | ID | Title | Est. | Depends on | Batch | Status | Branch | Merge commit | Notes |
 |---|---|---|---|---|---|---|---|---|
-| [CFG-01](CFG-01-yaml-document.md) | YAML document layer with Jackson semantics | 1.5d | — | 1 | todo | | | adds `go.yaml.in/yaml/v3` |
+| [CFG-01](CFG-01-yaml-document.md) | YAML document layer with Jackson semantics | 1.5d | — | 1 | merged | `cfg-01-yaml-document` | `cc80fd06` | adds `go.yaml.in/yaml/v3` v3.0.6; 439 captures |
 | [CFG-02](CFG-02-substitution.md) | `${VAR}` substitution as Dropwizard does it | 1d | — | 1 | todo | | | |
 | [CFG-03](CFG-03-image-template.md) | Render the image's config from `REAPER_*` | 2d | 01, 02 | 2 | todo | | | changes `go/Dockerfile` |
 | [CFG-04](CFG-04-image-equivalence.md) | Prove the rendered config equals the Java image's | 1.5d | 03 | 3 | todo | | | needs Docker in CI |
@@ -145,6 +145,9 @@ reopen them in a plan.
 | Ticket prefix `CFG`, directory `go/docs/tickets/cfg/` | Claude | all |
 | The epic lands through one PR from `go-config-file` into `go` (2026-12-22) | user | all |
 
+| Paths in messages use Jackson's form, `server.applicationConnectors.[0].port`, as Java's errors print them (2026-12-22) | Claude, from the CFG-01 captures | all |
+| Deviations from Java accepted in CFG-01: an alias to an anchor that does not exist (`*nope`) is refused (Java reads the string `nope`); a null item in a string list reads as `""`; ISO and Dropwizard durations are capped at about 292 years (2026-12-22) | Claude, recorded for the user in the batch 1 report | 01 |
+
 New decisions go here, dated, with who made them.
 
 ## Stop conditions
@@ -163,7 +166,7 @@ Re-check them whenever `master` is merged.
 
 | File in `go/` | Java source | Master commit | Ticket |
 |---|---|---|---|
-| | | | |
+| `internal/config/yamldoc/testdata/jackson/*.out` | `Capture.java` run on the master jar (Jackson, SnakeYAML, Dropwizard 5.0.2 as `ReaperApplication` configures them) | `86623305` | CFG-01 |
 
 ## Forward notes
 
@@ -172,7 +175,10 @@ This list is the index.
 
 | From | To | Note |
 |---|---|---|
-| | | |
+| CFG-01 | 03, 15 | Aliases and `<<` are not resolved (as in Java); first document only; YAML 1.1 words; Jackson's path form |
+| CFG-01 | 05, 07, 11 | Paths are `a.[0].b`; null is not always absent (primitive setters); enums are case-insensitive; first error in document order |
+| CFG-01 | 07, 11 | Polymorphic `type` errors at the item's path; Dropwizard durations and sizes must be text |
+| CFG-01 | 11 | `loggers` values are a level or an object; `Level()` rules (`off`, `on`, unknown is INFO) |
 
 ## Batch reports
 
