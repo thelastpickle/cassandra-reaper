@@ -1,0 +1,4 @@
+ERROR
+IllegalStateException
+Infinite loop in property interpolation of k: ${SELF}
+: SELF

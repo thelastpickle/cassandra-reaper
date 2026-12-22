@@ -1,0 +1,4 @@
+OK
+segmentCountPerNode: 64
+storageType: memory
+scheduleRetryDelay: PT1H

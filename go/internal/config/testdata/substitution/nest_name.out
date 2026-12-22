@@ -1,0 +1,3 @@
+ERROR
+UndefinedEnvironmentVariableException
+Cannot resolve variable '${NAME_OF_A' (enableSubstitutionInVariables=false).
