@@ -56,8 +56,8 @@ Status values: `todo` · `planned` · `in progress` · `merged` (CI pending) · 
 
 | ID | Title | Est. | Depends on | Batch | Status | Branch | Merge commit | Notes |
 |---|---|---|---|---|---|---|---|---|
-| [CFG-01](CFG-01-yaml-document.md) | YAML document layer with Jackson semantics | 1.5d | — | 1 | merged | `cfg-01-yaml-document` | `cc80fd06` | adds `go.yaml.in/yaml/v3` v3.0.6; 439 captures |
-| [CFG-02](CFG-02-substitution.md) | `${VAR}` substitution as Dropwizard does it | 1d | — | 1 | todo | | | |
+| [CFG-01](CFG-01-yaml-document.md) | YAML document layer with Jackson semantics | 1.5d | — | 1 | done | `cfg-01-yaml-document` | `cc80fd06` | adds `go.yaml.in/yaml/v3` v3.0.6; 439 captures |
+| [CFG-02](CFG-02-substitution.md) | `${VAR}` substitution as Dropwizard does it | 1d | — | 1 | merged | `cfg-02-substitution` | `ce97cec1` | 91 captures; adds `DecodeSource` |
 | [CFG-03](CFG-03-image-template.md) | Render the image's config from `REAPER_*` | 2d | 01, 02 | 2 | todo | | | changes `go/Dockerfile` |
 | [CFG-04](CFG-04-image-equivalence.md) | Prove the rendered config equals the Java image's | 1.5d | 03 | 3 | todo | | | needs Docker in CI |
 | [CFG-05](CFG-05-reaper-settings.md) | Reaper's own settings from the YAML tree | 2d | 01 | 1 | todo | | | starts `configuration.md` |
@@ -114,7 +114,7 @@ updates this table in the same commit and adds a forward note to every ticket th
 | Name | Defined in | Used by |
 |---|---|---|
 | package `internal/config/yamldoc`: `Parse([]byte) (*Node, error)`, `Node` (path, kind, line), `PathError{Path string; Err error}` | 01 | 03, 04, 05, 07, 11, 15, 16 |
-| `config.Substitute(src string, lookup func(string) (string, bool)) (string, error)` | 02 | 04, 15, 16 |
+| `config.Substitute(src string, lookup func(string) (string, bool)) (string, error)`, `config.SubstitutionError{Name}`, `config.DecodeSource([]byte) string` | 02 | 04, 15, 16 |
 | `config.ImageTemplatePath`, `config.RenderImageConfig(template []byte, env func(string) (string, bool)) ([]byte, error)` | 03 | 04, 15 |
 | `config.FromYAML(root *yamldoc.Node) (*Config, []Warning, error)`; `decodeServer` and `decodeLogging` hooks | 05 | 07, 11, 14, 15, 16 |
 | `Config.SegmentCount`, `RepairThreadCount`, `ClusterTimeoutInDays`, `RepairRunThreadCount` | 05 | 06 |
@@ -147,6 +147,7 @@ reopen them in a plan.
 
 | Paths in messages use Jackson's form, `server.applicationConnectors.[0].port`, as Java's errors print them (2026-12-22) | Claude, from the CFG-01 captures | all |
 | Deviations from Java accepted in CFG-01: an alias to an anchor that does not exist (`*nope`) is refused (Java reads the string `nope`); a null item in a string list reads as `""`; ISO and Dropwizard durations are capped at about 292 years (2026-12-22) | Claude, recorded for the user in the batch 1 report | 01 |
+| Deviation in CFG-02: the cycle error drops Java's " of <text>", which can hold substituted secrets (the spec's anti-goal outranks byte parity of a message for a file Java also refuses) (2026-12-22) | Claude, recorded for the user in the batch 1 report | 02, 16 |
 
 New decisions go here, dated, with who made them.
 
@@ -167,6 +168,7 @@ Re-check them whenever `master` is merged.
 | File in `go/` | Java source | Master commit | Ticket |
 |---|---|---|---|
 | `internal/config/yamldoc/testdata/jackson/*.out` | `Capture.java` run on the master jar (Jackson, SnakeYAML, Dropwizard 5.0.2 as `ReaperApplication` configures them) | `86623305` | CFG-01 |
+| `internal/config/testdata/substitution/*.out` | `Substitute.java` run on the master jar (commons-text 1.15.0, Dropwizard 5.0.2 source providers), JDK 17 on macOS | `86623305` | CFG-02 |
 
 ## Forward notes
 
@@ -178,6 +180,7 @@ This list is the index.
 | CFG-01 | 03, 15 | Aliases and `<<` are not resolved (as in Java); first document only; YAML 1.1 words; Jackson's path form |
 | CFG-01 | 05, 07, 11 | Paths are `a.[0].b`; null is not always absent (primitive setters); enums are case-insensitive; first error in document order |
 | CFG-01 | 07, 11 | Polymorphic `type` errors at the item's path; Dropwizard durations and sizes must be text |
+| CFG-02 | 03, 04, 15, 16 | An empty variable never takes its default; the second pass substitutes values again; substitution runs in comments; read files with `DecodeSource`, then `Substitute`; error texts |
 | CFG-01 | 11 | `loggers` values are a level or an object; `Level()` rules (`off`, `on`, unknown is INFO) |
 
 ## Batch reports

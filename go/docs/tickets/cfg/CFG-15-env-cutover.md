@@ -48,3 +48,22 @@ template read like any other file.
   (`1e3` gives `"1000.0"`).
 - **Paths use Jackson's form:** `server.applicationConnectors.[0].port`. Map them back to `REAPER_*`
   variables in that form.
+
+## Note from CFG-02
+
+- **An empty variable stays empty.** A variable set to `""` does not fall back to its default:
+  `${REAPER_X:-def}` gives `""`, so in YAML `k: ${REAPER_X:-def}` becomes `k: `, which is null.
+- **Values go in verbatim, then the second pass substitutes them again.** `$` in a value stays
+  (`p$$q`). A value of `$${A}` reaches the second pass as `${A}` and is filled in.
+- **A variable name runs to the first `}`.** `${A:-${B}}` works only because of the second pass.
+  `${A:-${UNSET}}` gives `alpha}`.
+- **Substitution ignores YAML.** It runs inside comments, quotes and keys, so an undefined `${X}`
+  in a comment is an error.
+- **Reading a file:** call `config.DecodeSource(bytes)` (JDK 17's UTF-8 decoding: malformed input
+  becomes U+FFFD the way Java splits it, and a BOM is kept), then
+  `config.Substitute(text, os.LookupEnv)`.
+- **Errors:** an undefined variable is a `*config.SubstitutionError{Name}` with Java's message,
+  `Cannot resolve variable 'NAME' (enableSubstitutionInVariables=false).`. A cycle gives
+  `Infinite loop in property interpolation: A->B`, which is Java's message without the text, a
+  deliberate deviation. Check how Dropwizard's `BaseConfigurationFactory` and the `server` command
+  wrap these messages before printing them.

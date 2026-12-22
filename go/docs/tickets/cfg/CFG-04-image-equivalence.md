@@ -25,3 +25,14 @@ same variables and comparing the results.
 ## Acceptance criteria
 - Every case is equal. A difference is a CFG-03 bug: fix it there, never in the expected file.
 - The job is green in CI.
+
+## Note from CFG-02
+
+- **An empty variable stays empty.** A variable set to `""` does not fall back to its default:
+  `${REAPER_X:-def}` gives `""`, so in YAML `k: ${REAPER_X:-def}` becomes `k: `, which is null.
+- **Values go in verbatim, then the second pass substitutes them again.** `$` in a value stays
+  (`p$$q`). A value of `$${A}` reaches the second pass as `${A}` and is filled in.
+- **A variable name runs to the first `}`.** `${A:-${B}}` works only because of the second pass.
+  `${A:-${UNSET}}` gives `alpha}`.
+- **Substitution ignores YAML.** It runs inside comments, quotes and keys, so an undefined `${X}`
+  in a comment is an error.
