@@ -155,7 +155,9 @@ Otherwise **support** it.
 | Keys | Treatment |
 |---|---|
 | Every Reaper key Go reads today | supported, unchanged |
-| `segmentCount` (deprecated), `repairThreadCount`, `clusterTimeoutInDays`, `numberOfRunsToKeepPerUnit`, `percentRepairedCheckIntervalMinutes` | supported. Go hard-codes Java's getter defaults today because the image never sets these. They become settable, and every place that uses the hard-coded value reads the config instead |
+| `segmentCount` (deprecated), `clusterTimeoutInDays`, `numberOfRunsToKeepPerUnit`, `percentRepairedCheckIntervalMinutes` | supported. Go hard-codes Java's getter defaults today because the image never sets these. They become settable, and every place that uses the hard-coded value reads the config instead |
+| `repairThreadCount` | warn, value ignored (user decision): it must not limit anything in Go. New runs and schedules keep Go's current default when the request gives none |
+| `repairRunThreadCount` | required, as in Java; value ignored with a warning (the rewrite's concurrency-caps decision) |
 | `jmxPorts`, `jmxCredentials`, `jmxAuth`, `jmxAddressTranslator`, `jmxConnectionTimeoutInSeconds`, `useAddressTranslator`, `cryptograph` | warn when `httpManagement.enabled` is true. Otherwise refused by the existing JMX guard |
 | `enforcedLocalNode`, `enforcedLocalClusterName`, `enforcedLocalDatacenter` | warn. They only matter in sidecar mode, which is refused |
 | `cassandra`, `activateQueryLogger`, `enableConcurrentMigrations` | warn when storage is memory or SQLite. `storageType: cassandra` is refused (until project 2) |
