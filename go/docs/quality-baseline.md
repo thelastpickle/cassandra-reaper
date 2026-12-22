@@ -80,13 +80,6 @@ The times are those of the whole job, setup included.
 | internal/api | 94.15 | 98.84 | 563 | 35 | 7 | 0 | 10 min 34 s |
 | internal/service | 99.44 | 99.17 | 716 | 4 | 6 | 1 | 29 min 32 s |
 
-After the gap-closing tests of 2026-12-22, a local macOS run (12 workers) of `internal/api` at the
-parent commit 8edf3e49 plus those tests gave efficacy 96.98%, mutant coverage 98.84%, 578 killed, 18 lived,
-7 not covered, 0 timed out (2 further mutants at `view/json_types.go:155` hit the run timeout, a memory
-runaway the CI run counts as killed). The same run of `internal/storage` with its gap-closing tests gave
-efficacy 92.51%, mutant coverage 100%, 247 killed, 20 lived, 0 not covered, 2 run timed out (both the
-endless loop at `encode.go:264`, which only CI's memory limit turns into kills).
-
 - The 4-worker estimate above was pessimistic: `internal/service` takes about 30 minutes, half of
   it, and every job is far under its 240-minute limit.
 - `internal/core` scores 92.82 on Linux (here and in a Linux container), against 93.92 on macOS:
@@ -94,3 +87,11 @@ endless loop at `encode.go:264`, which only CI's memory limit turns into kills).
 - httpproxy's extra kill is the test added in e7c19930. In api and storage no mutant times out any
   more: the endless loops that kept allocating now die on the memory limit and count as killed.
 - The fuzz job took 17 min 13 s and the race job 4 min 36 s.
+
+Locally on macOS (no `ulimit -v`), after the gap-closing tests of 2026-12-22: `internal/api` at the
+parent commit 8edf3e49 plus those tests (12 workers) gave efficacy 96.98%, mutant coverage 98.84%, 578
+killed, 18 lived, 7 not covered, 0 timed out (2 further mutants at `view/json_types.go:155` hit the run
+timeout, a memory runaway the CI run counts as killed). A separate run of `internal/storage` at 3d619d70
+plus its gap-closing tests gave efficacy 92.51%, mutant coverage 100%, 247 killed, 20 lived, 0 not
+covered, 2 run timed out (both the endless loop at `encode.go:264`, which only CI's memory limit turns
+into kills).

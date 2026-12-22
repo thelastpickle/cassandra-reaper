@@ -106,7 +106,7 @@ func validLeaf() leafSpec {
 	}
 }
 
-// serve starts an HTTPS server presenting the leaf followed by the given extra certificates.
+// serve starts an HTTPS server presenting the leaf, followed by the intermediate when sendIntermediate is true.
 // It does not ask for a client certificate: only the client's verification of the server is tested.
 func serve(t *testing.T, c chain, sendIntermediate bool) *httptest.Server {
 	t.Helper()
@@ -157,6 +157,9 @@ func TestClientTLSConfig_refusedChecks(t *testing.T) {
 			var invalid x509.CertificateInvalidError
 			if !errors.As(err, &invalid) {
 				t.Fatalf("err = %v, want an x509.CertificateInvalidError", err)
+			}
+			if !invalid.Cert.Equal(c.leaf.cert) {
+				t.Errorf("refused certificate is not the leaf")
 			}
 			if invalid.Reason != tc.reason {
 				t.Errorf("reason = %v, want %v", invalid.Reason, tc.reason)

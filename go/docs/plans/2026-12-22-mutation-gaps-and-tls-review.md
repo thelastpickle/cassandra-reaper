@@ -177,9 +177,9 @@ git commit -m "go/quality: kill the gap mutants in internal/storage"
 
 Each test builds a truststore holding only its root CA and a keystore with a client key, as `TestClientTLSConfig_mTLS` does, then connects to an `httptest` TLS server presenting the generated chain.
 
-- `TestClientTLSConfig_expiredRefused`: leaf valid from now−2h to now−1h. The request fails and the error mentions the certificate expired (`x509.CertificateInvalidError` with `Reason == x509.Expired`, found with `errors.As`).
-- `TestClientTLSConfig_notYetValidRefused`: leaf valid from now+1h to now+2h. It fails the same way (`Reason == x509.Expired`, which Go uses for both).
-- `TestClientTLSConfig_clientAuthOnlyRefused`: leaf with `ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth}`. The request fails with `x509.CertificateInvalidError`, `Reason == x509.IncompatibleUsage`.
+- `TestClientTLSConfig_expiredRefused` (built as the `expired` subtest of `TestClientTLSConfig_refusedChecks`, as are the next two, to satisfy dupl): leaf valid from now−2h to now−1h. The request fails and the error mentions the certificate expired (`x509.CertificateInvalidError` with `Reason == x509.Expired`, found with `errors.As`).
+- `TestClientTLSConfig_notYetValidRefused` (subtest `not yet valid`): leaf valid from now+1h to now+2h. It fails the same way (`Reason == x509.Expired`, which Go uses for both).
+- `TestClientTLSConfig_clientAuthOnlyRefused` (subtest `client auth only`): leaf with `ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth}`. The request fails with `x509.CertificateInvalidError`, `Reason == x509.IncompatibleUsage`.
 - `TestClientTLSConfig_intermediateAccepted`: root → intermediate → leaf, with the server sending leaf and intermediate and the truststore holding only the root. The request succeeds.
 - `TestClientTLSConfig_intermediateMissingRefused`: the same chain, but the server sends only the leaf. The request fails with `x509.UnknownAuthorityError`.
 - `TestClientTLSConfig_noPeerCertificate`: `cfg.VerifyConnection(tls.ConnectionState{})` returns the error `"tls: server sent no certificate"`.
@@ -195,9 +195,9 @@ One at a time, change `tlsconfig.go` temporarily and rerun Step 2's command. The
 
 | Temporary change in `VerifyConnection` | Test that must fail |
 |---|---|
-| `return nil` as its first line | the three refusal tests, `intermediateMissingRefused` and `noPeerCertificate` |
-| drop `KeyUsages` from `x509.VerifyOptions` | `clientAuthOnlyRefused` |
-| add `CurrentTime: time.Now().Add(-90 * time.Minute)` to the options | `expiredRefused` (its leaf is valid at that time) and `intermediateAccepted` (its leaf is not yet valid then); both failing proves the validity window is checked against the clock |
+| `return nil` as its first line | the three refusal subtests, `intermediateMissingRefused` and `noPeerCertificate` |
+| set `KeyUsages` to `[]x509.ExtKeyUsage{x509.ExtKeyUsageAny}` in the options (an empty `KeyUsages` already defaults to ServerAuth, so dropping it changes nothing) | `client auth only` |
+| add `CurrentTime: time.Now().Add(-90 * time.Minute)` to the options | `expired` (its leaf is valid at that time) and `intermediateAccepted` (its leaf is not yet valid then); both failing proves the validity window is checked against the clock |
 | skip adding `cs.PeerCertificates[1:]` to `intermediates` | `intermediateAccepted` |
 
 Expected: each listed test fails under its change. `git status` shows `tlsconfig.go` unchanged at the end.
