@@ -2,7 +2,7 @@ package service
 
 // Java member                          | Go member                         | Notes
 // SEGMENT_RUNNERS                      | segmentRunners                    | Mutex-guarded map. Production only checks and removes, as Java.
-// LOG                                  | slog.Default()                    | Same message texts; the exception goes in an "error" attribute.
+// LOG                                  | logging.For(segmentRunnerLogger)  | Same message texts; the exception goes in an "error" attribute.
 // MAX_TIMEOUT_EXTENSIONS               | maxTimeoutExtensions              |
 // REPAIR_UUID_PATTERN                  | repairUUIDPattern                 |
 // SLEEP_TIME_AFTER_POSTPONE_IN_MS      | sleepTimeAfterPostpone            | Java reads a system property; Go has no REAPER_* for it (not configurable). Tests shrink it.
@@ -51,7 +51,6 @@ package service
 import (
 	"context"
 	"fmt"
-	"log/slog"
 	"math"
 	"os"
 	"regexp"
@@ -63,9 +62,16 @@ import (
 	"time"
 
 	"github.com/thelastpickle/cassandra-reaper/go/internal/core"
+	"github.com/thelastpickle/cassandra-reaper/go/internal/logging"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/management"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/metrics"
 )
+
+// segmentRunnerLogger is the Java logger name of the code ported from SegmentRunner.
+const segmentRunnerLogger = "io.cassandrareaper.service.SegmentRunner"
+
+// snapshotProxyLogger is the Java logger name of the code ported from SnapshotProxy.
+const snapshotProxyLogger = "io.cassandrareaper.management.SnapshotProxy"
 
 // segmentRunnerClass is the Java class name metric names start with.
 const segmentRunnerClass = "io.cassandrareaper.service.SegmentRunner"
@@ -144,7 +150,7 @@ func NewSegmentRunner(appCtx *AppContext, clusterFacade ClusterFacade, segmentID
 	validationParallelism core.RepairParallelism, clusterName string, unit core.RepairUnit,
 	tablesToRepair []string, parent segmentRunnerParent) (*SegmentRunner, error) {
 	if segmentRunnersContains(segmentID) {
-		slog.Default().Error(fmt.Sprintf("SegmentRunner already exists for segment with ID: %s", segmentID))
+		logging.For(segmentRunnerLogger).Error(fmt.Sprintf("SegmentRunner already exists for segment with ID: %s", segmentID))
 		return nil, &core.ReaperError{Message: "SegmentRunner already exists for segment with ID: " + segmentID.String()}
 	}
 	return &SegmentRunner{
@@ -187,7 +193,7 @@ func postponedSegment(segment core.RepairSegment, unit core.RepairUnit) (core.Re
 //
 // Java: SegmentRunner.postponeSegment
 func postponeSegment(ctx context.Context, appCtx *AppContext, segment core.RepairSegment) error {
-	slog.Default().Info(fmt.Sprintf("Reset segment %s", segment.ID))
+	logging.For(segmentRunnerLogger).Info(fmt.Sprintf("Reset segment %s", segment.ID))
 	unit, err := appCtx.Storage.RepairUnitDao().GetRepairUnit(ctx, segment.RepairUnitID)
 	if err != nil {
 		return err
@@ -202,7 +208,7 @@ func postponeSegment(ctx context.Context, appCtx *AppContext, segment core.Repai
 
 // Java: SegmentRunner.postpone
 func postpone(ctx context.Context, appCtx *AppContext, segment core.RepairSegment, unit core.RepairUnit) error {
-	slog.Default().Info(fmt.Sprintf("Postponing segment %s", segment.ID))
+	logging.For(segmentRunnerLogger).Info(fmt.Sprintf("Postponing segment %s", segment.ID))
 	defer func() {
 		segmentRunnersRemove(segment.ID)
 		appCtx.Metrics.Counter(metricNameForPostpone(unit, segment)).Inc()
@@ -226,7 +232,7 @@ func abortSegment(ctx context.Context, appCtx *AppContext, segment core.RepairSe
 	if err := postpone(ctx, appCtx, segment, unit); err != nil {
 		return err
 	}
-	slog.Default().Info(fmt.Sprintf("Aborting repair on segment with id %s on coordinator %s",
+	logging.For(segmentRunnerLogger).Info(fmt.Sprintf("Aborting repair on segment with id %s on coordinator %s",
 		segment.ID, javaNullString(segment.CoordinatorHost)))
 
 	metric := metrics.Name(segmentRunnerClass, "abort",
@@ -319,7 +325,7 @@ func sleepCtx(ctx context.Context, d time.Duration) bool {
 func (r *SegmentRunner) Run(ctx context.Context) {
 	segment, err := r.getSegment(ctx)
 	if err != nil {
-		slog.Default().Error(fmt.Sprintf("Failed to read segment %s", r.segmentID), "error", err)
+		logging.For(segmentRunnerLogger).Error(fmt.Sprintf("Failed to read segment %s", r.segmentID), "error", err)
 		return
 	}
 	if r.takeLead(segment) {
@@ -327,7 +333,7 @@ func (r *SegmentRunner) Run(ctx context.Context) {
 			// keep the lease to apply intensity based delay
 			r.renewLead(segment)
 			if err := r.applyIntensityDelay(ctx, segment); err != nil {
-				slog.Default().Warn(fmt.Sprintf("Failed to apply intensity based delay after segment %s", r.segmentID),
+				logging.For(segmentRunnerLogger).Warn(fmt.Sprintf("Failed to apply intensity based delay after segment %s", r.segmentID),
 					"error", err)
 			}
 		}
@@ -342,7 +348,7 @@ func (r *SegmentRunner) applyIntensityDelay(ctx context.Context, segment core.Re
 	if err != nil {
 		return err
 	}
-	slog.Default().Info(fmt.Sprintf("Blocking for %d ms to apply intensity based delay after segment %s in repair %s",
+	logging.For(segmentRunnerLogger).Info(fmt.Sprintf("Blocking for %d ms to apply intensity based delay after segment %s in repair %s",
 		delay, r.segmentID, r.parent.GetRepairRunID()))
 
 	for time.Since(endTime).Milliseconds() < delay {
@@ -366,7 +372,7 @@ func (r *SegmentRunner) postponeCurrentSegment(ctx context.Context) error {
 		return err
 	}
 	if !sleepCtx(ctx, sleepTimeAfterPostpone) {
-		slog.Default().Debug("Interrupted while sleeping after a segment was postponed... weird stuff...")
+		logging.For(segmentRunnerLogger).Debug("Interrupted while sleeping after a segment was postponed... weird stuff...")
 	}
 	return nil
 }
@@ -388,7 +394,7 @@ func (r *SegmentRunner) postponeCurrentSegmentLocked(ctx context.Context) error 
 
 // Java: SegmentRunner.runRepair
 func (r *SegmentRunner) runRepair(ctx context.Context) bool {
-	log := slog.Default()
+	log := logging.For(segmentRunnerLogger)
 	log.Debug(fmt.Sprintf("Run repair for segment #%s", r.segmentID))
 	segment, err := r.getSegment(ctx)
 	if err != nil {
@@ -419,7 +425,7 @@ func (r *SegmentRunner) runRepair(ctx context.Context) bool {
 // an error takes the catch (RuntimeException | ReaperException) branch. It updates *segment as
 // Java reassigns segment, which runRepair's finally reads.
 func (r *SegmentRunner) tryRunRepair(ctx context.Context, segment *core.RepairSegment) (bool, error) {
-	log := slog.Default()
+	log := logging.For(segmentRunnerLogger)
 	stop := r.appCtx.Metrics.Timer(r.metricNameForRunRepair(*segment)).Time()
 	defer stop()
 
@@ -512,7 +518,7 @@ func (r *SegmentRunner) tryRunRepair(ctx context.Context, segment *core.RepairSe
 // Java: SegmentRunner.processTriggeredSegment
 func (r *SegmentRunner) processTriggeredSegment(ctx context.Context, segment core.RepairSegment,
 	coordinator management.CassandraManagementProxy, repairNo int) error {
-	log := slog.Default()
+	log := logging.For(segmentRunnerLogger)
 
 	r.parent.UpdateLastEvent(fmt.Sprintf("Triggered repair of segment %s via host %s", segment.ID, coordinator.GetHost()))
 
@@ -637,7 +643,7 @@ func javaOptional(progress *management.ProgressEventType) string {
 // Java: SegmentRunner.handle
 func (r *SegmentRunner) Handle(repairNo int, progress *management.ProgressEventType, message string,
 	proxy management.CassandraManagementProxy) {
-	log := slog.Default()
+	log := logging.For(segmentRunnerLogger)
 	ctx := context.Background()
 
 	segment, err := r.getSegment(ctx)
@@ -712,7 +718,7 @@ func (r *SegmentRunner) handleLocked(ctx context.Context, progress *management.P
 func (r *SegmentRunner) handleJmxNotificationForCassandra22(ctx context.Context, progress *management.ProgressEventType,
 	currentSegment core.RepairSegment, repairNumber int, failOutsideSynchronizedBlock bool,
 	proxy management.CassandraManagementProxy) (bool, error) {
-	log := slog.Default()
+	log := logging.For(segmentRunnerLogger)
 	runID := r.parent.GetRepairRunID()
 
 	switch *progress {
@@ -791,7 +797,7 @@ func (r *SegmentRunner) setSegmentRunningOrFailed(ctx context.Context, currentSe
 			return err
 		}
 
-		slog.Default().Debug(fmt.Sprintf("updated segment %s with state %s", r.segmentID, core.SegmentStateRunning))
+		logging.For(segmentRunnerLogger).Debug(fmt.Sprintf("updated segment %s with state %s", r.segmentID, core.SegmentStateRunning))
 		return nil
 	}
 	r.segmentFailed.Store(true)
@@ -802,7 +808,7 @@ func (r *SegmentRunner) setSegmentRunningOrFailed(ctx context.Context, currentSe
 // marks it failed when it had already timed out or its lead is lost. Called with r.condition held.
 func (r *SegmentRunner) setSegmentDoneOrFailed(ctx context.Context, currentSegment core.RepairSegment, repairNumber int,
 	proxy management.CassandraManagementProxy) error {
-	log := slog.Default()
+	log := logging.For(segmentRunnerLogger)
 	// dropped: distributed-only (catch AssertionError)
 	if r.segmentFailed.Load() {
 		log.Debug(fmt.Sprintf("Got SUCCESS for segment with id '%s' and repair number '%d', but it had already timed out",
@@ -853,7 +859,7 @@ func (r *SegmentRunner) tryClearSnapshots(ctx context.Context, message string) e
 			}
 			proxy, err := r.clusterFacade.ConnectEndpoints(ctx, cluster, []string{involvedNode})
 			if err != nil {
-				slog.Default().Warn(fmt.Sprintf("Failed to clear snapshot after failed session for host %s, keyspace %s: %s",
+				logging.For(segmentRunnerLogger).Warn(fmt.Sprintf("Failed to clear snapshot after failed session for host %s, keyspace %s: %s",
 					involvedNode, keyspace, err.Error()), "error", err)
 				continue
 			}
@@ -877,7 +883,7 @@ func clearSnapshot(ctx context.Context, proxy management.CassandraManagementProx
 		return &IllegalArgumentError{Message: "repairId cannot be null or empty string"}
 	}
 	if err := proxy.ClearSnapshot(ctx, repairID, keyspaceName); err != nil {
-		slog.Default().Error("failed to clear snapshot "+repairID+" in keyspace "+keyspaceName, "error", err)
+		logging.For(snapshotProxyLogger).Error("failed to clear snapshot "+repairID+" in keyspace "+keyspaceName, "error", err)
 	}
 	return nil
 }
@@ -899,10 +905,10 @@ func (r *SegmentRunner) intensityBasedDelayMillis(ctx context.Context, intensity
 		repairStart := repairSegment.StartTime.UnixMilli()
 		repairDuration := max(1, repairEnd-repairStart)
 		delay := javaLong(float64(repairDuration)/intensity - float64(repairDuration))
-		slog.Default().Debug(fmt.Sprintf("Scheduling next runner run() with delay %d ms", delay))
+		logging.For(segmentRunnerLogger).Debug(fmt.Sprintf("Scheduling next runner run() with delay %d ms", delay))
 		return delay, nil
 	default:
-		slog.Default().Error(fmt.Sprintf("Segment %s returned with startTime %s and endTime %s. This should not happen."+
+		logging.For(segmentRunnerLogger).Error(fmt.Sprintf("Segment %s returned with startTime %s and endTime %s. This should not happen."+
 			"Intensity cannot apply, so next run will start immediately.",
 			repairSegment.ID, javaDateTime(repairSegment.StartTime), javaDateTime(repairSegment.EndTime)))
 		return 0, nil

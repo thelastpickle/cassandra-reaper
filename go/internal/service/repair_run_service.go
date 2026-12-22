@@ -3,7 +3,7 @@ package service
 // Java member                                   | Go member                                  | Notes
 // COMMA_SEPARATED_LIST_SPLITTER                 | splitCommaList                             | Split on ',', trim any of ` ()[]"'` from both ends, drop empties; order kept.
 // DEFAULT_SEGMENT_COUNT_PER_NODE                | DefaultSegmentCountPerNode                 |
-// LOG                                           | slog.Default()                             | Messages render the same text as Java's SLF4J output; the exception goes in an "error" attribute.
+// LOG                                           | logging.For(repairRunServiceLogger)        | Messages render the same text as Java's SLF4J output; the exception goes in an "error" attribute.
 // context, repairUnitService, clusterFacade,    | appCtx, repairUnitService, clusterFacade,  | clusterFacade is read from appCtx once, as Java's supplier.get() in the constructor.
 //   repairRunDao                                |   repairRunDao                             |
 // create(context, repairRunDao)                 | NewRepairRunService                        |
@@ -37,15 +37,18 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log/slog"
 	"slices"
 	"strings"
 
 	"github.com/thelastpickle/cassandra-reaper/go/internal/core"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/javahash"
+	"github.com/thelastpickle/cassandra-reaper/go/internal/logging"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/management"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/storage"
 )
+
+// repairRunServiceLogger is the Java logger name of the code ported from RepairRunService.
+const repairRunServiceLogger = "io.cassandrareaper.service.RepairRunService"
 
 // DefaultSegmentCountPerNode is used when a run asks for 0 segments per node.
 const DefaultSegmentCountPerNode = 64
@@ -200,7 +203,7 @@ func buildReplicasToRangeMap(rangeToEndpoint management.RangeToEndpoints) ([]Rep
 // the insertion order.
 func applyJavaOrder[T any](items []T, order []int, err error) []T {
 	if err != nil {
-		slog.Default().Warn(fmt.Sprintf("Java hash order not reproduced: %v; using insertion order", err))
+		logging.For(repairRunServiceLogger).Warn(fmt.Sprintf("Java hash order not reproduced: %v; using insertion order", err))
 		return items
 	}
 	out := make([]T, len(items))
@@ -302,7 +305,7 @@ func (s *RepairRunService) GetTableNamesBasedOnParam(ctx context.Context, cluste
 		knownTables = append(knownTables, t.Name)
 	}
 	if len(knownTables) == 0 {
-		slog.Default().Debug(fmt.Sprintf("no known tables for keyspace %s in cluster %s", keyspace, cluster.Name))
+		logging.For(repairRunServiceLogger).Debug(fmt.Sprintf("no known tables for keyspace %s in cluster %s", keyspace, cluster.Name))
 		return nil, &IllegalArgumentError{Message: "no column families found for keyspace"}
 	}
 
@@ -328,7 +331,7 @@ func (s *RepairRunService) GetNodesToRepairBasedOnParam(ctx context.Context, clu
 		return nil, err
 	}
 	if len(endpointToHostID) == 0 {
-		slog.Default().Debug(fmt.Sprintf("no nodes found in cluster %s", cluster.Name))
+		logging.For(repairRunServiceLogger).Debug(fmt.Sprintf("no nodes found in cluster %s", cluster.Name))
 		return nil, &IllegalArgumentError{Message: "no nodes found in cluster"}
 	}
 
@@ -479,7 +482,7 @@ const (
 //
 // Java: RepairRunService.generateSegments
 func (s *RepairRunService) generateSegments(ctx context.Context, targetCluster core.Cluster, segmentCountPerNode int, unit core.RepairUnit) ([]core.Segment, error) {
-	log := slog.Default()
+	log := logging.For(repairRunServiceLogger)
 
 	if targetCluster.Partitioner == "" {
 		return nil, &IllegalStateError{Message: "no partitioner for cluster: " + targetCluster.Name}
@@ -614,7 +617,7 @@ func (s *RepairRunService) getDCsByNodeForRepairSegment(ctx context.Context, clu
 			return filtered, nil
 		}
 		if attempt < maxAttempts-1 {
-			slog.Default().Warn(fmt.Sprintf("Failed getting replicas for token range %s. Attempt %d of %d",
+			logging.For(repairRunServiceLogger).Warn(fmt.Sprintf("Failed getting replicas for token range %s. Attempt %d of %d",
 				segment.BaseRange, attempt+1, maxAttempts), "error", err)
 		}
 	}
@@ -646,7 +649,7 @@ func (s *RepairRunService) getClusterNodes(ctx context.Context, targetCluster co
 	facadeMap, err := s.clusterFacade.GetRangeToEndpointMap(ctx, targetCluster, unit.KeyspaceName)
 	if err != nil {
 		// Java logs the placeholder unfilled: the exception is its only argument.
-		slog.Default().Error("couldn't connect to any host: {}, will try next one", "error", err)
+		logging.For(repairRunServiceLogger).Error("couldn't connect to any host: {}, will try next one", "error", err)
 		return nil, core.WrapReaperError(err)
 	}
 

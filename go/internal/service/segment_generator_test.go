@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/thelastpickle/cassandra-reaper/go/internal/core"
+	"github.com/thelastpickle/cassandra-reaper/go/internal/logging/loggingtest"
 )
 
 const (
@@ -593,5 +594,22 @@ func TestGenerateSegments_logsAndResultsGoExtra(t *testing.T) {
 			}
 			assertSegments(t, segs, c.segments...)
 		})
+	}
+}
+
+// With no injected Logger the generator logs through the default logger, named as Java's
+// SegmentGenerator logger.
+func TestSegmentGenerator_defaultLoggerName(t *testing.T) {
+	var buf bytes.Buffer
+	loggingtest.Capture(t, slog.NewTextHandler(&buf, &slog.HandlerOptions{Level: slog.LevelDebug}))
+	g, err := NewSegmentGenerator(randomPartitioner)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := g.GenerateSegments(10, bigs(t, "0", "1"), false, nil, "2.2.10"); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(buf.String(), "logger=io.cassandrareaper.service.SegmentGenerator") {
+		t.Errorf("log lacks logger=io.cassandrareaper.service.SegmentGenerator:\n%s", buf.String())
 	}
 }

@@ -6,7 +6,7 @@ package service
 // repair_runner_topology.go, except failRepairDueToOutdatedSegment and updateRunSegmentCount.
 //
 // Java member                          | Go member                         | Notes
-// LOG                                  | slog.Default()                    | Same message texts; the exception goes in an "error" attribute.
+// LOG                                  | logging.For(repairRunnerLogger)   | Same message texts; the exception goes in an "error" attribute.
 // METRICS_GRABBER_EXECUTOR             | (none)                            | Removed by the concurrency-caps decision: one goroutine per node in nodesReadyForNewRepair.
 // PERCENT_EXTENDED_THRESHOLD, MIN_SEGMENTS_PER_NODE_REDUCTION, SEGMENT_DURATION_FOR_REDUCTION_THRESHOLD | same, lower camel case |
 // context, clusterFacade, repairRunService, repairRunId, clusterName | appCtx, clusterFacade, repairRunService, repairRunID, clusterName |
@@ -53,10 +53,14 @@ import (
 
 	"github.com/thelastpickle/cassandra-reaper/go/internal/config"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/core"
+	"github.com/thelastpickle/cassandra-reaper/go/internal/logging"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/management"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/metrics"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/storage"
 )
+
+// repairRunnerLogger is the Java logger name of the code ported from RepairRunner.
+const repairRunnerLogger = "io.cassandrareaper.service.RepairRunner"
 
 // repairRunnerClass is the Java class name RepairRunner's metric names start with.
 const repairRunnerClass = "io.cassandrareaper.service.RepairRunner"
@@ -136,7 +140,7 @@ func NewRepairRunner(ctx context.Context, appCtx *AppContext, repairRunID core.U
 // Java: RepairRunner.<init>(AppContext, UUID, ClusterFacade, IRepairRunDao, RepairRunService)
 func newRepairRunnerWithService(ctx context.Context, appCtx *AppContext, repairRunID core.UUID,
 	clusterFacade ClusterFacade, repairRunDao storage.RepairRunDAO, repairRunService repairRunServiceForRunner) (*RepairRunner, error) {
-	slog.Default().Debug(fmt.Sprintf("Creating RepairRunner for run with ID %s", repairRunID))
+	logging.For(repairRunnerLogger).Debug(fmt.Sprintf("Creating RepairRunner for run with ID %s", repairRunID))
 	r := &RepairRunner{
 		appCtx:           appCtx,
 		clusterFacade:    clusterFacade,
@@ -270,7 +274,7 @@ func (r *RepairRunner) Run(ctx context.Context) {
 		r.setCancelRun(nil)
 		cancel()
 	}()
-	log := slog.Default().With("repairRun", r.repairRunID.String(), "cluster", r.clusterName)
+	log := logging.For(repairRunnerLogger).With("repairRun", r.repairRunID.String(), "cluster", r.clusterName)
 	currentRunners := r.appCtx.RepairManager.repairRunnersSnapshot()
 	// We only want the repair runners that are in RUNNING state for the same cluster
 	repairRunIDs := getRunningRepairRunIds(currentRunners, r.clusterName)
@@ -363,7 +367,7 @@ func getRunningRepairRunIds(currentRunners map[core.UUID]*RepairRunner, currentC
 //
 // Java: RepairRunner.isAllowedToRun
 func (r *RepairRunner) isAllowedToRun(runningRepairRunIds []core.UUID, currentID core.UUID) bool {
-	log := slog.Default()
+	log := logging.For(repairRunnerLogger)
 	sorted := slices.Clone(runningRepairRunIds)
 	slices.SortStableFunc(sorted, func(id1, id2 core.UUID) int {
 		return cmp.Compare(id1.UnixTimestamp(), id2.UnixTimestamp())
@@ -383,7 +387,7 @@ func (r *RepairRunner) isAllowedToRun(runningRepairRunIds []core.UUID, currentID
 //
 // Java: RepairRunner.start
 func (r *RepairRunner) start(ctx context.Context) error {
-	slog.Default().Info(fmt.Sprintf("Repairs for repair run #%s starting", r.repairRunID))
+	logging.For(repairRunnerLogger).Info(fmt.Sprintf("Repairs for repair run #%s starting", r.repairRunID))
 	if err := r.markRunning(ctx); err != nil {
 		return err
 	}
@@ -436,7 +440,7 @@ func (r *RepairRunner) updateClusterNodeList(ctx context.Context) error {
 	// consistent with the logic in ClusterResource.findClusterWithSeedHost.
 	if r.appCtx.Config.EnableDynamicSeedList && !mapsEqual(seeds, liveNodes) && len(liveNodes) > 0 {
 		// Updating storage only if the seed lists has changed
-		slog.Default().Info(fmt.Sprintf(
+		logging.For(repairRunnerLogger).Info(fmt.Sprintf(
 			"Updating the seed list for cluster %s as topology changed since the last repair.", r.clusterName))
 		updated, err := cluster.With().WithSeedHosts(live).Build()
 		if err != nil {
@@ -465,7 +469,7 @@ func mapsEqual(a, b map[string]bool) bool {
 //
 // Java: RepairRunner.endRepairRun
 func (r *RepairRunner) endRepairRun(ctx context.Context) error {
-	slog.Default().Info(fmt.Sprintf("Repairs for repair run #%s done", r.repairRunID))
+	logging.For(repairRunnerLogger).Info(fmt.Sprintf("Repairs for repair run #%s done", r.repairRunID))
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	// if the segment has been removed ignore. should only happen in tests on backends that delete
@@ -578,7 +582,7 @@ func (r *RepairRunner) maybeScheduleRetryOnError(ctx context.Context) error {
 	nextRepairRun := r.appCtx.Clock.Now().Add(time.Duration(minuteRetryDelay) * time.Minute)
 
 	if nextRepairRun.Before(scheduleToTune.NextActivation) {
-		slog.Default().Debug(fmt.Sprintf("Scheduling next repair run at %s for repair schedule %s",
+		logging.For(repairRunnerLogger).Debug(fmt.Sprintf("Scheduling next repair run at %s for repair schedule %s",
 			javaDateTime(nextRepairRun), scheduleToTune.ID))
 		newSchedule, err := scheduleToTune.With().WithNextActivation(nextRepairRun).Build(scheduleToTune.ID)
 		if err != nil {
@@ -626,14 +630,14 @@ func (r *RepairRunner) maybeAdaptRepairSchedule(ctx context.Context) error {
 	}
 	// Java divides floats, then multiplies by a double.
 	percentExtendedSegments := float64(float32(extendedSegments)/float32(repairRun.SegmentCount)) * 100.0
-	slog.Default().Info(fmt.Sprintf("extendedSegments = %d, total segments = %d, percent extended = %v",
+	logging.For(repairRunnerLogger).Info(fmt.Sprintf("extendedSegments = %d, total segments = %d, percent extended = %v",
 		extendedSegments, repairRun.SegmentCount, percentExtendedSegments))
 	return r.tuneAdaptiveRepair(ctx, percentExtendedSegments, maxSegmentDurationInMins)
 }
 
 // Java: RepairRunner.tuneAdaptiveRepair
 func (r *RepairRunner) tuneAdaptiveRepair(ctx context.Context, percentExtendedSegments float64, maxSegmentDuration int) error {
-	slog.Default().Info(fmt.Sprintf("Percent extended segments: %v", percentExtendedSegments))
+	logging.For(repairRunnerLogger).Info(fmt.Sprintf("Percent extended segments: %v", percentExtendedSegments))
 	switch {
 	case percentExtendedSegments > percentExtendedThreshold:
 		// Too many segments were extended, meaning that the number of segments is too low
@@ -650,7 +654,7 @@ func (r *RepairRunner) tuneAdaptiveRepair(ctx context.Context, percentExtendedSe
 
 // Java: RepairRunner.reduceSegmentsPerNodeToScheduleForUnit
 func (r *RepairRunner) reduceSegmentsPerNodeToScheduleForUnit(ctx context.Context) error {
-	slog.Default().Debug(fmt.Sprintf("Reducing segments per node for adaptive schedule on repair unit %s", r.repairUnit.ID))
+	logging.For(repairRunnerLogger).Debug(fmt.Sprintf("Reducing segments per node for adaptive schedule on repair unit %s", r.repairUnit.ID))
 	scheduleToTune, err := r.getScheduleForRun(ctx)
 	if err != nil {
 		return err
@@ -686,7 +690,7 @@ func (r *RepairRunner) raiseTimeoutOfUnit(ctx context.Context) error {
 
 // Java: RepairRunner.addSegmentsPerNodeToScheduleForUnit
 func (r *RepairRunner) addSegmentsPerNodeToScheduleForUnit(ctx context.Context) error {
-	slog.Default().Debug(fmt.Sprintf("Adding segments per node for adaptive schedule on repair unit %s", r.repairUnit.ID))
+	logging.For(repairRunnerLogger).Debug(fmt.Sprintf("Adding segments per node for adaptive schedule on repair unit %s", r.repairUnit.ID))
 	scheduleToTune, err := r.getScheduleForRun(ctx)
 	if err != nil {
 		return err
@@ -721,7 +725,7 @@ func (r *RepairRunner) getScheduleForRun(ctx context.Context) (core.RepairSchedu
 //
 // Java: RepairRunner.updateRunSegmentCount
 func (r *RepairRunner) updateRunSegmentCount(ctx context.Context) error {
-	log := slog.Default()
+	log := logging.For(repairRunnerLogger)
 	actualCount, err := r.appCtx.Storage.RepairSegmentDao().GetSegmentAmountForRepairRun(ctx, r.repairRunID)
 	if err != nil {
 		return err
@@ -757,7 +761,7 @@ func (r *RepairRunner) updateRunSegmentCount(ctx context.Context) error {
 //
 // Java: RepairRunner.startNextSegment
 func (r *RepairRunner) startNextSegment(ctx context.Context) error {
-	log := slog.Default()
+	log := logging.For(repairRunnerLogger)
 	segmentDao := r.appCtx.Storage.RepairSegmentDao()
 	scheduleRetry := true
 
@@ -844,7 +848,7 @@ func (r *RepairRunner) chooseSegmentReadyForRepair(ctx context.Context, candidat
 // of them and reports whether the segment's nodes are ready for a repair. A segment that leaves
 // potentialReplicas empty is handled as outdated first.
 func (r *RepairRunner) segmentReadyForRepair(ctx context.Context, segment core.RepairSegment, potentialReplicas map[string]bool) (bool, error) {
-	log := slog.Default()
+	log := logging.For(repairRunnerLogger)
 	potentialReplicaMap, err := r.addPotentialReplicas(ctx, segment, potentialReplicas)
 	if err != nil {
 		return false, err
@@ -925,7 +929,7 @@ func (r *RepairRunner) endRepairRunIfAllSegmentsDone(ctx context.Context, done i
 	}
 	storeFloat32(&r.segmentsTotal, float32(total))
 
-	slog.Default().Info(fmt.Sprintf("Repair amount done %v", javaFloat(float32(done))))
+	logging.For(repairRunnerLogger).Info(fmt.Sprintf("Repair amount done %v", javaFloat(float32(done))))
 	// float32 division as Java: 0/0 is NaN.
 	storeFloat32(&r.repairProgress, loadFloat32(&r.segmentsDone)/loadFloat32(&r.segmentsTotal))
 
@@ -952,7 +956,7 @@ func javaFloat(f float32) string {
 // Java: RepairRunner.getNodeMetrics
 func (r *RepairRunner) getNodeMetrics(node, localDc, nodeDc string) (string, func(ctx context.Context) (core.CompactionStats, error)) {
 	return node, func(ctx context.Context) (core.CompactionStats, error) {
-		slog.Default().Debug(fmt.Sprintf("getMetricsForHost %s / %s / %s", node, localDc, nodeDc))
+		logging.For(repairRunnerLogger).Debug(fmt.Sprintf("getMetricsForHost %s / %s / %s", node, localDc, nodeDc))
 		return r.clusterFacade.ListActiveCompactions(ctx, r.cluster,
 			core.Node{ClusterName: r.cluster.Name, Hostname: node})
 	}
@@ -968,7 +972,7 @@ func (r *RepairRunner) getNodeMetrics(node, localDc, nodeDc string) (string, fun
 // Java: RepairRunner.nodesReadyForNewRepair
 func (r *RepairRunner) nodesReadyForNewRepair(ctx context.Context, coordinator management.CassandraManagementProxy,
 	segment core.RepairSegment, dcByNode map[string]string, segmentID core.UUID) (bool, error) {
-	log := slog.Default()
+	log := logging.For(repairRunnerLogger)
 	nodes := r.getNodesInvolvedInSegment(dcByNode)
 	log.Debug(fmt.Sprintf("Nodes involved in segment %s: %s", segmentID, javaList(nodes)))
 	dc, err := r.clusterFacade.SnitchInfo().GetDataCenterOfProxy(ctx, coordinator)
@@ -1062,7 +1066,7 @@ func (r *RepairRunner) getNodesInvolvedInSegment(dcByNode map[string]string) []s
 // Java: RepairRunner.repairSegment
 func (r *RepairRunner) repairSegment(ctx context.Context, segmentID core.UUID, segment core.Segment,
 	segmentReplicas []string) (bool, error) {
-	log := slog.Default()
+	log := logging.For(repairRunnerLogger)
 	repairRun, ok, err := r.repairRunDao.GetRepairRun(ctx, r.repairRunID)
 	if err != nil {
 		return false, err
@@ -1158,7 +1162,7 @@ func segmentString(segment core.Segment) string { return fmt.Sprint(segment.Toke
 //
 // Java: RepairRunner.failRepairDueToOutdatedSegment
 func (r *RepairRunner) failRepairDueToOutdatedSegment(ctx context.Context, segmentID core.UUID, segment core.Segment) error {
-	log := slog.Default()
+	log := logging.For(repairRunnerLogger)
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	// This segment has a faulty token range possibly due to an additive change in cluster
@@ -1218,7 +1222,7 @@ func (r *RepairRunner) filterPotentialCoordinatorsByDatacenters(ctx context.Cont
 			coordinators = append(coordinators, c.node)
 		}
 	}
-	slog.Default().Debug(fmt.Sprintf(
+	logging.For(repairRunnerLogger).Debug(fmt.Sprintf(
 		"[filterPotentialCoordinatorsByDatacenters] coordinators filtered by dc %s. Before : %s / After : %s",
 		javaList(datacenters), javaList(potentialCoordinators), javaList(coordinators)))
 	return coordinators, nil
@@ -1229,7 +1233,7 @@ func (r *RepairRunner) getNodeDatacenterPair(ctx context.Context, node string) (
 	if dc, err = r.clusterFacade.GetDatacenter(ctx, r.cluster, node); err != nil {
 		return "", "", err
 	}
-	slog.Default().Debug(fmt.Sprintf("[getNodeDatacenterPair] node/datacenter association (%s,%s)", node, dc))
+	logging.For(repairRunnerLogger).Debug(fmt.Sprintf("[getNodeDatacenterPair] node/datacenter association (%s,%s)", node, dc))
 	return node, dc, nil
 }
 
@@ -1260,7 +1264,7 @@ func (r *RepairRunner) fixMissingRepairRunTables(ctx context.Context, run core.R
 //
 // Java: RepairRunner.handleResult
 func (r *RepairRunner) handleResult(ctx context.Context, segmentID core.UUID) error {
-	log := slog.Default()
+	log := logging.For(repairRunnerLogger)
 	segment, ok, err := r.appCtx.Storage.RepairSegmentDao().GetRepairSegment(ctx, r.repairRunID, segmentID)
 	if err != nil {
 		return err
@@ -1299,7 +1303,7 @@ func (r *RepairRunner) handleResult(ctx context.Context, segmentID core.UUID) er
 // Java: RepairRunner.updateLastEvent
 func (r *RepairRunner) UpdateLastEvent(newEvent string) {
 	ctx := context.Background()
-	log := slog.Default()
+	log := logging.For(repairRunnerLogger)
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	repairRun, ok, err := r.repairRunDao.GetRepairRun(ctx, r.repairRunID)
@@ -1369,13 +1373,13 @@ func (r *RepairRunner) updateScheduleMetricsIfScheduled(ctx context.Context, rep
 			if err := scheduleService.UpdateScheduleMetricsAfterRepair(ctx, scheduleID, repairRunCompleted); err != nil {
 				return err
 			}
-			slog.Default().Debug(fmt.Sprintf("Updated schedule metrics for schedule %s after repair run %s completed",
+			logging.For(repairRunnerLogger).Debug(fmt.Sprintf("Updated schedule metrics for schedule %s after repair run %s completed",
 				scheduleID, repairRun.ID))
 		}
 		return nil
 	}()
 	if err != nil {
-		slog.Default().Warn(fmt.Sprintf("Failed to update schedule metrics for repair run %s: %s", repairRun.ID, err))
+		logging.For(repairRunnerLogger).Warn(fmt.Sprintf("Failed to update schedule metrics for repair run %s: %s", repairRun.ID, err))
 	}
 }
 

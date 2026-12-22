@@ -1,7 +1,7 @@
 package service
 
 // Java member                                | Go member                                    | Notes
-// LOG                                        | slog.Default()                               | Java's message texts, rendered with fmt.Sprintf.
+// LOG                                        | logging.For(repairScheduleServiceLogger)     | Java's message texts, rendered with fmt.Sprintf.
 // MILLIS_SINCE_LAST_REPAIR_METRIC_NAME       | MillisSinceLastRepairMetricName              |
 // UNFULFILLED_REPAIR_SCHEDULE_METRIC_NAME    | UnfulfilledRepairScheduleMetricName          |
 // context, repairUnitService, repairRunDao   | appCtx, repairUnitService, repairRunDao      |
@@ -23,14 +23,17 @@ package service
 import (
 	"context"
 	"fmt"
-	"log/slog"
 	"math"
 	"time"
 
 	"github.com/thelastpickle/cassandra-reaper/go/internal/core"
+	"github.com/thelastpickle/cassandra-reaper/go/internal/logging"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/metrics"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/storage"
 )
+
+// repairScheduleServiceLogger is the Java logger name of the code ported from RepairScheduleService.
+const repairScheduleServiceLogger = "io.cassandrareaper.service.RepairScheduleService"
 
 const (
 	// MillisSinceLastRepairMetricName names the gauge of the millis since a schedule's last
@@ -218,7 +221,7 @@ func (s *RepairScheduleService) registerScheduleMetrics(ctx context.Context, rep
 
 	// Initialize lastRun from repair history if not set
 	// This ensures metrics are accurate after restart
-	slog.Default().Debug(fmt.Sprintf("Last run for schedule %s is %s", schedule.ID, javaUUID(schedule.LastRun)))
+	logging.For(repairScheduleServiceLogger).Debug(fmt.Sprintf("Last run for schedule %s is %s", schedule.ID, javaUUID(schedule.LastRun)))
 
 	// Deviation (decision 2026-12-16): Java overwrites lastRun whenever history has a DONE run,
 	// contrary to its own comment; Go only fills a lastRun that is not set.
@@ -302,7 +305,7 @@ func (s *RepairScheduleService) getMillisSinceLastRepairForSchedule(repairSchedu
 	return func() float64 {
 		v, err := s.getMillisSinceLastRepairForScheduleAsLong(context.Background(), repairSchedule)
 		if err != nil {
-			slog.Default().Debug(fmt.Sprintf("Gauge %s failed for schedule %s: %s", MillisSinceLastRepairMetricName,
+			logging.For(repairScheduleServiceLogger).Debug(fmt.Sprintf("Gauge %s failed for schedule %s: %s", MillisSinceLastRepairMetricName,
 				repairSchedule, err))
 			return math.NaN()
 		}
@@ -316,7 +319,7 @@ func (s *RepairScheduleService) unfulfilledGauge(repairSchedule core.UUID) func(
 	return func() float64 {
 		v, err := f()
 		if err != nil {
-			slog.Default().Debug(fmt.Sprintf("Gauge %s failed for schedule %s: %s", UnfulfilledRepairScheduleMetricName,
+			logging.For(repairScheduleServiceLogger).Debug(fmt.Sprintf("Gauge %s failed for schedule %s: %s", UnfulfilledRepairScheduleMetricName,
 				repairSchedule, err))
 			return math.NaN()
 		}
@@ -365,7 +368,7 @@ func (s *RepairScheduleService) getUnfulfilledRepairSchedule(repairSchedule core
 				if !nextActivation.IsZero() {
 					millisPastNextActivation = fmt.Sprint(now - nextActivation.UnixMilli())
 				}
-				slog.Default().Debug(fmt.Sprintf(
+				logging.For(repairScheduleServiceLogger).Debug(fmt.Sprintf(
 					"Setting %s=1 for schedule %s because last completed repair is older than the allowed cycle window "+
 						"(state=%s, daysBetween=%d, intervalInMillis=%d, graceInMillis=%d, allowedDelayInMillis=%d, "+
 						"now=%d,"+
@@ -381,7 +384,7 @@ func (s *RepairScheduleService) getUnfulfilledRepairSchedule(repairSchedule core
 			millisPastNextActivation := now - nextActivation.UnixMilli()
 			unfulfilled := millisPastNextActivation > allowedDelayInMillis
 			if unfulfilled {
-				slog.Default().Debug(fmt.Sprintf(
+				logging.For(repairScheduleServiceLogger).Debug(fmt.Sprintf(
 					"Setting %s=1 for schedule %s because there is no completed repair in the schedule state and the "+
 						"next activation is older than the allowed cycle window "+
 						"(state=%s, daysBetween=%d, intervalInMillis=%d, graceInMillis=%d, allowedDelayInMillis=%d, "+
