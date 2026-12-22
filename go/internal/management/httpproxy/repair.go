@@ -18,7 +18,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log/slog"
 	"math/big"
 	"strconv"
 	"strings"
@@ -26,6 +25,7 @@ import (
 	"time"
 
 	"github.com/thelastpickle/cassandra-reaper/go/internal/core"
+	"github.com/thelastpickle/cassandra-reaper/go/internal/logging"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/management"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/management/mgmtapi"
 )
@@ -202,7 +202,7 @@ func (p *Proxy) notificationsTracker(ctx context.Context) {
 			return
 		}
 		if err := p.processJobEntrySafely(ctx, entry); err != nil {
-			slog.Default().Warn("Failed to process jobTracker entry in notificationsTracker, will retry on next poll",
+			logging.For(httpCassandraManagementProxyLogger).Warn("Failed to process jobTracker entry in notificationsTracker, will retry on next poll",
 				"key", entry.jobID, "error", err)
 		}
 	}
@@ -231,7 +231,7 @@ func (p *Proxy) processJobEntry(ctx context.Context, entry trackedJob) error {
 		return errors.New("empty job status response")
 	}
 	if job.StatusChanges == nil {
-		slog.Default().Warn("Job returned null statusChanges in notificationsTracker, skipping", "jobId", jobID)
+		logging.For(httpCassandraManagementProxyLogger).Warn("Job returned null statusChanges in notificationsTracker, skipping", "jobId", jobID)
 		return nil
 	}
 	availableNotifications := len(job.StatusChanges)
@@ -245,7 +245,7 @@ func (p *Proxy) processJobEntry(ctx context.Context, entry trackedJob) error {
 		if rawID != nil {
 			id = *rawID
 		}
-		slog.Default().Warn("Job has malformed id in notificationsTracker, skipping", "jobId", jobID, "id", id)
+		logging.For(httpCassandraManagementProxyLogger).Warn("Job has malformed id in notificationsTracker, skipping", "jobId", jobID, "id", id)
 		return nil
 	}
 	// remove "repair-" prefix once per job, not per notification
@@ -265,7 +265,7 @@ func (p *Proxy) processJobEntry(ctx context.Context, entry trackedJob) error {
 func (p *Proxy) dispatchNotification(repairNo int, jobID string, index int, statusChange mgmtapi.StatusChange) {
 	progressType, err := management.ParseProgressEventType(statusChange.GetStatus())
 	if err != nil {
-		slog.Default().Warn("Unknown ProgressEventType, skipping",
+		logging.For(httpCassandraManagementProxyLogger).Warn("Unknown ProgressEventType, skipping",
 			"status", statusChange.GetStatus(), "repairNo", repairNo, "jobId", jobID, "index", index)
 		return
 	}
@@ -275,7 +275,7 @@ func (p *Proxy) dispatchNotification(repairNo int, jobID string, index int, stat
 	p.mu.Unlock()
 	if executor == nil {
 		// The repair was cleaned up concurrently; skip this event safely.
-		slog.Default().Warn("Executor for repairNo is null while processing jobId notification index, skipping",
+		logging.For(httpCassandraManagementProxyLogger).Warn("Executor for repairNo is null while processing jobId notification index, skipping",
 			"repairNo", repairNo, "jobId", jobID, "index", index)
 		return
 	}
@@ -284,7 +284,7 @@ func (p *Proxy) dispatchNotification(repairNo int, jobID string, index int, stat
 	handler := p.repairStatusHandlers[repairNo]
 	p.mu.Unlock()
 	if handler == nil {
-		slog.Default().Warn("Handler for repairNo is null while processing jobId notification index, skipping",
+		logging.For(httpCassandraManagementProxyLogger).Warn("Handler for repairNo is null while processing jobId notification index, skipping",
 			"repairNo", repairNo, "jobId", jobID, "index", index)
 		return
 	}
@@ -295,7 +295,7 @@ func (p *Proxy) dispatchNotification(repairNo int, jobID string, index int, stat
 	}); err != nil {
 		// Covers RejectedExecutionException if the executor was shut down
 		// concurrently between the null check above and this call.
-		slog.Default().Warn("Failed to submit notification",
+		logging.For(httpCassandraManagementProxyLogger).Warn("Failed to submit notification",
 			"repairNo", repairNo, "jobId", jobID, "index", index, "error", err)
 	}
 }

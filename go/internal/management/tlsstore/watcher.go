@@ -13,14 +13,18 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	"log/slog"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/thelastpickle/cassandra-reaper/go/internal/logging"
 )
+
+// httpManagementConnectionFactoryLogger is the Java logger name of the code ported from HttpManagementConnectionFactory.
+const httpManagementConnectionFactoryLogger = "io.cassandrareaper.management.http.HttpManagementConnectionFactory"
 
 // DefaultWatchInterval is the poll interval when NewWatcher is given 0.
 const DefaultWatchInterval = 10 * time.Second
@@ -78,7 +82,7 @@ func (w *Watcher) Poll() bool {
 	callbacks := append([]func(){}, w.callbacks...)
 	w.mu.Unlock()
 
-	slog.Default().Info("Detected change in the SSL/TLS certificates, reloading.")
+	logging.For(httpManagementConnectionFactoryLogger).Info("Detected change in the SSL/TLS certificates, reloading.")
 	for _, f := range callbacks {
 		f()
 	}
