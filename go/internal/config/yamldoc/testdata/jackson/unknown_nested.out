@@ -1,0 +1,11 @@
+ERROR
+unknown_nested.yml has an error:
+  * Unrecognized field at: server.fooBar
+    Did you mean?:
+      - user
+      - rootPath
+      - group
+      - gid
+      - uid
+        [26 more]
+

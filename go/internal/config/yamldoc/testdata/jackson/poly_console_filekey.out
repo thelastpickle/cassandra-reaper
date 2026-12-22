@@ -1,0 +1,11 @@
+ERROR
+poly_console_filekey.yml has an error:
+  * Unrecognized field at: logging.appenders.[0].currentLogFilename
+    Did you mean?:
+      - messageRate
+      - queueSize
+      - timeZone
+      - threshold
+      - logFormat
+        [6 more]
+

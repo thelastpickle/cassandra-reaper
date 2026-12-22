@@ -1,0 +1,10 @@
+# probe: autoScheduling.excludedKeyspaces, autoScheduling.excludedClusters
+storageType: memory
+hangingRepairTimeoutMins: 30
+incrementalRepair: false
+repairIntensity: 0.9
+repairParallelism: DATACENTER_AWARE
+repairRunThreadCount: 15
+autoScheduling:
+  excludedKeyspaces: &ks [a, b]
+  excludedClusters: *ks

@@ -1,0 +1,5 @@
+ERROR
+str_10.yml has an error:
+  * Failed to parse configuration at: persistenceStoragePath; Cannot deserialize value of type `java.lang.String` from Object value (token `JsonToken.START_OBJECT`)
+ at [Source: UNKNOWN; byte offset: #UNKNOWN] (through reference chain: io.cassandrareaper.ReaperApplicationConfiguration["persistenceStoragePath"])
+

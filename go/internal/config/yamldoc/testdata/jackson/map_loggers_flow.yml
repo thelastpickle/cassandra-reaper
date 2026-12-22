@@ -1,0 +1,9 @@
+# probe: logging.loggers.io.cassandrareaper, logging.loggers.org
+storageType: memory
+hangingRepairTimeoutMins: 30
+incrementalRepair: false
+repairIntensity: 0.9
+repairParallelism: DATACENTER_AWARE
+repairRunThreadCount: 15
+logging:
+  loggers: {io.cassandrareaper: DEBUG, org: off}

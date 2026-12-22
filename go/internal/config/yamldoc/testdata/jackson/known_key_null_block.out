@@ -1,0 +1,4 @@
+ERROR
+known_key_null_block.yml has an error:
+  * server must not be null
+

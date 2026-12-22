@@ -1,0 +1,5 @@
+ERROR
+boolw_12.yml has an error:
+  * Failed to parse configuration at: scheduleRetryOnError; Cannot deserialize value of type `java.lang.Boolean` from Floating-point value (token `JsonToken.VALUE_NUMBER_FLOAT`)
+ at [Source: UNKNOWN; byte offset: #UNKNOWN] (through reference chain: io.cassandrareaper.ReaperApplicationConfiguration["scheduleRetryOnError"])
+

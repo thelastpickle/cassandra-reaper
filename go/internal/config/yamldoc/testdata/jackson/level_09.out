@@ -1,0 +1,4 @@
+ERROR
+level_09.yml has an error:
+  * logging.level must not be null
+

@@ -1,0 +1,4 @@
+ERROR
+doc_comment_only.yml has an error:
+  * Configuration at doc_comment_only.yml must not be empty
+

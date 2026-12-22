@@ -1,0 +1,5 @@
+ERROR
+float_31.yml has an error:
+  * Malformed YAML at line: 7, column: 24; Malformed numeric value '1:30.5'
+ at [Source: (ByteArrayInputStream); line: 7, column: 24]
+
