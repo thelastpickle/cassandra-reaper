@@ -4,12 +4,13 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"log/slog"
 	"os"
 	"path/filepath"
 	"sync"
 
 	_ "modernc.org/sqlite" // registers the "sqlite" driver
+
+	"github.com/thelastpickle/cassandra-reaper/go/internal/logging"
 )
 
 // memoryDSN is a private in-memory database. foreign_keys is also set in the DSN so any
@@ -36,7 +37,7 @@ type DB struct {
 //
 // Java: MemoryStorageFacade.<ctor> (SQLite part; the EclipseStore migration is dropped)
 func Open(dir string) (*DB, error) {
-	log := slog.Default()
+	log := logging.For(memoryStorageFacadeLogger)
 	d := &DB{}
 	var dsn string
 	if dir == "" {
