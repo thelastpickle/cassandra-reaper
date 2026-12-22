@@ -75,3 +75,13 @@ appenders per logger with additivity, and a threshold per appender.
 - **`logging.loggers` values** are a level or a logger object: walk `Entries()`, not
   `StringMap()`. `Level()` follows Dropwizard: unquoted `off` is OFF, `on` is TRACE, and an unknown
   name is INFO without error. `logging.loggers: ~` fails binding in Java.
+
+## Note from CFG-09
+
+- `logging.For` adds `logger` with `.With`, before any group. The routing handler sees it in
+  `WithAttrs` at the top level, and it can also come as a record attribute. An attribute added
+  after `WithGroup` is not the logger name; `loggingtest.Checker`'s `WithAttrs`/`WithGroup`
+  shows how to track that.
+- `For` resolves `slog.Default()` at each call, and the guard refuses a package-level
+  `logging.For`, so `slog.SetDefault` at startup takes effect everywhere.
+- `SegmentGenerator.Logger`, when injected, is used as given; no production code sets it.

@@ -23,3 +23,18 @@ instead of calling `slog.Default()`.
 
 ## Acceptance criteria
 - The guard test covers the whole module and passes.
+
+## Note from CFG-09
+
+- **Guard:** widen `guardedTrees` in `internal/logging/guard_test.go`. `checkTree` returns
+  `file:line: reason`, skips `mgmtapi/gen` and generated files, and follows renamed imports. It
+  does not refuse `log.Print*` yet: add that.
+- **Tests:** add `func TestMain(m *testing.M) { os.Exit(loggingtest.Install(m)) }` to each newly
+  covered package. Replace `slog.SetDefault` in tests with `loggingtest.Capture(t, handler)`.
+- **net/http servers and the stdlib `log` package** write through the slog default with no logger
+  name ("http: TLS handshake error"). Production servers (api, metrics) need
+  `ErrorLog: slog.NewLogLogger(logging.For(<name>).Handler(), slog.LevelInfo)`; Java's name for
+  those lines comes from Jetty. Test servers can use `loggingtest.ServerErrorLog()`.
+- **Name constants** are `<javaClass>Logger` literals next to the code, even where a metrics
+  constant holds the same string. A method that logs through another class's `LOG` takes that
+  class's name (for example `clearSnapshot` uses `SnapshotProxy`).

@@ -46,3 +46,8 @@ family.
 
 ## Acceptance criteria
 - The image default pattern and Dropwizard's default pattern both match Java's captures.
+
+## Note from CFG-09
+
+- `logging.ThreadAttr = "thread"` is reserved, but nothing sets it yet, so `%t` prints `main` on
+  every line. If this ticket wants role names (for example per repair runner), it sets them.

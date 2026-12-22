@@ -57,14 +57,14 @@ Status values: `todo` · `planned` · `in progress` · `merged` (CI pending) · 
 | ID | Title | Est. | Depends on | Batch | Status | Branch | Merge commit | Notes |
 |---|---|---|---|---|---|---|---|---|
 | [CFG-01](CFG-01-yaml-document.md) | YAML document layer with Jackson semantics | 1.5d | — | 1 | done | `cfg-01-yaml-document` | `cc80fd06` | adds `go.yaml.in/yaml/v3` v3.0.6; 439 captures |
-| [CFG-02](CFG-02-substitution.md) | `${VAR}` substitution as Dropwizard does it | 1d | — | 1 | merged | `cfg-02-substitution` | `ce97cec1` | 91 captures; adds `DecodeSource` |
+| [CFG-02](CFG-02-substitution.md) | `${VAR}` substitution as Dropwizard does it | 1d | — | 1 | done | `cfg-02-substitution` | `ce97cec1` | 91 captures; adds `DecodeSource` |
 | [CFG-03](CFG-03-image-template.md) | Render the image's config from `REAPER_*` | 2d | 01, 02 | 2 | todo | | | changes `go/Dockerfile` |
 | [CFG-04](CFG-04-image-equivalence.md) | Prove the rendered config equals the Java image's | 1.5d | 03 | 3 | todo | | | needs Docker in CI |
 | [CFG-05](CFG-05-reaper-settings.md) | Reaper's own settings from the YAML tree | 2d | 01 | 1 | todo | | | starts `configuration.md` |
 | [CFG-06](CFG-06-wire-new-settings.md) | Use the settings that used to be hard-coded | 1d | 05 | 2 | todo | | | |
 | [CFG-07](CFG-07-server-block.md) | The Dropwizard `server` block | 1.5d | 01 | 1 | todo | | | |
 | [CFG-08](CFG-08-connectors.md) | Serve every configured connector | 2d | 07 | 2 | todo | | | removes `Server.App/Admin/TLS` |
-| [CFG-09](CFG-09-logger-names-engine.md) | Java logger names, part 1 | 1.5d | — | 1 | todo | | | new `internal/logging` |
+| [CFG-09](CFG-09-logger-names-engine.md) | Java logger names, part 1 | 1.5d | — | 1 | merged | `cfg-09-logger-names-engine` | `25656080` | new `internal/logging`, `loggingtest` |
 | [CFG-10](CFG-10-logger-names-edges.md) | Java logger names, part 2 | 1.5d | 09 | 2 | todo | | | |
 | [CFG-11](CFG-11-logging-model.md) | Logging configuration and the routing handler | 2d | 01, 09 | 2 | todo | | | |
 | [CFG-12](CFG-12-logformat.md) | logback `logFormat` patterns | 2d | 11 | 3 | todo | | | |
@@ -119,7 +119,7 @@ updates this table in the same commit and adds a forward note to every ticket th
 | `config.FromYAML(root *yamldoc.Node) (*Config, []Warning, error)`; `decodeServer` and `decodeLogging` hooks | 05 | 07, 11, 14, 15, 16 |
 | `Config.SegmentCount`, `RepairThreadCount`, `ClusterTimeoutInDays`, `RepairRunThreadCount` | 05 | 06 |
 | `config.Connector`, `config.HTTPSConnector`, `Server.ApplicationConnectors`, `Server.AdminConnectors`, `Server.ShutdownGracePeriod` | 07 | 08, 14 |
-| package `internal/logging`: `LoggerAttr = "logger"`, `For(name string) *slog.Logger`; the `thread` attribute | 09 | 10, 11, 12 |
+| package `internal/logging`: `LoggerAttr = "logger"`, `ThreadAttr = "thread"`, `For(name string) *slog.Logger`; test-only `loggingtest.Install`, `Capture`, `Checker`, `ServerErrorLog`; guard `guardedTrees`, `checkTree` | 09 | 10, 11, 12 |
 | `logging.Config`, `LoggerConfig`, `Appender`, `FileAppender`, `Formatter`, `Sink`, `NewHandler(cfg, stdout, stderr) (slog.Handler, io.Closer, error)` | 11 | 12, 13, 14, 15 |
 | `logging.ParsePattern(pattern string, zone *time.Location) (Formatter, error)` | 12 | 14, 15 |
 | `config.TemplateVarFor(path string) (string, bool)` | 15 | 16 |
@@ -181,6 +181,8 @@ This list is the index.
 | CFG-01 | 05, 07, 11 | Paths are `a.[0].b`; null is not always absent (primitive setters); enums are case-insensitive; first error in document order |
 | CFG-01 | 07, 11 | Polymorphic `type` errors at the item's path; Dropwizard durations and sizes must be text |
 | CFG-02 | 03, 04, 15, 16 | An empty variable never takes its default; the second pass substitutes values again; substitution runs in comments; read files with `DecodeSource`, then `Substitute`; error texts |
+| CFG-09 | 10 | Widen `guardedTrees`; `TestMain` with `loggingtest.Install`; net/http and stdlib `log` lines have no name; add `log.Print*` to the guard |
+| CFG-09 | 11, 12 | `logger` is a top-level `WithAttrs` attribute; `ThreadAttr` is reserved and unset |
 | CFG-01 | 11 | `loggers` values are a level or an object; `Level()` rules (`off`, `on`, unknown is INFO) |
 
 ## Batch reports
