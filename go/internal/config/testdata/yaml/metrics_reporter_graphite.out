@@ -1,2 +1,2 @@
 OK
-getMetricsFactory().reporters=[io.dropwizard.metrics.graphite.GraphiteReporterFactory@67de4120]
+getMetricsFactory().reporters[0].frequency=10 seconds

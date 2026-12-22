@@ -1,2 +1,2 @@
 OK
-getHealthFactory().healthResponderFactory=null
+getHealthFactory().healthResponderFactory.cacheControlValue=null

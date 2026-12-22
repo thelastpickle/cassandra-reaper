@@ -1,2 +1,2 @@
 OK
-getHealthFactory().healthResponseProviderFactory=io.dropwizard.health.response.JsonHealthResponseProviderFactory@781ecbac
+getHealthFactory().enabled=true

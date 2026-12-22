@@ -1,4 +1,4 @@
-# probe: getMetricsFactory().reporters
+# probe: getMetricsFactory().reporters[0].frequency
 storageType: memory
 hangingRepairTimeoutMins: 30
 incrementalRepair: false

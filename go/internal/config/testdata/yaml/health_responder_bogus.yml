@@ -1,4 +1,4 @@
-# probe: getHealthFactory().healthResponderFactory
+# probe: getHealthFactory().healthResponderFactory.cacheControlValue
 storageType: memory
 hangingRepairTimeoutMins: 30
 incrementalRepair: false

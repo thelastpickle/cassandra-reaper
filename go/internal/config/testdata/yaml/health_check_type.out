@@ -1,2 +1,2 @@
 OK
-getHealthFactory().healthCheckConfigurations=[io.dropwizard.health.HealthCheckConfiguration@27a6a92f]
+getHealthFactory().healthCheckConfigurations[0].type=ALIVE

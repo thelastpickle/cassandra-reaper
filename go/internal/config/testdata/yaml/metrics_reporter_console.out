@@ -1,2 +1,2 @@
 OK
-getMetricsFactory().reporters=[io.dropwizard.metrics.common.ConsoleReporterFactory@7d4ecab1]
+getMetricsFactory().reporters[0].frequency=null

@@ -1,4 +1,4 @@
-# probe: getHealthFactory().healthCheckConfigurations
+# probe: getHealthFactory().healthCheckConfigurations[0].type
 storageType: memory
 hangingRepairTimeoutMins: 30
 incrementalRepair: false

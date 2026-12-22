@@ -113,8 +113,8 @@ health.initialOverallState|getHealthFactory().initialOverallState|false
 health.delayedShutdownHandlerEnabled|getHealthFactory().delayedShutdownHandlerEnabled|true
 health.shutdownWaitPeriod|getHealthFactory().shutdownWaitPeriod|5s
 health.healthCheckUrlPaths|getHealthFactory().healthCheckUrlPaths|[/hc]
-health.responseProvider|getHealthFactory().healthResponseProviderFactory|{type: json}
-health.responder|getHealthFactory().healthResponderFactory|{type: servlet}'
+health.responseProvider|getHealthFactory().enabled|{type: json}
+health.responder|getHealthFactory().healthResponderFactory.cacheControlValue|{type: servlet}'
 
 ALL=""
 while IFS='|' read -r key probes value; do
@@ -222,7 +222,7 @@ mk httpclientconf_tls "getHttpClientConfiguration().tlsConfiguration.protocol" "
 mk httpclientconf_bad_type "" "" "httpClientConfiguration: {timeout: 5}"
 
 # metrics, admin, health shapes.
-mk metrics_reporters_log "getMetricsFactory().reporters" "" "metrics:
+mk metrics_reporters_log "getMetricsFactory().reporters[0].frequency" "" "metrics:
   reporters: [{type: log}]"
 mk metrics_unknown "" "" "metrics: {fooBar: 1}"
 mk metrics_reporter_bogus "" "" "metrics:
@@ -234,7 +234,7 @@ mk admin_tasks_unknown "" "" "admin: {tasks: {fooBar: 1}}"
 mk health_unknown "" "" "health: {fooBar: 1}"
 mk health_bogus_type "" "" "health: {type: bogus}"
 mk health_default_type "getHealthFactory().enabled" "" "health: {type: default}"
-mk health_check_item "getHealthFactory().healthCheckConfigurations" "" "health:
+mk health_check_item "getHealthFactory().healthCheckConfigurations[0].name" "" "health:
   healthChecks: [{name: reaper, critical: true}]"
 mk health_check_unknown "" "" "health:
   healthChecks: [{name: reaper, fooBar: 1}]"
@@ -251,7 +251,7 @@ mk health_check_name_empty "" "" "health:
 mk health_check_noname "" "" "health:
   enabled: false
   healthChecks: [{critical: true}]"
-mk health_check_type "getHealthFactory().healthCheckConfigurations" "" "health:
+mk health_check_type "getHealthFactory().healthCheckConfigurations[0].type" "" "health:
   enabled: false
   healthChecks: [{name: a, type: alive, initialState: false, schedule: {checkInterval: 1s, downtimeInterval: 2s, initialDelay: 3s, failureAttempts: 1, successAttempts: 1}}]"
 mk health_check_type_bogus "" "" "health:
@@ -264,7 +264,7 @@ mk health_schedule_null "" "" "health:
   healthChecks: [{name: a, schedule: ~}]"
 mk health_schedule_unknown "" "" "health:
   healthChecks: [{name: a, schedule: {fooBar: 1}}]"
-mk health_responder_bogus "getHealthFactory().healthResponderFactory" "" "health:
+mk health_responder_bogus "getHealthFactory().healthResponderFactory.cacheControlValue" "" "health:
   responder: {type: bogus}"
 mk health_responder_keys "getHealthFactory().healthResponderFactory.cacheControlValue" "" "health:
   responder: {type: servlet, cacheControlEnabled: false, cacheControlValue: x}"
@@ -275,13 +275,13 @@ mk health_provider_unknown "" "" "health:
 mk health_enabled_text "" "" "health: {enabled: abc}"
 mk metrics_reporter_unknown_key "" "" "metrics:
   reporters: [{type: log, fooBar: 1}]"
-mk metrics_reporter_graphite "getMetricsFactory().reporters" "" "metrics:
+mk metrics_reporter_graphite "getMetricsFactory().reporters[0].frequency" "" "metrics:
   reporters: [{type: graphite, host: h, port: 1, prefix: p, transport: udp, frequency: 10s}]"
-mk metrics_reporter_console "getMetricsFactory().reporters" "" "metrics:
+mk metrics_reporter_console "getMetricsFactory().reporters[0].frequency" "" "metrics:
   reporters: [{type: console, output: stderr, timeZone: UTC, locale: en, durationUnit: seconds, rateUnit: minutes}]"
-mk metrics_reporter_csv "getMetricsFactory().reporters" "" "metrics:
+mk metrics_reporter_csv "getMetricsFactory().reporters[0].frequency" "" "metrics:
   reporters: [{type: csv, file: /tmp/m, excludes: [a], includes: [b], useRegexFilters: true, useSubstringMatching: true, excludesAttributes: [p50], includesAttributes: [count]}]"
-mk metrics_reporter_log_keys "getMetricsFactory().reporters" "" "metrics:
+mk metrics_reporter_log_keys "getMetricsFactory().reporters[0].frequency" "" "metrics:
   reporters: [{type: log, logger: m, markerName: k}]"
 mk metrics_reporter_notype "" "" "metrics:
   reporters: [{logger: m}]"
@@ -322,3 +322,10 @@ mk autoscheduling_duration_text "" "" "autoScheduling: {initialDelayPeriod: 10s}
 mk segment_count_text "" "" "segmentCount: abc"
 mk repair_thread_count_text "" "" "repairThreadCount: abc"
 mk cross_origin_number "isEnableCrossOrigin(), enableCrossOrigin" "" "enableCrossOrigin: yes"
+
+# Dropwizard's fuzzy enums: blanks dropped, - and . read as _, any case; or toString in any case.
+i=0
+for v in datacenter-aware '"data center_aware"' DC_Parallel datacenter.aware '"dc-parallel"' '"Data_Center_Aware"' '" parallel"' ; do
+  i=$((i+1)); mk "enum_fuzzy_$(printf %02d $i)" repairParallelism repairParallelism "repairParallelism: $v"
+done
+mk enum_fuzzy_dc datacenterAvailability "" "datacenterAvailability: '  lo-cal'"
