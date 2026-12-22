@@ -35,7 +35,7 @@ stores and with per-cluster stores, and is refused when either side's certificat
   is the only thing that differs here.
 - Java Reaper: Go only.
 - Changing the per-hostname connection cache (see Environment). Decided 2026-12-22: keep the
-  current behaviour (Java parity), file it as a separate bug, and note it in `go/e2e/tls/README.md`.
+  current behaviour (Java parity), filed as #1775, and note it in `go/e2e/tls/README.md`.
 
 ## Anti-goals
 
