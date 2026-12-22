@@ -15,7 +15,8 @@ make e2e E2E_SKIP_IMAGE=1   # reuse the image already tagged cassandra-reaper:e2
 
 Needs Docker with Compose v2 and about 5 GiB of memory for Docker (three nodes with a 500 MB
 heap each). `make e2e` runs `make image VERSION=e2e IMAGE=cassandra-reaper:e2e-go` (skipped with
-`E2E_SKIP_IMAGE=1`), then `go test -tags e2e -count=1 -timeout 60m -v ./e2e/...`.
+`E2E_SKIP_IMAGE=1`), then `go test -tags e2e -count=1 -timeout 60m -v ./e2e` (not the
+[`tls/`](tls/README.md) subpackage, which has its own target).
 
 `TestMain` ([env_test.go](env_test.go)) runs `docker compose down -v`, then `up -d` on
 [compose.yaml](compose.yaml) (project `reaper-e2e`), waits for each node's readiness probe, for
@@ -89,8 +90,9 @@ one must be listed in the scenario with its reason.
 
 ## Not covered here
 
-- **TLS to the Management API.** The ticket's TLS scenario is "if configured"; it is not
-  configured here. RGO-49 runs Reaper under k8ssandra-operator, which sets up the management
-  API's mTLS keystores.
+- **TLS to the Management API.** Its own suite, [`tls/`](tls/README.md) (`make e2e-tls`): two
+  nodes whose Management API requires mutual TLS, repairs with global and per-cluster stores,
+  and refusal of untrusted client and server certificates. (The operator suite, RGO-49, does not
+  set up the Management API's mTLS: its `check.sh` reports TLS as SKIP.)
 - **Cassandra 5.0.** CI runs 4.1 only (CI time). For a 5.0 run, point `E2E_CASSANDRA_IMAGE` at a
   `k8ssandra/cass-management-api:5.0.x` image: `E2E_CASSANDRA_IMAGE=k8ssandra/cass-management-api:5.0.2 make e2e`.

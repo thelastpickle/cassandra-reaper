@@ -89,7 +89,7 @@ e2e:
 ifneq ($(E2E_SKIP_IMAGE),1)
 	$(MAKE) image VERSION=e2e IMAGE=$(E2E_GO_IMAGE)
 endif
-	E2E_GO_IMAGE=$(E2E_GO_IMAGE) go test -tags e2e -count=1 -timeout 60m -v ./e2e/...
+	E2E_GO_IMAGE=$(E2E_GO_IMAGE) go test -tags e2e -count=1 -timeout 60m -v ./e2e
 
 # Management API TLS scenarios (needs docker): builds the Go image (skip with E2E_SKIP_IMAGE=1),
 # starts two Cassandra nodes whose Management API requires mutual TLS and four Reapers with
