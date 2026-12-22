@@ -4,6 +4,7 @@ package loggingtest
 import (
 	"context"
 	"fmt"
+	"log"
 	"log/slog"
 	"os"
 	"slices"
@@ -130,4 +131,16 @@ func Capture(t testing.TB, next slog.Handler) *Checker {
 		}
 	})
 	return c
+}
+
+// ServerLogger is the logger name of test servers' error logs. It is no Java class: the servers
+// stand in for Cassandra's Management API.
+const ServerLogger = "loggingtest.Server"
+
+// ServerErrorLog returns an ErrorLog for test HTTP servers (httptest.Server.Config.ErrorLog).
+// net/http logs through the log package, which a non-default slog default logger receives at
+// INFO without a logger name; this one logs at INFO through logging.For(ServerLogger), resolved
+// when it is called.
+func ServerErrorLog() *log.Logger {
+	return slog.NewLogLogger(logging.For(ServerLogger).Handler(), slog.LevelInfo)
 }

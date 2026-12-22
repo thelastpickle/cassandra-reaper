@@ -145,3 +145,18 @@ func TestCapture(t *testing.T) {
 		t.Errorf("unnamed record: %d errors, want 1", len(tb.errors))
 	}
 }
+
+func TestServerErrorLog(t *testing.T) {
+	var buf bytes.Buffer
+	tb := &recordingTB{TB: t}
+	Capture(tb, slog.NewTextHandler(&buf, nil))
+	ServerErrorLog().Printf("http: TLS handshake error from %s", "127.0.0.1:1")
+	tb.finish()
+	if len(tb.errors) != 0 {
+		t.Errorf("record without a logger name: %q", tb.errors)
+	}
+	want := `level=INFO msg="http: TLS handshake error from 127.0.0.1:1" logger=` + ServerLogger
+	if !strings.Contains(buf.String(), want) {
+		t.Errorf("output = %q, want it to contain %q", buf.String(), want)
+	}
+}

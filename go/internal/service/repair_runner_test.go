@@ -15,6 +15,7 @@ import (
 
 	"github.com/thelastpickle/cassandra-reaper/go/internal/config"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/core"
+	"github.com/thelastpickle/cassandra-reaper/go/internal/logging/loggingtest"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/management"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/storage"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/testutil"
@@ -46,9 +47,7 @@ func (l *repairRunnerLogBuffer) Count(substr string) int { return strings.Count(
 func repairRunnerLogs(t *testing.T) *repairRunnerLogBuffer {
 	t.Helper()
 	buf := &repairRunnerLogBuffer{}
-	prev := slog.Default()
-	slog.SetDefault(slog.New(slog.NewTextHandler(buf, &slog.HandlerOptions{Level: slog.LevelDebug})))
-	t.Cleanup(func() { slog.SetDefault(prev) })
+	loggingtest.Capture(t, slog.NewTextHandler(buf, &slog.HandlerOptions{Level: slog.LevelDebug}))
 	return buf
 }
 
@@ -2010,9 +2009,7 @@ type eventTrace struct {
 func traceEvents(t *testing.T) *eventTrace {
 	t.Helper()
 	tr := &eventTrace{}
-	prev := slog.Default()
-	slog.SetDefault(slog.New(tr))
-	t.Cleanup(func() { slog.SetDefault(prev) })
+	loggingtest.Capture(t, tr)
 	return tr
 }
 
