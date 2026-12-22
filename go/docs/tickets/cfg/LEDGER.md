@@ -1,0 +1,169 @@
+# Ledger — epic CFG: Go Reaper reads `cassandra-reaper.yml`
+
+The orchestration record for this epic. The orchestrator reads it at the start of every session
+and updates it as tickets move. The tickets hold the scope; this ledger holds order, status,
+shared names, decisions and notes that cross tickets.
+
+- **Spec:** [`go/docs/specs/2026-12-22-yaml-config-file-design.md`](../../specs/2026-12-22-yaml-config-file-design.md), approved 2026-12-22.
+- **Place in the larger effort:** project 1 of 3 toward Cassandra storage parity:
+  1. this epic;
+  2. Cassandra storage for a single instance (`apache/cassandra-gocql-driver/v2`);
+  3. multiple instances.
+- **Size:** 18 tickets, about 29.5 ideal days. The critical path is about 11.5 days (below).
+
+## How tickets run
+
+Inherited from [`../README.md`](../README.md) (conventions, definition of done) and
+[the ticket automation design](../../specs/2026-12-14-ticket-automation-design.md), including
+its "Lessons" sections. What differs for this epic:
+
+- **Integration branch: `go`**, published to `origin/go`. Ticket branches are
+  `cfg-NN-<short-name>`, branched from `go`, one ticket per branch. Each one is fast-forward
+  merged into `go` once `make lint test build` passes locally. Then push, and wait for the `Go`
+  workflow to be green on that commit before the next ticket starts.
+- **Commit prefix:** `go/config:` (or `go/logging:`, `go/api:` for tickets in those packages).
+  Each message ends with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
+- **Java oracle.** Jackson, Dropwizard 5.0.2, logback and the image scripts are never ported
+  from memory. Build the master jar (`mvn -pl src/server package -DskipTests`, Java 17). Capture
+  each behavior with `check`, a small Java program, or the running server on ports 18080/18081.
+  Commit the inputs and outputs as test data, and record the master commit they came from in the
+  table below.
+- **A test that disagrees with a Java capture is a finding.** Never change the expected value
+  to match Go.
+- **Per ticket, the orchestrator:**
+  1. writes the plan with `superpowers:writing-plans`, saved under
+     `go/docs/plans/YYYY-MM-DD-cfg-NN-<short-name>.md`;
+  2. checks the plan against what has merged (the shared names below, and notes from earlier
+     tickets);
+  3. dispatches the implementing agent;
+  4. re-runs `make lint test build` itself;
+  5. writes any missing forward notes;
+  6. merges, pushes, and waits for CI;
+  7. updates this ledger in the same push (`go/docs:` commit).
+
+## Status
+
+Status values: `todo` · `planned` · `in progress` · `merged` (CI pending) · `done` (CI green) · `blocked`.
+
+| ID | Title | Est. | Depends on | Batch | Status | Branch | Merge commit | Notes |
+|---|---|---|---|---|---|---|---|---|
+| [CFG-01](CFG-01-yaml-document.md) | YAML document layer with Jackson semantics | 1.5d | — | 1 | todo | | | adds `go.yaml.in/yaml/v3` |
+| [CFG-02](CFG-02-substitution.md) | `${VAR}` substitution as Dropwizard does it | 1d | — | 1 | todo | | | |
+| [CFG-03](CFG-03-image-template.md) | Render the image's config from `REAPER_*` | 2d | 01, 02 | 2 | todo | | | changes `go/Dockerfile` |
+| [CFG-04](CFG-04-image-equivalence.md) | Prove the rendered config equals the Java image's | 1.5d | 03 | 3 | todo | | | needs Docker in CI |
+| [CFG-05](CFG-05-reaper-settings.md) | Reaper's own settings from the YAML tree | 2d | 01 | 1 | todo | | | starts `configuration.md` |
+| [CFG-06](CFG-06-wire-new-settings.md) | Use the settings that used to be hard-coded | 1d | 05 | 2 | todo | | | |
+| [CFG-07](CFG-07-server-block.md) | The Dropwizard `server` block | 1.5d | 01 | 1 | todo | | | |
+| [CFG-08](CFG-08-connectors.md) | Serve every configured connector | 2d | 07 | 2 | todo | | | removes `Server.App/Admin/TLS` |
+| [CFG-09](CFG-09-logger-names-engine.md) | Java logger names, part 1 | 1.5d | — | 1 | todo | | | new `internal/logging` |
+| [CFG-10](CFG-10-logger-names-edges.md) | Java logger names, part 2 | 1.5d | 09 | 2 | todo | | | |
+| [CFG-11](CFG-11-logging-model.md) | Logging configuration and the routing handler | 2d | 01, 09 | 2 | todo | | | |
+| [CFG-12](CFG-12-logformat.md) | logback `logFormat` patterns | 2d | 11 | 3 | todo | | | |
+| [CFG-13](CFG-13-file-appender.md) | File appender with rotation | 2d | 11 | 3 | todo | | | |
+| [CFG-14](CFG-14-request-log.md) | Request log | 1d | 08, 13 | 3 | todo | | | |
+| [CFG-15](CFG-15-env-cutover.md) | Docker mode moves to the YAML pipeline | 2d | 03, 05, 07, 08, 10, 12 | 3 | todo | | | **visible change**: Docker log format |
+| [CFG-16](CFG-16-file-mode.md) | `reaper server <file>`, `schema-migration <file>` | 1.5d | 06, 08, 13, 14, 15 | 4 | todo | | | turns file mode on |
+| [CFG-17](CFG-17-java-samples.md) | Every Java sample and test config loads as expected | 1d | 16 | 4 | todo | | | |
+| [CFG-18](CFG-18-e2e-docs.md) | End-to-end behavior and documentation | 1.5d | 16, 17 | 4 | todo | | | closes the epic |
+
+## Batches
+
+Five tickets per orchestrator session, run in the order listed. Each order respects the
+dependencies above.
+
+| Batch | Order | What it delivers |
+|---|---|---|
+| 1 | 01 → 02 → 09 → 05 → 07 | The building blocks: YAML layer, substitution, logger names in the engine, Reaper and server keys |
+| 2 | 03 → 10 → 11 → 06 → 08 | Image template, logger names everywhere, logging routing, new settings used, several connectors |
+| 3 | 12 → 13 → 04 → 14 → 15 | Log patterns, log files, the equivalence proof, request log, then the Docker-mode switch |
+| 4 | 16 → 17 → 18 | File mode on, Java samples proven, end-to-end and docs |
+
+**Critical path (about 11.5 days):** 01 / 09 → 11 → 12 → 15 → 16 → 17 → 18.
+
+**Parallel tracks** (if more than one agent runs at once):
+
+| Track | Tickets |
+|---|---|
+| Config | 01 → 05 → 06, with 02 → 03 → 04 |
+| Server | 07 → 08 → 14 |
+| Logging | 09 → 10, 11 → 12 and 13 |
+
+They join at 15 and 16.
+
+**Safe stopping points:**
+- After batch 2, nothing user-visible has changed. Everything new is unused except CFG-06's
+  settings, which keep Java's defaults, and CFG-08's connectors, which are equivalent in Docker
+  mode.
+- After CFG-15, Docker mode is fully on the new path.
+- File mode exists only after CFG-16.
+
+## Shared names
+
+Fixed here so that tickets planned in different sessions agree. A plan that needs to change one
+updates this table in the same commit and adds a forward note to every ticket that uses it.
+
+| Name | Defined in | Used by |
+|---|---|---|
+| package `internal/config/yamldoc`: `Parse([]byte) (*Node, error)`, `Node` (path, kind, line), `PathError{Path string; Err error}` | 01 | 03, 04, 05, 07, 11, 15, 16 |
+| `config.Substitute(src string, lookup func(string) (string, bool)) (string, error)` | 02 | 04, 15, 16 |
+| `config.ImageTemplatePath`, `config.RenderImageConfig(template []byte, env func(string) (string, bool)) ([]byte, error)` | 03 | 04, 15 |
+| `config.FromYAML(root *yamldoc.Node) (*Config, []Warning, error)`; `decodeServer` and `decodeLogging` hooks | 05 | 07, 11, 14, 15, 16 |
+| `Config.SegmentCount`, `RepairThreadCount`, `ClusterTimeoutInDays`, `RepairRunThreadCount` | 05 | 06 |
+| `config.Connector`, `config.HTTPSConnector`, `Server.ApplicationConnectors`, `Server.AdminConnectors`, `Server.ShutdownGracePeriod` | 07 | 08, 14 |
+| package `internal/logging`: `LoggerAttr = "logger"`, `For(name string) *slog.Logger`; the `thread` attribute | 09 | 10, 11, 12 |
+| `logging.Config`, `LoggerConfig`, `Appender`, `FileAppender`, `Formatter`, `Sink`, `NewHandler(cfg, stdout, stderr) (slog.Handler, io.Closer, error)` | 11 | 12, 13, 14, 15 |
+| `logging.ParsePattern(pattern string, zone *time.Location) (Formatter, error)` | 12 | 14, 15 |
+| `config.TemplateVarFor(path string) (string, bool)` | 15 | 16 |
+
+## Decisions
+
+From the spec and the brainstorming conversation (2026-12-22). These are settled. Do not
+reopen them in a plan.
+
+| Decision | Who | Effect |
+|---|---|---|
+| Approach A: the YAML file is the single source; Docker mode renders the image template | user | 03, 15 |
+| Implement everything a Java config commonly uses (connectors, HTTPS, bind hosts, log files, per-logger appenders, `logFormat`, users, request log) | user | 07, 08, 11–14 |
+| Prometheus only. `metrics.reporters` is warned, never refused, in both modes (today's behavior) | user | 05 |
+| `repairThreadCount` is a supported setting. `repairRunThreadCount` is required as in Java, and its value is ignored | user | 05, 06 |
+| A file mounted at `/etc/cassandra-reaper/cassandra-reaper.yml` is the Docker-mode template, as in Java's image | Claude, in the approved spec | 03, 18 |
+| Java's validation rules are ported, so Go and Java accept the same files | Claude, in the approved spec | 05, 07, 11, 13 |
+| Docker log lines change to Java's format and per-logger levels (release note) | Claude, in the approved spec | 15 |
+| JMX, sidecar, Cassandra storage, `httpClient`: read, then refused where used, warned otherwise | Claude, in the approved spec | 05 |
+| `server.type: simple`, context paths, appender types other than console and file, and a custom request-log format are refused | Claude, in the approved spec | 07, 11, 14 |
+| `%t` prints the `thread` attribute, or `main` | Claude, settling the spec's builder item | 09, 12 |
+| Logger names live in a new `internal/logging` package, which `config` imports | Claude, settling the spec's builder item | 09–15 |
+| Ticket prefix `CFG`, directory `go/docs/tickets/cfg/`, integration branch `go` | Claude | all |
+
+New decisions go here, dated, with who made them.
+
+## Stop conditions
+
+The orchestrator stops the batch and asks the user when:
+- a change would alter Docker-mode behavior beyond the decided logging change (spec anti-goal);
+- a Java capture contradicts the spec or a decision above;
+- a ticket would add a dependency other than `go.yaml.in/yaml/v3`;
+- a setting turns up that fits none of the classification rules;
+- CI stays red after one fix attempt on the ticket branch.
+
+## Java sources synced
+
+Copies of Java files embedded or used as test data, with the master commit they came from.
+Re-check them whenever `master` is merged.
+
+| File in `go/` | Java source | Master commit | Ticket |
+|---|---|---|---|
+| | | | |
+
+## Forward notes
+
+Findings that change a later ticket also go into that ticket as a "Note from CFG-NN" section.
+This list is the index.
+
+| From | To | Note |
+|---|---|---|
+| | | |
+
+## Batch reports
+
+One entry per finished batch: date, tickets done, judgment calls made by agents, follow-ups.

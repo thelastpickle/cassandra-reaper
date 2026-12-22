@@ -1,0 +1,24 @@
+# CFG-14: Request log
+
+**Estimate:** 1d · **Depends on:** CFG-08, CFG-13 · **Spec:** "What each key does" (`server.requestLog.appenders`)
+
+## Why
+Some installs keep an access log of the API. CFG-07 refuses non-empty request-log appenders
+until this ticket lands.
+
+## Scope
+- `server.requestLog.appenders`: `console` and `file`, reusing CFG-11's sinks and CFG-13's
+  rotation. Decode it in `server_keys.go`, replacing CFG-07's refusal.
+- Line format: Dropwizard 5.0.2's default request-log format. Capture it from the master jar run
+  with a console request-log appender. A custom request-log `logFormat` is refused (spec).
+- Which requests are logged (application connectors, admin connectors, or both) follows the
+  capture.
+- An `api` middleware records method, URI, protocol, status, bytes, duration, remote address,
+  the authenticated user, `Referer` and `User-Agent`.
+
+## Tests
+- With a fixed clock, a request's line equals the captured Java line, field for field.
+- The file appender writes and rotates.
+
+## Acceptance criteria
+- A file with a request-log file appender starts, and writes one line per request.

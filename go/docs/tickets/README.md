@@ -5,6 +5,9 @@ Breakdown of [the design spec](../specs/2026-12-07-go-rewrite-design.md) into ti
 code to produce, and how to prove it is done. Read this README once before picking up a ticket.
 It holds the conventions every ticket assumes.
 
+Later epics have their own folder and ledger: [`cfg/LEDGER.md`](cfg/LEDGER.md) (Go reads
+`cassandra-reaper.yml`).
+
 ## Conventions shared by every ticket
 
 ### Package layout (fixed in RGO-01, used by every other ticket)

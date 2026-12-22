@@ -1,0 +1,41 @@
+# CFG-15: Docker mode moves to the YAML pipeline
+
+**Estimate:** 2d · **Depends on:** CFG-03, CFG-05, CFG-07, CFG-08, CFG-10, CFG-12 · **Spec:** Approach A, Pipeline, Logging ("Visible change in Docker mode")
+
+## Why
+This is the switch that makes the file the single source. From here on, Docker mode is the image
+template read like any other file.
+
+## Scope
+- `config.Startup` in env mode becomes: template (`ImageTemplatePath` or embedded) →
+  `RenderImageConfig` → `Substitute` (environment plus image defaults) → `yamldoc.Parse` →
+  `FromYAML` → `Validate` → `logging.NewHandler`.
+- Delete the old `Load` and its `loader`. Keep `SupportedVars` and `IgnoredVars` as the defaults
+  table and the list behind the ignored-variable warnings.
+- In env mode, errors and warnings name the `REAPER_*` variable. Map a YAML path back to its
+  variable through the template's `${VAR}` placeholders, with
+  `config.TemplateVarFor(path string) (string, bool)`. Fall back to the path when no variable
+  maps to it.
+- `REAPER_LOGGING_APPENDERS_CONSOLE_LOG_FORMAT` and `REAPER_LOGGING_LOGGERS` now apply. Remove
+  them from the ignored-variable warnings and remove the "per-logger level is ignored" warning.
+- `IgnoredVarWarnings` runs only in env mode.
+- Port the existing `internal/config` tests to the new pipeline:
+  - same test names, same cases, same expected values;
+  - only tests that pin the two logging warnings change, and each change is listed in the
+    report;
+  - a test that cannot pass is a finding: stop, never bend it.
+- Release notes (`go/docs/release-notes.md`): Docker log lines now follow Java's format and
+  per-logger levels.
+- Update the rows for those variables in `go/docs/operator-dropin.md`.
+
+## Tests
+- Every ported test.
+- The operator environment from `operator-dropin.md` gives the same `Config` as before. Pin it
+  by capturing the `Config` on the commit before the switch and committing it as test data.
+- Docker-mode startup logs Java-format lines with logger names.
+
+## Acceptance criteria
+- `make lint test build` is green.
+- CFG-04's equivalence job is still green.
+- The operator drop-in flow (`make operator-dropin`, run by hand) still starts, with Java-format
+  logs.

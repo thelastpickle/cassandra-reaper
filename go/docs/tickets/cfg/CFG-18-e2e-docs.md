@@ -1,0 +1,27 @@
+# CFG-18: End-to-end behavior and documentation
+
+**Estimate:** 1.5d · **Depends on:** CFG-16, CFG-17 · **Spec:** Verification ("Behavior"), Goals
+
+## Why
+Unit tests prove the pieces. This ticket proves the running binary honors a config file, and
+leaves operators a complete reference.
+
+## Scope
+- In-process tests in `cmd/reaper`, each starting the server from a temp config file:
+  - two application connectors (http and https from file settings) answer;
+  - `bindHost` is honored;
+  - a `users:` list of three users with different roles logs in, and each role reaches only its
+    endpoints;
+  - a per-logger `DEBUG` level shows that logger's debug lines and no others;
+  - a file appender writes, and rotates under a fake clock.
+- Image smoke (`internal/tools/imagecheck/smoke.sh`): a file mounted at
+  `/etc/cassandra-reaper/cassandra-reaper.yml` is honored in Docker mode.
+- Docs:
+  - finish `go/docs/configuration.md` (every key: supported, warned or refused, and why; the
+    `%t` choice; commands);
+  - README: running with a config file;
+  - release notes for the epic.
+
+## Acceptance criteria
+- All of the above is green in CI.
+- `configuration.md` has a row for every key enumerated in CFG-05, CFG-07 and CFG-11.
