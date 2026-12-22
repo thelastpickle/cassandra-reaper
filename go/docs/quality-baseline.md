@@ -64,3 +64,26 @@ With it, `internal/service` gives the same counts in 27 min 19 s with 12 workers
 retried, 3 still timed out). The retries do not depend on the number of workers, so the 4-worker
 estimate becomes about 60 minutes. That run grew an empty Go build cache to about 11 GB, which is
 why the workflow frees disk space first.
+
+## In CI
+
+The first complete run of `go-quality.yml`, on the push of da84c7d7 (2026-12-22), on GitHub's
+4-CPU `ubuntu-latest` runners with the final `mutation.sh` (including the 4 GiB `ulimit -v`).
+The times are those of the whole job, setup included.
+
+| Package | Efficacy % | Mutant coverage % | Killed | Lived | Not covered | Timed out | Job time |
+|---|---|---|---|---|---|---|---|
+| internal/core | 92.82 | 95.77 | 168 | 13 | 8 | 0 | 3 min 26 s |
+| internal/config | 96.27 | 100 | 129 | 5 | 0 | 2 | 3 min 52 s |
+| internal/management/httpproxy | 98.3 | 100 | 173 | 3 | 0 | 1 | 5 min 21 s |
+| internal/storage | 91.45 | 100 | 246 | 23 | 0 | 0 | 5 min 43 s |
+| internal/api | 94.15 | 98.84 | 563 | 35 | 7 | 0 | 10 min 34 s |
+| internal/service | 99.44 | 99.17 | 716 | 4 | 6 | 1 | 29 min 32 s |
+
+- The 4-worker estimate above was pessimistic: `internal/service` takes about 30 minutes, half of
+  it, and every job is far under its 240-minute limit.
+- `internal/core` scores 92.82 on Linux (here and in a Linux container), against 93.92 on macOS:
+  two of its mutants survive on Linux only. The cause was not investigated.
+- httpproxy's extra kill is the test added in e7c19930. In api and storage no mutant times out any
+  more: the endless loops that kept allocating now die on the memory limit and count as killed.
+- The fuzz job took 17 min 13 s and the race job 4 min 36 s.
