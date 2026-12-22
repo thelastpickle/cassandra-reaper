@@ -92,9 +92,9 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      # VERSION goes into the binary and the UI navbar. Publishing needs a push to master or a
-      # release tag, in the upstream repository, with Docker Hub secrets; anything else (PRs,
-      # the go branch, forks without secrets) builds, tests and scans, and skips the push.
+      # VERSION goes into the binary and the UI navbar. Publishing needs a push to master, the go
+      # branch or a release tag, in the upstream repository, with Docker Hub secrets; anything
+      # else (PRs, forks without secrets) builds, tests and scans, and skips the push.
       - name: Compute version, tags and publish gate
         run: |
           sha="$(git rev-parse --short HEAD)"
@@ -107,6 +107,10 @@ jobs:
             refs/heads/master)
               version="master-${sha}"
               tags="$REPO:master-go,$REPO:${sha}-go"
+              publish=true ;;
+            refs/heads/go)
+              version="go-${sha}"
+              tags="$REPO:go-branch-go,$REPO:${sha}-go"
               publish=true ;;
             *)
               version="dev-${sha}"

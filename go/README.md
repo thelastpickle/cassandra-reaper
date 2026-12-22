@@ -124,11 +124,11 @@ From `pkg/reaper/deployment.go` of `k8ssandra/k8ssandra-operator` (`main`, 2026-
 
 The `image` job in [`go.yml`](../.github/workflows/go.yml) builds the image for linux/amd64, runs
 the smoke test, and scans it with Trivy: a HIGH or CRITICAL finding with a fixed version fails the
-build (`ignore-unfixed`, since an unfixed one can't be acted on). On a push to `master` or a release
-tag in `thelastpickle/cassandra-reaper`, and only when the `DOCKERHUB_USER` secret is set, it pushes
-linux/amd64 and linux/arm64 to `thelastpickle/cassandra-reaper`: `<version>-go` for a tag,
-`master-go` and `<sha>-go` for master. Elsewhere (pull requests, the `go` branch, forks) the push is
-skipped.
+build (`ignore-unfixed`, since an unfixed one can't be acted on). On a push to `master`, the `go`
+branch or a release tag in `thelastpickle/cassandra-reaper`, and only when the `DOCKERHUB_USER` secret
+is set, it pushes linux/amd64 and linux/arm64 to `thelastpickle/cassandra-reaper`: `<version>-go` for
+a tag, `master-go` and `<sha>-go` for master, `go-branch-go` and `<sha>-go` for the `go` branch.
+Elsewhere (pull requests, forks) the push is skipped.
 
 ### Image checks
 
@@ -156,11 +156,11 @@ version.
 
 The `image` job in [`go.yml`](../.github/workflows/go.yml) builds the image for linux/amd64, runs
 the smoke test, and scans it with Trivy: a HIGH or CRITICAL finding with a fixed version fails the
-build (`ignore-unfixed`, since an unfixed one can't be acted on). On a push to `master` or a release
-tag in `thelastpickle/cassandra-reaper`, and only when the `DOCKERHUB_USER` secret is set, it pushes
-linux/amd64 and linux/arm64 to `thelastpickle/cassandra-reaper`: `<version>-go` for a tag,
-`master-go` and `<sha>-go` for master. Elsewhere (pull requests, the `go` branch, forks) the push is
-skipped.
+build (`ignore-unfixed`, since an unfixed one can't be acted on). On a push to `master`, the `go`
+branch or a release tag in `thelastpickle/cassandra-reaper`, and only when the `DOCKERHUB_USER` secret
+is set, it pushes linux/amd64 and linux/arm64 to `thelastpickle/cassandra-reaper`: `<version>-go` for
+a tag, `master-go` and `<sha>-go` for master, `go-branch-go` and `<sha>-go` for the `go` branch.
+Elsewhere (pull requests, forks) the push is skipped.
 
 ### RGO-44 PR notes
 
