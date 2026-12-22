@@ -109,8 +109,7 @@ func (s *tabScanner) token(line []byte, i int, atStart bool) (bool, int, bool) {
 		return false, i, true
 	case atStart && (c == '&' || c == '!' || c == '*'):
 		j := i
-		for j+1 < len(line) && line[j+1] != ' ' && line[j+1] != '\t' &&
-			(s.flow == 0 || strings.IndexByte(flowIndicators, line[j+1]) < 0) {
+		for j+1 < len(line) && strings.IndexByte(" \t"+flowIndicators, line[j+1]) < 0 {
 			j++
 		}
 		// An anchor or a tag precedes its value's token; an alias is the value.
@@ -125,7 +124,7 @@ func (s *tabScanner) inBlock(line []byte) bool {
 	if ind == len(line) {
 		return true // blank lines belong to the block scalar
 	}
-	if s.blockIndent < 0 {
+	if s.blockIndent == -1 {
 		if ind > s.blockParent {
 			s.blockIndent = ind
 			return true

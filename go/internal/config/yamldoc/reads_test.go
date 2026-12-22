@@ -3,6 +3,7 @@ package yamldoc
 import (
 	"errors"
 	"math"
+	"math/big"
 	"strings"
 	"testing"
 	"time"
@@ -273,7 +274,9 @@ func TestStr(t *testing.T) {
 		"!!bool maybe": "maybe", "!!int 12abc": "12abc", "!!int _1": "1", "!!int ''": "", "!!float 1_0.5": "10.5",
 		"!!int 0o7": "0o7", "!!int 0b11": "3", "!!int -0x10": "-16", "!!null ''": "", `!<tag:yaml.org,2002:int> 7`: "7",
 		"!!bool ſo": "ſo", "!!bool N": "false", "!!bool Y": "true", "!!bool ON": "true", "!!bool nO": "false", "!!bool OFF": "false",
-		"!!bool yES": "true", "!!bool tRUE": "true", "!!bool FaLsE": "false",
+		"!!bool yES": "true", "!!bool tRUE": "true", "!!bool FaLsE": "false", "00": "0", "!!int 0_7": "7", "-010": "-8",
+		"!!binary 'aG k=\n'": "aGk=", "0x" + strings.Repeat("1", 1022): bigHex(1022), "0x" + strings.Repeat("1", 1023): "0x" + strings.Repeat("1", 1023),
+		"1." + strings.Repeat("0", 1022): "1.0", "1." + strings.Repeat("0", 1023): "1." + strings.Repeat("0", 1023),
 	}
 	for text, want := range cases {
 		if v, ok, err := valueOf(t, text).Str(); !ok || err != nil || v != want {
@@ -282,8 +285,18 @@ func TestStr(t *testing.T) {
 	}
 }
 
+// bigHex is the decimal value of n hex digits 1.
+func bigHex(n int) string {
+	v, _ := new(big.Int).SetString(strings.Repeat("1", n), 16)
+	return v.String()
+}
+
 func TestJavaDoubleString(t *testing.T) {
-	cases := map[float64]string{0: "0.0", math.Copysign(0, -1): "-0.0", 1: "1.0", 0.001: "0.001", 0.0001: "1.0E-4",
+	if got := javaDoubleString(math.Copysign(0, -1)); got != "-0.0" {
+		t.Errorf("javaDoubleString(-0) = %q", got)
+	}
+	cases := map[float64]string{0: "0.0", 1: "1.0", 5e-324: "4.9E-324", 1e23: "1.0E23", 0.3: "0.3", 100: "100.0",
+		1234567: "1234567.0", 0.00123: "0.00123", 1e-3 * 0.999: "9.99E-4", -2.5e-7: "-2.5E-7", 0.001: "0.001", 0.0001: "1.0E-4",
 		9999999: "9999999.0", 1e7: "1.0E7", -1e7: "-1.0E7", math.NaN(): "NaN", math.Inf(1): "Infinity", math.Inf(-1): "-Infinity",
 		1.5e300: "1.5E300", 123.456: "123.456"}
 	for f, want := range cases {
@@ -312,7 +325,7 @@ func TestISODuration(t *testing.T) {
 		"P106751D": 106751 * 24 * time.Hour, "P106752D": math.MaxInt64, "-P106752D": math.MinInt64, "PT-0.5S": -500 * time.Millisecond,
 		"9223372036854775807": math.MaxInt64, "1e30": math.MaxInt64, "-1e30": math.MinInt64, "0.1": 100 * time.Millisecond,
 		"1.0000000001": time.Second, "-1.5": -1500 * time.Millisecond, "P+1D": 24 * time.Hour, "P1DT1H": 25 * time.Hour,
-		"PT2562047788015215H30M7S": math.MaxInt64}
+		"PT2562047788015215H30M7S": math.MaxInt64, "1e64": math.MaxInt64, "1e65": 0, "-1e65": 0}
 	for text, want := range cases {
 		if v, ok, err := valueOf(t, text).ISODuration(); !ok || err != nil || v != want {
 			t.Errorf("ISODuration(%s) = %v %v %v; want %v", text, v, ok, err, want)

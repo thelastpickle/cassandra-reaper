@@ -127,9 +127,7 @@ func TestParse_aliasesAndMerge(t *testing.T) {
 	if n := root.Get("other"); n.Kind != KindScalar || n.Value != "b" {
 		t.Errorf("other = %+v", n)
 	}
-	if err := use.CheckKeys("y"); err == nil || err.(*PathError).Path != "use.<<" {
-		t.Errorf("CheckKeys = %v", err)
-	}
+	wantPathErr(t, "CheckKeys <<", use.CheckKeys("y"), "use.<<")
 	// Jackson reads an alias of an unknown anchor as a string too; yaml.v3 refuses it.
 	if _, err := Parse([]byte("a: *nope\n")); err == nil {
 		t.Error("an unknown anchor parses")
@@ -152,7 +150,7 @@ func keysOf(n *Node) []string {
 
 // Plain scalars that SnakeYAML resolves to floats Java cannot parse fail the whole document.
 func TestParse_malformedNumber(t *testing.T) {
-	for _, v := range []string{".nan", ".NaN", ".inf", "-.Inf", "1:30.5", "!!float abc", "!!int 0x", "!!int 09", "!!binary '#'"} {
+	for _, v := range []string{".nan", ".NaN", ".inf", "-.Inf", "1:30.5", "!!float abc", "!!int 0x", "!!int 09", "!!int 08", "!!int 0b2", "!!binary '#'"} {
 		pe := parseErr(t, "a: 1\nb: "+v+"\n")
 		if pe.Path != "" || !strings.Contains(pe.Error(), "line 2") {
 			t.Errorf("%s: %v", v, pe)
@@ -164,22 +162,27 @@ func TestParse_tabs(t *testing.T) {
 	refused := []string{
 		"a:\tb\n", "\ta: b\n", "a: b\n\t\nc: d\n", "a: [b,\tc]\n", "a:\n\t- b\n", "a: b\n\t# c\n",
 		"a: [\tb]\n", "a: {b:\tc}\n", "a: b\n  \tc\n", "a: >\n  x\n\ty\n", "a:\n\tb\n", "a: &x\tb\n",
-		"a:\n  -\tb\n", "a: |\n\tx\n",
+		"a:\n  -\tb\n", "a: |\n\tx\n", "a: !!str\tb\n", "a: {b:[\tc]}\n", "a: b]\nc: [d,\te]\n",
+		"a: |\n    x\n  \ty\n", "a: x|\n  \tb\n", "a: [b, |\n  \tc]\n", "a: [&x,\tb]\n", "a: {b: c}\nd: \te\n",
+		"? \ta\n", "a: |\n  x\nb:\tc\n", "a: [\n\tb]\n", "a: \"b\"\nc:\td\n", "a: 'b'\nc:\td\n",
 	}
 	for _, src := range refused {
-		if pe := parseErr(t, src); pe.Path != "" || !strings.Contains(pe.Error(), "tab") {
+		if pe := parseErr(t, src); pe.Path != "" || !strings.Contains(pe.Error(), "a tab cannot start a token") {
 			t.Errorf("%q: %v", src, pe)
 		}
+	}
+	if pe := parseErr(t, "a: b\nc:\n  \td\n"); pe.Error() != "line 3, column 3: a tab cannot start a token" {
+		t.Errorf("position: %v", pe)
 	}
 	accepted := []string{
 		"a: b\t\n", "a: b\t# c\n", "a: b\tc\n", "a: \"b\t\"\n", "a: b\n# c\twith tab\n", "a: |\n  x\ty\n",
 		"a: b \t\n", "a\t: b\n", "a:\n  - b\t\n", "a: [b\t, c]\n", "a: 'b\n\tc'\n", "a: \"b\\\"\t\"\n",
-		"a: 'it''s\t'\n", "a: *x\t\n", "a: b#\tc\n", "a: |\n\n  x\n  \ty\nb: c\r\n",
+		"a: 'it''s\t'\n", "x: &x v\na: *x\t\n", "a: b#\tc\n", "a: |\n\n  x\n  \ty\nb: c\r\n",
+		"a: b # c:\td\n", "#c:\td\na: b\n", "a: b\t# c:\td\n", "a: \"b\\\": \tc\"\n", "a: 'it'': \tb'\n",
+		"a: [b]\nc: d,\te\n", "a: {b: c}\nd: e,\tf\n", "a: [&x b]\t\n", "a: |\n  x\n  \ty\n",
+		"a: \"b\n\tc\"\n", "a: 'b'\t\n", "a: \"b\"\t\n",
 	}
 	for _, src := range accepted {
-		if strings.Contains(src, "*x") {
-			src = "x: &x v\n" + src
-		}
 		mustParse(t, src)
 	}
 }
@@ -195,9 +198,7 @@ func TestCheckKeys(t *testing.T) {
 	if !errors.As(err, &pe) || pe.Path != "server.fooBar" || err.Error() != "server.fooBar: Unrecognized field" {
 		t.Errorf("err = %v", err)
 	}
-	if err := server.CheckKeys("port", "fooBar"); err == nil || err.(*PathError).Path != "server.Port" {
-		t.Errorf("keys are case-sensitive: %v", err)
-	}
+	wantPathErr(t, "keys are case-sensitive", server.CheckKeys("port", "fooBar"), "server.Port")
 	if err := server.CheckKeys("port", "fooBar", "Port"); err != nil {
 		t.Errorf("known keys: %v", err)
 	}
@@ -206,9 +207,7 @@ func TestCheckKeys(t *testing.T) {
 		t.Error("CheckKeys on an absent node must pass")
 	}
 	for _, k := range []string{"scalar", "list"} {
-		if err := root.Get(k).CheckKeys(); err == nil || err.(*PathError).Path != k {
-			t.Errorf("%s: %v", k, err)
-		}
+		wantPathErr(t, k, root.Get(k).CheckKeys(), k)
 	}
 }
 
@@ -232,7 +231,7 @@ func TestNodeAccessors(t *testing.T) {
 func TestPathError(t *testing.T) {
 	inner := errors.New("boom")
 	e := &PathError{Path: "a.b", Err: inner}
-	if e.Error() != "a.b: boom" || !errors.Is(e, inner) || errors.Unwrap(e) != inner {
+	if e.Error() != "a.b: boom" || !errors.Is(e, inner) || !errors.Is(e.Unwrap(), inner) {
 		t.Errorf("PathError = %v", e)
 	}
 	if (&PathError{Err: inner}).Error() != "boom" {

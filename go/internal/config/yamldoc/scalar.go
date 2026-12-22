@@ -304,13 +304,9 @@ func javaDoubleString(f float64) string {
 		return "Infinity"
 	case math.IsInf(f, -1):
 		return "-Infinity"
-	case f == 0 && math.Signbit(f):
-		return "-0.0"
-	case f == 0:
-		return "0.0"
 	}
 	sign := ""
-	if f < 0 {
+	if math.Signbit(f) {
 		sign, f = "-", -f
 	}
 	digits, exp := decimalDigits(f, -1)

@@ -47,11 +47,9 @@ var (
 	nullRE = regexp.MustCompile(`^(?:~|null|Null|NULL| )$`)
 )
 
-// The resolvers' length limits: longer values are strings.
-const (
-	shortLimit  = 10
-	numberLimit = 1024
-)
+// numberLimit is the INT and FLOAT resolvers' length limit: a longer value is a string. (The
+// other resolvers' limits, and their first-character tables, are implied by their patterns.)
+const numberLimit = 1024
 
 func str(s string) scalar { return scalar{tok: tokString, text: s} }
 
@@ -101,16 +99,15 @@ func resolveImplicit(v string) (scalar, error) {
 	if v == "" {
 		return scalar{tok: tokNull}, nil
 	}
-	c := v[0]
 	switch {
-	case strings.IndexByte("yYnNtTfFoO", c) >= 0 && len(v) <= shortLimit && boolRE.MatchString(v):
+	case boolRE.MatchString(v):
 		b, _ := matchYAMLBool(v)
 		return scalar{tok: tokBool, b: b}, nil
-	case strings.IndexByte("-+0123456789", c) >= 0 && len(v) <= numberLimit && intRE.MatchString(v):
+	case len(v) <= numberLimit && intRE.MatchString(v):
 		return decodeNumber(v)
-	case strings.IndexByte("-+0123456789.", c) >= 0 && len(v) <= numberLimit && floatRE.MatchString(v):
+	case len(v) <= numberLimit && floatRE.MatchString(v):
 		return decodeFloat(v)
-	case strings.IndexByte("~nN", c) >= 0 && len(v) <= shortLimit && nullRE.MatchString(v):
+	case nullRE.MatchString(v):
 		return scalar{tok: tokNull}, nil
 	}
 	return str(v), nil

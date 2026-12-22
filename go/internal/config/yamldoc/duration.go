@@ -33,8 +33,6 @@ var errDurationRange = errors.New("out of range")
 
 var (
 	nanosPerSecond = big.NewInt(int64(time.Second))
-	maxNanos       = big.NewInt(math.MaxInt64)
-	minNanos       = big.NewInt(math.MinInt64)
 )
 
 // isoNanos parses an ISO-8601 duration to nanoseconds; a duration java.time.Duration cannot
@@ -77,12 +75,12 @@ func isoNanos(s string) (*big.Int, error) {
 // longer one means "forever" to Reaper just as well.
 func saturate(ns *big.Int) time.Duration {
 	switch {
-	case ns.Cmp(maxNanos) > 0:
-		return math.MaxInt64
-	case ns.Cmp(minNanos) < 0:
+	case ns.IsInt64():
+		return time.Duration(ns.Int64())
+	case ns.Sign() == -1:
 		return math.MinInt64
 	}
-	return time.Duration(ns.Int64())
+	return math.MaxInt64
 }
 
 // ISODuration reads a java.time.Duration as Jackson's JavaTimeModule does: ISO-8601 text

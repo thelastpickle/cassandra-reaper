@@ -143,7 +143,7 @@ func convert(y *yaml.Node, path string) (*Node, error) {
 
 func convertMapping(n *Node, y *yaml.Node) error {
 	index := map[string]int{}
-	for i := 0; i+1 < len(y.Content); i += 2 {
+	for i := 0; i < len(y.Content); i += 2 {
 		k := y.Content[i]
 		if k.Kind != yaml.ScalarNode {
 			return &PathError{Path: n.Path, Err: fmt.Errorf("line %d: a key must be a scalar", k.Line)}
