@@ -101,9 +101,11 @@ func TestUUID_UnixTimestamp(t *testing.T) {
 	if got := u.UnixTimestamp(); got != 1434326428697 {
 		t.Fatalf("UnixTimestamp = %d, want 1434326428697", got)
 	}
+	// NewTimeUUID adds one tick when the clock has not moved, so after TestNewTimeUUID's 10,000
+	// calls its timestamps can run ahead of the clock by up to a millisecond: allow a second.
 	before := time.Now().UnixMilli()
 	n := NewTimeUUID().UnixTimestamp()
-	after := time.Now().UnixMilli()
+	after := time.Now().UnixMilli() + 1000
 	if n < before || n > after {
 		t.Fatalf("NewTimeUUID().UnixTimestamp() = %d, want within [%d, %d]", n, before, after)
 	}

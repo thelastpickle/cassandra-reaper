@@ -19,6 +19,8 @@
 # Env:   GREMLINS_VERSION    gremlins release to install and use (default v0.10.0)
 #        MUTATION_EFFICACY   --threshold-efficacy (default 90)
 #        MUTATION_COVERAGE   --threshold-mutant-coverage (default 90)
+#        MUTATION_MEM_KB     address-space limit of every process of the run, Linux only
+#                            (default 4194304, 4 GiB)
 #
 # Prints one Markdown row: | dir | efficacy % | mutant coverage % | killed | lived | not covered | timed out |
 # Exits with gremlins' code, except 20 (the diff touched no file that the run walks), which becomes 0,
@@ -39,6 +41,12 @@
 # A diff whose only mutants timed out, within that limit, passes although gremlins exits 19: they are
 # endless loops, such as a changed `j++`, and no test could give them another result. A lost or an
 # uncovered mutant, or a full run, keeps the 19.
+#
+# A mutated loop can also keep allocating: removing `i += size` in appendJacksonString appends to its
+# buffer forever. On a CI runner that grows until the runner runs out of memory and is shut down,
+# losing the job. So every process of the run (gremlins, the builds and the test binaries) gets
+# `ulimit -v MUTATION_MEM_KB`: such a mutant now dies of "out of memory" on its own, and its failed
+# test run counts as KILLED. macOS cannot set this limit, so there the run is unlimited.
 set -euo pipefail
 
 TIMED_OUT_PERCENT=5
@@ -49,6 +57,7 @@ REF="${2:-}"
 GREMLINS_VERSION="${GREMLINS_VERSION:-v0.10.0}"
 MUTATION_EFFICACY="${MUTATION_EFFICACY:-90}"
 MUTATION_COVERAGE="${MUTATION_COVERAGE:-90}"
+MUTATION_MEM_KB="${MUTATION_MEM_KB:-4194304}"
 
 if ! command -v jq >/dev/null; then
   echo "mutation.sh: jq is required to read the gremlins report" >&2
@@ -77,7 +86,12 @@ fi
 
 rm -f "$OUT"
 rc=0
-(cd "$GO_ROOT/$DIR" && "$BIN" "${ARGS[@]}" .) >&2 || rc=$?
+limit_memory() {
+  if [ "$(uname -s)" = Linux ]; then
+    ulimit -v "$MUTATION_MEM_KB"
+  fi
+}
+(cd "$GO_ROOT/$DIR" && limit_memory && "$BIN" "${ARGS[@]}" .) >&2 || rc=$?
 
 # gremlins v0.10.0 only looks at the diff below this package's directory. It exits 0 with no matched
 # file when nothing changed there, and 20 when only Go files that the run does not walk did; both
