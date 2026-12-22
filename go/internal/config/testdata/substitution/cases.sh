@@ -34,6 +34,7 @@ c esc_end 'k: a$'
 c esc_bare 'k: $A\n'
 c esc_after_var 'k: ${A}$\n'
 c esc_at_start '$${A}\n'
+c esc_then_var 'k: $${A} ${A}\n'
 c esc_value_then_escape 'k: ${ESC}$${A}\n'
 c esc_value_twice 'k: ${V}${V}\n'
 printf 'X=x\nV=$${X}$${X}\n' >esc_value_twice.env

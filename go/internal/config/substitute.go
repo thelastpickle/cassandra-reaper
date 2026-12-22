@@ -27,9 +27,8 @@ import (
 // for an unset one; callers pass os.LookupEnv.
 //
 // On error the result is "". An undefined variable is a *SubstitutionError; a cycle is a plain
-// error. Error texts are Java's getMessage(), byte for byte: a cycle's names the text being
-// substituted, which in the second pass holds values filled in by the first, as Java's does.
-// Never log the result: it holds secrets.
+// error. Error texts are Java's getMessage(), byte for byte, except a cycle's, which leaves out
+// the text being substituted (see cycleError). Never log the result: it holds secrets.
 func Substitute(src string, lookup func(string) (string, bool)) (string, error) {
 	out, err := (&substitutor{lookup: lookup}).replace(src)
 	if err != nil {
@@ -191,10 +190,13 @@ func midString(buf []byte, index, length int) string {
 	return string(buf[index:min(index+length, len(buf))])
 }
 
-// cycleError is checkCyclicSubstitution's message: the text, then the names on the stack.
+// cycleError is checkCyclicSubstitution's message without the text: the names on the stack.
+//
+// Deviation (CFG-02, spec anti-goal): Java prints the text being substituted, which can hold substituted secrets.
+// Java's message is "Infinite loop in property interpolation of <text>: A->B"; this one drops
+// " of <text>". In the second pass that text is the first pass's output, values included.
 func cycleError(prior []string) error {
-	return errors.New("Infinite loop in property interpolation of " + prior[0] + ": " +
-		strings.Join(prior[1:], "->"))
+	return errors.New("Infinite loop in property interpolation: " + strings.Join(prior[1:], "->"))
 }
 
 // DecodeSource decodes a configuration file's bytes as Java's new String(bytes, UTF_8) does

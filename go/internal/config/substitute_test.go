@@ -98,6 +98,9 @@ func TestSubstitute_captures(t *testing.T) {
 			if got != "" {
 				t.Errorf("got %q with an error, want \"\"", got)
 			}
+			if string(class) == "IllegalStateException" {
+				msg = redactedCycle(t, msg)
+			}
 			if err.Error() != string(msg) {
 				t.Fatalf("error\n%q\nwant\n%q", err.Error(), msg)
 			}
@@ -142,13 +145,25 @@ func TestSubstitute_lookupCalls(t *testing.T) {
 	}
 }
 
-// TestSubstitute_noSecretsInErrors: no error text holds an environment value used in its case.
-// The one exception is Java's own: a cycle met by the second pass prints the first pass's output,
-// values included (cyc_second_pass), and Go prints the same.
+// redactedCycle is the cycle message Go gives for Java's: Java's with " of <text>" cut, since
+// the text can hold substituted secrets (deviation, spec anti-goal). The names follow the last
+// ": " (the captures' names hold none).
+func redactedCycle(t *testing.T, msg []byte) []byte {
+	t.Helper()
+	const prefix = "Infinite loop in property interpolation of "
+	if !bytes.HasPrefix(msg, []byte(prefix)) {
+		t.Fatalf("unexpected cycle message %q", msg)
+	}
+	names := msg[bytes.LastIndex(msg, []byte(": "))+2:]
+	return append([]byte("Infinite loop in property interpolation: "), names...)
+}
+
+// TestSubstitute_noSecretsInErrors: no error text holds an environment value used in its case,
+// a cycle met by the second pass included (cyc_second_pass), where Java's message would.
 func TestSubstitute_noSecretsInErrors(t *testing.T) {
 	for _, c := range substitutionCases(t) {
 		_, err := Substitute(DecodeSource(c.in), mapLookup(c.env))
-		if err == nil || c.name == "cyc_second_pass" {
+		if err == nil {
 			continue
 		}
 		for name, value := range c.env {
