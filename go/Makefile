@@ -20,7 +20,7 @@ FUZZTIME ?= 1m
 # How many times `make race-repeat` runs each test.
 RACE_COUNT ?= 5
 
-.PHONY: build test lint vuln image mgmtapi mgmtapi-check e2e operator-dropin mutation mutation-header complexity fuzz race-repeat
+.PHONY: build test lint vuln image mgmtapi mgmtapi-check e2e e2e-tls operator-dropin mutation mutation-header complexity fuzz race-repeat
 
 build:
 	go build -ldflags "-X main.version=$(VERSION)" -o bin/reaper ./cmd/reaper
@@ -89,7 +89,17 @@ e2e:
 ifneq ($(E2E_SKIP_IMAGE),1)
 	$(MAKE) image VERSION=e2e IMAGE=$(E2E_GO_IMAGE)
 endif
-	E2E_GO_IMAGE=$(E2E_GO_IMAGE) go test -tags e2e -count=1 -timeout 60m -v ./e2e/...
+	E2E_GO_IMAGE=$(E2E_GO_IMAGE) go test -tags e2e -count=1 -timeout 60m -v ./e2e
+
+# Management API TLS scenarios (needs docker): builds the Go image (skip with E2E_SKIP_IMAGE=1),
+# starts two Cassandra nodes whose Management API requires mutual TLS and four Reapers with
+# different store settings (e2e/tls/compose.yaml), repairs through it and checks untrusted
+# certificates are refused. See e2e/tls/README.md.
+e2e-tls:
+ifneq ($(E2E_SKIP_IMAGE),1)
+	$(MAKE) image VERSION=e2e IMAGE=$(E2E_GO_IMAGE)
+endif
+	E2E_GO_IMAGE=$(E2E_GO_IMAGE) go test -tags e2e -count=1 -timeout 30m -v ./e2e/tls/...
 
 # k8ssandra-operator drop-in test (RGO-49, needs kind, helm, kubectl, jq and docker with about
 # 8 GiB): builds the Go image (skip with OPERATOR_SKIP_IMAGE=1), creates a kind cluster with

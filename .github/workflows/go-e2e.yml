@@ -14,7 +14,8 @@
 
 # End-to-end repairs (go/e2e, RGO-48): three Cassandra nodes with the Management API and the Go
 # Reaper image built here run full, incremental, paused, restarted and scheduled repairs to DONE.
-# See go/e2e/README.md.
+# See go/e2e/README.md. A second job (go/e2e/tls) runs repairs through a Management API that
+# requires mutual TLS and checks untrusted certificates are refused; see go/e2e/tls/README.md.
 name: Go e2e
 
 on:
@@ -67,4 +68,39 @@ jobs:
         with:
           name: e2e-logs
           path: go/e2e/e2e-logs.txt
+          if-no-files-found: warn
+
+  e2e-tls:
+    name: End-to-end repairs over Management API mTLS
+    runs-on: ubuntu-latest
+    # The scenarios take about 7 minutes locally (go test -timeout 30m), plus the image build.
+    timeout-minutes: 40
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go/go.mod
+          cache-dependency-path: go/go.mod
+
+      # Builds the Go image, then runs the TLS scenarios. E2E_KEEP leaves the stack up so the
+      # next step can collect its logs.
+      - name: make e2e-tls
+        env:
+          E2E_KEEP: '1'
+        run: make -C go e2e-tls
+
+      - name: Collect the logs
+        if: failure()
+        working-directory: go/e2e/tls
+        run: docker compose -f compose.yaml -p reaper-e2e-tls logs --no-color --timestamps > e2e-tls-logs.txt 2>&1 || true
+
+      - name: Upload the logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-tls-logs
+          path: go/e2e/tls/e2e-tls-logs.txt
           if-no-files-found: warn
