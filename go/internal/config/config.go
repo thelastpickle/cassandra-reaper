@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/thelastpickle/cassandra-reaper/go/internal/config/yamldoc"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/core"
 )
 
@@ -271,7 +272,7 @@ func (l *loader) int(name string, ifEmpty int) int {
 	if empty {
 		return ifEmpty
 	}
-	n, err := parseInt(v)
+	n, err := yamldoc.ParseInt(v)
 	if err != nil {
 		l.fail(name, err)
 	}
@@ -291,7 +292,7 @@ func (l *loader) bool(name string, ifEmpty bool) bool {
 	if empty {
 		return ifEmpty
 	}
-	b, err := parseBool(v)
+	b, err := yamldoc.ParseBool(v)
 	if err != nil {
 		l.fail(name, err)
 	}
@@ -311,7 +312,7 @@ func (l *loader) duration(name string, ifEmpty time.Duration) time.Duration {
 	if empty {
 		return ifEmpty
 	}
-	d, err := ParseISODuration(v)
+	d, err := yamldoc.ParseISODuration(v)
 	if err != nil {
 		l.fail(name, err)
 	}
@@ -369,7 +370,7 @@ func (l *loader) repairIntensity() float64 {
 	if v == "" {
 		return 0
 	}
-	f, err := parseFloat(v)
+	f, err := yamldoc.ParseFloat(v)
 	if err != nil {
 		l.fail(envRepairIntensity, err)
 		return 0
