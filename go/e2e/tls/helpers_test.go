@@ -163,3 +163,33 @@ func repairToDone(t *testing.T, svc, keyspace string) {
 		t.Errorf("run %s: %d of %d segments DONE", r.ID, done, len(segs))
 	}
 }
+
+// assertRefused registers cassandra-1 as cluster name on svc, whose stores for name are wrong on
+// one side: the registration must be refused, svc must list no cluster, and every "Unreachable
+// host" line svc logged meanwhile must give a TLS cause (cause), so the refusal comes from the
+// certificate and not from some other misconfiguration.
+func assertRefused(t *testing.T, svc, name string, cause *regexp.Regexp) {
+	t.Helper()
+	since := time.Now()
+	st, body := register(t, svc, "cassandra-1@"+name)
+	t.Logf("register as %s: %d %s", name, st, body)
+	if st >= 200 && st <= 299 {
+		t.Fatalf("registration through untrusted TLS succeeded: %d %s", st, body)
+	}
+	var clusters []string
+	call(t, svc, http.MethodGet, "/cluster", nil, &clusters)
+	if len(clusters) != 0 {
+		t.Errorf("clusters = %v, want none", clusters)
+	}
+	lines := reaperLogLines(t, svc, since, regexp.MustCompile(`msg="?Unreachable host`))
+	if len(lines) == 0 {
+		t.Fatalf("%s logged no Unreachable host line", svc)
+	}
+	for _, l := range lines {
+		if !cause.MatchString(l) {
+			t.Errorf("Unreachable host without a TLS cause matching %s: %s", cause, l)
+		} else {
+			t.Logf("cause: %s", l)
+		}
+	}
+}

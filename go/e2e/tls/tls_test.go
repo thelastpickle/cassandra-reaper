@@ -2,7 +2,10 @@
 
 package tlse2e
 
-import "testing"
+import (
+	"regexp"
+	"testing"
+)
 
 // Scenarios run in source order (Go runs top-level tests in source order). Each uses its own
 // Reaper service, so they share only the Cassandra nodes.
@@ -28,4 +31,22 @@ func Test02_per_cluster_repair(t *testing.T) {
 	}
 	assertNodesUp(t, "reaper-dir") // GET /cluster/testcluster must answer 200
 	repairToDone(t, "reaper-dir", ksDir)
+}
+
+// expectRefusal: registration through an untrusted TLS peer is refused; the cause is on the INFO
+// "Unreachable host" line, which assertRefused checks.
+var expectRefusal = regexp.MustCompile(`failed to find cluster with seed hosts`)
+
+// Test03_untrusted_client_refused: the nodes do not trust badclient's client certificate (signed
+// by other-ca); its truststore is the good one, so only the client side can fail.
+func Test03_untrusted_client_refused(t *testing.T) {
+	scenario(t, "reaper-badclient", expectRefusal)
+	assertRefused(t, "reaper-badclient", "badclient", regexp.MustCompile(`remote error: tls|bad certificate|certificate required|unknown ca`))
+}
+
+// Test04_untrusted_server_refused: badserver trusts only other-ca, so it rejects the nodes'
+// certificate; its client certificate is the good one.
+func Test04_untrusted_server_refused(t *testing.T) {
+	scenario(t, "reaper-badserver", expectRefusal)
+	assertRefused(t, "reaper-badserver", "badserver", regexp.MustCompile(`x509|unknown authority|certificate signed by`))
 }
