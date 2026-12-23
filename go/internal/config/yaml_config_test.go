@@ -224,6 +224,7 @@ var (
 	javaPathRE     = regexp.MustCompile(`(?:Failed to parse configuration|Incorrect type of value|Unrecognized field) at: ([^;\n]+)`)
 	violationRE    = regexp.MustCompile(`(?m)^  \* (.+)$`)
 	emptyConfigRE  = regexp.MustCompile(`Configuration at .* must not be empty`)
+	malformedRE    = regexp.MustCompile(`Malformed YAML at line: (\d+)`)
 	validationHead = regexp.MustCompile(`has (?:an error|the following errors):\n`)
 )
 
@@ -231,9 +232,6 @@ var (
 // same list of violations.
 func checkJavaError(t *testing.T, java string, err error) {
 	t.Helper()
-	if javaPathRE.FindStringSubmatch(java) == nil && validationHead.MatchString(java) {
-		t.Skip("Task 4")
-	}
 	if err == nil {
 		t.Fatalf("Java refuses, Go accepts: %s", java)
 	}
@@ -244,6 +242,13 @@ func checkJavaError(t *testing.T, java string, err error) {
 		}
 		if want := strings.TrimSpace(m[1]); pe.Path != want {
 			t.Errorf("Java refuses at %q, Go at %q: %v", want, pe.Path, err)
+		}
+		return
+	}
+	if m := malformedRE.FindStringSubmatch(java); m != nil {
+		var pe *yamldoc.PathError
+		if !errors.As(err, &pe) || !strings.Contains(err.Error(), "line "+m[1]+":") {
+			t.Errorf("Java refuses the YAML at line %s, Go: %v", m[1], err)
 		}
 		return
 	}
@@ -388,5 +393,39 @@ func TestFromYAML_cassandraAnyShape(t *testing.T) {
 	}
 	if len(warnings) != 1 || warnings[0].Var != "cassandra" {
 		t.Errorf("warnings = %+v, want one at cassandra", warnings)
+	}
+}
+
+// Jackson binds before Bean Validation runs: a file with an unknown key and a missing required
+// field fails on the unknown key only (Review Focus 3).
+func TestFromYAML_decodeBeforeValidate(t *testing.T) {
+	_, _, err := fromFile(t, "testdata/yaml/invalid_unknown_and_missing.yml")
+	var pe *yamldoc.PathError
+	var ve *ValidationError
+	if !errors.As(err, &pe) || pe.Path != "fooBar" || errors.As(err, &ve) {
+		t.Fatalf("FromYAML = %v, want only the unknown key", err)
+	}
+	_, _, err = fromFile(t, "testdata/yaml/invalid_type_and_missing.yml")
+	if !errors.As(err, &pe) || pe.Path != "segmentCount" {
+		t.Fatalf("FromYAML = %v, want only the type error", err)
+	}
+}
+
+// Validation comes before refusals: Java refuses the file on its constraints first.
+func TestFromYAML_validateBeforeRefuse(t *testing.T) {
+	root, err := yamldoc.Parse([]byte("storageType: ''\nhealth: {}\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _, err = FromYAML(root)
+	var ve *ValidationError
+	if !errors.As(err, &ve) {
+		t.Fatalf("FromYAML = %v, want a ValidationError", err)
+	}
+	want := "  * hangingRepairTimeoutMins must not be null\n  * incrementalRepair must not be null\n" +
+		"  * repairIntensity must not be null\n  * repairParallelism must not be null\n" +
+		"  * repairRunThreadCount must not be null\n  * storageType may not be empty"
+	if ve.Error() != want {
+		t.Errorf("Error() =\n%s\nwant\n%s", ve.Error(), want)
 	}
 }

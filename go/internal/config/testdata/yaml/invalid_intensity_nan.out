@@ -1,0 +1,5 @@
+ERROR
+invalid_intensity_nan.yml has an error:
+  * Malformed YAML at line: 7, column: 22; Malformed numeric value '.nan'
+ at [Source: (ByteArrayInputStream); line: 7, column: 22]
+

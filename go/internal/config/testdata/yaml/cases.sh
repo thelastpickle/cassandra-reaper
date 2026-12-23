@@ -329,3 +329,10 @@ for v in datacenter-aware '"data center_aware"' DC_Parallel datacenter.aware '"d
   i=$((i+1)); mk "enum_fuzzy_$(printf %02d $i)" repairParallelism repairParallelism "repairParallelism: $v"
 done
 mk enum_fuzzy_dc datacenterAvailability "" "datacenterAvailability: '  lo-cal'"
+
+# repairIntensity: values a double holds beyond plain numbers.
+mk invalid_intensity_nan repairIntensity repairIntensity "repairIntensity: .nan"
+mk invalid_intensity_inf repairIntensity repairIntensity "repairIntensity: .inf"
+mk invalid_intensity_neginf repairIntensity repairIntensity "repairIntensity: -.inf"
+mk invalid_intensity_text_empty repairIntensity repairIntensity "repairIntensity: ''"
+mk invalid_intensity_negzero repairIntensity repairIntensity "repairIntensity: -0.0"
