@@ -328,13 +328,14 @@ func decodeConnector(d *decoder, n *yamldoc.Node) (Connector, bool) {
 		return c, false
 	}
 	fs := httpFields(d, &c)
+	var check func(*yamldoc.Node)
 	if c.Type == "https" {
 		c.HTTPS = &HTTPSConnector{}
-		httpsFields(d, c.HTTPS, fs)
+		check = httpsFields(d, c.HTTPS, fs)
 	}
 	d.object(n, fs)
-	if d.err == nil && c.HTTPS != nil {
-		checkHTTPS(d, n, c.HTTPS)
+	if d.err == nil && check != nil {
+		check(n)
 	}
 	return c, d.err == nil
 }
