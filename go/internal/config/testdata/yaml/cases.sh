@@ -336,3 +336,9 @@ mk invalid_intensity_inf repairIntensity repairIntensity "repairIntensity: .inf"
 mk invalid_intensity_neginf repairIntensity repairIntensity "repairIntensity: -.inf"
 mk invalid_intensity_text_empty repairIntensity repairIntensity "repairIntensity: ''"
 mk invalid_intensity_negzero repairIntensity repairIntensity "repairIntensity: -0.0"
+
+# Bounds: @Min(0) passes 0; the admin thread pool sizes have no constraint.
+mk health_schedule_zero "" "" "health:
+  enabled: false
+  healthChecks: [{name: a, schedule: {failureAttempts: 0, successAttempts: 0}}]"
+mk admin_negative_threads "getAdminFactory().healthChecks.minThreads" "" "admin: {healthChecks: {minThreads: -1}}"

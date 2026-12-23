@@ -9,7 +9,7 @@ import (
 	"github.com/thelastpickle/cassandra-reaper/go/internal/core"
 )
 
-var errNotList = errors.New("Failed to parse configuration: expected a list")
+var errNotList = errors.New("cannot bind: expected a list")
 
 // Java's getter defaults that are durations.
 const (
@@ -27,7 +27,7 @@ var (
 func (d *decoder) iso(n *yamldoc.Node) (time.Duration, bool) {
 	v, ok, err := n.ISODuration()
 	d.fail(err)
-	return v, ok && err == nil
+	return v, ok
 }
 
 // The setters' parameter types decide what an explicit null does. A primitive setter (int,

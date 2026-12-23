@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"unicode/utf8"
+
+	"github.com/thelastpickle/cassandra-reaper/go/internal/config/yamldoc"
 )
 
 // errText is the text of err, or "" for nil, so that two results can be compared by error text.
@@ -89,6 +91,36 @@ func FuzzSubstitute(f *testing.F) {
 		var se *SubstitutionError
 		if _, err := Substitute(src, set); errors.As(err, &se) {
 			t.Fatalf("Substitute(%q) with every variable set: %v", src, err)
+		}
+	})
+}
+
+// FuzzFromYAML checks that FromYAML never panics on any document yamldoc parses, that it gives
+// the same result twice, and that Validate never panics on what it accepts. Seeds: every capture.
+func FuzzFromYAML(f *testing.F) {
+	files, err := filepath.Glob("testdata/yaml/*.yml")
+	if err != nil || len(files) == 0 {
+		f.Fatalf("seeds: %v", err)
+	}
+	for _, file := range files {
+		src, err := os.ReadFile(file)
+		if err != nil {
+			f.Fatal(err)
+		}
+		f.Add(src)
+	}
+	f.Fuzz(func(t *testing.T, src []byte) {
+		root, err := yamldoc.Parse(src)
+		if err != nil {
+			return
+		}
+		cfg1, w1, err1 := FromYAML(root)
+		cfg2, w2, err2 := FromYAML(root)
+		if !reflect.DeepEqual(cfg1, cfg2) || !reflect.DeepEqual(w1, w2) || errText(err1) != errText(err2) {
+			t.Fatalf("FromYAML differs between two runs: %v, %v", err1, err2)
+		}
+		if err1 == nil {
+			_ = Validate(cfg1)
 		}
 	})
 }

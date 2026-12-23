@@ -3,7 +3,6 @@ package config
 import (
 	"errors"
 	"log/slog"
-	"slices"
 	"strings"
 
 	"github.com/thelastpickle/cassandra-reaper/go/internal/config/yamldoc"
@@ -97,30 +96,30 @@ func (d *decoder) object(n *yamldoc.Node, fs fields) {
 }
 
 // The typed reads: the value and whether Java's setter received a non-null one. A read error is
-// kept as the decode error.
+// kept as the decode error; yamldoc never reports a value present together with an error.
 
 func (d *decoder) int(n *yamldoc.Node) (int, bool) {
 	v, ok, err := n.Int()
 	d.fail(err)
-	return v, ok && err == nil
+	return v, ok
 }
 
 func (d *decoder) bool(n *yamldoc.Node) (bool, bool) {
 	v, ok, err := n.Bool()
 	d.fail(err)
-	return v, ok && err == nil
+	return v, ok
 }
 
 func (d *decoder) str(n *yamldoc.Node) (string, bool) {
 	v, ok, err := n.Str()
 	d.fail(err)
-	return v, ok && err == nil
+	return v, ok
 }
 
 func (d *decoder) list(n *yamldoc.Node) ([]string, bool) {
 	v, ok, err := n.StringList()
 	d.fail(err)
-	return v, ok && err == nil
+	return v, ok
 }
 
 // enum reads an enum as Dropwizard's FuzzyEnumModule does (Enums.fromStringFuzzy): blanks
@@ -142,7 +141,7 @@ func (d *decoder) enum(n *yamldoc.Node, names, strs []string) (int, bool) {
 			return i, true
 		}
 	}
-	d.fail(&yamldoc.PathError{Path: n.Path, Err: errors.New("Incorrect type of value: not one of " + strings.Join(names, ", "))})
+	d.fail(&yamldoc.PathError{Path: n.Path, Err: errors.New("not one of " + strings.Join(names, ", "))})
 	return 0, false
 }
 
@@ -163,13 +162,13 @@ type shape struct {
 
 // check binds n against s, recording errors and violations as Jackson and Bean Validation do.
 func (d *decoder) check(n *yamldoc.Node, s *shape) {
-	if d.err != nil || n == nil {
+	if d.err != nil {
 		return
 	}
 	if n.Kind == yamldoc.KindNull {
 		switch {
 		case s.nullFail:
-			d.fail(&yamldoc.PathError{Path: n.Path, Err: errors.New("Failed to parse configuration: N/A")})
+			d.fail(&yamldoc.PathError{Path: n.Path, Err: errors.New("must not be null")})
 		case s.notNull:
 			d.violate(n.Path, "must not be null")
 		}
@@ -208,14 +207,14 @@ func (d *decoder) check(n *yamldoc.Node, s *shape) {
 		d.checkSeq(n, s)
 	case "map":
 		if n.Kind != yamldoc.KindMapping {
-			d.fail(&yamldoc.PathError{Path: n.Path, Err: errors.New("Failed to parse configuration: expected a mapping")})
+			d.fail(&yamldoc.PathError{Path: n.Path, Err: errors.New("cannot bind: expected a mapping")})
 			return
 		}
 		for _, e := range n.Entries() {
 			d.check(e.Node, s.elem)
 		}
 	case "never":
-		d.fail(&yamldoc.PathError{Path: n.Path, Err: errors.New("Failed to parse configuration: no value of this type can be built")})
+		d.fail(&yamldoc.PathError{Path: n.Path, Err: errors.New("cannot bind: no value of this type can be built")})
 	}
 }
 
@@ -264,7 +263,7 @@ func (d *decoder) checkPoly(n *yamldoc.Node, s *shape) {
 	if n.Kind == yamldoc.KindMapping {
 		if t := n.Get("type"); !t.IsAbsent() {
 			if v, ok := d.str(t); ok {
-				if _, known := s.types[v]; known || s.fallback == "" {
+				if _, known := s.types[v]; known {
 					id = v
 				}
 			}
@@ -275,7 +274,7 @@ func (d *decoder) checkPoly(n *yamldoc.Node, s *shape) {
 		return
 	}
 	if !ok || n.Kind != yamldoc.KindMapping {
-		d.fail(&yamldoc.PathError{Path: n.Path, Err: errors.New("Failed to parse configuration: missing or unknown type id")})
+		d.fail(&yamldoc.PathError{Path: n.Path, Err: errors.New("cannot bind: missing or unknown type id")})
 		return
 	}
 	d.checkObject(n, obj.fields)
@@ -313,21 +312,3 @@ func javaDefaults() *Config {
 		Logging:                                Logging{RootLevel: slog.LevelInfo, ConsoleThreshold: LevelAll, Loggers: []FlowEntry{}},
 	}
 }
-
-// topLevelKeys are Configuration's and ReaperApplicationConfiguration's properties.
-var topLevelKeys = []string{
-	"server", "logging", "metrics", "admin", "health",
-	"maxPendingCompactions", "segmentCount", "segmentCountPerNode", "repairParallelism", "repairIntensity",
-	"incrementalRepair", "subrangeIncrementalRepair", "blacklistTwcsTables", "scheduleDaysBetween",
-	"useAddressTranslator", "jmxAddressTranslator", "repairRunThreadCount", "maxParallelRepairs",
-	"hangingRepairTimeoutMins", "storageType", "enableCrossOrigin", "jmxPorts", "jmxCredentials", "jmxAuth",
-	"httpManagement", "autoScheduling", "enableDynamicSeedList", "repairManagerSchedulingIntervalSeconds",
-	"activateQueryLogger", "jmxConnectionTimeoutInSeconds", "clusterTimeoutInDays", "datacenterAvailability",
-	"repairThreadCount", "purgeRecordsAfterInDays", "numberOfRunsToKeepPerUnit", "cassandra",
-	"enforcedLocalNode", "enforcedLocalClusterName", "enforcedLocalDatacenter", "enableConcurrentMigrations",
-	"percentRepairedCheckIntervalMinutes", "httpClientConfiguration", "cryptograph", "persistenceStoragePath",
-	"scheduleRetryOnError", "scheduleRetryDelay", "accessControl",
-}
-
-// isTopLevelKey reports whether key is a property of the configuration root.
-func isTopLevelKey(key string) bool { return slices.Contains(topLevelKeys, key) }
