@@ -237,7 +237,8 @@ public final class RepairRunService {
    * <p>Creating a repair run involves: 1) split token range into segments 2) create a RepairRun
    * instance 3) create RepairSegment instances linked to RepairRun.
    *
-   * @throws ReaperException if repair run fails to be stored into Reaper's storage.
+   * @throws ReaperException if repair run fails to be stored into Reaper's storage, or if all
+   *     tables of the keyspace are blacklisted because of their compaction strategy.
    */
   public RepairRun registerRepairRun(
       Cluster cluster,
@@ -249,6 +250,17 @@ public final class RepairRunService {
       Double intensity,
       Boolean adaptiveSchedule)
       throws ReaperException {
+
+    Set<String> tables = repairUnitService.getTablesToRepair(cluster, repairUnit);
+    if (tables.isEmpty()
+        && repairUnitService.allTablesUseBlacklistedCompactionStrategies(
+            cluster, repairUnit.getKeyspaceName())) {
+      throw new ReaperException(
+          String.format(
+              "no repair run created for cluster \"%s\", keyspace \"%s\": all tables are blacklisted"
+                  + " because of their compaction strategy",
+              cluster.getName(), repairUnit.getKeyspaceName()));
+    }
 
     // preparing a repair run involves several steps
     // the first step is to generate token segments
@@ -275,7 +287,7 @@ public final class RepairRunService {
             .repairParallelism(repairParallelism)
             .cause(cause.orElse("no cause specified"))
             .owner(owner)
-            .tables(repairUnitService.getTablesToRepair(cluster, repairUnit))
+            .tables(tables)
             .adaptiveSchedule(adaptiveSchedule);
 
     // the last preparation step is to generate actual repair segments
