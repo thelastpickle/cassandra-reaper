@@ -342,3 +342,301 @@ mk health_schedule_zero "" "" "health:
   enabled: false
   healthChecks: [{name: a, schedule: {failureAttempts: 0, successAttempts: 0}}]"
 mk admin_negative_threads "getAdminFactory().healthChecks.minThreads" "" "admin: {healthChecks: {minThreads: -1}}"
+
+# The Dropwizard server block (CFG-07). sv name probes body: body is the server block's content.
+sv() { mk "server-$1" "$2" "" "server:
+$3"; }
+SP="server@class, server.shutdownGracePeriod"
+C0="server.applicationConnectors[0]@class, server.applicationConnectors[0].port, server.applicationConnectors[0].bindHost"
+C1="server.applicationConnectors[1]@class, server.applicationConnectors[1].port, server.applicationConnectors[1].bindHost"
+A0="server.adminConnectors[0]@class, server.adminConnectors[0].port, server.adminConnectors[0].bindHost"
+A1="server.adminConnectors[1]@class, server.adminConnectors[1].port, server.adminConnectors[1].bindHost"
+H1="server.applicationConnectors[1].keyStorePath, server.applicationConnectors[1].keyStorePassword, server.applicationConnectors[1].keyStoreType, server.applicationConnectors[1].trustStorePath, server.applicationConnectors[1].trustStorePassword, server.applicationConnectors[1].trustStoreType, server.applicationConnectors[1].certAlias, server.applicationConnectors[1].needClientAuth, server.applicationConnectors[1].wantClientAuth, server.applicationConnectors[1].disableSniHostCheck, server.applicationConnectors[1].supportedProtocols, server.applicationConnectors[1].supportedCipherSuites, server.applicationConnectors[1].excludedProtocols, server.applicationConnectors[1].excludedCipherSuites"
+H0=${H1//\[1\]/[0]}
+mk server-absent "$SP, $C0, $A0" "" ""
+mk server-null "$SP, $C0, $A0" "" "server: ~"
+mk server-empty "$SP, $C0, $A0" "" "server: {}"
+mk server-scalar "" "" "server: x"
+sv type-default "$SP, $C0, $A0" "  type: default"
+sv type-simple "server@class" "  type: simple"
+sv type-simple-keys "server@class" "  type: simple
+  connector: {type: http, port: 9090}
+  applicationContextPath: /app
+  adminContextPath: /adm"
+sv type-simple-unknown "" "  type: simple
+  applicationConnectors: []"
+sv type-bogus "server@class" "  type: bogus"
+sv type-null "server@class" "  type: ~"
+sv two-of-each "$SP, $C0, $C1, $H1, $A0, $A1" "  applicationConnectors:
+    - type: http
+      port: 8080
+    - type: https
+      port: 8443
+      bindHost: 127.0.0.1
+      keyStorePath: /ks.jks
+      keyStorePassword: kspass
+      keyStoreType: PKCS12
+      trustStorePath: /ts.jks
+      trustStorePassword: tspass
+      trustStoreType: JKS
+      certAlias: reaper
+      needClientAuth: true
+      wantClientAuth: true
+      disableSniHostCheck: true
+      supportedProtocols: [TLSv1.2, TLSv1.3]
+      supportedCipherSuites: [TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256, TLS_AES_128_GCM_SHA256]
+  adminConnectors:
+    - type: http
+      port: 8081
+      bindHost: 127.0.0.1
+    - type: http
+      port: 9081"
+sv https-defaults "$C0, $H0" "  applicationConnectors:
+    - {type: https, keyStorePath: /ks, keyStorePassword: p}"
+sv connector-notype "" "  applicationConnectors:
+    - {port: 9090}"
+sv connector-bogus "" "  applicationConnectors:
+    - {type: bogus}"
+sv connector-null-item "" "  applicationConnectors: [~]"
+sv connector-scalar-item "" "  applicationConnectors: [x]"
+sv connectors-scalar "" "  applicationConnectors: x"
+sv connectors-empty "$SP, server.applicationConnectors[0]@class" "  applicationConnectors: []"
+sv connectors-null "" "  applicationConnectors: ~"
+sv admin-empty "server.adminConnectors[0]@class" "  adminConnectors: []"
+sv admin-null "" "  adminConnectors: ~"
+sv admin-no-port "$A0" "  adminConnectors: [{type: http}]"
+sv admin-same-port "$C0, $A0" "  applicationConnectors: [{type: http, port: 9000}]
+  adminConnectors: [{type: http, port: 9000}]"
+for p in 0 -1 1 65535 65536 abc; do  # -1 is server-port--1
+  sv "port-$(echo "$p" | tr -dc 'A-Za-z0-9-')" "$C0" "  applicationConnectors: [{type: http, port: $p}]"
+done
+sv port-null "$C0" "  applicationConnectors: [{type: http, port: ~}]"
+sv port-empty "$C0" "  applicationConnectors: [{type: http, port: ''}]"
+sv bindhost-ipv4 "$C0" "  applicationConnectors: [{type: http, bindHost: 127.0.0.1}]"
+sv bindhost-ipv6 "$C0" "  applicationConnectors: [{type: http, bindHost: '::1'}]"
+sv bindhost-name "$C0" "  applicationConnectors: [{type: http, bindHost: localhost}]"
+sv bindhost-empty "$C0" "  applicationConnectors: [{type: http, bindHost: ''}]"
+sv bindhost-null "$C0" "  applicationConnectors: [{type: http, bindHost: ~}]"
+sv connector-unknown "" "  applicationConnectors: [{type: http, fooBar: 1}]"
+sv https-unknown "" "  applicationConnectors: [{type: https, keyStorePath: /k, keyStorePassword: p, fooBar: 1}]"
+sv http-https-key "" "  applicationConnectors: [{type: http, keyStorePath: /k}]"
+sv unknown "" "  fooBar: 1"
+
+# HTTPS validation.
+HX="type: https, port: 8443"
+sv https-nopath "$H0" "  applicationConnectors: [{$HX, keyStorePassword: p}]"
+sv https-nopassword "$H0" "  applicationConnectors: [{$HX, keyStorePath: /k}]"
+sv https-emptypassword "$H0" "  applicationConnectors: [{$HX, keyStorePath: /k, keyStorePassword: ''}]"
+sv https-none "$H0" "  applicationConnectors: [{$HX}]"
+sv https-windows "$H0" "  applicationConnectors: [{$HX, keyStoreType: Windows-MY}]"
+sv https-windows-root "$H0" "  applicationConnectors: [{$HX, keyStoreType: Windows-ROOT, keyStorePath: /k, keyStorePassword: p}]"
+# Names carry a suffix: the file system may not tell jks from JKS.
+for t in jks:lower JKS:upper pkcs12:lower PKCS12:upper Pkcs12:mixed JCEKS:jceks BKS:bks; do
+  sv "https-storetype-${t#*:}-$(echo "${t%%:*}" | tr 'A-Z' 'a-z')" "$H0" "  applicationConnectors: [{$HX, keyStorePath: /k, keyStorePassword: p, keyStoreType: ${t%%:*}}]"
+  sv "https-truststoretype-${t#*:}-$(echo "${t%%:*}" | tr 'A-Z' 'a-z')" "$H0" "  applicationConnectors: [{$HX, keyStorePath: /k, keyStorePassword: p, trustStorePath: /t, trustStoreType: ${t%%:*}}]"
+done
+sv https-storetype-empty "$H0" "  applicationConnectors: [{$HX, keyStorePath: /k, keyStorePassword: p, keyStoreType: ''}]"
+sv https-storetype-null "$H0" "  applicationConnectors: [{$HX, keyStorePath: /k, keyStorePassword: p, keyStoreType: ~}]"
+sv https-truststoretype-empty "$H0" "  applicationConnectors: [{$HX, keyStorePath: /k, keyStorePassword: p, trustStoreType: ''}]"
+sv https-truststoretype-null "$H0" "  applicationConnectors: [{$HX, keyStorePath: /k, keyStorePassword: p, trustStoreType: ~}]"
+sv https-truststore-nopassword "$H0" "  applicationConnectors: [{$HX, keyStorePath: /k, keyStorePassword: p, trustStorePath: /t}]"
+sv https-null-bools "$H0" "  applicationConnectors: [{$HX, keyStorePath: /k, keyStorePassword: p, needClientAuth: ~, wantClientAuth: ~, disableSniHostCheck: ~}]"
+sv https-bool-text "" "  applicationConnectors: [{$HX, keyStorePath: /k, keyStorePassword: p, needClientAuth: abc}]"
+sv https-admin "$A0, ${H0//applicationConnectors/adminConnectors}" "  adminConnectors: [{type: https, port: 8444, keyStorePath: /k, keyStorePassword: p}]"
+HK="$HX, keyStorePath: /k, keyStorePassword: p"
+for v in "both:[TLSv1.2, TLSv1.3]" "13:[TLSv1.3]" "ssl3:[SSLv3]" "10:[TLSv1]" "11:[TLSv1.1]" "12:[TLSv1.2]" "bogus:[bogus]" "empty:[]" "null:~" "regex:['TLSv1\\.[23]']" "lower:[tlsv1.2]"; do
+  sv "https-protocols-${v%%:*}" "$H0" "  applicationConnectors: [{$HK, supportedProtocols: ${v#*:}}]"
+done
+for v in "ecdhe:[TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256]" "tls13:[TLS_AES_128_GCM_SHA256]" "3des:[TLS_RSA_WITH_3DES_EDE_CBC_SHA]" "dhe:[TLS_DHE_RSA_WITH_AES_128_GCM_SHA256]" "bogus:[BOGUS_SUITE]" "empty:[]" "null:~" "regex:['TLS_ECDHE_.*']" "ssl:[SSL_RSA_WITH_3DES_EDE_CBC_SHA]"; do
+  sv "https-ciphers-${v%%:*}" "$H0" "  applicationConnectors: [{$HK, supportedCipherSuites: ${v#*:}}]"
+done
+sv https-excluded "$H0" "  applicationConnectors: [{$HK, excludedProtocols: [TLSv1.2], excludedCipherSuites: ['.*_CBC_.*']}]"
+sv https-excluded-empty "$H0" "  applicationConnectors: [{$HK, excludedProtocols: [], excludedCipherSuites: []}]"
+sv https-excluded-null "$H0" "  applicationConnectors: [{$HK, excludedProtocols: ~}]"
+sv https-protocols-scalar "" "  applicationConnectors: [{$HK, supportedProtocols: TLSv1.2}]"
+sv https-other-keys "server.applicationConnectors[0].keyManagerPassword, server.applicationConnectors[0].validatePeers, server.applicationConnectors[0].maxCertPathLength, server.applicationConnectors[0].ocspResponderUrl, server.applicationConnectors[0].crlPath" "  applicationConnectors:
+    - type: https
+      keyStorePath: /k
+      keyStorePassword: p
+      keyStoreProvider: SUN
+      trustStoreProvider: SUN
+      keyManagerPassword: kmp
+      crlPath: /crl
+      enableCRLDP: true
+      enableOCSP: true
+      maxCertPathLength: 3
+      ocspResponderUrl: http://ocsp
+      jceProvider: BC
+      validateCerts: true
+      validatePeers: true
+      allowRenegotiation: false
+      endpointIdentificationAlgorithm: HTTPS"
+sv https-ocsp-bad "" "  applicationConnectors: [{$HK, ocspResponderUrl: 'a b'}]"
+sv https-certpath-text "" "  applicationConnectors: [{$HK, maxCertPathLength: abc}]"
+
+# Context paths and the root path.
+sv rootpath "server.jerseyRootPath" "  rootPath: /api/*"
+sv rootpath-null "server.jerseyRootPath" "  rootPath: ~"
+sv appcontext "server.applicationContextPath" "  applicationContextPath: /reaper"
+sv appcontext-root "server.applicationContextPath" "  applicationContextPath: /"
+sv appcontext-empty "" "  applicationContextPath: ''"
+sv appcontext-null "" "  applicationContextPath: ~"
+sv admincontext "server.adminContextPath" "  adminContextPath: /admin"
+sv admincontext-empty "" "  adminContextPath: ''"
+
+# Jetty tuning at the server.
+sv tuning "server.maxThreads, server.minThreads, server.idleThreadTimeout, server.adminMaxThreads, server.adminMinThreads" "  maxThreads: 200
+  minThreads: 10
+  idleThreadTimeout: 2 minutes
+  adminMaxThreads: 8
+  adminMinThreads: 2
+  enableVirtualThreads: true
+  enableAdminVirtualThreads: true
+  enableThreadNameFilter: false
+  dumpAfterStart: true
+  dumpBeforeStop: true
+  nofileSoftLimit: 1000
+  nofileHardLimit: 2000"
+sv tuning-invalid "" "  maxThreads: 3
+  minThreads: 0
+  adminMaxThreads: -1
+  adminMinThreads: 0
+  idleThreadTimeout: 0s
+  nofileSoftLimit: 0
+  nofileHardLimit: -5"
+sv tuning-minmax "" "  maxThreads: 8
+  minThreads: 9"
+sv tuning-null "server.maxThreads" "  maxThreads: ~
+  minThreads: ~"
+sv tuning-text "" "  maxThreads: abc"
+sv idle-bare "" "  idleThreadTimeout: 60"
+sv setuid "server.user, server.uid" "  uid: 1000
+  gid: 1000
+  user: reaper
+  group: reaper
+  umask: '022'
+  startsAsRoot: false"
+sv other "server.registerDefaultExceptionMappers, server.detailedJsonProcessingExceptionMapper, server.responseMeteredLevel, server.metricPrefix, server.allowedMethods" "  registerDefaultExceptionMappers: false
+  detailedJsonProcessingExceptionMapper: true
+  responseMeteredLevel: ALL
+  metricPrefix: reaper
+  allowedMethods: [GET, POST]"
+sv metered-bogus "" "  responseMeteredLevel: bogus"
+sv metered-lower "server.responseMeteredLevel" "  responseMeteredLevel: detailed"
+sv allowed-null "" "  allowedMethods: ~"
+sv allowed-default "server.allowedMethods" "  allowedMethods: [GET, POST, PUT, DELETE, HEAD, OPTIONS, PATCH]"
+for g in 5s:5s 0s:0s "1 minute:1minute" 30:bare "~:null" "-1s:negative" "5 SECONDS:upper"; do
+  sv "grace-${g#*:}" "server.shutdownGracePeriod" "  shutdownGracePeriod: ${g%%:*}"
+done
+
+# gzip.
+sv gzip "server.gzipFilterFactory.enabled" "  gzip:
+    enabled: false
+    minimumEntitySize: 1KiB
+    bufferSize: 16KiB
+    compressedMimeTypes: [text/plain]
+    excludedMimeTypes: [image/png]
+    includedMethods: [GET]
+    excludedPaths: [/a]
+    includedPaths: [/b]
+    deflateCompressionLevel: 9
+    syncFlush: true"
+sv gzip-invalid "" "  gzip: {deflateCompressionLevel: 10}"
+sv gzip-invalid-low "" "  gzip: {deflateCompressionLevel: -2}"
+sv gzip-null "" "  gzip: ~"
+sv gzip-unknown "" "  gzip: {fooBar: 1}"
+sv gzip-size-null "" "  gzip: {bufferSize: ~}"
+
+# Connector tuning.
+CT="type: http, port: 8080"
+CTB="type: http
+      port: 8080"
+sv conn-tuning "server.applicationConnectors[0].acceptQueueSize, server.applicationConnectors[0].idleTimeout, server.applicationConnectors[0].httpCompliance" "  applicationConnectors:
+    - $CTB
+      inheritChannel: false
+      headerCacheSize: 1KiB
+      outputBufferSize: 64KiB
+      maxRequestHeaderSize: 16KiB
+      maxResponseHeaderSize: 16KiB
+      inputBufferSize: 16KiB
+      idleTimeout: 1 minute
+      minResponseDataPerSecond: 1 byte
+      minRequestDataPerSecond: 1 byte
+      minBufferPoolSize: 128 bytes
+      bufferPoolIncrement: 2KiB
+      maxBufferPoolSize: 128KiB
+      acceptorThreads: 2
+      selectorThreads: 4
+      acceptQueueSize: 128
+      reuseAddress: false
+      useServerHeader: true
+      useDateHeader: false
+      useForwardedHeaders: true
+      useProxyProtocol: false
+      httpCompliance: RFC2616
+      uriCompliance: LEGACY
+      requestCookieCompliance: RFC2965
+      responseCookieCompliance: RFC2965"
+sv conn-tuning-invalid "" "  applicationConnectors:
+    - $CTB
+      headerCacheSize: 127 bytes
+      outputBufferSize: 7KiB
+      maxRequestHeaderSize: 1023 bytes
+      maxResponseHeaderSize: 0KiB
+      inputBufferSize: 1000 bytes
+      idleTimeout: 0ms
+      minBufferPoolSize: 0 bytes
+      bufferPoolIncrement: 0 bytes
+      maxBufferPoolSize: 0 bytes
+      acceptorThreads: 0
+      selectorThreads: -1
+      acceptQueueSize: -1"
+sv conn-tuning-null "" "  applicationConnectors:
+    - $CTB
+      headerCacheSize: ~
+      idleTimeout: ~
+      minResponseDataPerSecond: ~
+      acceptorThreads: ~
+      acceptQueueSize: ~
+      httpCompliance: ~"
+sv conn-violations-two "" "  applicationConnectors: [{type: http, port: -1}, {type: http, port: 70000}]
+  adminConnectors: [{type: http, port: -2}, {type: https, port: 0}]"
+sv conn-violations-https "" "  applicationConnectors: [{type: https}, {type: https, keyStorePath: /k}]"
+sv conn-type-null "" "  applicationConnectors: [{type: ~, port: 1}]"
+sv conn-type-number "" "  applicationConnectors: [{type: 1}]"
+sv conn-type-upper "" "  applicationConnectors: [{type: HTTP}]"
+sv rl-type-null "" "  requestLog: {type: ~}"
+sv conn-compliance-bogus "" "  applicationConnectors: [{$CT, httpCompliance: bogus}]"
+sv conn-uri-bogus "" "  applicationConnectors: [{$CT, uriCompliance: bogus}]"
+sv conn-cookie-bogus "" "  applicationConnectors: [{$CT, requestCookieCompliance: bogus}]"
+sv conn-compliance-empty "server.applicationConnectors[0].httpCompliance" "  applicationConnectors: [{$CT, httpCompliance: ''}]"
+sv conn-inherit "" "  applicationConnectors: [{$CT, inheritChannel: true}]"
+sv conn-proxy "" "  applicationConnectors: [{$CT, useProxyProtocol: true}]"
+sv conn-size-bare "" "  applicationConnectors: [{$CT, headerCacheSize: 512}]"
+sv conn-idle-bare "" "  applicationConnectors: [{$CT, idleTimeout: 30}]"
+sv conn-acceptor-text "" "  applicationConnectors: [{$CT, acceptorThreads: abc}]"
+
+# requestLog.
+sv rl-absent "server.getRequestLogFactory()@class, server.getRequestLogFactory().appenders" "  type: default"
+sv rl-null "server.getRequestLogFactory()@class, server.getRequestLogFactory().appenders" "  requestLog: ~"
+sv rl-empty "server.getRequestLogFactory()@class, server.getRequestLogFactory().appenders" "  requestLog: {}"
+sv rl-appenders-empty "server.getRequestLogFactory().appenders" "  requestLog: {appenders: []}"
+sv rl-appenders-null "" "  requestLog: {appenders: ~}"
+sv rl-console "server.getRequestLogFactory().appenders" "  requestLog:
+    appenders: [{type: console}]"
+sv rl-file "server.getRequestLogFactory().appenders" "  requestLog:
+    appenders: [{type: file, currentLogFilename: /tmp/r.log, archive: false}]"
+sv rl-logformat "server.getRequestLogFactory().appenders" "  requestLog:
+    appenders: [{type: console, logFormat: '%h %l'}]"
+sv rl-unknown "" "  requestLog: {fooBar: 1}"
+sv rl-classic "server.getRequestLogFactory()@class" "  requestLog: {type: classic, appenders: [], timeZone: UTC}"
+sv rl-classic-console "server.getRequestLogFactory()@class" "  requestLog: {type: classic, appenders: [{type: console}]}"
+sv rl-external "server.getRequestLogFactory()@class" "  requestLog: {type: external}"
+sv rl-external-off "server.getRequestLogFactory()@class" "  requestLog: {type: external, enabled: false}"
+sv rl-logback-access "server.getRequestLogFactory()@class" "  requestLog: {type: logback-access, appenders: []}"
+sv rl-bogus-type "server.getRequestLogFactory()@class" "  requestLog: {type: bogus}"
+sv rl-scalar "" "  requestLog: x"
+sv rl-appender-bogus "" "  requestLog:
+    appenders: [{type: bogus}]"
+sv rl-appender-unknown "" "  requestLog:
+    appenders: [{type: console, fooBar: 1}]"

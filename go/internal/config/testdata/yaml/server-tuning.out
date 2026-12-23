@@ -1,0 +1,6 @@
+OK
+server.maxThreads=200
+server.minThreads=10
+server.idleThreadTimeout=2 minutes
+server.adminMaxThreads=8
+server.adminMinThreads=2

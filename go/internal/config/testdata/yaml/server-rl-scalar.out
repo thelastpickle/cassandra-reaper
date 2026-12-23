@@ -1,0 +1,5 @@
+ERROR
+server-rl-scalar.yml has an error:
+  * Failed to parse configuration at: server.requestLog; Cannot construct instance of `io.dropwizard.request.logging.LogbackAccessRequestLogFactory` (although at least one Creator exists): no String-argument constructor/factory method to deserialize from String value ('x')
+ at [Source: UNKNOWN; byte offset: #UNKNOWN] (through reference chain: io.cassandrareaper.ReaperApplicationConfiguration["server"]->io.dropwizard.core.server.DefaultServerFactory["requestLog"])
+

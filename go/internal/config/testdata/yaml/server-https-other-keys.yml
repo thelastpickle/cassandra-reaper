@@ -1,0 +1,25 @@
+# probe: server.applicationConnectors[0].keyManagerPassword, server.applicationConnectors[0].validatePeers, server.applicationConnectors[0].maxCertPathLength, server.applicationConnectors[0].ocspResponderUrl, server.applicationConnectors[0].crlPath
+storageType: memory
+hangingRepairTimeoutMins: 30
+incrementalRepair: false
+repairIntensity: 0.9
+repairParallelism: DATACENTER_AWARE
+repairRunThreadCount: 15
+server:
+  applicationConnectors:
+    - type: https
+      keyStorePath: /k
+      keyStorePassword: p
+      keyStoreProvider: SUN
+      trustStoreProvider: SUN
+      keyManagerPassword: kmp
+      crlPath: /crl
+      enableCRLDP: true
+      enableOCSP: true
+      maxCertPathLength: 3
+      ocspResponderUrl: http://ocsp
+      jceProvider: BC
+      validateCerts: true
+      validatePeers: true
+      allowRenegotiation: false
+      endpointIdentificationAlgorithm: HTTPS

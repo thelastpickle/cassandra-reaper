@@ -13,7 +13,10 @@ The cases (`cases.sh`):
 - `null_<key>`: the key set to `~`; `val_<key>`: the key set to a value that is not its default;
 - `invalid_*`: Bean Validation, alone and together (Dropwizard sorts the messages);
 - the rest: enums, `accessControl.users`, the JMX family, `cryptograph`, `cassandra`,
-  `httpClientConfiguration` (Java has no `httpClient` key), `metrics`, `admin`, `health`.
+  `httpClientConfiguration` (Java has no `httpClient` key), `metrics`, `admin`, `health`;
+- `server-*` (CFG-07): Dropwizard's `server` block: connectors (`@class` probes name the bound
+  connector type), HTTPS keys and their validation, protocol and cipher-suite lists, context
+  paths, Jetty tuning, `gzip`, `requestLog`.
 
 Source: Reaper master commit `86623305` (Dropwizard 5.0.2), Java 17.
 
@@ -23,6 +26,9 @@ From this directory, with the jar built as CFG-01's README says:
 
     ./cases.sh .
     ../../yamldoc/testdata/jackson/capture.sh <jar> .
+
+To regenerate only some cases (the `server-*` ones, say), run `Capture.java` on those files:
+`java -cp <jar> ../../yamldoc/testdata/jackson/Capture.java server-*.yml`.
 
 The "Did you mean?" lists under an unknown key can change order between runs (ties); the tests
 read only the path. A Go test that disagrees with a capture is a finding: never edit a `.out`

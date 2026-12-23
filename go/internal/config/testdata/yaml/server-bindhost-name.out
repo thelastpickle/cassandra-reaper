@@ -1,0 +1,4 @@
+OK
+server.applicationConnectors[0]@class=HttpConnectorFactory
+server.applicationConnectors[0].port=8080
+server.applicationConnectors[0].bindHost=localhost

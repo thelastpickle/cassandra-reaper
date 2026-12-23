@@ -1,0 +1,32 @@
+# probe: server@class, server.shutdownGracePeriod, server.applicationConnectors[0]@class, server.applicationConnectors[0].port, server.applicationConnectors[0].bindHost, server.applicationConnectors[1]@class, server.applicationConnectors[1].port, server.applicationConnectors[1].bindHost, server.applicationConnectors[1].keyStorePath, server.applicationConnectors[1].keyStorePassword, server.applicationConnectors[1].keyStoreType, server.applicationConnectors[1].trustStorePath, server.applicationConnectors[1].trustStorePassword, server.applicationConnectors[1].trustStoreType, server.applicationConnectors[1].certAlias, server.applicationConnectors[1].needClientAuth, server.applicationConnectors[1].wantClientAuth, server.applicationConnectors[1].disableSniHostCheck, server.applicationConnectors[1].supportedProtocols, server.applicationConnectors[1].supportedCipherSuites, server.applicationConnectors[1].excludedProtocols, server.applicationConnectors[1].excludedCipherSuites, server.adminConnectors[0]@class, server.adminConnectors[0].port, server.adminConnectors[0].bindHost, server.adminConnectors[1]@class, server.adminConnectors[1].port, server.adminConnectors[1].bindHost
+storageType: memory
+hangingRepairTimeoutMins: 30
+incrementalRepair: false
+repairIntensity: 0.9
+repairParallelism: DATACENTER_AWARE
+repairRunThreadCount: 15
+server:
+  applicationConnectors:
+    - type: http
+      port: 8080
+    - type: https
+      port: 8443
+      bindHost: 127.0.0.1
+      keyStorePath: /ks.jks
+      keyStorePassword: kspass
+      keyStoreType: PKCS12
+      trustStorePath: /ts.jks
+      trustStorePassword: tspass
+      trustStoreType: JKS
+      certAlias: reaper
+      needClientAuth: true
+      wantClientAuth: true
+      disableSniHostCheck: true
+      supportedProtocols: [TLSv1.2, TLSv1.3]
+      supportedCipherSuites: [TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256, TLS_AES_128_GCM_SHA256]
+  adminConnectors:
+    - type: http
+      port: 8081
+      bindHost: 127.0.0.1
+    - type: http
+      port: 9081

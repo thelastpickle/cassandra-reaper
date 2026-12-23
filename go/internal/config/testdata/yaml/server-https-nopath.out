@@ -1,0 +1,4 @@
+ERROR
+server-https-nopath.yml has an error:
+  * keyStorePath should not be null
+

@@ -1,0 +1,11 @@
+ERROR
+server-type-null.yml has an error:
+  * Unrecognized field at: server.type
+    Did you mean?:
+      - gid
+      - user
+      - uid
+      - gzip
+      - umask
+        [26 more]
+

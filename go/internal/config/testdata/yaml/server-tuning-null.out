@@ -1,0 +1,5 @@
+ERROR
+server-tuning-null.yml has the following errors:
+  * server.maxThreads must be greater than or equal to 4
+  * server.minThreads must be greater than or equal to 1
+

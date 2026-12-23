@@ -1,0 +1,4 @@
+ERROR
+server-https-bool-text.yml has an error:
+  * Incorrect type of value at: server.applicationConnectors.[0].needClientAuth; is of type: String, expected: Boolean
+

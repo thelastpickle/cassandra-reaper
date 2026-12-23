@@ -1,0 +1,11 @@
+ERROR
+server-type-simple-unknown.yml has an error:
+  * Unrecognized field at: server.applicationConnectors
+    Did you mean?:
+      - applicationContextPath
+      - connector
+      - adminContextPath
+      - allowedMethods
+      - dumpBeforeStop
+        [22 more]
+

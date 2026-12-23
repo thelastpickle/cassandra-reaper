@@ -10,7 +10,8 @@
 // a map takes the longest remaining dotted key it holds, Optional is unwrapped. "logging" and
 // "server" read getLoggingFactory() and getServerFactory(). A segment ending in "()" calls the
 // method of that exact name ("isEnableCrossOrigin()", "getMetricsFactory()"). A path ending in
-// "@level" prints the logback level DefaultLoggingFactory.toLevel gives for the text.
+// "@level" prints the logback level DefaultLoggingFactory.toLevel gives for the text; a path ending
+// in "@class" prints the simple class name of the value (CFG-07: which connector type was bound).
 
 import io.cassandrareaper.ReaperApplication;
 import io.cassandrareaper.ReaperApplicationConfiguration;
@@ -77,7 +78,9 @@ public class Capture {
 
   static Object read(Object root, String probe) throws Exception {
     boolean level = probe.endsWith("@level");
-    String path = level ? probe.substring(0, probe.length() - "@level".length()) : probe;
+    boolean klass = probe.endsWith("@class");
+    String path = level ? probe.substring(0, probe.length() - "@level".length())
+        : klass ? probe.substring(0, probe.length() - "@class".length()) : probe;
     String[] parts = path.split("\\.");
     Object cur = root;
     for (int i = 0; i < parts.length && cur != null; i++) {
@@ -104,6 +107,9 @@ public class Capture {
         List<?> list = (List<?>) cur;
         cur = index < list.size() ? unwrap(list.get(index)) : null;
       }
+    }
+    if (klass) {
+      return cur == null ? null : cur.getClass().getSimpleName();
     }
     if (level) {
       Method m = DefaultLoggingFactory.class.getDeclaredMethod("toLevel", String.class);

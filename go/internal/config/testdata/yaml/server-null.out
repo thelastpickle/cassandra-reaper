@@ -1,0 +1,4 @@
+ERROR
+server-null.yml has an error:
+  * server must not be null
+

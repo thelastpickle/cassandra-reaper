@@ -1,0 +1,15 @@
+ERROR
+server-conn-tuning-invalid.yml has the following errors:
+  * server.applicationConnectors[0].acceptQueueSize must be greater than or equal to 0
+  * server.applicationConnectors[0].acceptorThreads must be greater than or equal to 1
+  * server.applicationConnectors[0].bufferPoolIncrement must be greater than or equal to 1 BYTES
+  * server.applicationConnectors[0].headerCacheSize must be greater than or equal to 128 BYTES
+  * server.applicationConnectors[0].idleTimeout must be greater than or equal to 1 MILLISECONDS
+  * server.applicationConnectors[0].inputBufferSize must be greater than or equal to 1 KIBIBYTES
+  * server.applicationConnectors[0].maxBufferPoolSize must be greater than or equal to 1 BYTES
+  * server.applicationConnectors[0].maxRequestHeaderSize must be greater than or equal to 1 KIBIBYTES
+  * server.applicationConnectors[0].maxResponseHeaderSize must be greater than or equal to 1 KIBIBYTES
+  * server.applicationConnectors[0].minBufferPoolSize must be greater than or equal to 1 BYTES
+  * server.applicationConnectors[0].outputBufferSize must be greater than or equal to 8 KIBIBYTES
+  * server.applicationConnectors[0].selectorThreads must be greater than or equal to 1
+
