@@ -21,6 +21,9 @@ func envOf(m map[string]string) func(string) (string, bool) {
 func defaultConfig() *Config {
 	return &Config{
 		SegmentCountPerNode:                    64,
+		RepairThreadCount:                      1,  // CFG-05: getter fallback, not in the image's YAML
+		ClusterTimeoutInDays:                   7,  // CFG-05: getter fallback, not in the image's YAML
+		RepairRunThreadCount:                   15, // CFG-05: REAPER_REPAIR_RUN_THREADS, read and ignored
 		RepairParallelism:                      core.RepairParallelismDatacenterAware,
 		RepairIntensity:                        0.9,
 		MaxPendingCompactions:                  20,
@@ -468,5 +471,16 @@ func TestLoad_operatorEnvironment(t *testing.T) {
 	}
 	if !reflect.DeepEqual(c, want) {
 		t.Errorf("got\n%+v\nwant\n%+v", c, want)
+	}
+}
+
+// RepairRunThreadCount mirrors REAPER_REPAIR_RUN_THREADS; an unreadable value keeps the image
+// default, since the variable is only ever warned about.
+func TestLoad_repairRunThreadCount(t *testing.T) {
+	for v, want := range map[string]int{"4": 4, " 7 ": 7, "abc": 15, "": 15} {
+		cfg, _, err := Load(envOf(map[string]string{"REAPER_REPAIR_RUN_THREADS": v}))
+		if err != nil || cfg.RepairRunThreadCount != want {
+			t.Errorf("REAPER_REPAIR_RUN_THREADS=%q: %v, %v, want %d", v, cfg.RepairRunThreadCount, err, want)
+		}
 	}
 }

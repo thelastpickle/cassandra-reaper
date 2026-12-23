@@ -25,7 +25,11 @@ const (
 // Config is what ReaperApplicationConfiguration holds once the Java image has turned the
 // REAPER_* variables into cassandra-reaper.yml and Jackson has read it.
 type Config struct {
+	SegmentCount                           int                    // segmentCount (deprecated); getter default 0
 	SegmentCountPerNode                    int                    // segmentCountPerNode
+	RepairThreadCount                      int                    // repairThreadCount; getter default 1
+	ClusterTimeoutInDays                   int                    // clusterTimeoutInDays; getter default 7
+	RepairRunThreadCount                   int                    // repairRunThreadCount; required, value ignored (REAPER_REPAIR_RUN_THREADS)
 	MaxPendingCompactions                  int                    // maxPendingCompactions
 	ScheduleDaysBetween                    int                    // scheduleDaysBetween
 	RepairParallelism                      core.RepairParallelism // repairParallelism
@@ -63,6 +67,7 @@ type AutoScheduling struct {
 	ScheduleSpreadPeriod       time.Duration // scheduleSpreadPeriod
 	Adaptive                   bool          // adaptive
 	Incremental                bool          // incremental
+	SubrangeIncrementalRepair  bool          // subrangeIncrementalRepair
 	PercentUnrepairedThreshold int           // percentUnrepairedThreshold
 	ExcludedKeyspaces          []string      // excludedKeyspaces; never nil
 	ExcludedClusters           []string      // excludedClusters; never nil
@@ -142,6 +147,12 @@ func Load(env func(string) (string, bool)) (*Config, []Warning, error) {
 	c := &Config{}
 
 	c.SegmentCountPerNode = l.int(envSegmentCountPerNode, 64)
+	// The image's YAML never sets segmentCount, repairThreadCount or clusterTimeoutInDays: their
+	// getters answer their fallbacks. CFG-06 uses them.
+	c.SegmentCount = 0
+	c.RepairThreadCount = 1
+	c.ClusterTimeoutInDays = 7
+	c.RepairRunThreadCount = l.repairRunThreadCount()
 	c.RepairParallelism = l.repairParallelism()
 	c.RepairIntensity = l.repairIntensity()
 	c.MaxPendingCompactions = l.int(envMaxPendingCompactions, 20)
@@ -427,4 +438,19 @@ func (l *loader) loggers() []FlowEntry {
 		l.warn(envLoggingLoggers, "per-logger level for %s is ignored", e.Key)
 	}
 	return entries
+}
+
+// repairRunThreadCount is REAPER_REPAIR_RUN_THREADS, read only to fill RepairRunThreadCount: Go
+// ignores the value, and an unreadable one keeps the image default, 15, as it always has (the
+// variable is warned about, never refused).
+func (l *loader) repairRunThreadCount() int {
+	v, ok := l.env("REAPER_REPAIR_RUN_THREADS")
+	if !ok {
+		return 15
+	}
+	n, err := yamldoc.ParseInt(strings.TrimSpace(v))
+	if err != nil {
+		return 15
+	}
+	return n
 }
