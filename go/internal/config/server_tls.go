@@ -33,9 +33,6 @@ import (
 //     When the suites leave no TLS 1.3 suite, Java cannot negotiate TLS 1.3: TLSVersions leaves
 //     it out. When they leave no TLS 1.2 suite, TLSVersions leaves TLS 1.2 out.
 
-// jsseProtocols are the protocol names the JDK knows (SSLContext.getSupportedSSLParameters).
-var jsseProtocols = []string{"SSLv2Hello", "SSLv3", "TLSv1", "TLSv1.1", "TLSv1.2", "TLSv1.3"}
-
 // tlsVersion maps a JSSE protocol name Go Reaper serves to its crypto/tls version.
 func tlsVersion(jsse string) (uint16, bool) {
 	switch jsse {
@@ -147,88 +144,110 @@ func compileList(r *tlsResolution, key string, entries []string) []*regexp.Regex
 
 func resolveTLS(h *HTTPSConnector) tlsResolution {
 	var r tlsResolution
-	incP := compileList(&r, "supportedProtocols", h.SupportedProtocols)
-	excP := compileList(&r, "excludedProtocols", h.ExcludedProtocols)
-	served := []string{"TLSv1.2", "TLSv1.3"}
-	for i, p := range incP {
-		if p != nil && !slices.ContainsFunc(served, p.MatchString) {
-			r.problems = append(r.problems, tlsProblem{key: "supportedProtocols", index: i, message: "protocol " +
-				strconv.Quote(h.SupportedProtocols[i]) + " is not supported by Go Reaper, which serves TLSv1.2 and TLSv1.3 (as Java 17 does)"})
-		}
-	}
-	protocols := map[string]bool{}
-	for _, v := range served {
-		protocols[v] = (len(h.SupportedProtocols) == 0 || matchAny(incP, v)) && !matchAny(excP, v)
-	}
-	incS := compileList(&r, "supportedCipherSuites", h.SupportedCipherSuites)
-	const excKey = "excludedCipherSuites"
-	excList := h.ExcludedCipherSuites
-	if excList == nil {
-		excList = jettyCipherExcludes
-	}
-	excS := compileList(&r, excKey, excList)
-	for i, p := range incS {
-		if p == nil {
-			continue
-		}
-		matched := slices.ContainsFunc(goSuiteNames, func(n string) bool {
-			return servableSuite(n) && (p.MatchString(n) || p.MatchString("SSL_"+strings.TrimPrefix(n, "TLS_")))
-		})
-		if !matched {
-			r.problems = append(r.problems, tlsProblem{key: "supportedCipherSuites", index: i, message: "cipher suite " +
-				strconv.Quote(h.SupportedCipherSuites[i]) + " is not supported by Go Reaper (Go has no such suite, or it is an RC4 or 3DES " +
-				"suite, which Java 17 disables too)"})
-		}
-	}
-	var tls13 int
-	for _, n := range goSuiteNames {
-		alias := "SSL_" + strings.TrimPrefix(n, "TLS_")
-		in := len(h.SupportedCipherSuites) == 0 || matchAny(incS, n) || matchAny(incS, alias)
-		if !servableSuite(n) || !in || matchAny(excS, n) {
-			continue
-		}
-		if tls13Suite(n) {
-			tls13++
-		} else {
-			r.suites = append(r.suites, goSuites[n].ID)
-		}
-	}
-	slices.SortFunc(r.suites, func(a, b uint16) int { return suiteOrder(a) - suiteOrder(b) })
-	tls13Total := 0
-	for _, n := range goSuiteNames {
-		if tls13Suite(n) {
-			tls13Total++
-		}
-	}
+	protocols := resolveProtocols(&r, h)
+	excS, tls13 := resolveSuites(&r, h)
 	if protocols["TLSv1.2"] && len(r.suites) > 0 {
 		r.versions = append(r.versions, tls.VersionTLS12)
 	}
 	if protocols["TLSv1.3"] && tls13 > 0 {
 		r.versions = append(r.versions, tls.VersionTLS13)
-		if tls13 < tls13Total {
+		if tls13 < tls13Total() {
 			key := "supportedCipherSuites"
 			if len(h.SupportedCipherSuites) == 0 || h.ExcludedCipherSuites != nil && tls13Excluded(excS) {
-				key = excKey
+				key = "excludedCipherSuites"
 			}
 			r.problems = append(r.problems, tlsProblem{key: key, index: -1, warn: true,
 				message: "Go enables every TLS 1.3 cipher suite with TLS 1.3, not only the ones listed"})
 		}
 	}
 	if len(r.versions) == 0 && len(r.problems) == 0 {
-		key := "supportedCipherSuites"
-		switch {
-		case !protocols["TLSv1.2"] && !protocols["TLSv1.3"]:
-			key = "excludedProtocols"
-			if len(h.SupportedProtocols) > 0 && !slices.ContainsFunc(excP, func(p *regexp.Regexp) bool { return p != nil }) {
-				key = "supportedProtocols"
-			}
-		case len(h.SupportedCipherSuites) == 0:
-			key = excKey
-		}
-		r.problems = append(r.problems, tlsProblem{key: key, index: -1,
+		r.problems = append(r.problems, tlsProblem{key: emptyKey(h, protocols), index: -1,
 			message: "leaves no protocol and cipher suite Go Reaper can serve together (TLSv1.2 or TLSv1.3); Java would serve no TLS either"})
 	}
 	return r
+}
+
+// servedProtocols are the protocols Go Reaper serves, as Java 17 does.
+var servedProtocols = []string{"TLSv1.2", "TLSv1.3"}
+
+// resolveProtocols returns which served protocols the lists leave on, recording entries that
+// reach none.
+func resolveProtocols(r *tlsResolution, h *HTTPSConnector) map[string]bool {
+	incP := compileList(r, "supportedProtocols", h.SupportedProtocols)
+	excP := compileList(r, "excludedProtocols", h.ExcludedProtocols)
+	for i, p := range incP {
+		if p != nil && !slices.ContainsFunc(servedProtocols, p.MatchString) {
+			r.problems = append(r.problems, tlsProblem{key: "supportedProtocols", index: i, message: "protocol " +
+				strconv.Quote(h.SupportedProtocols[i]) + " is not supported by Go Reaper, which serves TLSv1.2 and TLSv1.3 (as Java 17 does)"})
+		}
+	}
+	on := map[string]bool{}
+	for _, v := range servedProtocols {
+		on[v] = (len(h.SupportedProtocols) == 0 || matchAny(incP, v)) && !matchAny(excP, v)
+	}
+	return on
+}
+
+// matchSuite reports whether a pattern list matches a suite by its IANA name or SSL_ alias.
+func matchSuite(patterns []*regexp.Regexp, name string) bool {
+	return matchAny(patterns, name) || matchAny(patterns, "SSL_"+strings.TrimPrefix(name, "TLS_"))
+}
+
+// resolveSuites fills r.suites with the TLS 1.2 suites left on, records entries that match no
+// suite Go serves, and returns the compiled exclusions and how many TLS 1.3 suites are left.
+func resolveSuites(r *tlsResolution, h *HTTPSConnector) ([]*regexp.Regexp, int) {
+	incS := compileList(r, "supportedCipherSuites", h.SupportedCipherSuites)
+	excList := h.ExcludedCipherSuites
+	if excList == nil {
+		excList = jettyCipherExcludes
+	}
+	excS := compileList(r, "excludedCipherSuites", excList)
+	for i, p := range incS {
+		one := []*regexp.Regexp{p}
+		if p != nil && !slices.ContainsFunc(goSuiteNames, func(n string) bool { return servableSuite(n) && matchSuite(one, n) }) {
+			r.problems = append(r.problems, tlsProblem{key: "supportedCipherSuites", index: i, message: "cipher suite " +
+				strconv.Quote(h.SupportedCipherSuites[i]) + " is not supported by Go Reaper (Go has no such suite, or it is an RC4 or 3DES " +
+				"suite, which Java 17 disables too)"})
+		}
+	}
+	tls13 := 0
+	for _, n := range goSuiteNames {
+		in := len(h.SupportedCipherSuites) == 0 || matchSuite(incS, n)
+		switch {
+		case !servableSuite(n) || !in || matchAny(excS, n):
+		case tls13Suite(n):
+			tls13++
+		default:
+			r.suites = append(r.suites, goSuites[n].ID)
+		}
+	}
+	slices.SortFunc(r.suites, func(a, b uint16) int { return suiteOrder(a) - suiteOrder(b) })
+	return excS, tls13
+}
+
+// tls13Total is how many TLS 1.3 suites Go has.
+func tls13Total() int {
+	n := 0
+	for _, name := range goSuiteNames {
+		if tls13Suite(name) {
+			n++
+		}
+	}
+	return n
+}
+
+// emptyKey is the list to blame when nothing is left to serve.
+func emptyKey(h *HTTPSConnector, protocols map[string]bool) string {
+	switch {
+	case !protocols["TLSv1.2"] && !protocols["TLSv1.3"]:
+		if len(h.SupportedProtocols) > 0 && len(h.ExcludedProtocols) == 0 {
+			return "supportedProtocols"
+		}
+		return "excludedProtocols"
+	case len(h.SupportedCipherSuites) == 0:
+		return "excludedCipherSuites"
+	}
+	return "supportedCipherSuites"
 }
 
 // tls13Excluded reports whether an exclusion pattern removes a TLS 1.3 suite.

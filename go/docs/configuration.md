@@ -89,7 +89,110 @@ behavior behind each row is captured in `go/internal/config/testdata/yaml/`.
 
 ## `server`
 
-To come with CFG-07.
+Dropwizard's `DefaultServerFactory` (with `AbstractServerFactory`'s keys), its connectors
+(`HttpConnectorFactory`, `HttpsConnectorFactory`), `gzip` (`GzipHandlerFactory`) and `requestLog`
+(`RequestLogFactory`), at Dropwizard 5.0.2. Paths below are relative to `server`; a connector key
+is under `applicationConnectors.[i]` or `adminConnectors.[i]`. Validation messages are Java's:
+a `@ValidationMethod` prints its message alone (`keyStorePath should not be null`), others print
+the Bean Validation path (`server.applicationConnectors[0].port must be between 1 and 65535`).
+Jetty tuning keys are warned with "Go has no Jetty thread pools"; their constraints are still
+checked as in Java.
+
+### The server
+
+| Key | Java type | Default | `REAPER_*` | Treatment | Note |
+|---|---|---|---|---|---|
+| `server` | `ServerFactory` | `default` | — | supported | `~` fails validation (`server must not be null`) |
+| `type` | type id | `default` | — | supported | `simple` is refused: it changes URL paths. An unknown id is `default` (Jackson's `defaultImpl`); `type: ~` is an unknown field, as in Java |
+| `applicationConnectors` | list of connectors, `@NotNull` | one `http` connector on 8080 | `REAPER_SERVER_APP_PORT`, `REAPER_SERVER_APP_BIND_HOST` | supported | `[]` is accepted (no application connector), as in Java. A null item is refused (Java fails at startup) |
+| `adminConnectors` | list of connectors, `@NotNull` | one `http` connector on 8081 | `REAPER_SERVER_ADMIN_PORT`, `REAPER_SERVER_ADMIN_BIND_HOST` | supported | as above. Two connectors on one port are not checked at load time (Java fails at bind time) |
+| `shutdownGracePeriod` | Dropwizard Duration | `30 seconds` | — | supported | text only (`30s`); `~` is refused, because Java fails to start with it |
+| `applicationContextPath`, `adminContextPath` | String, `@NotEmpty` | `/` | — | refused unless `/` | they change URL paths |
+| `rootPath` | String | null (Jersey's `/*`) | — | refused unless null or `/*` | it changes URL paths |
+| `requestLog` | `RequestLogFactory` | `logback-access` with a console appender | — | see below | |
+| `gzip` | `GzipHandlerFactory`, `@NotNull` | enabled | — | warned | Go Reaper does not compress responses |
+| `allowedMethods` | set of strings, `@NotNull` | GET, POST, PUT, DELETE, HEAD, OPTIONS, PATCH | — | refused unless the default set | serving other methods changes what is exposed |
+| `maxThreads` | int, `@Min(4)` | 1024 | — | warned | Jetty tuning; `minThreads <= maxThreads` is checked as Java does |
+| `minThreads` | int, `@Min(1)` | 8 | — | warned | Jetty tuning |
+| `idleThreadTimeout` | Duration, `@MinDuration(1 s)` | `1 minute` | — | warned | Jetty tuning |
+| `adminMaxThreads` | int, `@Min(4)` | 64 | — | warned | Jetty tuning |
+| `adminMinThreads` | int, `@Min(1)` | 1 | — | warned | Jetty tuning |
+| `enableVirtualThreads`, `enableAdminVirtualThreads` | boolean | false | — | warned | Jetty tuning |
+| `enableThreadNameFilter` | boolean | true | — | warned | Jetty tuning |
+| `dumpAfterStart`, `dumpBeforeStop` | boolean | false | — | warned | Jetty tuning (dumps Jetty's state) |
+| `nofileSoftLimit`, `nofileHardLimit` | Integer, `@Min(1)` | null | — | warned | Go Reaper does not change its open file limits |
+| `uid`, `gid`, `user`, `group`, `umask`, `startsAsRoot` | Integer, String, Boolean | null | — | refused when not null | Jetty's `SetUIDListener` would change the process's user, group or umask; Go Reaper does not |
+| `registerDefaultExceptionMappers`, `detailedJsonProcessingExceptionMapper` | Boolean | true, false | — | warned | Go Reaper has its own error responses |
+| `responseMeteredLevel` | enum, `@NotNull` | `COARSE` | — | warned | request metrics; Prometheus only |
+| `metricPrefix` | String | null | — | warned | request metrics |
+
+### Connectors (`type: http` and `type: https`)
+
+`type` is required: a missing, null or unknown type (`HTTP` included) fails at the item, as in
+Java. Each type has its own key set; an HTTPS key on an `http` connector is an unknown field.
+
+| Key | Java type | Default | `REAPER_*` | Treatment | Note |
+|---|---|---|---|---|---|
+| `type` | type id | required | `REAPER_SERVER_TLS_ENABLE` | supported | `http` or `https` |
+| `port` | int, `@PortRange` | 8080 (also for an admin connector) | `REAPER_SERVER_APP_PORT`, `REAPER_SERVER_ADMIN_PORT` | supported | 0 means any free port; 1–65535 otherwise. `~` and `''` are 0 |
+| `bindHost` | String | null (all interfaces) | `REAPER_SERVER_APP_BIND_HOST`, `REAPER_SERVER_ADMIN_BIND_HOST` | supported | an IPv6 address is accepted as written |
+| `inheritChannel` | boolean | false | — | refused when true | Go Reaper does not serve an inherited socket |
+| `useProxyProtocol` | boolean | false | — | refused when true | Go Reaper does not read the PROXY protocol header |
+| `useForwardedHeaders` | boolean | false | — | warned | Go Reaper does not read X-Forwarded headers |
+| `headerCacheSize` | DataSize, `@NotNull`, `@MinDataSize(128 B)` | 512 bytes | — | warned | Jetty tuning |
+| `outputBufferSize` | DataSize, `@NotNull`, `@MinDataSize(8 KiB)` | 32 KiB | — | warned | Jetty tuning |
+| `inputBufferSize` | DataSize, `@NotNull`, `@MinDataSize(1 KiB)` | 8 KiB | — | warned | Jetty tuning |
+| `minBufferPoolSize`, `bufferPoolIncrement`, `maxBufferPoolSize` | DataSize, `@NotNull`, `@MinDataSize(1 B)` | 64 B, 1 KiB, 64 KiB | — | warned | Jetty tuning |
+| `idleTimeout` | Duration, `@NotNull`, `@MinDuration(1 ms)` | `30 seconds` | — | warned | Jetty tuning |
+| `acceptorThreads`, `selectorThreads` | `Optional<Integer>`, `@Min(1)` | empty | — | warned | Jetty tuning |
+| `acceptQueueSize` | Integer, `@Min(0)` | null | — | warned | Jetty tuning |
+| `reuseAddress` | boolean | true | — | warned | Jetty tuning |
+| `maxRequestHeaderSize`, `maxResponseHeaderSize` | DataSize, `@NotNull`, `@MinDataSize(1 KiB)` | 8 KiB | — | warned | Go's HTTP server has no Jetty connector settings |
+| `minRequestDataPerSecond`, `minResponseDataPerSecond` | DataSize, `@NotNull` | 0 | — | warned | as above |
+| `useServerHeader`, `useDateHeader` | boolean | false, true | — | warned | as above |
+| `httpCompliance`, `uriCompliance`, `requestCookieCompliance`, `responseCookieCompliance` | Jetty modes | `RFC7230`, `DEFAULT`, `RFC6265`, `RFC6265` | — | warned | as above. Jetty accepts any text (an unknown mode is a Jetty warning) |
+
+HTTPS keys (`type: https` only):
+
+| Key | Java type | Default | `REAPER_*` | Treatment | Note |
+|---|---|---|---|---|---|
+| `keyStorePath` | String | null | `REAPER_SERVER_TLS_KEYSTORE_PATH` | supported | `keyStorePath should not be null` unless the type is `Windows-*` |
+| `keyStorePassword` | String | null | — (the image writes `changeit`) | supported | `keyStorePassword should not be null or empty` unless the type is `Windows-*` |
+| `keyStoreType` | String, `@NotEmpty` | `JKS` | — | supported for JKS and PKCS12 in any case | any other type (`JCEKS`, `BKS`, `Windows-MY`, …) is refused by name. `~` fails (Java: HV000090) |
+| `trustStorePath` | String | null | `REAPER_SERVER_TLS_TRUSTSTORE_PATH` | supported | |
+| `trustStorePassword` | String | null | — (`changeit`) | supported | |
+| `trustStoreType` | String, `@NotEmpty` | `JKS` | — | supported for JKS and PKCS12 | another type is refused when `trustStorePath` is set (Jetty reads it only then) |
+| `needClientAuth`, `wantClientAuth` | Boolean | null (false) | `REAPER_SERVER_TLS_CLIENT_AUTH` (need) | supported | |
+| `disableSniHostCheck` | boolean | false | `REAPER_SERVER_TLS_DISABLE_SNI` | supported | |
+| `certAlias` | String | null | — | supported | |
+| `supportedProtocols`, `excludedProtocols` | list of patterns | null; `[SSL.*, TLSv1, TLSv1\.1]` | — | supported | Jetty patterns (regular expressions on the whole name). Go serves what Java 17 does, TLSv1.2 and TLSv1.3: an entry that reaches neither (`TLSv1`, `TLSv1.1`, `SSLv3`, `tlsv1.2`) is refused by name, and so are lists that leave no protocol |
+| `supportedCipherSuites`, `excludedCipherSuites` | list of patterns | null; null (Jetty's exclusions: `*_SHA`, `TLS_RSA_*`, `SSL_*`, `NULL`, `anon`) | — | supported | IANA names (JSSE's `SSL_` aliases too). An entry that matches no suite Go serves is refused by name: `TLS_DHE_*` (Go has none), RC4 and 3DES (Java 17 disables them too), unknown names. TLS 1.3 suites cannot be chosen in Go: listing or excluding only some of the three is warned (Go enables all three); leaving none turns TLS 1.3 off; leaving no TLS 1.2 suite turns TLS 1.2 off |
+| `keyManagerPassword` | String | null | — | refused unless equal to `keyStorePassword` | Go opens the key with the store's password |
+| `keyStoreProvider`, `trustStoreProvider`, `jceProvider` | String | null | — | warned | Go uses its own crypto, not JCE providers |
+| `validateCerts` | boolean | false | — | warned when true | Go does not check its own certificate at startup |
+| `validatePeers` | boolean | false | — | refused when true | client-certificate checks Go does not do |
+| `crlPath`, `ocspResponderUrl`, `endpointIdentificationAlgorithm` | File, URI, String | null | — | refused when set | as above |
+| `enableCRLDP`, `enableOCSP` | Boolean | null | — | refused when true | as above |
+| `maxCertPathLength` | Integer | null | — | refused unless null or -1 | as above |
+| `allowRenegotiation` | boolean | true | — | warned when true | Go never renegotiates TLS as a server |
+
+### `gzip`
+
+`enabled` (true), `minimumEntitySize` (256 bytes), `bufferSize` (8 KiB), `compressedMimeTypes`,
+`excludedMimeTypes`, `includedMethods`, `excludedPaths`, `includedPaths`,
+`deflateCompressionLevel` (-1, `@Min(-1)` `@Max(9)`), `syncFlush` (false): checked as in Java (a
+null size fails to bind) and warned once at `server.gzip`, because Go Reaper does not compress
+responses. `gzip: ~` fails validation.
+
+### `requestLog`
+
+| Key | Java type | Default | `REAPER_*` | Treatment | Note |
+|---|---|---|---|---|---|
+| `requestLog` | `RequestLogFactory` | `logback-access`, one console appender | — | supported when it logs nothing | absent, `~` and `{}` are accepted although Java logs requests to the console (CFG-14 adds the request log) |
+| `type` | type id | `logback-access` | — | supported | `logback-access`, `classic`, `external`; an unknown id is `logback-access`; `type: ~` is an unknown field |
+| `appenders` (`logback-access`, `classic`) | list of appenders, `@NotNull` | one console appender | — (the image writes `[]`) | supported when `[]`; refused otherwise | "request log appenders are not supported yet" |
+| `timeZone` (`classic`) | TimeZone, `@NotNull` | UTC | — | supported | |
+| `enabled` (`external`) | boolean | true | — | refused when true | the external request log is not supported yet |
 
 ## `logging`
 
