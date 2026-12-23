@@ -85,3 +85,11 @@ appenders per logger with additivity, and a threshold per appender.
 - `For` resolves `slog.Default()` at each call, and the guard refuses a package-level
   `logging.For`, so `slog.SetDefault` at startup takes effect everywhere.
 - `SegmentGenerator.Logger`, when injected, is used as given; no production code sets it.
+
+## Note from CFG-05
+
+- **Hook:** `decodeLogging(d *decoder, n *yamldoc.Node, cfg *Config)` is a stub that accepts any
+  content. It sets Dropwizard's defaults: level INFO, and console threshold **ALL** (from
+  Dropwizard's source, not INFO).
+- The decoder helpers are the same as for CFG-07: see that ticket's note from CFG-05.
+- **Path forms:** Bean Validation paths print as `a[0].b`; Jackson's decode errors as `a.[0].b`.

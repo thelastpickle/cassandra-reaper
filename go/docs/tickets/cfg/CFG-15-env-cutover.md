@@ -67,3 +67,14 @@ template read like any other file.
   `Infinite loop in property interpolation: A->B`, which is Java's message without the text, a
   deliberate deviation. Check how Dropwizard's `BaseConfigurationFactory` and the `server` command
   wrap these messages before printing them.
+
+## Note from CFG-05
+
+- **Warnings:** `Warning.Var` holds the YAML path; the message is
+  `<path> is set but ignored by Go Reaper (<reason>)`.
+- **Refusals** are `*StartupError` with `Var` set to the YAML path. `Validate`'s messages still
+  name `REAPER_*` variables: map them in env mode, and rename them in file mode.
+- **`ValidationError.Error()`** prints `  * <path> <msg>` lines without Dropwizard's header. The
+  caller adds `<file> has an error:` (one violation) or `<file> has the following errors:`
+  (several).
+- **Unstable text:** Jackson's "Did you mean" list changes order between runs, so never compare it.

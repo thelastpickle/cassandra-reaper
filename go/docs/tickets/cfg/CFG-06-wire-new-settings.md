@@ -26,3 +26,12 @@ set them, and Java honors them.
 
 ## Acceptance criteria
 - `grep` finds no hard-coded copy of these defaults outside `internal/config`.
+
+## Note from CFG-05
+
+- **Defaults:** `SegmentCount` 0, `RepairThreadCount` 1, `ClusterTimeoutInDays` 7,
+  `RepairRunThreadCount` 15 (value ignored). In a file, an explicit null gives 0 for
+  `segmentCount` and `clusterTimeoutInDays`, but `repairThreadCount: ~` keeps 1.
+- **Also hard-coded today:** `cluster_repair_scheduler.go` hard-codes `RepairThreadCount` and
+  `AutoScheduling.SubrangeIncrementalRepair`. CFG-05 added the latter field to `Config`; wire both.
+- `Load` reads `REAPER_REPAIR_RUN_THREADS` into `RepairRunThreadCount`. An unreadable value keeps 15.

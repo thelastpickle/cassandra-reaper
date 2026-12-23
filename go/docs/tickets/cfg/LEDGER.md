@@ -60,11 +60,11 @@ Status values: `todo` · `planned` · `in progress` · `merged` (CI pending) · 
 | [CFG-02](CFG-02-substitution.md) | `${VAR}` substitution as Dropwizard does it | 1d | — | 1 | done | `cfg-02-substitution` | `ce97cec1` | 91 captures; adds `DecodeSource` |
 | [CFG-03](CFG-03-image-template.md) | Render the image's config from `REAPER_*` | 2d | 01, 02 | 2 | todo | | | changes `go/Dockerfile` |
 | [CFG-04](CFG-04-image-equivalence.md) | Prove the rendered config equals the Java image's | 1.5d | 03 | 3 | todo | | | needs Docker in CI |
-| [CFG-05](CFG-05-reaper-settings.md) | Reaper's own settings from the YAML tree | 2d | 01 | 1 | todo | | | starts `configuration.md` |
+| [CFG-05](CFG-05-reaper-settings.md) | Reaper's own settings from the YAML tree | 2d | 01 | 1 | merged | `cfg-05-reaper-settings` | `68a0e8c4` | starts `configuration.md`; 356 captures |
 | [CFG-06](CFG-06-wire-new-settings.md) | Use the settings that used to be hard-coded | 1d | 05 | 2 | todo | | | |
 | [CFG-07](CFG-07-server-block.md) | The Dropwizard `server` block | 1.5d | 01 | 1 | todo | | | |
 | [CFG-08](CFG-08-connectors.md) | Serve every configured connector | 2d | 07 | 2 | todo | | | removes `Server.App/Admin/TLS` |
-| [CFG-09](CFG-09-logger-names-engine.md) | Java logger names, part 1 | 1.5d | — | 1 | merged | `cfg-09-logger-names-engine` | `25656080` | new `internal/logging`, `loggingtest` |
+| [CFG-09](CFG-09-logger-names-engine.md) | Java logger names, part 1 | 1.5d | — | 1 | done | `cfg-09-logger-names-engine` | `25656080` | new `internal/logging`, `loggingtest` |
 | [CFG-10](CFG-10-logger-names-edges.md) | Java logger names, part 2 | 1.5d | 09 | 2 | todo | | | |
 | [CFG-11](CFG-11-logging-model.md) | Logging configuration and the routing handler | 2d | 01, 09 | 2 | todo | | | |
 | [CFG-12](CFG-12-logformat.md) | logback `logFormat` patterns | 2d | 11 | 3 | todo | | | |
@@ -116,7 +116,7 @@ updates this table in the same commit and adds a forward note to every ticket th
 | package `internal/config/yamldoc`: `Parse([]byte) (*Node, error)`, `Node` (path, kind, line), `PathError{Path string; Err error}` | 01 | 03, 04, 05, 07, 11, 15, 16 |
 | `config.Substitute(src string, lookup func(string) (string, bool)) (string, error)`, `config.SubstitutionError{Name}`, `config.DecodeSource([]byte) string` | 02 | 04, 15, 16 |
 | `config.ImageTemplatePath`, `config.RenderImageConfig(template []byte, env func(string) (string, bool)) ([]byte, error)` | 03 | 04, 15 |
-| `config.FromYAML(root *yamldoc.Node) (*Config, []Warning, error)`; `decodeServer` and `decodeLogging` hooks | 05 | 07, 11, 14, 15, 16 |
+| `config.FromYAML(root *yamldoc.Node) (*Config, []Warning, error)`; `decodeServer` and `decodeLogging` hooks `(d *decoder, n *yamldoc.Node, cfg *Config)`; `decoder` helpers `object`, `fail`, `warn`, `refuse`, `violate`, `*shape`; `ValidationError`, `Violation` | 05 | 07, 11, 14, 15, 16 |
 | `Config.SegmentCount`, `RepairThreadCount`, `ClusterTimeoutInDays`, `RepairRunThreadCount` | 05 | 06 |
 | `config.Connector`, `config.HTTPSConnector`, `Server.ApplicationConnectors`, `Server.AdminConnectors`, `Server.ShutdownGracePeriod` | 07 | 08, 14 |
 | package `internal/logging`: `LoggerAttr = "logger"`, `ThreadAttr = "thread"`, `For(name string) *slog.Logger`; test-only `loggingtest.Install`, `Capture`, `Checker`, `ServerErrorLog`; guard `guardedTrees`, `checkTree` | 09 | 10, 11, 12 |
@@ -138,7 +138,7 @@ reopen them in a plan.
 | A file mounted at `/etc/cassandra-reaper/cassandra-reaper.yml` is the Docker-mode template, as in Java's image | Claude, in the approved spec | 03, 18 |
 | Java's validation rules are ported, so Go and Java accept the same files | Claude, in the approved spec | 05, 07, 11, 13 |
 | Docker log lines change to Java's format and per-logger levels (release note) | Claude, in the approved spec | 15 |
-| JMX, sidecar, Cassandra storage, `httpClient`: read, then refused where used, warned otherwise | Claude, in the approved spec | 05 |
+| JMX, sidecar, Cassandra storage, `httpClientConfiguration` (the spec said `httpClient`; corrected by CFG-05, see below): read, then refused where used, warned otherwise | Claude, in the approved spec | 05 |
 | `server.type: simple`, context paths, appender types other than console and file, and a custom request-log format are refused | Claude, in the approved spec | 07, 11, 14 |
 | `%t` prints the `thread` attribute, or `main` | Claude, settling the spec's builder item | 09, 12 |
 | Logger names live in a new `internal/logging` package, which `config` imports | Claude, settling the spec's builder item | 09–15 |
@@ -148,6 +148,9 @@ reopen them in a plan.
 | Paths in messages use Jackson's form, `server.applicationConnectors.[0].port`, as Java's errors print them (2026-12-22) | Claude, from the CFG-01 captures | all |
 | Deviations from Java accepted in CFG-01: an alias to an anchor that does not exist (`*nope`) is refused (Java reads the string `nope`); a null item in a string list reads as `""`; ISO and Dropwizard durations are capped at about 292 years (2026-12-22) | Claude, recorded for the user in the batch 1 report | 01 |
 | Deviation in CFG-02: the cycle error drops Java's " of <text>", which can hold substituted secrets (the spec's anti-goal outranks byte parity of a message for a file Java also refuses) (2026-12-22) | Claude, recorded for the user in the batch 1 report | 02, 16 |
+| The spec's `httpClient` row is `httpClientConfiguration`: Jackson names the key after the getter, and Java refuses `httpClient` as unknown. Go warns on `httpClientConfiguration` and refuses `httpClient`, as Java does (2026-12-23) | Claude, a key-name correction from the CFG-05 captures; the decision itself is unchanged | 05 |
+| CFG-05 classifications under the spec's rule: a `health` block that is enabled (the default) is refused, since Java would serve `/health-check` and Go does not; `health.enabled: false` is warned; `admin.healthChecks.servletEnabled: false` is refused (Go always serves `/healthcheck`); admin thread-pool keys and `admin.tasks.printStackTraceOnError` are warned; `metrics.reportOnStop` is accepted (2026-12-23) | Claude, recorded for the user in the batch 1 report | 05 |
+| Deviations accepted in CFG-05: `cassandra:` in any shape (ticket); a null `users` item becomes a nameless user, refused later (Java throws an NPE); a reporter's own `frequency` minimum is not checked (2026-12-23) | Claude, recorded for the user in the batch 1 report | 05 |
 
 New decisions go here, dated, with who made them.
 
@@ -169,6 +172,7 @@ Re-check them whenever `master` is merged.
 |---|---|---|---|
 | `internal/config/yamldoc/testdata/jackson/*.out` | `Capture.java` run on the master jar (Jackson, SnakeYAML, Dropwizard 5.0.2 as `ReaperApplication` configures them) | `86623305` | CFG-01 |
 | `internal/config/testdata/substitution/*.out` | `Substitute.java` run on the master jar (commons-text 1.15.0, Dropwizard 5.0.2 source providers), JDK 17 on macOS | `86623305` | CFG-02 |
+| `internal/config/testdata/yaml/*.out` | CFG-01's `Capture.java` (extended: `x()` method probes, a list index past the end reads null) on the master jar | `86623305` | CFG-05 |
 
 ## Forward notes
 
@@ -183,6 +187,9 @@ This list is the index.
 | CFG-02 | 03, 04, 15, 16 | An empty variable never takes its default; the second pass substitutes values again; substitution runs in comments; read files with `DecodeSource`, then `Substitute`; error texts |
 | CFG-09 | 10 | Widen `guardedTrees`; `TestMain` with `loggingtest.Install`; net/http and stdlib `log` lines have no name; add `log.Print*` to the guard |
 | CFG-09 | 11, 12 | `logger` is a top-level `WithAttrs` attribute; `ThreadAttr` is reserved and unset |
+| CFG-05 | 06 | Defaults and null rules of the four new fields; wire `RepairThreadCount` and `AutoScheduling.SubrangeIncrementalRepair` |
+| CFG-05 | 07, 11 | Hook signatures, decoder helpers, two path forms, error order, fuzzy enums, console threshold ALL |
+| CFG-05 | 15, 16 | `Warning` format, refusals as `*StartupError` at a path, `ValidationError` without the header |
 | CFG-01 | 11 | `loggers` values are a level or an object; `Level()` rules (`off`, `on`, unknown is INFO) |
 
 ## Batch reports

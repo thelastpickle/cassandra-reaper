@@ -159,7 +159,7 @@ Otherwise **support** it.
 | `jmxPorts`, `jmxCredentials`, `jmxAuth`, `jmxAddressTranslator`, `jmxConnectionTimeoutInSeconds`, `useAddressTranslator`, `cryptograph` | warn when `httpManagement.enabled` is true. Otherwise refused by the existing JMX guard |
 | `enforcedLocalNode`, `enforcedLocalClusterName`, `enforcedLocalDatacenter` | warn. They only matter in sidecar mode, which is refused |
 | `cassandra`, `activateQueryLogger`, `enableConcurrentMigrations` | warn when storage is memory or SQLite. `storageType: cassandra` is refused (until project 2) |
-| `httpClient` | warn. Java uses it only for diagnostic events, which Go dropped |
+| `httpClientConfiguration` | warn. Java uses it only for diagnostic events, which Go dropped. (Corrected by CFG-05: Jackson names the key after the getter, so `httpClient`, the private field's name, is an unknown key in Java too.) |
 | `metrics.frequency`, empty `metrics.reporters` | accepted |
 | non-empty `metrics.reporters` | warn, in both modes (non-goal; keeps today's Go behavior) |
 | `server.type: default`, `applicationConnectors`, `adminConnectors` (lists; `http` and `https`), `port`, `bindHost` | supported. Each connector gets its own listener |

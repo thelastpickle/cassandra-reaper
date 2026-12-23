@@ -60,3 +60,20 @@ and bind addresses. Ignoring any of that changes what Reaper exposes.
   (`server.applicationConnectors.[0]`). Each type then has its own key set.
 - **Dropwizard durations and sizes must be text.** A bare `10` is refused. Duration units are
   case-sensitive; size units are not.
+
+## Note from CFG-05
+
+- **Hook:** `decodeServer(d *decoder, n *yamldoc.Node, cfg *Config)` is a stub in
+  `yaml_config.go` that accepts any content. Replace it.
+- **Decoder:**
+  - `d.object(n, fields{...})` reads keys in document order; an unknown key gives Dropwizard's
+    error.
+  - `d.fail`, `d.warn(path, reason)`, `d.refuse(path, msg)` (a `*StartupError` with `Var` set to
+    the path) and `d.violate(path, msg)` (a validation violation).
+  - A declarative `*shape` checker handles polymorphic types with a fallback, `notNull`, a minimum
+    list size and `min0`.
+- **Two path forms:** Bean Validation paths print as `a[0].b`; Jackson's decode errors as `a.[0].b`.
+- **Error order:** decode errors first, then validation (sorted and deduplicated as Dropwizard does),
+  then refusals.
+- **Enums** follow Dropwizard's fuzzy rule (any case, `-` and `.` read as `_`, or the `toString`
+  value), not plain name matching.
