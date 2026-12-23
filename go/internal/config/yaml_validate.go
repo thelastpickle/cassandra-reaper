@@ -11,8 +11,14 @@ import (
 // Validation's ("health.healthChecks[0].name"), not Jackson's.
 type Violation struct{ Path, Message string }
 
-// Error prints the violation as Dropwizard does: the path, a space, the message.
-func (v Violation) Error() string { return v.Path + " " + v.Message }
+// Error prints the violation as Dropwizard does: the path, a space, the message. A violation
+// of a @ValidationMethod has no path and prints its message alone.
+func (v Violation) Error() string {
+	if v.Path == "" {
+		return v.Message
+	}
+	return v.Path + " " + v.Message
+}
 
 // ValidationError is every violation of a configuration, sorted and without duplicates, as
 // Dropwizard's ConfigurationValidationException lists them (a TreeSet of the printed lines).

@@ -207,7 +207,11 @@ func replayYAML(t *testing.T, name, file string) {
 		if want == "null" {
 			want = pr.nullAs
 		}
-		if got := pr.get(cfg); got != want && got != values[i] {
+		got := pr.get(cfg)
+		if strings.HasSuffix(p, "StoreType") && strings.EqualFold(got, want) {
+			continue // Go upper-cases store types (CFG-07); Java keeps them as written
+		}
+		if got != want && got != values[i] {
 			t.Errorf("%s: Java %q, Go %q", p, values[i], got)
 		}
 	}
@@ -373,7 +377,9 @@ func TestFromYAML_defaults(t *testing.T) {
 	if cfg.AccessControl.Enabled || cfg.AutoScheduling.Enabled || cfg.HTTPManagement.Enabled {
 		t.Errorf("absent accessControl/autoScheduling/httpManagement must be disabled: %+v", cfg)
 	}
-	if cfg.Server != (Server{App: Connector{Port: 8080}, Admin: Connector{Port: 8081}}) {
+	if s := cfg.Server; s.App != (Connector{Port: 8080}) || s.Admin != (Connector{Port: 8081}) || s.ShutdownGracePeriod != 30*time.Second ||
+		!equalConnectors(s.ApplicationConnectors, []Connector{{Type: "http", Port: 8080}}) ||
+		!equalConnectors(s.AdminConnectors, []Connector{{Type: "http", Port: 8081}}) {
 		t.Errorf("Server = %+v, want Dropwizard's defaults", cfg.Server)
 	}
 	if cfg.Logging.RootLevel != 0 || cfg.Logging.ConsoleThreshold != LevelAll || len(cfg.Logging.Loggers) != 0 {

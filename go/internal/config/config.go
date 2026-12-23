@@ -99,10 +99,24 @@ type AccessControl struct {
 	Users          []User        // users
 }
 
-// Connector is one Dropwizard server connector.
+// Connector is one Dropwizard server connector (HttpConnectorFactory or HttpsConnectorFactory).
 type Connector struct {
-	Port     int    // port
-	BindHost string // bindHost
+	Type     string          // type: "http" or "https" (FromYAML; Load leaves it "")
+	Port     int             // port; 0 means any free port, as Dropwizard's @PortRange allows
+	BindHost string          // bindHost; "" means all interfaces
+	HTTPS    *HTTPSConnector // the HTTPS keys, non-nil when Type is "https"
+}
+
+// HTTPSConnector holds HttpsConnectorFactory's keys that Go Reaper serves. Store types are
+// upper-cased; protocol and cipher-suite lists keep the JSSE names (Jetty patterns) as written,
+// nil when absent. TLSVersions and CipherSuites resolve them as Jetty and Java 17 would.
+type HTTPSConnector struct {
+	KeyStorePath, KeyStorePassword, KeyStoreType        string // KeyStoreType: "JKS" or "PKCS12"
+	TrustStorePath, TrustStorePassword, TrustStoreType  string
+	CertAlias                                           string
+	NeedClientAuth, WantClientAuth, DisableSNIHostCheck bool
+	SupportedProtocols, SupportedCipherSuites           []string
+	ExcludedProtocols, ExcludedCipherSuites             []string // Dropwizard's default excludes SSL.*, TLSv1, TLSv1.1; nil cipher excludes means Jetty's defaults
 }
 
 // ServerTLS is the https application connector configure-server.sh writes.
@@ -117,11 +131,15 @@ type ServerTLS struct {
 // ServerTLSPassword is the key and trust store password configure-server.sh hard-codes.
 const ServerTLSPassword = "changeit"
 
-// Server mirrors the Dropwizard server block configure-server.sh writes.
+// Server mirrors Dropwizard's server block (DefaultServerFactory).
 type Server struct {
-	App   Connector // applicationConnectors[0]
-	Admin Connector // adminConnectors[0]
-	TLS   ServerTLS // applicationConnectors[0] when type is https
+	App   Connector // applicationConnectors[0]; Load only (CFG-08 removes it)
+	Admin Connector // adminConnectors[0]; Load only (CFG-08 removes it)
+	TLS   ServerTLS // applicationConnectors[0] when type is https; Load only (CFG-08 removes it)
+
+	ApplicationConnectors []Connector   // server.applicationConnectors; FromYAML only, may be empty
+	AdminConnectors       []Connector   // server.adminConnectors; FromYAML only, may be empty
+	ShutdownGracePeriod   time.Duration // server.shutdownGracePeriod; FromYAML only
 }
 
 // Logging mirrors the Dropwizard logging block.

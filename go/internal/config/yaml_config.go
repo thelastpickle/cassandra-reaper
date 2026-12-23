@@ -148,7 +148,7 @@ func (d *decoder) enum(n *yamldoc.Node, names, strs []string) (int, bool) {
 // shape describes a value Go reads for its shape only (a key it warns about, refuses, or a
 // Dropwizard block it does not use), so that it accepts and refuses what Java does.
 type shape struct {
-	read     string            // int, bool, str, enum, dw, iso, list, object, poly, seq, map, any, never
+	read     string            // int, bool, str, enum, dw, iso, size, level9, list, object, poly, seq, map, any, never
 	fields   map[string]*shape // object
 	types    map[string]*shape // poly: the object of each type id
 	fallback string            // poly: the type id used when "type" is absent or unknown ("": refused)
@@ -192,6 +192,18 @@ func (d *decoder) check(n *yamldoc.Node, s *shape) {
 	case "dw":
 		_, _, err := n.DWDuration()
 		d.fail(err)
+	case "size":
+		_, _, err := n.DataSize()
+		d.fail(err)
+	case "level9": // a Deflater level: @Min(-1) @Max(9)
+		v, _ := d.int(n)
+		switch {
+		case d.err != nil:
+		case v < -1:
+			d.violate(n.Path, "must be greater than or equal to -1")
+		case v > 9:
+			d.violate(n.Path, "must be less than or equal to 9")
+		}
 	case "iso":
 		_, _, err := n.ISODuration()
 		d.fail(err)
@@ -280,10 +292,8 @@ func (d *decoder) checkPoly(n *yamldoc.Node, s *shape) {
 	d.checkObject(n, obj.fields)
 }
 
-// The hooks for Dropwizard's own blocks. server is CFG-07's, logging CFG-11's: until then they
-// accept the block unread and leave Dropwizard's defaults.
-
-func decodeServer(_ *decoder, _ *yamldoc.Node, _ *Config) {}
+// The hook for Dropwizard's logging block, CFG-11's: until then it accepts the block unread
+// and leaves Dropwizard's defaults. decodeServer is in server_keys.go.
 
 func decodeLogging(_ *decoder, _ *yamldoc.Node, _ *Config) {}
 
@@ -291,7 +301,7 @@ func decodeLogging(_ *decoder, _ *yamldoc.Node, _ *Config) {}
 // Blocks Java leaves null (accessControl, autoScheduling) are off. Server and Logging are
 // Dropwizard's defaults: application port 8080, admin port 8081, level INFO, console threshold ALL.
 func javaDefaults() *Config {
-	return &Config{
+	c := &Config{
 		MaxPendingCompactions:                  20,
 		SegmentCountPerNode:                    64,
 		ScheduleDaysBetween:                    7,
@@ -311,4 +321,6 @@ func javaDefaults() *Config {
 		Server:                                 Server{App: Connector{Port: 8080}, Admin: Connector{Port: 8081}},
 		Logging:                                Logging{RootLevel: slog.LevelInfo, ConsoleThreshold: LevelAll, Loggers: []FlowEntry{}},
 	}
+	defaultServerConnectors(&c.Server)
+	return c
 }

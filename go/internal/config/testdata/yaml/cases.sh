@@ -640,3 +640,11 @@ sv rl-appender-bogus "" "  requestLog:
     appenders: [{type: bogus}]"
 sv rl-appender-unknown "" "  requestLog:
     appenders: [{type: console, fooBar: 1}]"
+# Nulls whose handling the source alone does not settle.
+sv metered-null "" "  responseMeteredLevel: ~"
+sv rl-classic-timezone-null "" "  requestLog: {type: classic, appenders: [], timeZone: ~}"
+sv gzip-minsize-null "" "  gzip: {minimumEntitySize: ~}"
+sv simple-connector-null "" "  type: simple
+  connector: ~"
+sv metricprefix-null "server.metricPrefix" "  metricPrefix: ~"
+sv rl-external-enabled-null "server.getRequestLogFactory().enabled" "  requestLog: {type: external, enabled: ~}"
