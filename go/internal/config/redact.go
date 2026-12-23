@@ -7,8 +7,8 @@ import (
 )
 
 // Redacted returns a copy of c with the JWT secret replaced by Java's
-// "[REDACTED - length: N]" and every user password by "[REDACTED]", for logging. An empty
-// value stays empty. c is not changed.
+// "[REDACTED - length: N]" and every user and store password by "[REDACTED]", for logging. An
+// empty value stays empty. c is not changed.
 func (c *Config) Redacted() Config {
 	r := *c
 	if s := c.AccessControl.JWTSecret; s != "" {
@@ -21,7 +21,27 @@ func (c *Config) Redacted() Config {
 			r.AccessControl.Users[i].Password = "[REDACTED]"
 		}
 	}
+	r.Server.ApplicationConnectors = redactConnectors(c.Server.ApplicationConnectors)
+	r.Server.AdminConnectors = redactConnectors(c.Server.AdminConnectors)
 	return r
+}
+
+// redactConnectors copies cs with the HTTPS store passwords redacted.
+func redactConnectors(cs []Connector) []Connector {
+	out := slices.Clone(cs)
+	for i, c := range out {
+		if c.HTTPS == nil {
+			continue
+		}
+		h := *c.HTTPS
+		for _, p := range []*string{&h.KeyStorePassword, &h.TrustStorePassword} {
+			if *p != "" {
+				*p = "[REDACTED]"
+			}
+		}
+		out[i].HTTPS = &h
+	}
+	return out
 }
 
 // redactedConfig has Config's fields and no LogValue method, so logging it does not recurse.

@@ -1,6 +1,7 @@
 package config
 
 import (
+	"cmp"
 	"errors"
 	"slices"
 	"strconv"
@@ -30,6 +31,7 @@ const (
 	defaultGracePeriod = 30 * time.Second // AbstractServerFactory.shutdownGracePeriod
 	defaultAppPort     = 8080             // HttpConnectorFactory.port, and .application()
 	defaultAdminPort   = 8081             // HttpConnectorFactory.admin()
+	loopback           = "127.0.0.1"      // what Jetty binds for bindHost ""
 )
 
 // defaultAllowedMethods is AllowedMethodsFilter.DEFAULT_ALLOWED_METHODS.
@@ -56,11 +58,9 @@ func decodeServer(d *decoder, n *yamldoc.Node, c *Config) {
 	// ServerFactory: @JsonTypeInfo(property = "type", defaultImpl = DefaultServerFactory). An
 	// unknown id falls back to the default; a null one leaves "type" an unknown field.
 	t := n.Get("type")
-	if n.Kind == yamldoc.KindMapping && !t.IsAbsent() {
-		if v, ok := d.str(t); ok && v == "simple" {
-			decodeSimpleServer(d, n)
-			return
-		}
+	if v, _ := d.str(t); v == "simple" {
+		decodeSimpleServer(d, n)
+		return
 	}
 	if d.err != nil {
 		return
@@ -157,8 +157,8 @@ func (a *abstractServer) fields(d *decoder) fields {
 // warned binds the key with bind, then warns that it is ignored, unless it is null.
 func (d *decoder) warned(reason string, bind func(*yamldoc.Node)) func(*yamldoc.Node) {
 	return func(n *yamldoc.Node) {
-		bind(n)
-		if d.err == nil && !n.IsAbsent() {
+		bind(n) // a decode error discards the warnings
+		if !n.IsAbsent() {
 			d.warn(n.Path, reason)
 		}
 	}
@@ -219,8 +219,8 @@ func (d *decoder) sizeMin(minimum int64, text string) func(*yamldoc.Node) {
 // group or umask. Go Reaper does not: a non-null value is refused.
 func (d *decoder) setuid(s *shape) func(*yamldoc.Node) {
 	return func(n *yamldoc.Node) {
-		d.check(n, s)
-		if d.err == nil && !n.IsAbsent() {
+		d.check(n, s) // a decode error comes before any refusal
+		if !n.IsAbsent() {
 			d.refuse(n.Path, "asks Jetty to change the process's user, group or umask, which Go Reaper does not do. "+
 				"Remove the key and run Reaper as the user it should run as.")
 		}
@@ -352,7 +352,12 @@ func httpFields(d *decoder, c *Connector) fields {
 				d.violate(n.Path, "must be between 1 and 65535")
 			}
 		},
-		"bindHost": d.wrapStr(&c.BindHost),
+		"bindHost": func(n *yamldoc.Node) {
+			// Jetty binds "" to the loopback address (InetAddress.getByName("")); null to all.
+			if v, ok := d.str(n); ok {
+				c.BindHost = cmp.Or(v, loopback)
+			}
+		},
 		"inheritChannel": func(n *yamldoc.Node) {
 			if v, _ := d.bool(n); v {
 				d.refuse(n.Path, "is true: Jetty would serve a socket inherited from the process that started Reaper, "+
@@ -400,10 +405,8 @@ func decodeRequestLog(d *decoder, n *yamldoc.Node) {
 	}
 	id := "logback-access"
 	t := n.Get("type")
-	if n.Kind == yamldoc.KindMapping && !t.IsAbsent() {
-		if v, ok := d.str(t); ok && (v == "classic" || v == "external") {
-			id = v
-		}
+	if v, _ := d.str(t); v == "classic" || v == "external" {
+		id = v
 	}
 	if d.err != nil {
 		return

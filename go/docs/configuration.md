@@ -135,7 +135,7 @@ Java. Each type has its own key set; an HTTPS key on an `http` connector is an u
 |---|---|---|---|---|---|
 | `type` | type id | required | `REAPER_SERVER_TLS_ENABLE` | supported | `http` or `https` |
 | `port` | int, `@PortRange` | 8080 (also for an admin connector) | `REAPER_SERVER_APP_PORT`, `REAPER_SERVER_ADMIN_PORT` | supported | 0 means any free port; 1–65535 otherwise. `~` and `''` are 0 |
-| `bindHost` | String | null (all interfaces) | `REAPER_SERVER_APP_BIND_HOST`, `REAPER_SERVER_ADMIN_BIND_HOST` | supported | an IPv6 address is accepted as written |
+| `bindHost` | String | null (all interfaces) | `REAPER_SERVER_APP_BIND_HOST`, `REAPER_SERVER_ADMIN_BIND_HOST` | supported | an IPv6 address is accepted as written. `''` binds the loopback address, as Jetty does (Java resolves an empty host to localhost) |
 | `inheritChannel` | boolean | false | — | refused when true | Go Reaper does not serve an inherited socket |
 | `useProxyProtocol` | boolean | false | — | refused when true | Go Reaper does not read the PROXY protocol header |
 | `useForwardedHeaders` | boolean | false | — | warned | Go Reaper does not read X-Forwarded headers |

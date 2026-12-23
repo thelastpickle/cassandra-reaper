@@ -41,8 +41,10 @@ func secretConfig(t *testing.T) *Config {
 		{Username: "admin", Roles: []string{"operator"}},
 		{Username: "reader", Roles: []string{"user"}},
 	}}}
-	if n := setSecrets(reflect.ValueOf(cfg)); n < 3 {
-		t.Fatalf("set %d secret fields, want at least 3 (JWT secret and two passwords)", n)
+	cfg.Server.ApplicationConnectors = []Connector{{Type: "https", HTTPS: &HTTPSConnector{}}}
+	cfg.Server.AdminConnectors = []Connector{{Type: "https", HTTPS: &HTTPSConnector{}}}
+	if n := setSecrets(reflect.ValueOf(cfg)); n < 7 {
+		t.Fatalf("set %d secret fields, want at least 7 (JWT secret, two passwords, two store passwords per connector)", n)
 	}
 	return cfg
 }

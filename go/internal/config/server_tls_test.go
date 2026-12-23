@@ -1,8 +1,10 @@
 package config
 
 import (
+	"bytes"
 	"crypto/tls"
 	"errors"
+	"log/slog"
 	"slices"
 	"strings"
 	"testing"
@@ -284,5 +286,67 @@ func TestHTTPSConnector_noSecretsInErrors(t *testing.T) {
 	_, _, err := fromServer(t, "  applicationConnectors: [{type: https, keyStorePath: "+secret+"}]")
 	if err == nil || strings.Contains(err.Error(), secret) {
 		t.Errorf("violation: %v", err)
+	}
+}
+
+func TestHTTPSConnector_tlsDetails(t *testing.T) {
+	// The TLS 1.3 warning names the list that narrowed the suites.
+	for extra, key := range map[string]string{
+		", supportedCipherSuites: [TLS_AES_128_GCM_SHA256, TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256], excludedCipherSuites: ['.*CBC.*']": "supportedCipherSuites",
+		", supportedCipherSuites: ['TLS_.*'], excludedCipherSuites: [TLS_AES_128_GCM_SHA256]":                                         "excludedCipherSuites",
+	} {
+		_, warnings := mustHTTPS(t, extra)
+		if len(warnings) != 1 || warnings[0].Var != "server.applicationConnectors.[0]."+key {
+			t.Errorf("%s: %v", extra, warnings)
+		}
+	}
+	// Excluding every suite is blamed on the exclusions.
+	_, _, err := fromServer(t, https(", excludedCipherSuites: ['.*']"))
+	refusedAt(t, err, "server.applicationConnectors.[0].excludedCipherSuites", "leaves no protocol and cipher suite")
+	// The listed suites, whatever the list's order (crypto/tls ignores it).
+	h, _ := mustHTTPS(t, ", supportedCipherSuites: [TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256, TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384, TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256]")
+	var want []uint16
+	for _, s := range tls.CipherSuites() {
+		switch s.ID {
+		case tls.TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256, tls.TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384, tls.TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256:
+			want = append(want, s.ID)
+		}
+	}
+	got := slices.Clone(h.CipherSuites())
+	slices.Sort(got)
+	slices.Sort(want)
+	if !slices.Equal(got, want) {
+		t.Errorf("order %v, want %v", h.CipherSuites(), want)
+	}
+	// An insecure suite Java 17 still serves is accepted when listed (and Jetty's defaults are off).
+	h, _ = mustHTTPS(t, ", supportedCipherSuites: [TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA256], excludedCipherSuites: []")
+	if !slices.Equal(h.CipherSuites(), []uint16{tls.TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA256}) {
+		t.Errorf("CBC_SHA256: %v", h.CipherSuites())
+	}
+	// A control character makes the URI invalid, as java.net.URI says.
+	_, _, err = fromServer(t, "  applicationConnectors:\n    - {type: https, keyStorePath: /k, keyStorePassword: p, ocspResponderUrl: \"a\\tb\"}")
+	if pe := (*yamldoc.PathError)(nil); !errors.As(err, &pe) {
+		t.Errorf("control character: %v", err)
+	}
+}
+
+func TestHTTPSConnector_redacted(t *testing.T) {
+	cfg, _ := mustServer(t, https(", trustStorePath: /ts, trustStorePassword: tspass")+
+		"\n  adminConnectors: [{type: https, keyStorePath: /k, keyStorePassword: adminpass}]")
+	r := cfg.Redacted()
+	for _, c := range append(r.Server.ApplicationConnectors, r.Server.AdminConnectors...) {
+		if c.HTTPS.KeyStorePassword != "[REDACTED]" || c.HTTPS.TrustStorePassword != "" && c.HTTPS.TrustStorePassword != "[REDACTED]" {
+			t.Errorf("not redacted: %+v", *c.HTTPS)
+		}
+	}
+	if cfg.Server.ApplicationConnectors[0].HTTPS.KeyStorePassword != "kspass" || cfg.Server.AdminConnectors[0].HTTPS.KeyStorePassword != "adminpass" {
+		t.Error("Redacted changed the original")
+	}
+	var buf bytes.Buffer
+	slog.New(slog.NewJSONHandler(&buf, nil)).Info("config", "config", cfg)
+	for _, secret := range []string{"kspass", "tspass", "adminpass"} {
+		if strings.Contains(buf.String(), secret) {
+			t.Errorf("logged config holds %q", secret)
+		}
 	}
 }

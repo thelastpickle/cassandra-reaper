@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode"
 
 	"github.com/thelastpickle/cassandra-reaper/go/internal/config/yamldoc"
 )
@@ -111,7 +112,7 @@ type tlsProblem struct {
 // tlsResolution is what a connector serves.
 type tlsResolution struct {
 	versions []uint16
-	suites   []uint16 // TLS 1.0–1.2 suites, in crypto/tls's order
+	suites   []uint16 // TLS 1.0–1.2 suites, by name (crypto/tls ignores the order)
 	problems []tlsProblem
 }
 
@@ -221,7 +222,6 @@ func resolveSuites(r *tlsResolution, h *HTTPSConnector) ([]*regexp.Regexp, int) 
 			r.suites = append(r.suites, goSuites[n].ID)
 		}
 	}
-	slices.SortFunc(r.suites, func(a, b uint16) int { return suiteOrder(a) - suiteOrder(b) })
 	return excS, tls13
 }
 
@@ -240,9 +240,7 @@ func tls13Total() int {
 func emptyKey(h *HTTPSConnector, protocols map[string]bool) string {
 	switch {
 	case !protocols["TLSv1.2"] && !protocols["TLSv1.3"]:
-		if len(h.SupportedProtocols) > 0 && len(h.ExcludedProtocols) == 0 {
-			return "supportedProtocols"
-		}
+		// supportedProtocols alone cannot get here: an entry reaching no protocol is refused.
 		return "excludedProtocols"
 	case len(h.SupportedCipherSuites) == 0:
 		return "excludedCipherSuites"
@@ -253,16 +251,6 @@ func emptyKey(h *HTTPSConnector, protocols map[string]bool) string {
 // tls13Excluded reports whether an exclusion pattern removes a TLS 1.3 suite.
 func tls13Excluded(exc []*regexp.Regexp) bool {
 	return slices.ContainsFunc(goSuiteNames, func(n string) bool { return tls13Suite(n) && matchAny(exc, n) })
-}
-
-// suiteOrder is a suite's place in crypto/tls's lists: secure suites first, in their order.
-func suiteOrder(id uint16) int {
-	for i, s := range append(tls.CipherSuites(), tls.InsecureCipherSuites()...) {
-		if s.ID == id {
-			return i
-		}
-	}
-	return 1 << 16
 }
 
 // The reasons an HTTPS key is read and ignored.
@@ -306,7 +294,7 @@ func httpsFields(d *decoder, h *HTTPSConnector, fs fields) func(n *yamldoc.Node)
 	refuseIf := func(s *shape, when func(n *yamldoc.Node) bool) func(*yamldoc.Node) {
 		return func(n *yamldoc.Node) {
 			d.check(n, s)
-			if d.err == nil && !n.IsAbsent() && when(n) {
+			if !n.IsAbsent() && when(n) { // a decode error comes before any refusal
 				d.refuse(n.Path, msgRevocation)
 			}
 		}
@@ -340,7 +328,7 @@ func httpsFields(d *decoder, h *HTTPSConnector, fs fields) func(n *yamldoc.Node)
 		if v, ok := d.str(n); ok && !javaURI(v) {
 			d.fail(&yamldoc.PathError{Path: n.Path, Err: errors.New("is not a URI")})
 		}
-		if d.err == nil && !n.IsAbsent() {
+		if !n.IsAbsent() {
 			d.refuse(n.Path, msgRevocation)
 		}
 	}
@@ -418,5 +406,5 @@ func refuseStoreType(d *decoder, path string, v nullStr) {
 
 // javaURI approximates java.net.URI's parser: it refuses the characters RFC 2396 excludes.
 func javaURI(s string) bool {
-	return !strings.ContainsAny(s, " \"<>\\^`{|}") && !strings.ContainsFunc(s, func(r rune) bool { return r < 0x20 || r == 0x7f })
+	return !strings.ContainsAny(s, " \"<>\\^`{|}") && !strings.ContainsFunc(s, unicode.IsControl)
 }

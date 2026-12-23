@@ -32,6 +32,8 @@ func init() {
 	// them); Java's decode error and Go's refusal both refuse the file.
 	yamlDeviations["server-rl-appender-bogus"] = "ERROR"
 	yamlDeviations["server-rl-appender-unknown"] = "ERROR"
+	// bindHost "" is stored as 127.0.0.1, the address Jetty binds for it (Java's getter keeps "").
+	yamlDeviations["server-bindhost-empty"] = "OK"
 }
 
 // addConnectorProbes probes connector i of list as the captures name it.
@@ -361,5 +363,43 @@ func TestDecodeServer_loadUnchanged(t *testing.T) {
 	cfg, _ := mustLoad(t, map[string]string{})
 	if cfg.Server.ApplicationConnectors != nil || cfg.Server.AdminConnectors != nil || cfg.Server.ShutdownGracePeriod != 0 {
 		t.Errorf("Load fills the FromYAML-only fields: %+v", cfg.Server)
+	}
+}
+
+// TestDecodeServer_bounds: each minimum itself passes, as Bean Validation's inclusive @Min does.
+func TestDecodeServer_bounds(t *testing.T) {
+	for _, block := range []string{
+		"  maxThreads: 4\n  minThreads: 4", "  minThreads: 1", "  adminMaxThreads: 4", "  adminMinThreads: 1",
+		"  idleThreadTimeout: 1s", "  nofileSoftLimit: 1", "  nofileHardLimit: 1",
+		"  gzip: {deflateCompressionLevel: -1}", "  gzip: {deflateCompressionLevel: 0}", "  gzip: {deflateCompressionLevel: 9}",
+		"  applicationConnectors: [{type: http, acceptQueueSize: 0, acceptorThreads: 1, selectorThreads: 1, idleTimeout: 1ms, " +
+			"headerCacheSize: 128 bytes, outputBufferSize: 8KiB, inputBufferSize: 1KiB, maxRequestHeaderSize: 1KiB, " +
+			"minBufferPoolSize: 1 byte, minRequestDataPerSecond: 0 bytes, port: 65535}]",
+		"  applicationConnectors: [{type: http, port: 1}]",
+	} {
+		if _, _, err := fromServer(t, block); err != nil {
+			t.Errorf("%q: %v", block, err)
+		}
+	}
+	for block, want := range map[string]string{
+		"  idleThreadTimeout: 999ms":                                          "server.idleThreadTimeout must be greater than or equal to 1 SECONDS",
+		"  applicationConnectors: [{type: http, idleTimeout: 0ms}]":           "server.applicationConnectors[0].idleTimeout must be greater than or equal to 1 MILLISECONDS",
+		"  applicationConnectors: [{type: http, headerCacheSize: 127 bytes}]": "server.applicationConnectors[0].headerCacheSize must be greater than or equal to 128 BYTES",
+		"  applicationConnectors: [{type: http, acceptQueueSize: -1}]":        "server.applicationConnectors[0].acceptQueueSize must be greater than or equal to 0",
+	} {
+		_, _, err := fromServer(t, block)
+		var ve *ValidationError
+		if !errors.As(err, &ve) || ve.Error() != "  * "+want {
+			t.Errorf("%q: %v", block, err)
+		}
+	}
+}
+
+// TestDecodeServer_emptyBindHost: Jetty binds bindHost "" to the loopback address (Java's
+// InetAddress.getByName("")), not to every interface as a null bindHost does.
+func TestDecodeServer_emptyBindHost(t *testing.T) {
+	cfg, _ := mustServer(t, "  applicationConnectors: [{type: http, bindHost: ''}, {type: http, bindHost: ~}]")
+	if got := cfg.Server.ApplicationConnectors; got[0].BindHost != "127.0.0.1" || got[1].BindHost != "" {
+		t.Errorf("bind hosts %q %q", got[0].BindHost, got[1].BindHost)
 	}
 }
