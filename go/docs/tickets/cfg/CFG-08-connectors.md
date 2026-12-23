@@ -34,3 +34,23 @@ setup that comes from the image's fixed settings.
 ## Acceptance criteria
 - `go/docs/operator-dropin.md`'s `REAPER_SERVER_TLS_*` rows remain true. The operator drop-in
   flow does not change.
+
+## Note from CFG-07
+
+- **`Load` does not fill** `ApplicationConnectors`, `AdminConnectors` or `ShutdownGracePeriod`:
+  this ticket decides how env mode reaches them.
+- **Connector values:**
+  - `Port` 0 means any free port.
+  - An empty connector list is valid and means no listener.
+  - `BindHost ""` means all interfaces. An explicit `bindHost: ''` was already turned into
+    `127.0.0.1`, which is what Jetty binds.
+- **Port clashes** are not checked at load time (Java fails only when it binds), so serving must
+  report them.
+- **TLS:**
+  - Use `HTTPSConnector.TLSVersions()` and `CipherSuites()`. `CipherSuites()` is the explicit TLS
+    1.2 list for `tls.Config.CipherSuites`; it is explicit because Jetty's defaults differ from
+    Go's.
+  - With no `trustStorePath`, Jetty uses the key store as the trust store. A trust store with no
+    password loads in Java.
+  - `keyManagerPassword` either equals the store password or was refused.
+- **Passwords:** `Config.Redacted` already hides the HTTPS store passwords.

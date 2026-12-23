@@ -22,3 +22,16 @@ until this ticket lands.
 
 ## Acceptance criteria
 - A file with a request-log file appender starts, and writes one line per request.
+
+## Note from CFG-07
+
+- **Refusals to replace:** `server.requestLog.appenders` ("request log appenders are not supported
+  yet"), and an enabled `external` request log at `server.requestLog`.
+- **Absent block:** when `requestLog` is absent, null or `{}`, Java still logs requests to the
+  console (logback-access with a console appender). Go accepts that today and logs nothing.
+- **`RequestLogFactory` types:**
+  - `logback-access` has `appenders`.
+  - `classic` has `appenders` and `timeZone`.
+  - `external` has `enabled`.
+  - An unknown type falls back to `logback-access`; a null `type` is an unknown field.
+- **Not checked yet:** appender content (two `yamlDeviations` in the capture test refuse first).

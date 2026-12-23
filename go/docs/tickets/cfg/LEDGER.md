@@ -60,9 +60,9 @@ Status values: `todo` · `planned` · `in progress` · `merged` (CI pending) · 
 | [CFG-02](CFG-02-substitution.md) | `${VAR}` substitution as Dropwizard does it | 1d | — | 1 | done | `cfg-02-substitution` | `ce97cec1` | 91 captures; adds `DecodeSource` |
 | [CFG-03](CFG-03-image-template.md) | Render the image's config from `REAPER_*` | 2d | 01, 02 | 2 | todo | | | changes `go/Dockerfile` |
 | [CFG-04](CFG-04-image-equivalence.md) | Prove the rendered config equals the Java image's | 1.5d | 03 | 3 | todo | | | needs Docker in CI |
-| [CFG-05](CFG-05-reaper-settings.md) | Reaper's own settings from the YAML tree | 2d | 01 | 1 | merged | `cfg-05-reaper-settings` | `68a0e8c4` | starts `configuration.md`; 356 captures |
+| [CFG-05](CFG-05-reaper-settings.md) | Reaper's own settings from the YAML tree | 2d | 01 | 1 | done | `cfg-05-reaper-settings` | `68a0e8c4` | starts `configuration.md`; 356 captures |
 | [CFG-06](CFG-06-wire-new-settings.md) | Use the settings that used to be hard-coded | 1d | 05 | 2 | todo | | | |
-| [CFG-07](CFG-07-server-block.md) | The Dropwizard `server` block | 1.5d | 01 | 1 | todo | | | |
+| [CFG-07](CFG-07-server-block.md) | The Dropwizard `server` block | 1.5d | 01 | 1 | merged | `cfg-07-server-block` | `3e7ad8c4` | 170 captures; every 5.0.2 field classified |
 | [CFG-08](CFG-08-connectors.md) | Serve every configured connector | 2d | 07 | 2 | todo | | | removes `Server.App/Admin/TLS` |
 | [CFG-09](CFG-09-logger-names-engine.md) | Java logger names, part 1 | 1.5d | — | 1 | done | `cfg-09-logger-names-engine` | `25656080` | new `internal/logging`, `loggingtest` |
 | [CFG-10](CFG-10-logger-names-edges.md) | Java logger names, part 2 | 1.5d | 09 | 2 | todo | | | |
@@ -118,7 +118,7 @@ updates this table in the same commit and adds a forward note to every ticket th
 | `config.ImageTemplatePath`, `config.RenderImageConfig(template []byte, env func(string) (string, bool)) ([]byte, error)` | 03 | 04, 15 |
 | `config.FromYAML(root *yamldoc.Node) (*Config, []Warning, error)`; `decodeServer` and `decodeLogging` hooks `(d *decoder, n *yamldoc.Node, cfg *Config)`; `decoder` helpers `object`, `fail`, `warn`, `refuse`, `violate`, `*shape`; `ValidationError`, `Violation` | 05 | 07, 11, 14, 15, 16 |
 | `Config.SegmentCount`, `RepairThreadCount`, `ClusterTimeoutInDays`, `RepairRunThreadCount` | 05 | 06 |
-| `config.Connector`, `config.HTTPSConnector`, `Server.ApplicationConnectors`, `Server.AdminConnectors`, `Server.ShutdownGracePeriod` | 07 | 08, 14 |
+| `config.Connector`, `config.HTTPSConnector` (with `ExcludedProtocols`, `ExcludedCipherSuites`, `TLSVersions()`, `CipherSuites()`), `Server.ApplicationConnectors`, `Server.AdminConnectors`, `Server.ShutdownGracePeriod` | 07 | 08, 14 |
 | package `internal/logging`: `LoggerAttr = "logger"`, `ThreadAttr = "thread"`, `For(name string) *slog.Logger`; test-only `loggingtest.Install`, `Capture`, `Checker`, `ServerErrorLog`; guard `guardedTrees`, `checkTree` | 09 | 10, 11, 12 |
 | `logging.Config`, `LoggerConfig`, `Appender`, `FileAppender`, `Formatter`, `Sink`, `NewHandler(cfg, stdout, stderr) (slog.Handler, io.Closer, error)` | 11 | 12, 13, 14, 15 |
 | `logging.ParsePattern(pattern string, zone *time.Location) (Formatter, error)` | 12 | 14, 15 |
@@ -151,6 +151,9 @@ reopen them in a plan.
 | The spec's `httpClient` row is `httpClientConfiguration`: Jackson names the key after the getter, and Java refuses `httpClient` as unknown. Go warns on `httpClientConfiguration` and refuses `httpClient`, as Java does (2026-12-23) | Claude, a key-name correction from the CFG-05 captures; the decision itself is unchanged | 05 |
 | CFG-05 classifications under the spec's rule: a `health` block that is enabled (the default) is refused, since Java would serve `/health-check` and Go does not; `health.enabled: false` is warned; `admin.healthChecks.servletEnabled: false` is refused (Go always serves `/healthcheck`); admin thread-pool keys and `admin.tasks.printStackTraceOnError` are warned; `metrics.reportOnStop` is accepted (2026-12-23) | Claude, recorded for the user in the batch 1 report | 05 |
 | Deviations accepted in CFG-05: `cassandra:` in any shape (ticket); a null `users` item becomes a nameless user, refused later (Java throws an NPE); a reporter's own `frequency` minimum is not checked (2026-12-23) | Claude, recorded for the user in the batch 1 report | 05 |
+| CFG-07 TLS reading: Jetty treats protocol and cipher-suite entries as regular expressions, so Go resolves them over the names `crypto/tls` knows. It serves TLS 1.2 and 1.3 only, refusing by name any entry that reaches neither. RC4, 3DES, `TLS_DHE_*` and unknown suites are refused by name. Jetty's default exclusions apply when `excludedCipherSuites` is absent. Excluding only some TLS 1.3 suites is warned, since Go enables all three (2026-12-23) | Claude, recorded for the user in the batch 1 report | 07, 08 |
+| CFG-07 classifications under the spec's rule. Refused: `uid`, `gid`, `user`, `group`, `umask`, `startsAsRoot`; a non-default `allowedMethods`; `inheritChannel: true`; `useProxyProtocol: true`; a `keyManagerPassword` that differs from the store password; `crlPath`; `enableCRLDP`/`enableOCSP: true`; `ocspResponderUrl`; `maxCertPathLength` other than -1; `validatePeers: true`; `endpointIdentificationAlgorithm`; an enabled external request log. Warned: the `gzip` block, metric and exception-mapper keys, `useForwardedHeaders`, the HTTP compliance modes, the header sizes, `nofile*`, JCE providers, `validateCerts: true`, `allowRenegotiation: true`. Accepted: context path `/`, `rootPath: /*` (2026-12-23) | Claude, recorded for the user in the batch 1 report | 07 |
+| Deviations accepted in CFG-07: a null connector item and `shutdownGracePeriod: ~` are refused, where Java loads them and then throws an NPE at startup; `keyStoreType: ~` gets a different message (both refuse); request-log appender content is refused before it is checked (both refuse) (2026-12-23) | Claude, recorded for the user in the batch 1 report | 07, 14 |
 
 New decisions go here, dated, with who made them.
 
@@ -173,6 +176,7 @@ Re-check them whenever `master` is merged.
 | `internal/config/yamldoc/testdata/jackson/*.out` | `Capture.java` run on the master jar (Jackson, SnakeYAML, Dropwizard 5.0.2 as `ReaperApplication` configures them) | `86623305` | CFG-01 |
 | `internal/config/testdata/substitution/*.out` | `Substitute.java` run on the master jar (commons-text 1.15.0, Dropwizard 5.0.2 source providers), JDK 17 on macOS | `86623305` | CFG-02 |
 | `internal/config/testdata/yaml/*.out` | CFG-01's `Capture.java` (extended: `x()` method probes, a list index past the end reads null) on the master jar | `86623305` | CFG-05 |
+| `internal/config/testdata/yaml/server-*.out` | `Capture.java` (extended: `@class` probe) on the master jar; `bindHost: ''` checked against a real Jetty `ServerConnector` | `86623305` | CFG-07 |
 
 ## Forward notes
 
@@ -190,8 +194,59 @@ This list is the index.
 | CFG-05 | 06 | Defaults and null rules of the four new fields; wire `RepairThreadCount` and `AutoScheduling.SubrangeIncrementalRepair` |
 | CFG-05 | 07, 11 | Hook signatures, decoder helpers, two path forms, error order, fuzzy enums, console threshold ALL |
 | CFG-05 | 15, 16 | `Warning` format, refusals as `*StartupError` at a path, `ValidationError` without the header |
+| CFG-07 | 08 | `Load` leaves the new fields empty; port 0, empty lists, `''` binds loopback; clashes found at bind time; use `TLSVersions()`/`CipherSuites()` |
+| CFG-07 | 14 | Refusals to replace; Java logs requests to the console when `requestLog` is absent; the factory types |
 | CFG-01 | 11 | `loggers` values are a level or an object; `Level()` rules (`off`, `on`, unknown is INFO) |
 
 ## Batch reports
 
 One entry per finished batch: date, tickets done, judgment calls made by agents, follow-ups.
+
+### Batch 1 (2026-12-22 to 2026-12-23): CFG-01, 02, 09, 05, 07
+
+**Done:** all five tickets, merged into `go-config-file` and green on PR #1777. `go` did not move
+during the batch, so no merge from `go` was needed. Java oracle: master `86623305`, built in a
+scratch worktree (`mvn -pl src/server package -DskipTests -Denforcer.skip=true`: without
+`-Denforcer.skip`, `-pl` fails the reactor-convergence rule).
+
+**For the user to review** (all recorded in "Decisions" above):
+- **Deviations from Java:**
+  - CFG-01: an alias to a missing anchor is refused; a null string-list item reads as `""`;
+    durations are capped at about 292 years.
+  - CFG-02: the cycle error drops the substituted text (spec anti-goal).
+  - CFG-05: `cassandra:` is accepted in any shape; a null user is refused at startup.
+  - CFG-07: a null connector item and `shutdownGracePeriod: ~` are refused where Java crashes
+    later.
+- **Spec correction:** `httpClient` is `httpClientConfiguration` (CFG-05).
+- **Classifications of keys the spec does not name:** `admin`, `health` (CFG-05) and about 40
+  `server` fields (CFG-07).
+- **TLS:** Jetty's regex reading of protocol and cipher-suite lists (CFG-07).
+- **Bind address:** `bindHost: ''` binds loopback, as Jetty does.
+
+**Judgment calls by agents, not decisions:**
+- **CFG-01:** paths in Jackson's `a.[0].b` form; aliases and `<<` are not resolved (as in Java);
+  only the first document is read; YAML 1.1 booleans and octal; a tab check that ports
+  SnakeYAML's refusals heuristically, checked against 26 captures.
+- **CFG-02:** `DecodeSource` ports JDK 17's UTF-8 decoding (malformed bytes split as Java splits
+  them).
+- **CFG-09:**
+  - Logger names follow the `LOG` a Java method really uses (`clearSnapshot` uses `SnapshotProxy`).
+  - `loggingtest.ServerErrorLog` names the stdlib `log` lines of test TLS servers.
+  - No site needed the package-name fallback.
+- **CFG-05:** fuzzy enum reading (Dropwizard's); the default console threshold is ALL; added
+  `AutoScheduling.SubrangeIncrementalRepair`.
+
+**Fixes outside tickets:**
+- `a46683da`: a flaky race in `cmd/reaper`'s register test, older than this batch. A connection
+  goroutine of a bare `http.Serve` outlived the test and read `time.Local` while the next test
+  switched it to UTC. Found by Race repetition with shuffle seed 1797972718529125662.
+- CFG-05's mutation job failed once on a sum.golang.org `GOAWAY` while installing gremlins, and
+  passed on re-run.
+
+**Follow-ups:**
+- The mutation job for `internal/config` now includes `yamldoc` (gremlins walks subpackages), so a
+  full run is slower.
+- Agents' final reviews were self-reviews, since they cannot spawn reviewers.
+- Captures were made on JDK 17 on macOS. Non-ASCII environment values may decode differently on
+  Linux (unverified; CFG-04 runs the image scripts in CI).
+- An ignored `.superpowers/sdd/` workspace is left in the working tree, for the user to delete.
