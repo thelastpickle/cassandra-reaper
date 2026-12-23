@@ -53,6 +53,7 @@ public final class ClusterRepairSchedulerTest {
   private static final DateTime TWO_HOURS_AGO = DateTime.now().minusHours(2);
   private static final Duration DELAY_BEFORE_SCHEDULE = Duration.ofMinutes(4);
   private static final String STCS = "SizeTieredCompactionStrategy";
+  private static final String TWCS = "TimeWindowCompactionStrategy";
 
   private Cluster cluster;
   private AppContext context;
@@ -208,6 +209,48 @@ public final class ClusterRepairSchedulerTest {
     when(cassandraManagementProxy.getTablesForKeyspace("keyspace1")).thenReturn(Sets.newHashSet());
     clusterRepairAuto.scheduleRepairs(cluster);
     assertThat(context.storage.getRepairScheduleDao().getAllRepairSchedules()).hasSize(0);
+  }
+
+  @Test
+  public void doesNotScheduleRepairWhenAllTablesUseBlacklistedCompactionStrategies()
+      throws Exception {
+    context.config.setBlacklistTwcsTables(true);
+    context.storage.getClusterDao().addCluster(cluster);
+    when(cassandraManagementProxy.getCassandraVersion()).thenReturn("4.1.0");
+    when(cassandraManagementProxy.getKeyspaces())
+        .thenReturn(Lists.newArrayList("keyspace1", "keyspace2"));
+    when(cassandraManagementProxy.getTablesForKeyspace("keyspace1"))
+        .thenReturn(
+            Sets.newHashSet(
+                Table.builder().withName("table1").withCompactionStrategy(TWCS).build(),
+                Table.builder().withName("table2").withCompactionStrategy(TWCS).build()));
+    when(cassandraManagementProxy.getTablesForKeyspace("keyspace2"))
+        .thenReturn(
+            Sets.newHashSet(
+                Table.builder().withName("table1").withCompactionStrategy(TWCS).build(),
+                Table.builder().withName("table2").withCompactionStrategy(STCS).build()));
+
+    clusterRepairAuto.scheduleRepairs(cluster);
+
+    assertThat(context.storage.getRepairScheduleDao().getAllRepairSchedules()).hasSize(1);
+    assertThatClusterRepairSchedules(
+            context.storage.getRepairScheduleDao().getRepairSchedulesForCluster(cluster.getName()))
+        .repairScheduleForKeyspace("keyspace2");
+  }
+
+  @Test
+  public void schedulesRepairForTwcsTablesWhenTheyAreNotBlacklisted() throws Exception {
+    context.config.setBlacklistTwcsTables(false);
+    context.storage.getClusterDao().addCluster(cluster);
+    when(cassandraManagementProxy.getKeyspaces()).thenReturn(Lists.newArrayList("keyspace1"));
+    when(cassandraManagementProxy.getTablesForKeyspace("keyspace1"))
+        .thenReturn(
+            Sets.newHashSet(
+                Table.builder().withName("table1").withCompactionStrategy(TWCS).build()));
+
+    clusterRepairAuto.scheduleRepairs(cluster);
+
+    assertThat(context.storage.getRepairScheduleDao().getAllRepairSchedules()).hasSize(1);
   }
 
   @Test

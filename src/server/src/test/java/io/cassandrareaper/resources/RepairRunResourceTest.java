@@ -435,6 +435,48 @@ public final class RepairRunResourceTest {
   }
 
   @Test
+  public void doesNotCreateRunWhenAllTablesUseBlacklistedCompactionStrategies() throws Exception {
+    context.config.setBlacklistTwcsTables(true);
+    when(proxy.getKeyspaces()).thenReturn(Lists.newArrayList(keyspace));
+
+    when(proxy.getTablesForKeyspace(keyspace))
+        .thenReturn(
+            Sets.newHashSet(
+                Table.builder()
+                    .withName("table1")
+                    .withCompactionStrategy(
+                        "org.apache.cassandra.db.compaction.TimeWindowCompactionStrategy")
+                    .build(),
+                Table.builder()
+                    .withName("table2")
+                    .withCompactionStrategy(
+                        "org.apache.cassandra.db.compaction.DateTieredCompactionStrategy")
+                    .build()));
+
+    RepairRunResource resource = new RepairRunResource(context, context.storage.getRepairRunDao());
+
+    Response response =
+        addRepairRun(
+            resource,
+            uriInfo,
+            clustername,
+            keyspace,
+            Collections.EMPTY_SET,
+            OWNER,
+            "",
+            SEGMENT_CNT,
+            NODES,
+            BLACKLISTED_TABLES,
+            REPAIR_THREAD_COUNT);
+
+    assertEquals(Response.Status.INTERNAL_SERVER_ERROR.getStatusCode(), response.getStatus());
+    Assertions.assertThat(response.getEntity().toString()).contains("blacklisted");
+    Assertions.assertThat(
+            context.storage.getRepairRunDao().getRepairRunsForCluster(clustername, Optional.of(1)))
+        .isEmpty();
+  }
+
+  @Test
   public void displaysExplicitBlacklistedCompactionStrategies() throws Exception {
     context.config.setBlacklistTwcsTables(true);
     when(proxy.getKeyspaces()).thenReturn(Lists.newArrayList(keyspace));

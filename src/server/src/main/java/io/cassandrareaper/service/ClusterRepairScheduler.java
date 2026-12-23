@@ -118,6 +118,24 @@ public final class ClusterRepairScheduler {
           cluster.getName());
       return false;
     }
+    try {
+      if (repairUnitService.allTablesUseBlacklistedCompactionStrategies(cluster, keyspace)) {
+        LOG.debug(
+            "Scheduled repair skipped for keyspace {} in cluster {}. All its tables are blacklisted"
+                + " because of their compaction strategy.",
+            keyspace,
+            cluster.getName());
+        return false;
+      }
+    } catch (ReaperException e) {
+      LOG.warn(
+          "Unable to check the compaction strategies of keyspace {} in cluster {}. No repair will be"
+              + " scheduled for this keyspace for now.",
+          keyspace,
+          cluster.getName(),
+          e);
+      return false;
+    }
     return true;
   }
 

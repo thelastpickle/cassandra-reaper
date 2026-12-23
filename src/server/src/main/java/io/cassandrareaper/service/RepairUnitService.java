@@ -182,6 +182,17 @@ public final class RepairUnitService {
     return Collections.emptySet();
   }
 
+  /**
+   * Tells whether the compaction strategy blacklist leaves nothing to repair in a keyspace. An
+   * empty table list must not be sent to Cassandra in that case, as it means "repair all tables".
+   */
+  boolean allTablesUseBlacklistedCompactionStrategies(Cluster cluster, String keyspace)
+      throws ReaperException {
+    Set<Table> tables = clusterFacade.getTablesForKeyspace(cluster, keyspace);
+    return !tables.isEmpty()
+        && findBlacklistedCompactionStrategyTables(cluster, tables).size() == tables.size();
+  }
+
   private RepairUnit createRepairUnit(Cluster cluster, RepairUnit.Builder builder, boolean force) {
     Preconditions.checkArgument(
         force || !unitConflicts(cluster, builder),
