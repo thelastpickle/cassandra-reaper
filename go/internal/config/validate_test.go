@@ -3,11 +3,14 @@ package config
 import (
 	"bytes"
 	"errors"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/thelastpickle/cassandra-reaper/go/internal/logging"
 )
 
 // validEnv is the smallest environment Validate accepts: management enabled and an empty
@@ -247,7 +250,11 @@ func TestIgnoredVarWarnings_noSecrets(t *testing.T) {
 		t.Fatalf("got %v, want one warning for REAPER_JMX_AUTH_PASSWORD", got)
 	}
 	var buf bytes.Buffer
-	log := NewLogger(c.Logging, &buf)
+	h, _, err := logging.NewHandler(c.Logging, &buf, &buf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	log := slog.New(h)
 	for _, w := range got {
 		log.Warn(w.Message, "var", w.Var)
 	}

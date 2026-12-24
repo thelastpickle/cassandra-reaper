@@ -20,7 +20,7 @@ var guardedTrees = []string{"."}
 // that may build or read a logger without a name: the root logger, and this package's own
 // implementation of names.
 var allowedRoots = []string{
-	"internal/config/logging.go:NewLogger",
+	"internal/config/startup.go:Startup",
 	"internal/logging/logging.go:For",
 	"internal/logging/logging.go:Named",
 	"internal/logging/loggingtest/check.go:Install",
