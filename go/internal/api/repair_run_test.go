@@ -1360,3 +1360,87 @@ func TestRepairRunResource_checkRequestForAddRepairOrderGoExtra(t *testing.T) {
 		})
 	}
 }
+
+// A request without repairThreadCount takes the configured repairThreadCount; a request with
+// one keeps it, even when it equals the default.
+//
+// Java: RepairRunResource.addRepairRun (repairThreadCountParam.orElse(config.getRepairThreadCount()))
+func TestAddRepairRun_repairThreadCountFromConfig(t *testing.T) {
+	const base = "/repair_run?clusterName=" + rrCluster + "&keyspace=" + rrKeyspace + "&owner=me"
+	for _, tc := range []struct {
+		query string
+		want  int
+	}{
+		{"", 4},
+		{"&repairThreadCount=2", 2},
+		{"&repairThreadCount=1", 1},
+	} {
+		e := newRepairRunEnv(t)
+		e.app.Config.RepairThreadCount = 4
+		got := e.do("POST", base+tc.query, nil)
+		if got.StatusCode != 201 {
+			t.Fatalf("%q: %d %s", tc.query, got.StatusCode, got.Body)
+		}
+		s := runStatus(t, got)
+		unit, err := e.app.Storage.RepairUnitDao().GetRepairUnit(context.Background(), core.MustParseUUID(s.RepairUnitID))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if s.RepairThreadCount != tc.want || unit.RepairThreadCount != tc.want {
+			t.Errorf("%q: status threads %d, unit threads %d, want %d", tc.query, s.RepairThreadCount, unit.RepairThreadCount, tc.want)
+		}
+	}
+}
+
+// The configured repairThreadCount does not pick the unit: Java's SQLite DAO looks a unit up
+// by cluster, keyspace, tables, nodes and datacenters only, so a request without the parameter
+// reuses an existing unit with another thread count, and its run has the unit's count. So does
+// a request naming yet another count.
+//
+// Java: RepairUnitService.getOrCreateRepairUnit, MemoryRepairUnitDao.getRepairUnit(Builder)
+// ("SELECT * FROM repair_unit WHERE cluster_name = ? AND keyspace_name = ? AND column_families
+// = ? AND nodes = ? AND datacenters = ?")
+func TestAddRepairRun_existingUnitWithOtherThreadCount(t *testing.T) {
+	const base = "/repair_run?clusterName=" + rrCluster + "&keyspace=" + rrKeyspace + "&owner=me"
+	e := newRepairRunEnv(t)
+	first := e.do("POST", base, nil) // config default 1
+	if first.StatusCode != 201 {
+		t.Fatalf("first: %d %s", first.StatusCode, first.Body)
+	}
+	old := runStatus(t, first)
+	if old.RepairThreadCount != 1 {
+		t.Fatalf("first threads = %d", old.RepairThreadCount)
+	}
+
+	e.app.Config.RepairThreadCount = 4
+	for _, query := range []string{"", "&repairThreadCount=2"} {
+		got := e.do("POST", base+query, nil)
+		if got.StatusCode != 201 {
+			t.Fatalf("%q: %d %s", query, got.StatusCode, got.Body)
+		}
+		if s := runStatus(t, got); s.RepairUnitID != old.RepairUnitID || s.RepairThreadCount != 1 {
+			t.Errorf("%q: unit %s threads %d, want the old unit %s with 1", query, s.RepairUnitID, s.RepairThreadCount, old.RepairUnitID)
+		}
+	}
+}
+
+// getSegments's debug line prints the deprecated segmentCount as the "configured value", as
+// Java does, not segmentCountPerNode.
+//
+// Java: RepairRunResource.getSegments
+func TestGetSegments_debugLinePrintsSegmentCount(t *testing.T) {
+	e := newRepairRunEnv(t)
+	e.app.Config.SegmentCount = 5
+	e.app.Config.SegmentCountPerNode = 64
+	rec := loggingtest.NewRecorder()
+	r := newRepairRunResource(e.app, slog.New(rec))
+	if got := r.getSegments(10, true, false, false); got != 10 {
+		t.Errorf("segments = %d", got)
+	}
+	const want = "using given segment count 10 instead of configured value 5"
+	records := rec.Records()
+	if len(records) != 1 || records[0].Message != want || records[0].Level != slog.LevelDebug ||
+		records[0].Logger() != repairRunResourceLogger {
+		t.Errorf("records = %+v, want one DEBUG %q", records, want)
+	}
+}

@@ -197,7 +197,7 @@ func (r *repairScheduleResource) addRepairSchedule(w http.ResponseWriter, req *h
 	subrangeIncremental := r.isIncrementalRepair(subrangeStr, hasSubrange)
 	repairThreadCount, hasThreads, _ := optInt(q, "repairThreadCount")
 	if !hasThreads {
-		repairThreadCount = defaultRepairThreadCount
+		repairThreadCount = r.appCtx.Config.RepairThreadCount
 	}
 	unitBuilder := core.NewRepairUnitBuilder().
 		WithClusterName(cluster.Name).

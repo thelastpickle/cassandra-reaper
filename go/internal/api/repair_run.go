@@ -37,10 +37,6 @@ import (
 // repairRunResourceLogger is the Java logger of RepairRunResource, its static helpers included.
 const repairRunResourceLogger = "io.cassandrareaper.resources.RepairRunResource"
 
-// defaultRepairThreadCount is the top-level repairThreadCount, which the Docker image's
-// cassandra-reaper.yml never sets, so it is always Java's default (getRepairThreadCount).
-const defaultRepairThreadCount = 1
-
 // addRepairIntParams are POST /repair_run's Optional<Integer> query parameters.
 var addRepairIntParams = []string{"segmentCountPerNode", "repairThreadCount", "timeout"}
 
@@ -365,7 +361,9 @@ func (r *repairRunResource) getSegments(segmentCountPerNode int, hasSegmentCount
 	segments := r.appCtx.Config.SegmentCountPerNode
 	if !incrementalRepair || subrangeIncrementalRepair {
 		if hasSegmentCountPerNode {
-			r.logger.Debug(fmt.Sprintf("using given segment count %d instead of configured value %d", segmentCountPerNode, r.appCtx.Config.SegmentCountPerNode))
+			// Java prints the deprecated segmentCount as the "configured value", not the
+			// segmentCountPerNode it replaces; kept as Java has it.
+			r.logger.Debug(fmt.Sprintf("using given segment count %d instead of configured value %d", segmentCountPerNode, r.appCtx.Config.SegmentCount))
 			segments = segmentCountPerNode
 		}
 	} else {
@@ -544,7 +542,7 @@ func (r *repairRunResource) addRepairRun(w http.ResponseWriter, req *http.Reques
 	incrementalRepair := r.getIncrementalRepair(incrementalStr, hasIncremental)
 	repairThreadCount, hasThreads, _ := optInt(q, "repairThreadCount")
 	if !hasThreads {
-		repairThreadCount = defaultRepairThreadCount
+		repairThreadCount = r.appCtx.Config.RepairThreadCount
 	}
 
 	builder := core.NewRepairUnitBuilder().

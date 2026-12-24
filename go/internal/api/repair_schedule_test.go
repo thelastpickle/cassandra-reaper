@@ -235,7 +235,7 @@ func TestRepairScheduleResource_addRepairScheduleGoExtra(t *testing.T) {
 		t.Errorf("schedule: %+v", s1)
 	}
 	if unit.ClusterName != "testcluster" || unit.KeyspaceName != "reaper_test" || len(unit.ColumnFamilies) != 0 ||
-		unit.IncrementalRepair || unit.SubrangeIncrementalRepair || unit.RepairThreadCount != defaultRepairThreadCount || unit.Timeout != 30 ||
+		unit.IncrementalRepair || unit.SubrangeIncrementalRepair || unit.RepairThreadCount != 1 || unit.Timeout != 30 ||
 		!slices.Equal(unit.BlacklistedTables, []string{}) && unit.BlacklistedTables != nil {
 		t.Errorf("unit: %+v", unit)
 	}
@@ -857,5 +857,30 @@ func TestRepairScheduleResource_rolesGoExtra(t *testing.T) {
 	r.Header.Set("Content-Type", "text/plain")
 	if got := serve(h, r); got.StatusCode != 415 {
 		t.Errorf("PATCH text/plain without a token: %d", got.StatusCode)
+	}
+}
+
+// A schedule request without repairThreadCount takes the configured repairThreadCount; a
+// request with one keeps it.
+//
+// Java: RepairScheduleResource.addRepairSchedule (repairThreadCountParam.orElse(config.getRepairThreadCount()))
+func TestAddRepairSchedule_repairThreadCountFromConfig(t *testing.T) {
+	for _, tc := range []struct {
+		query string
+		want  int
+	}{
+		{"", 4},
+		{"&repairThreadCount=2", 2},
+		{"&repairThreadCount=1", 1},
+	} {
+		e := newScheduleEnv(t)
+		e.app.Config.RepairThreadCount = 4
+		got := e.postSchedule(scheduleQuery + "&scheduleDaysBetween=7" + tc.query)
+		if got.StatusCode != 201 {
+			t.Fatalf("%q: %d %s", tc.query, got.StatusCode, got.Body)
+		}
+		if unit := e.unitOf(t, e.scheduleFrom(t, got)); unit.RepairThreadCount != tc.want {
+			t.Errorf("%q: unit threads %d, want %d", tc.query, unit.RepairThreadCount, tc.want)
+		}
 	}
 }
