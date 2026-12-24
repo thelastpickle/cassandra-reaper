@@ -1,7 +1,9 @@
 package config
 
 import (
+	"os"
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -44,5 +46,26 @@ func TestDockerfileEnv_knownAndDefault(t *testing.T) {
 	}
 	if w := IgnoredVarWarnings(environ, got); len(w) != 0 {
 		t.Errorf("ignored-variable warnings for the image's own ENV: %+v", w)
+	}
+}
+
+// The image ships the embedded template at ImageTemplatePath, under the rootfs tree that the
+// COPY --chown=1001:1001 of /etc/cassandra-reaper takes into the final stage.
+func TestDockerfile_shipsTemplate(t *testing.T) {
+	if ImageTemplatePath != "/etc/cassandra-reaper/cassandra-reaper.yml" {
+		t.Errorf("ImageTemplatePath = %q", ImageTemplatePath)
+	}
+	b, err := os.ReadFile(goDockerfile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(b)
+	for _, want := range []string{
+		"install -m 0644 internal/config/image/cassandra-reaper.yml /out/rootfs" + ImageTemplatePath,
+		"COPY --from=build --chown=1001:1001 /out/rootfs/etc/cassandra-reaper /etc/cassandra-reaper\n",
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("go/Dockerfile does not contain %q", want)
+		}
 	}
 }

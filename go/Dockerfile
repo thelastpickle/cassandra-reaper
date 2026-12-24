@@ -37,14 +37,17 @@ RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache
     go build -trimpath -ldflags "-s -w -X main.version=$VERSION" -o /out/reaper ./cmd/reaper
 # RUN in the final stage would need QEMU for a foreign arch: make the directories here, owned by
 # 1001:1001 (COPY --chown). The leaves are group-writable, so an fsGroup (the operator's is
-# 1000) works too; the COPY targets themselves get 0755, as Java's mkdir gives them.
+# 1000) works too; the COPY targets themselves get 0755, as Java's mkdir gives them. The
+# Docker-mode config template goes where the Java image ADDs it (config.ImageTemplatePath),
+# world-readable; a file mounted there replaces it, as in Java.
 RUN mkdir -p /out/rootfs/var/lib/cassandra-reaper/storage \
              /out/rootfs/etc/cassandra-reaper/config \
              /out/rootfs/etc/cassandra-reaper/shiro \
              /out/rootfs/var/tmp/cassandra-reaper \
  && chmod 0775 /out/rootfs/var/lib/cassandra-reaper/storage \
                /out/rootfs/etc/cassandra-reaper/config \
-               /out/rootfs/etc/cassandra-reaper/shiro
+               /out/rootfs/etc/cassandra-reaper/shiro \
+ && install -m 0644 internal/config/image/cassandra-reaper.yml /out/rootfs/etc/cassandra-reaper/cassandra-reaper.yml
 
 # Red Hat UBI 10 micro (multi-arch): no package manager, and no CA certificates, which come from
 # the builder at the path RHEL uses. Tracks the latest tag on purpose.
