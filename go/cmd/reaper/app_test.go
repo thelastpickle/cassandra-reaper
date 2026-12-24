@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/thelastpickle/cassandra-reaper/go/internal/core"
+	"github.com/thelastpickle/cassandra-reaper/go/internal/logging/loggingtest"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/management"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/testutil/enginetest"
 )
@@ -152,12 +153,13 @@ func do(t *testing.T, method, target string, form url.Values) (int, string, http
 
 // TestMain sets the process zone to Europe/Paris before any test, standing in for TZ: the
 // first command must switch it to UTC. Setting it here, before any server runs, keeps the race
-// detector quiet; time.Local is never restored, as every command sets UTC.
+// detector quiet; time.Local is never restored, as every command sets UTC. loggingtest.Install
+// checks the records logged before a command sets its own default logger.
 func TestMain(m *testing.M) {
 	if paris, err := time.LoadLocation("Europe/Paris"); err == nil {
 		time.Local = paris
 	}
-	os.Exit(m.Run())
+	os.Exit(loggingtest.Install(m))
 }
 
 func TestServer_startServeAndStop(t *testing.T) {
@@ -244,7 +246,7 @@ func TestServer_startupErrorExits1(t *testing.T) {
 	if code != 1 {
 		t.Fatalf("exit code = %d, want 1", code)
 	}
-	if !strings.Contains(out.String(), `msg="Reaper failed to start" error="ACCESS CONTROL: User configuration missing username.`) {
+	if !strings.Contains(out.String(), `msg="Reaper failed to start" logger=io.cassandrareaper.ReaperApplication error="ACCESS CONTROL: User configuration missing username.`) {
 		t.Errorf("log lacks auth.New's error: %s", out.String())
 	}
 	if !strings.Contains(out.String(), "SQLite connection closed") {

@@ -15,8 +15,16 @@ import (
 	"time"
 
 	"github.com/thelastpickle/cassandra-reaper/go/internal/config"
+	"github.com/thelastpickle/cassandra-reaper/go/internal/logging"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/storage"
 )
+
+// reaperApplicationLogger is the Java logger of ReaperApplication: the startup, purge and
+// shutdown lines of the server command.
+const reaperApplicationLogger = "io.cassandrareaper.ReaperApplication"
+
+// reaperDbMigrationCommandLogger is the Java logger of the schema-migration command.
+const reaperDbMigrationCommandLogger = "io.cassandrareaper.ReaperDbMigrationCommand"
 
 // version is set at build time with -ldflags "-X main.version=...".
 var version = "dev"
@@ -55,8 +63,9 @@ func run(ctx context.Context, args, environ []string, stdout, stderr io.Writer) 
 }
 
 // startup is what every command that reads the configuration does first: UTC as the process
-// zone, then the configuration and its guards, then the logger as slog's default. On error it
-// prints the error to stderr and returns nil.
+// zone, then the configuration and its guards, then the logger as slog's default. It returns
+// the root logger, without a logger name: components name their own records, and commands
+// name theirs with logging.Named. On error it prints the error to stderr and returns nil.
 func startup(environ []string, stdout, stderr io.Writer) (*config.Config, *slog.Logger) {
 	// Java: DateTimeZone.setDefault(DateTimeZone.UTC) ("Using UTC times everywhere as default").
 	// Joda dates are UTC whatever TZ says; time.Local is what Go's parsing and formatting of
@@ -73,7 +82,7 @@ func startup(environ []string, stdout, stderr io.Writer) (*config.Config, *slog.
 		return nil, nil
 	}
 	slog.SetDefault(logger)
-	logger.Info("reaper " + version)
+	logging.Named(logger, reaperApplicationLogger).Info("reaper " + version)
 	return cfg, logger
 }
 
@@ -88,7 +97,7 @@ func runSchemaMigration(environ []string, stdout, stderr io.Writer) int {
 	}
 	store, err := storage.NewStorage(cfg.PersistenceStoragePath, storage.Options{})
 	if err != nil {
-		logger.Error("Schema migration failed", "error", err)
+		logging.Named(logger, reaperDbMigrationCommandLogger).Error("Schema migration failed", "error", err)
 		return 1
 	}
 	if err := store.Close(); err != nil {

@@ -13,6 +13,7 @@ import (
 	"github.com/thelastpickle/cassandra-reaper/go/internal/api"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/auth"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/config"
+	"github.com/thelastpickle/cassandra-reaper/go/internal/logging"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/management"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/management/httpproxy"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/metrics"
@@ -47,7 +48,8 @@ func (wallClock) Now() time.Time { return time.Now() }
 // Every field is nil until start has built it.
 type app struct {
 	cfg    *config.Config
-	logger *slog.Logger
+	root   *slog.Logger // unnamed: handed to the components, which name their records
+	logger *slog.Logger // ReaperApplication
 	deps   appDeps
 
 	store         *storage.Storage
@@ -67,11 +69,12 @@ type app struct {
 //
 // Java: ReaperApplication.run, then Dropwizard's lifecycle at shutdown
 func runServer(ctx context.Context, environ []string, stdout, stderr io.Writer, deps appDeps) int {
-	cfg, logger := startup(environ, stdout, stderr)
+	cfg, root := startup(environ, stdout, stderr)
 	if cfg == nil {
 		return 1
 	}
-	a := &app{cfg: cfg, logger: logger, deps: deps}
+	logger := logging.Named(root, reaperApplicationLogger)
+	a := &app{cfg: cfg, root: root, logger: logger, deps: deps}
 	if err := a.start(); err != nil { //nolint:contextcheck // what start builds outlives ctx: shutdown stops it, in order, once ctx has ended
 		logger.Error("Reaper failed to start", "error", err)
 		return 1
@@ -152,7 +155,7 @@ func (a *app) start() (err error) {
 	// Java: the accessControl block (UserStore, JWT, AuthLoginResource, WebuiAuthenticationFilter).
 	// Java runs it after registering the resources below; Go needs it first, as api.New takes it.
 	// Only the order of their log lines differs.
-	authn, err := auth.New(cfg.AccessControl, clock, logger)
+	authn, err := auth.New(cfg.AccessControl, clock, a.root)
 	if err != nil {
 		return err
 	}
@@ -167,9 +170,9 @@ func (a *app) start() (err error) {
 		Config:            cfg,
 		Storage:           a.store,
 		Clock:             clock,
-		Logger:            logger,
+		Logger:            a.root,
 		Auth:              authn,
-		Metrics:           metrics.Handler(reg, logger),
+		Metrics:           metrics.Handler(reg, a.root),
 		App:               a.appCtx,
 		SchedulingManager: a.sm,
 		Version:           version,
