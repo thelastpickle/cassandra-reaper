@@ -351,16 +351,18 @@ func TestDecodeLogging_loggers(t *testing.T) {
 
 // What Java's configure fails on at startup, Go refuses at the path, after validation.
 func TestDecodeLogging_startupFailures(t *testing.T) {
-	for block, path := range map[string]string{
-		"  loggers:\n    a: {additive: maybe}":                           "logging.loggers.a.additive",
-		"  loggers:\n    a: 5":                                           "logging.loggers.a",
-		"  loggers:\n    a: ~":                                           "logging.loggers.a",
-		"  loggers:\n    a: {appenders: [~]}":                            "logging.loggers.a.appenders.[0]",
-		"  loggers:\n    a: {appenders: [{type: console, target: ~}]}":   "logging.loggers.a.appenders.[0].target",
-		"  loggers:\n    a: {appenders: [{type: console, timeZone: ~}]}": "logging.loggers.a.appenders.[0].timeZone",
-		"  appenders: [~]":                                               "logging.appenders.[0]",
-		"  appenders: [{type: file, currentLogFilename: /r, archive: false, bufferSize: ~}]": "logging.appenders.[0].bufferSize",
+	// One {block, path} pair per line: Go 1.26 and 1.27 gofmt align a key-value table differently.
+	for _, c := range [][2]string{
+		{"  loggers:\n    a: {additive: maybe}", "logging.loggers.a.additive"},
+		{"  loggers:\n    a: 5", "logging.loggers.a"},
+		{"  loggers:\n    a: ~", "logging.loggers.a"},
+		{"  loggers:\n    a: {appenders: [~]}", "logging.loggers.a.appenders.[0]"},
+		{"  loggers:\n    a: {appenders: [{type: console, target: ~}]}", "logging.loggers.a.appenders.[0].target"},
+		{"  loggers:\n    a: {appenders: [{type: console, timeZone: ~}]}", "logging.loggers.a.appenders.[0].timeZone"},
+		{"  appenders: [~]", "logging.appenders.[0]"},
+		{"  appenders: [{type: file, currentLogFilename: /r, archive: false, bufferSize: ~}]", "logging.appenders.[0].bufferSize"},
 	} {
+		block, path := c[0], c[1]
 		_, _, err := fromLogging(t, block)
 		var se *StartupError
 		if !errors.As(err, &se) || se.Var != path {

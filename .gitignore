@@ -5,5 +5,7 @@
 .vscode/
 .DS_Store
 *.log
+# Captured logs that tests read are test data.
+!go/**/testdata/**/*.log
 
 .superpowers/
