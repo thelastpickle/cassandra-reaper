@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/thelastpickle/cassandra-reaper/go/internal/config/yamldoc"
+	"github.com/thelastpickle/cassandra-reaper/go/internal/logging"
 )
 
 // probe is how one Java getter reads from a Config: get renders the Go value as Java's
@@ -385,7 +386,7 @@ func TestFromYAML_defaults(t *testing.T) {
 		!equalConnectors(s.AdminConnectors, []Connector{{Type: "http", Port: 8081}}) {
 		t.Errorf("Server = %+v, want Dropwizard's defaults", cfg.Server)
 	}
-	if cfg.Logging.RootLevel != 0 || cfg.Logging.ConsoleThreshold != LevelAll || len(cfg.Logging.Loggers) != 0 {
+	if l := cfg.Logging; l.Level != 0 || len(l.Appenders) != 1 || l.Appenders[0].Threshold != logging.LevelAll || len(l.Loggers) != 0 {
 		t.Errorf("Logging = %+v, want Dropwizard's defaults", cfg.Logging)
 	}
 }

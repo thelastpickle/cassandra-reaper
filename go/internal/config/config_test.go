@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/thelastpickle/cassandra-reaper/go/internal/core"
+	"github.com/thelastpickle/cassandra-reaper/go/internal/logging"
 )
 
 func envOf(m map[string]string) func(string) (string, bool) {
@@ -73,11 +74,11 @@ func defaultConfig() *Config {
 			App:   Connector{Port: 8080, BindHost: "0.0.0.0"},
 			Admin: Connector{Port: 8081, BindHost: "0.0.0.0"},
 		},
-		Logging: Logging{
-			RootLevel:        slog.LevelInfo,
-			ConsoleThreshold: slog.LevelInfo,
-			Loggers:          []FlowEntry{},
+		Logging: logging.Config{
+			Level:     slog.LevelInfo,
+			Appenders: []logging.Appender{{Type: "console", Threshold: slog.LevelInfo, TimeZone: time.UTC, Target: "stdout"}},
 		},
+		LoggingEnvLoggers: []FlowEntry{},
 	}
 }
 
@@ -175,9 +176,9 @@ func TestLoad_eachVariable(t *testing.T) {
 		{"REAPER_SERVER_APP_BIND_HOST", "127.0.0.1", func(c *Config) { c.Server.App.BindHost = "127.0.0.1" }},
 		{"REAPER_SERVER_ADMIN_PORT", "9081", func(c *Config) { c.Server.Admin.Port = 9081 }},
 		{"REAPER_SERVER_ADMIN_BIND_HOST", "::", func(c *Config) { c.Server.Admin.BindHost = "::" }},
-		{"REAPER_LOGGING_ROOT_LEVEL", "DEBUG", func(c *Config) { c.Logging.RootLevel = slog.LevelDebug }},
-		{"REAPER_LOGGING_ROOT_LEVEL", "info", func(c *Config) { c.Logging.RootLevel = slog.LevelInfo }},
-		{"REAPER_LOGGING_APPENDERS_CONSOLE_THRESHOLD", "WARN", func(c *Config) { c.Logging.ConsoleThreshold = slog.LevelWarn }},
+		{"REAPER_LOGGING_ROOT_LEVEL", "DEBUG", func(c *Config) { c.Logging.Level = slog.LevelDebug }},
+		{"REAPER_LOGGING_ROOT_LEVEL", "info", func(c *Config) { c.Logging.Level = slog.LevelInfo }},
+		{"REAPER_LOGGING_APPENDERS_CONSOLE_THRESHOLD", "WARN", func(c *Config) { c.Logging.Appenders[0].Threshold = slog.LevelWarn }},
 		{"REAPER_SEGMENT_COUNT_PER_NODE", " 64 ", func(*Config) {}},
 	}
 	for _, v := range valid {
@@ -291,7 +292,7 @@ func TestLoad_emptyValues(t *testing.T) {
 		{"REAPER_SERVER_ADMIN_BIND_HOST", func(c *Config) { c.Server.Admin.BindHost = "" }},
 		{"REAPER_LOGGING_ROOT_LEVEL", func(*Config) {}},
 		{"REAPER_LOGGING_LOGGERS", func(*Config) {}},
-		{"REAPER_LOGGING_APPENDERS_CONSOLE_THRESHOLD", func(c *Config) { c.Logging.ConsoleThreshold = LevelAll }},
+		{"REAPER_LOGGING_APPENDERS_CONSOLE_THRESHOLD", func(c *Config) { c.Logging.Appenders[0].Threshold = logging.LevelAll }},
 	}
 	for _, f := range fallbacks {
 		t.Run(f.name, func(t *testing.T) {
@@ -405,8 +406,8 @@ func TestLoad_serverTLS(t *testing.T) {
 func TestLoad_loggers(t *testing.T) {
 	c, w := mustLoad(t, map[string]string{"REAPER_LOGGING_LOGGERS": "{io.cassandrareaper: DEBUG, org.eclipse: WARN}"})
 	wantEntries := []FlowEntry{{"io.cassandrareaper", "DEBUG"}, {"org.eclipse", "WARN"}}
-	if !reflect.DeepEqual(c.Logging.Loggers, wantEntries) {
-		t.Errorf("Loggers = %v, want %v", c.Logging.Loggers, wantEntries)
+	if !reflect.DeepEqual(c.LoggingEnvLoggers, wantEntries) {
+		t.Errorf("Loggers = %v, want %v", c.LoggingEnvLoggers, wantEntries)
 	}
 	if len(w) != 2 {
 		t.Fatalf("warnings = %v, want 2", w)

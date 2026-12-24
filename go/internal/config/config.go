@@ -9,6 +9,7 @@ import (
 
 	"github.com/thelastpickle/cassandra-reaper/go/internal/config/yamldoc"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/core"
+	"github.com/thelastpickle/cassandra-reaper/go/internal/logging"
 )
 
 // DatacenterAvailability mirrors ReaperApplicationConfiguration.DatacenterAvailability.
@@ -55,7 +56,10 @@ type Config struct {
 	HTTPManagement                         HTTPManagement         // httpManagement
 	AccessControl                          AccessControl          // accessControl
 	Server                                 Server                 // server (Dropwizard)
-	Logging                                Logging                // logging (Dropwizard)
+	Logging                                logging.Config         // logging (Dropwizard)
+	// LoggingEnvLoggers is REAPER_LOGGING_LOGGERS, parsed and then ignored with a warning: env mode
+	// only, until CFG-15 renders it into logging.loggers. FromYAML leaves it empty.
+	LoggingEnvLoggers []FlowEntry
 }
 
 // AutoScheduling mirrors ReaperApplicationConfiguration.AutoSchedulingConfiguration.
@@ -140,13 +144,6 @@ type Server struct {
 	ApplicationConnectors []Connector   // server.applicationConnectors; FromYAML only, may be empty
 	AdminConnectors       []Connector   // server.adminConnectors; FromYAML only, may be empty
 	ShutdownGracePeriod   time.Duration // server.shutdownGracePeriod; FromYAML only
-}
-
-// Logging mirrors the Dropwizard logging block.
-type Logging struct {
-	RootLevel        slog.Level  // level
-	ConsoleThreshold slog.Level  // appenders[0].threshold
-	Loggers          []FlowEntry // loggers; parsed, then ignored with a warning
 }
 
 // Warning is a non-fatal remark about one variable.
@@ -239,9 +236,12 @@ func Load(env func(string) (string, bool)) (*Config, []Warning, error) {
 	s.Admin.BindHost = l.string(envServerAdminBindHost)
 	s.TLS = l.serverTLS()
 
-	c.Logging.RootLevel = l.level(envLoggingRootLevel, slog.LevelInfo)
-	c.Logging.Loggers = l.loggers()
-	c.Logging.ConsoleThreshold = l.level(envLoggingConsoleThreshold, LevelAll)
+	// Env mode keeps Go's text format (LogFormat "") until CFG-15.
+	c.Logging.Level = l.level(envLoggingRootLevel, slog.LevelInfo)
+	c.LoggingEnvLoggers = l.loggers()
+	c.Logging.Appenders = []logging.Appender{{
+		Type: "console", Threshold: l.level(envLoggingConsoleThreshold, logging.LevelAll), TimeZone: time.UTC, Target: "stdout",
+	}}
 
 	if l.err != nil {
 		return nil, nil, l.err
@@ -374,7 +374,7 @@ func (l *loader) level(name string, ifEmpty slog.Level) slog.Level {
 	if empty {
 		return ifEmpty
 	}
-	lv, err := ParseLevel(v)
+	lv, err := logging.ParseLevel(v)
 	if err != nil {
 		l.fail(name, err)
 	}

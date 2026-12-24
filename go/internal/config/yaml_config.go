@@ -2,10 +2,10 @@ package config
 
 import (
 	"errors"
-	"log/slog"
 	"strings"
 
 	"github.com/thelastpickle/cassandra-reaper/go/internal/config/yamldoc"
+	"github.com/thelastpickle/cassandra-reaper/go/internal/logging"
 )
 
 // FromYAML turns a parsed cassandra-reaper.yml into a Config, as Dropwizard does with
@@ -319,7 +319,8 @@ func javaDefaults() *Config {
 		HTTPManagement:                         HTTPManagement{ManagementAPIPort: 8080, MgmtAPIMetricsPort: 9000},
 		AccessControl:                          AccessControl{SessionTimeout: javaTenMinutes, Users: []User{}},
 		Server:                                 Server{App: Connector{Port: 8080}, Admin: Connector{Port: 8081}},
-		Logging:                                Logging{RootLevel: slog.LevelInfo, ConsoleThreshold: LevelAll, Loggers: []FlowEntry{}},
+		Logging:                                logging.DefaultConfig(),
+		LoggingEnvLoggers:                      []FlowEntry{},
 	}
 	defaultServerConnectors(&c.Server)
 	return c
