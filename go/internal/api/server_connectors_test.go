@@ -56,6 +56,7 @@ func TestServerConnectors_several(t *testing.T) {
 		t.Fatal(err)
 	}
 	startServer(t, s)
+	started := logs.String() // before any request: net/http's error log writes to logs later
 	apps, admins := s.AppAddrs(), s.AdminAddrs()
 	if len(apps) != 2 || len(admins) != 2 {
 		t.Fatalf("AppAddrs %v, AdminAddrs %v, want two each", apps, admins)
@@ -80,7 +81,7 @@ func TestServerConnectors_several(t *testing.T) {
 	}
 	// One line per connector, application ones first, in list order (as Jetty logs them).
 	var lines []string
-	for l := range strings.SplitSeq(strings.TrimSpace(logs.String()), "\n") {
+	for l := range strings.SplitSeq(strings.TrimSpace(started), "\n") {
 		if strings.Contains(l, "Started ") {
 			lines = append(lines, l)
 		}
