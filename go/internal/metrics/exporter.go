@@ -21,6 +21,8 @@ import (
 	"time"
 
 	"github.com/prometheus/client_golang/prometheus"
+
+	"github.com/thelastpickle/cassandra-reaper/go/internal/logging"
 )
 
 // nanosToSeconds is Java's 1.0D / TimeUnit.SECONDS.toNanos(1L), the factor DropwizardExports
@@ -46,12 +48,12 @@ var javaClass = map[metricKind]string{
 // another one already exported, or whose family another type already took, is skipped and
 // logged at Warn (Java writes a family Prometheus rejects).
 //
+// logger is the root logger, without a logger name (nil: slog.Default() as it is now): the
+// exporter names its records dropwizardExportsLogger.
+//
 // Java: io.prometheus.client.dropwizard.DropwizardExports
 func NewExporter(r *DropwizardRegistry, logger *slog.Logger) prometheus.Collector {
-	if logger == nil {
-		logger = slog.Default()
-	}
-	return &exporter{r: r, logger: logger}
+	return &exporter{r: r, logger: logging.Named(logger, dropwizardExportsLogger)}
 }
 
 type exporter struct {
@@ -170,3 +172,6 @@ func summary(desc *prometheus.Desc, m *metricSnapshot, factor float64, labelValu
 func helpMessage(dotted string, kind metricKind) string {
 	return fmt.Sprintf("Generated from Dropwizard metric import (metric=%s, type=%s)", dotted, javaClass[kind])
 }
+
+// dropwizardExportsLogger names the exporter's Go-only lines after the Java class it ports.
+const dropwizardExportsLogger = "io.prometheus.client.dropwizard.DropwizardExports"
