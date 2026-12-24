@@ -1,0 +1,350 @@
+package logging
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"strconv"
+	"strings"
+	"sync"
+)
+
+// Formatter turns a record into the bytes an appender writes. The record holds every attribute
+// its logger carries: the With attributes, groups applied, then the record's own, in slog's
+// order. logger is the record's logger name, "" for none (the root logger).
+type Formatter interface {
+	Format(r slog.Record, logger string) []byte
+}
+
+// Sink is where an appender's bytes go. The handler serializes the writes to each sink.
+type Sink interface {
+	io.WriteCloser
+}
+
+// handler routes records as logback does with the loggers and appenders of a Config. Its own
+// state is the logger's: the name (from With, at the top level), the open groups and the With
+// attributes at each group depth.
+type handler struct {
+	core   *core
+	name   string
+	named  bool
+	groups []string
+	attrs  [][]slog.Attr // attrs[i]: added at group depth i; len(attrs) == len(groups)+1
+}
+
+// core is what every handler derived from one NewHandler call shares.
+type core struct {
+	root       node
+	loggers    map[string]*node // configured loggers by name; ROOT entries are folded into root
+	routes     sync.Map         // logger name -> *route
+	minLevel   slog.Level       // the lowest level any route writes; LevelOff when none writes
+	formatters []Formatter
+	sinks      []*sink
+}
+
+// node is one configured logger (or the root): its level, additivity and own appenders.
+type node struct {
+	level     slog.Level
+	additive  bool
+	appenders []*appender
+}
+
+// route is what a logger name resolves to: its effective level, the appenders a record of it
+// reaches, and the lowest level it writes at all (LevelOff for none).
+type route struct {
+	level     slog.Level
+	min       slog.Level
+	appenders []*appender
+}
+
+// appender is one configured Appender: a threshold, a formatter (an index into
+// core.formatters) and a sink.
+type appender struct {
+	threshold slog.Level
+	format    int
+	out       *sink
+}
+
+// sink serializes the writes to one Sink, so lines never interleave.
+type sink struct {
+	mu sync.Mutex
+	w  Sink
+}
+
+func (s *sink) write(b []byte) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	_, err := s.w.Write(b)
+	return err
+}
+
+// newHandler builds the routing handler for cfg. formatter makes the formatter of an appender;
+// appenders with the same pattern and zone share one, so a record is formatted once for both.
+func newHandler(cfg Config, stdout, stderr io.Writer, formatter func(Appender) Formatter) (slog.Handler, io.Closer, error) {
+	b := &builder{core: &core{loggers: map[string]*node{}}, formatter: formatter, stdout: stdout, stderr: stderr, formats: map[formatKey]int{}}
+	c := b.core
+	c.root.level = cfg.Level
+	var rootAppenders []*appender
+	for _, l := range cfg.Loggers {
+		as, err := b.appenders(l.Appenders, "logging.loggers."+l.Name+".appenders")
+		if err != nil {
+			return nil, nil, err
+		}
+		if strings.EqualFold(l.Name, "ROOT") { // logback's getLogger("ROOT") is the root logger
+			c.root.level = l.Level
+			rootAppenders = append(rootAppenders, as...)
+			continue
+		}
+		c.loggers[l.Name] = &node{level: l.Level, additive: l.Additive, appenders: as}
+	}
+	as, err := b.appenders(cfg.Appenders, "logging.appenders")
+	if err != nil {
+		return nil, nil, err
+	}
+	c.root.appenders = append(rootAppenders, as...)
+	c.minLevel = c.resolve("").min
+	for name := range c.loggers {
+		c.minLevel = min(c.minLevel, c.resolve(name).min)
+	}
+	return &handler{core: c, attrs: make([][]slog.Attr, 1)}, c, nil
+}
+
+// formatKey identifies the formatters appenders can share.
+type formatKey struct{ format, zone string }
+
+type builder struct {
+	core           *core
+	formatter      func(Appender) Formatter
+	stdout, stderr io.Writer
+	console        map[string]*sink // by target
+	formats        map[formatKey]int
+}
+
+// appenders builds the appenders of list, at path in the configuration.
+func (b *builder) appenders(list []Appender, path string) ([]*appender, error) {
+	out := make([]*appender, 0, len(list))
+	for i, a := range list {
+		at := path + ".[" + strconv.Itoa(i) + "]"
+		switch a.Type {
+		case "console":
+		case "file":
+			return nil, errors.New(at + ": file appenders are not supported yet (CFG-13 adds them)")
+		default:
+			return nil, fmt.Errorf("%s: unknown appender type %q", at, a.Type)
+		}
+		s, err := b.consoleSink(a.Target)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", at, err)
+		}
+		out = append(out, &appender{threshold: a.Threshold, format: b.format(a), out: s})
+	}
+	return out, nil
+}
+
+// format returns the index of a's formatter, made on first use.
+func (b *builder) format(a Appender) int {
+	k := formatKey{format: a.LogFormat}
+	if a.TimeZone != nil {
+		k.zone = a.TimeZone.String()
+	}
+	if i, ok := b.formats[k]; ok {
+		return i
+	}
+	b.core.formatters = append(b.core.formatters, b.formatter(a))
+	b.formats[k] = len(b.core.formatters) - 1
+	return b.formats[k]
+}
+
+// consoleSink returns the sink of a console target. Both targets share one sink when stdout and
+// stderr are the same writer, so their writes are serialized together.
+func (b *builder) consoleSink(target string) (*sink, error) {
+	if target != "stdout" && target != "stderr" {
+		return nil, fmt.Errorf("unknown console target %q", target)
+	}
+	if b.console == nil {
+		b.console = map[string]*sink{}
+		out := &sink{w: consoleSink{b.stdout}}
+		b.console["stdout"] = out
+		b.console["stderr"] = out
+		if !sameWriter(b.stdout, b.stderr) {
+			b.console["stderr"] = &sink{w: consoleSink{b.stderr}}
+		}
+		b.core.sinks = append(b.core.sinks, out)
+		if b.console["stderr"] != out {
+			b.core.sinks = append(b.core.sinks, b.console["stderr"])
+		}
+	}
+	return b.console[target], nil
+}
+
+// Close closes every sink.
+func (c *core) Close() error {
+	var errs []error
+	for _, s := range c.sinks {
+		errs = append(errs, s.w.Close())
+	}
+	return errors.Join(errs...)
+}
+
+// resolve returns the route of a logger name, computed once per name.
+func (c *core) resolve(name string) *route {
+	if r, ok := c.routes.Load(name); ok {
+		return r.(*route)
+	}
+	r, _ := c.routes.LoadOrStore(name, c.compute(name))
+	return r.(*route)
+}
+
+// compute walks name and its ancestors, as logback's hierarchy does (segments end at '.' or
+// '$'; ROOT in any case is the root): the nearest configured logger gives the level, else the
+// root; the appenders are each configured logger's on the way up, stopping after the first that
+// is not additive, else ending with the root's.
+func (c *core) compute(name string) *route {
+	if strings.EqualFold(name, "ROOT") {
+		name = ""
+	}
+	r := &route{level: c.root.level}
+	leveled, additive := false, true
+	for n := name; n != "" && additive; n = parent(n) {
+		nd, ok := c.loggers[n]
+		if !ok {
+			continue
+		}
+		if !leveled {
+			r.level, leveled = nd.level, true
+		}
+		r.appenders = append(r.appenders, nd.appenders...)
+		additive = nd.additive
+	}
+	if additive {
+		r.appenders = append(r.appenders, c.root.appenders...)
+	}
+	r.min = LevelOff
+	for _, a := range r.appenders {
+		r.min = min(r.min, max(r.level, a.threshold))
+	}
+	return r
+}
+
+// parent is the logger name above name: up to its last '.' or '$', "" (the root) for none.
+func parent(name string) string {
+	if i := strings.LastIndexAny(name, ".$"); i >= 0 {
+		return name[:i]
+	}
+	return ""
+}
+
+// Enabled reports whether a record at level l can be written. Without a name from With, the
+// record's own logger attribute may still pick a route: the answer is then for the lowest level
+// any route writes, and Handle decides.
+func (h *handler) Enabled(_ context.Context, l slog.Level) bool {
+	m := h.core.minLevel
+	if h.named {
+		m = h.core.resolve(h.name).min
+	}
+	return m < LevelOff && l >= m
+}
+
+// Handle writes r to every appender of its logger's route that takes its level.
+func (h *handler) Handle(_ context.Context, r slog.Record) error {
+	name := h.name
+	if !h.named && len(h.groups) == 0 {
+		r.Attrs(func(a slog.Attr) bool {
+			if a.Key == LoggerAttr {
+				name = a.Value.Resolve().String()
+				return false
+			}
+			return true
+		})
+	}
+	rt := h.core.resolve(name)
+	if r.Level < rt.level {
+		return nil
+	}
+	var (
+		merged    slog.Record
+		hasMerged bool
+		formatted = make([][]byte, len(h.core.formatters))
+		first     error
+	)
+	for _, a := range rt.appenders {
+		if r.Level < a.threshold {
+			continue
+		}
+		if !hasMerged {
+			merged, hasMerged = h.merge(r), true
+		}
+		if formatted[a.format] == nil {
+			formatted[a.format] = h.core.formatters[a.format].Format(merged, name)
+		}
+		if err := a.out.write(formatted[a.format]); err != nil && first == nil {
+			first = err
+		}
+	}
+	return first
+}
+
+// merge returns r with the logger's attributes: the top-level With attributes, then each open
+// group holding its With attributes and, innermost, r's own.
+func (h *handler) merge(r slog.Record) slog.Record {
+	if len(h.groups) == 0 && len(h.attrs[0]) == 0 {
+		return r
+	}
+	inner := make([]slog.Attr, 0, r.NumAttrs())
+	r.Attrs(func(a slog.Attr) bool {
+		inner = append(inner, a)
+		return true
+	})
+	for i := len(h.groups) - 1; i >= 0; i-- {
+		content := append(append(make([]slog.Attr, 0, len(h.attrs[i+1])+len(inner)), h.attrs[i+1]...), inner...)
+		inner = []slog.Attr{{Key: h.groups[i], Value: slog.GroupValue(content...)}}
+	}
+	out := slog.NewRecord(r.Time, r.Level, r.Message, r.PC)
+	out.AddAttrs(h.attrs[0]...)
+	out.AddAttrs(inner...)
+	return out
+}
+
+// WithAttrs returns the handler of the logger with attrs added at the current group depth. A
+// top-level LoggerAttr names the logger; the first name stays.
+func (h *handler) WithAttrs(attrs []slog.Attr) slog.Handler {
+	if len(attrs) == 0 {
+		return h
+	}
+	d := h.clone()
+	depth := len(d.groups)
+	d.attrs[depth] = append(d.attrs[depth], attrs...)
+	if depth == 0 && !d.named {
+		for _, a := range attrs {
+			if a.Key == LoggerAttr {
+				d.name, d.named = a.Value.Resolve().String(), true
+				break
+			}
+		}
+	}
+	return d
+}
+
+// WithGroup returns the handler of the logger with the group opened.
+func (h *handler) WithGroup(name string) slog.Handler {
+	if name == "" {
+		return h
+	}
+	d := h.clone()
+	d.groups = append(d.groups, name)
+	d.attrs = append(d.attrs, nil)
+	return d
+}
+
+// clone copies h's state so that the copy can grow without touching h.
+func (h *handler) clone() *handler {
+	d := *h
+	d.groups = append([]string(nil), h.groups...)
+	d.attrs = make([][]slog.Attr, len(h.attrs))
+	for i, as := range h.attrs {
+		d.attrs[i] = append([]slog.Attr(nil), as...)
+	}
+	return &d
+}
