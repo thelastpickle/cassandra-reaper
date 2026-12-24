@@ -3,7 +3,6 @@ package api
 import (
 	"context"
 	"crypto/tls"
-	"crypto/x509"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -16,7 +15,6 @@ import (
 	"github.com/thelastpickle/cassandra-reaper/go/internal/auth"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/config"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/logging"
-	"github.com/thelastpickle/cassandra-reaper/go/internal/management/tlsstore"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/service"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/webui"
 )
@@ -108,7 +106,11 @@ func New(opts Options) (*Server, error) {
 		adminMux:    http.NewServeMux(),
 	}
 	if s.cfg.TLS.Enabled {
-		tc, err := serverTLSConfig(s.cfg.TLS)
+		tc, err := connectorTLSConfig(&config.HTTPSConnector{
+			KeyStorePath: s.cfg.TLS.KeystorePath, KeyStorePassword: config.ServerTLSPassword,
+			TrustStorePath: s.cfg.TLS.TruststorePath, TrustStorePassword: config.ServerTLSPassword,
+			NeedClientAuth: s.cfg.TLS.ClientAuth, DisableSNIHostCheck: s.cfg.TLS.DisableSNI, GoTLSDefaults: true,
+		})
 		if err != nil {
 			return nil, err
 		}
@@ -165,41 +167,6 @@ func newHTTPServer(h http.Handler, errorLog *slog.Logger) *http.Server {
 		IdleTimeout:       idleTimeout,
 		ErrorLog:          slog.NewLogLogger(errorLog.Handler(), slog.LevelWarn),
 	}
-}
-
-// serverTLSConfig is the https connector configure-server.sh writes: the keystore's key, the
-// truststore's certificates as client CAs, needClientAuth as RequireAndVerifyClientCert.
-//
-// Deviation: disableSniHostCheck has nothing to disable. With it false, Jetty rejects a request
-// whose Host/SNI does not match the certificate; Go has no such check and accepts it.
-func serverTLSConfig(c config.ServerTLS) (*tls.Config, error) {
-	ks, err := tlsstore.LoadStore(c.KeystorePath, config.ServerTLSPassword)
-	if err != nil {
-		return nil, err
-	}
-	if len(ks.Certificates) == 0 {
-		return nil, fmt.Errorf("no private key in %s", c.KeystorePath)
-	}
-	tc := &tls.Config{
-		Certificates: ks.Certificates,
-		MinVersion:   tls.VersionTLS12,
-		ClientAuth:   tls.NoClientCert,
-	}
-	if c.TruststorePath != "" {
-		ts, err := tlsstore.LoadStore(c.TruststorePath, config.ServerTLSPassword)
-		if err != nil {
-			return nil, err
-		}
-		pool := x509.NewCertPool()
-		for _, cert := range ts.Trusted {
-			pool.AddCert(cert)
-		}
-		tc.ClientCAs = pool
-	}
-	if c.ClientAuth {
-		tc.ClientAuth = tls.RequireAndVerifyClientCert
-	}
-	return tc, nil
 }
 
 // HandleApp registers h on the app server for a Go 1.22 pattern such as

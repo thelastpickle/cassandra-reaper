@@ -121,6 +121,12 @@ type HTTPSConnector struct {
 	NeedClientAuth, WantClientAuth, DisableSNIHostCheck bool
 	SupportedProtocols, SupportedCipherSuites           []string
 	ExcludedProtocols, ExcludedCipherSuites             []string // Dropwizard's default excludes SSL.*, TLSv1, TLSv1.1; nil cipher excludes means Jetty's defaults
+
+	// GoTLSDefaults serves crypto/tls's defaults with TLS 1.2 as the minimum, ignoring the
+	// protocol and cipher-suite lists, and the stores as Docker mode always has (CFG-08). Set by
+	// Load only, never by FromYAML; temporary, until CFG-15 decides whether Docker mode moves to
+	// Java's suites.
+	GoTLSDefaults bool
 }
 
 // ServerTLS is the https application connector configure-server.sh writes.

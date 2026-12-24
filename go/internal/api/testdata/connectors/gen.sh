@@ -57,6 +57,10 @@ for type in JKS PKCS12; do
   import o3b "key-order3.$ext" "$type"
 done
 
+# upper-alias.p12: openssl's PKCS12 of the 127.0.0.1 key with the friendly name "Server-Upper".
+openssl pkcs12 -export -in "$SRC/server.pem" -inkey "$SRC/server-key.pem" -name Server-Upper \
+  -passout "pass:$PW" -out upper-alias.p12 -keypbe AES-256-CBC -certpbe AES-256-CBC -macalg sha256
+
 # untrusted-client.pem/-key.pem: a self-signed client certificate no test store trusts.
 openssl req -x509 -newkey rsa:2048 -nodes -days 36500 -subj /CN=untrusted-client \
   -addext extendedKeyUsage=clientAuth -keyout untrusted-client-key.pem -out untrusted-client.pem 2>/dev/null

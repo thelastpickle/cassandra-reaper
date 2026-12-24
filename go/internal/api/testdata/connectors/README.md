@@ -29,6 +29,7 @@ Every password is `changeit`.
 | `key-order1.*` | `key1`: wrong.example (imported first), `alpha`: 127.0.0.1 |
 | `key-order2.*` | `key2`: 127.0.0.1 (imported first), `alpha`: wrong.example |
 | `key-order3.*` | `alpha`: wrong.example (imported first), `key2`: 127.0.0.1 |
+| `upper-alias.p12` | `server-upper` (written by openssl as `Server-Upper`): key for 127.0.0.1 |
 | `untrusted-client.pem`, `-key.pem` | a self-signed client certificate no store trusts |
 
 ## What the captures show
@@ -45,7 +46,12 @@ Every password is `changeit`.
   alias serves no certificate: the server starts, and the handshake fails. Without `certAlias`,
   the JDK's SunX509 key manager picks the first alias in `java.util.HashMap` order (not
   alphabetical, not file order: `key-order1` serves `key1`, `key-order2` and `key-order3` serve
-  `key2`).
+  `key2`). With a single key, Jetty does no SNI selection: `alias-mixed-case-asis`
+  (`certAlias: Server-Upper` on a store whose alias is `server-upper`) serves nothing even to
+  SNI 127.0.0.1.
+- A key store without a key (`keystore-without-key`) starts, and every handshake fails; a wrong
+  key store password or a missing file stops the startup (`keystore-wrong-password`,
+  `keystore-missing`).
 - Client certificates (`need*`, `want*`): `needClientAuth` refuses a handshake without a
   certificate or with an untrusted one; `wantClientAuth` serves without one and refuses an
   untrusted one; both set behaves as `needClientAuth`. With no `trustStorePath` the key store's
