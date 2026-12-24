@@ -18,6 +18,8 @@ import (
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
+
+	"github.com/thelastpickle/cassandra-reaper/go/internal/logging"
 )
 
 // Clock tells the current time; tests use testutil.FakeClock.
@@ -144,15 +146,13 @@ type JwtAuthenticator struct {
 }
 
 // NewJwtAuthenticator returns an authenticator verifying tokens with key and looking users up
-// in store. A nil clock is the wall clock; a nil logger is slog.Default().
+// in store. A nil clock is the wall clock. logger is the root logger, without a logger name
+// (nil: slog.Default() as it is now): the authenticator names its records.
 func NewJwtAuthenticator(key jwtKey, store *UserStore, clock Clock, logger *slog.Logger) *JwtAuthenticator {
 	if clock == nil {
 		clock = wallClock{}
 	}
-	if logger == nil {
-		logger = slog.Default()
-	}
-	return &JwtAuthenticator{key: key, store: store, clock: clock, logger: logger}
+	return &JwtAuthenticator{key: key, store: store, clock: clock, logger: logging.Named(logger, jwtAuthenticatorLogger)}
 }
 
 // Authenticate verifies token and returns the user its subject names, with the roles the
@@ -183,3 +183,6 @@ func (a *JwtAuthenticator) Authenticate(token string) (User, bool) {
 	a.logger.Debug(fmt.Sprintf("JWT AUTHENTICATOR: User %s found with roles: %v", username, user.Roles))
 	return user, true
 }
+
+// jwtAuthenticatorLogger is the Java logger of JwtAuthenticator.
+const jwtAuthenticatorLogger = "io.cassandrareaper.auth.JwtAuthenticator"
