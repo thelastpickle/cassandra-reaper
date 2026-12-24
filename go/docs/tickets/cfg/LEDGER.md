@@ -61,7 +61,7 @@ Status values: `todo` · `planned` · `in progress` · `merged` (CI pending) · 
 | [CFG-03](CFG-03-image-template.md) | Render the image's config from `REAPER_*` | 2d | 01, 02 | 2 | done | `cfg-03-image-template` | `1fda6de2` | 59 captures (bash 5); image ships the template |
 | [CFG-04](CFG-04-image-equivalence.md) | Prove the rendered config equals the Java image's | 1.5d | 03 | 3 | todo | | | needs Docker in CI |
 | [CFG-05](CFG-05-reaper-settings.md) | Reaper's own settings from the YAML tree | 2d | 01 | 1 | done | `cfg-05-reaper-settings` | `68a0e8c4` | starts `configuration.md`; 356 captures |
-| [CFG-06](CFG-06-wire-new-settings.md) | Use the settings that used to be hard-coded | 1d | 05 | 2 | planned | | | |
+| [CFG-06](CFG-06-wire-new-settings.md) | Use the settings that used to be hard-coded | 1d | 05 | 2 | merged | `cfg-06-wire-new-settings` | `f1df7899` | `clusterTimeoutInDays: 0` deviation (file mode) |
 | [CFG-07](CFG-07-server-block.md) | The Dropwizard `server` block | 1.5d | 01 | 1 | done | `cfg-07-server-block` | `3e7ad8c4` | 170 captures; every 5.0.2 field classified |
 | [CFG-08](CFG-08-connectors.md) | Serve every configured connector | 2d | 07 | 2 | todo | | | removes `Server.App/Admin/TLS` |
 | [CFG-09](CFG-09-logger-names-engine.md) | Java logger names, part 1 | 1.5d | — | 1 | done | `cfg-09-logger-names-engine` | `25656080` | new `internal/logging`, `loggingtest` |
@@ -156,6 +156,7 @@ reopen them in a plan.
 | CFG-07 TLS reading: Jetty treats protocol and cipher-suite entries as regular expressions, so Go resolves them over the names `crypto/tls` knows. It serves TLS 1.2 and 1.3 only, refusing by name any entry that reaches neither. RC4, 3DES, `TLS_DHE_*` and unknown suites are refused by name. Jetty's default exclusions apply when `excludedCipherSuites` is absent. Excluding only some TLS 1.3 suites is warned, since Go enables all three (2026-12-23) | Claude, recorded for the user in the batch 1 report | 07, 08 |
 | CFG-07 classifications under the spec's rule. Refused: `uid`, `gid`, `user`, `group`, `umask`, `startsAsRoot`; a non-default `allowedMethods`; `inheritChannel: true`; `useProxyProtocol: true`; a `keyManagerPassword` that differs from the store password; `crlPath`; `enableCRLDP`/`enableOCSP: true`; `ocspResponderUrl`; `maxCertPathLength` other than -1; `validatePeers: true`; `endpointIdentificationAlgorithm`; an enabled external request log. Warned: the `gzip` block, metric and exception-mapper keys, `useForwardedHeaders`, the HTTP compliance modes, the header sizes, `nofile*`, JCE providers, `validateCerts: true`, `allowRenegotiation: true`. Accepted: context path `/`, `rootPath: /*` (2026-12-23) | Claude, recorded for the user in the batch 1 report | 07 |
 | Deviations accepted in CFG-07: a null connector item and `shutdownGracePeriod: ~` are refused, where Java loads them and then throws an NPE at startup; `keyStoreType: ~` gets a different message (both refuse); request-log appender content is refused before it is checked (both refuse) (2026-12-23) | Claude, recorded for the user in the batch 1 report | 07, 14 |
+| Deviation accepted in CFG-06 (per the ticket): `clusterTimeoutInDays: 0` keeps the facade's 7-day fallback, where Java uses a zero-day timeout. File mode only (2026-12-24) | Claude, recorded for the user in the batch 2 report | 06, 16 |
 
 New decisions go here, dated, with who made them.
 
@@ -203,6 +204,7 @@ This list is the index.
 | CFG-07 | 08 | `Load` leaves the new fields empty; port 0, empty lists, `''` binds loopback; clashes found at bind time; use `TLSVersions()`/`CipherSuites()` |
 | CFG-07 | 14 | Refusals to replace; Java logs requests to the console when `requestLog` is absent; the factory types |
 | CFG-01 | 11 | `loggers` values are a level or an object; `Level()` rules (`off`, `on`, unknown is INFO) |
+| CFG-06 | 16 | `clusterTimeoutInDays: 0` (or `~`) means 7 days in Go, a zero-day timeout in Java: list it in the file-mode release notes |
 | CFG-03 | 04 | The java-image directory, `render.sh` and the capture tool exist; `/bin/bash` link; refined rules; seven unloadable captures; multi-line quoted values unverified against Jackson |
 | CFG-03 | 15 | `LoadImageTemplate` + `ImageEnv(os.LookupEnv)`; TLS enable is any non-empty value; `JMX_ADDRESS_TRANSLATOR_*` unknown today and refused once rendered (Docker-mode change); exact storage `case`; unquoted values |
 
