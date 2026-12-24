@@ -58,7 +58,7 @@ Status values: `todo` · `planned` · `in progress` · `merged` (CI pending) · 
 |---|---|---|---|---|---|---|---|---|
 | [CFG-01](CFG-01-yaml-document.md) | YAML document layer with Jackson semantics | 1.5d | — | 1 | done | `cfg-01-yaml-document` | `cc80fd06` | adds `go.yaml.in/yaml/v3` v3.0.6; 439 captures |
 | [CFG-02](CFG-02-substitution.md) | `${VAR}` substitution as Dropwizard does it | 1d | — | 1 | done | `cfg-02-substitution` | `ce97cec1` | 91 captures; adds `DecodeSource` |
-| [CFG-03](CFG-03-image-template.md) | Render the image's config from `REAPER_*` | 2d | 01, 02 | 2 | todo | | | changes `go/Dockerfile` |
+| [CFG-03](CFG-03-image-template.md) | Render the image's config from `REAPER_*` | 2d | 01, 02 | 2 | merged | `cfg-03-image-template` | `1fda6de2` | 59 captures (bash 5); image ships the template |
 | [CFG-04](CFG-04-image-equivalence.md) | Prove the rendered config equals the Java image's | 1.5d | 03 | 3 | todo | | | needs Docker in CI |
 | [CFG-05](CFG-05-reaper-settings.md) | Reaper's own settings from the YAML tree | 2d | 01 | 1 | done | `cfg-05-reaper-settings` | `68a0e8c4` | starts `configuration.md`; 356 captures |
 | [CFG-06](CFG-06-wire-new-settings.md) | Use the settings that used to be hard-coded | 1d | 05 | 2 | todo | | | |
