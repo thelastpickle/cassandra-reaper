@@ -19,6 +19,8 @@ import (
 	"github.com/thelastpickle/cassandra-reaper/go/internal/auth"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/config"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/core"
+	"github.com/thelastpickle/cassandra-reaper/go/internal/logging"
+	"github.com/thelastpickle/cassandra-reaper/go/internal/logging/loggingtest"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/management"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/storage"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/testutil/enginetest"
@@ -27,7 +29,7 @@ import (
 // newRepairRunResource is the resource of a resourceEnv, for the tests that call Java's
 // @VisibleForTesting helpers directly.
 func (e *resourceEnv) repairRunResource() *repairRunResource {
-	return newRepairRunResource(e.app, e.server.logger)
+	return newRepairRunResource(e.app, e.server.root)
 }
 
 func TestRepairRunResource_testSplitStateParam(t *testing.T) {
@@ -1329,17 +1331,16 @@ func TestRepairRunResource_checkRequestForAddRepairOrderGoExtra(t *testing.T) {
 				trace.events = append(trace.events, "GetCassandraVersion "+c.Name)
 				return tc.version, tc.versionErr
 			}
-			prev := slog.Default()
-			slog.SetDefault(slog.New(slog.NewTextHandler(trace, &slog.HandlerOptions{
+			// The capture checks the logger name; the trace leaves it out with the time.
+			loggingtest.Capture(t, slog.NewTextHandler(trace, &slog.HandlerOptions{
 				Level: slog.LevelDebug,
 				ReplaceAttr: func(_ []string, a slog.Attr) slog.Attr {
-					if a.Key == slog.TimeKey {
+					if a.Key == slog.TimeKey || a.Key == logging.LoggerAttr {
 						return slog.Attr{}
 					}
 					return a
 				},
-			})))
-			t.Cleanup(func() { slog.SetDefault(prev) })
+			}))
 			q, err := url.ParseQuery(tc.query)
 			if err != nil {
 				t.Fatal(err)

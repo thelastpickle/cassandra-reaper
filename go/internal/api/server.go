@@ -15,10 +15,18 @@ import (
 
 	"github.com/thelastpickle/cassandra-reaper/go/internal/auth"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/config"
+	"github.com/thelastpickle/cassandra-reaper/go/internal/logging"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/management/tlsstore"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/service"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/webui"
 )
+
+// jettyConnectorLogger is Jetty 12.1's logger of "Started <connector>" (AbstractConnector).
+const jettyConnectorLogger = "org.eclipse.jetty.server.AbstractConnector"
+
+// jettyServerLogger is Jetty's Server logger: the server's own lines and, in Go, net/http's
+// error log ("http: TLS handshake error", "http: Accept error").
+const jettyServerLogger = "org.eclipse.jetty.server.Server"
 
 // Timeouts of both servers.
 const (
@@ -32,9 +40,11 @@ const (
 type Options struct {
 	Config  *config.Config // Server and EnableCrossOrigin are read
 	Storage HealthStorage
-	Clock   Clock        // nil → wall clock
-	Logger  *slog.Logger // nil → slog.Default()
-	Auth    *auth.Auth   // nil → access control off: no POST /login, every route open
+	Clock   Clock // nil → wall clock
+	// Logger is the root logger, without a logger name: the server names each part's records
+	// after its Java class (logging.Named). nil → slog.Default() as it is when New is called.
+	Logger *slog.Logger
+	Auth   *auth.Auth // nil → access control off: no POST /login, every route open
 	// Metrics serves GET /prometheusMetrics on the admin server (metrics.Handler); nil → no
 	// such route. Java: ReaperApplication.run's MetricsServlet.
 	Metrics http.Handler
@@ -52,8 +62,11 @@ type Options struct {
 // and ping, plain HTTP), as Dropwizard's application and admin connectors.
 type Server struct {
 	cfg         config.Server
-	corsEnabled bool // Java: RequestUtils.isCorsEnabled
-	logger      *slog.Logger
+	corsEnabled bool         // Java: RequestUtils.isCorsEnabled
+	root        *slog.Logger // Options.Logger: unnamed, may be nil (logging.Named resolves it)
+	connectors  *slog.Logger // "Started <connector>"
+	jetty       *slog.Logger // the server's own lines
+	exceptions  *slog.Logger // LoggingExceptionMapper
 	health      *HealthCheck
 	auth        *auth.Auth // nil: access control off
 
@@ -81,14 +94,14 @@ func New(opts Options) (*Server, error) {
 	if clock == nil {
 		clock = wallClock{}
 	}
-	logger := opts.Logger
-	if logger == nil {
-		logger = slog.Default()
-	}
+	root := opts.Logger
 	s := &Server{
 		cfg:         opts.Config.Server,
 		corsEnabled: opts.Config.EnableCrossOrigin,
-		logger:      logger,
+		root:        root,
+		connectors:  logging.Named(root, jettyConnectorLogger),
+		jetty:       logging.Named(root, jettyServerLogger),
+		exceptions:  logging.Named(root, loggingExceptionMapperLogger),
 		health:      NewHealthCheck(opts.Storage, clock),
 		auth:        opts.Auth,
 		appMux:      http.NewServeMux(),
@@ -102,7 +115,7 @@ func New(opts Options) (*Server, error) {
 		s.tlsConfig = tc
 	}
 
-	s.appMux.Handle("GET /ping", pingHandler(s.health))
+	s.appMux.Handle("GET /ping", pingHandler(s.health, logging.Named(root, pingResourceLogger)))
 	if s.auth != nil {
 		// Java registers AuthLoginResource only with access control on. /login takes no
 		// credentials: an Authorization header is ignored.
@@ -131,23 +144,26 @@ func New(opts Options) (*Server, error) {
 	if s.corsEnabled {
 		app = corsMiddleware(app)
 	}
-	s.appHandler = loggingMiddleware(logger, recoverMiddleware(logger, app))
+	requests := logging.Named(root, requestLogger)
+	s.appHandler = loggingMiddleware(requests, recoverMiddleware(s.exceptions, app))
 	// Admin chain: logging → recover → mux.
-	s.adminHandler = loggingMiddleware(logger, recoverMiddleware(logger, s.adminMux))
+	s.adminHandler = loggingMiddleware(requests, recoverMiddleware(s.exceptions, s.adminMux))
 
-	s.app = newHTTPServer(s.appHandler, logger)
-	s.admin = newHTTPServer(s.adminHandler, logger)
+	s.app = newHTTPServer(s.appHandler, s.jetty)
+	s.admin = newHTTPServer(s.adminHandler, s.jetty)
 	return s, nil
 }
 
-func newHTTPServer(h http.Handler, logger *slog.Logger) *http.Server {
+// newHTTPServer builds a server for h whose net/http error log ("http: TLS handshake error")
+// goes to errorLog at WARN; errorLog is named already.
+func newHTTPServer(h http.Handler, errorLog *slog.Logger) *http.Server {
 	return &http.Server{
 		Handler:           h,
 		ReadHeaderTimeout: readHeaderTimeout,
 		ReadTimeout:       readTimeout,
 		WriteTimeout:      writeTimeout,
 		IdleTimeout:       idleTimeout,
-		ErrorLog:          slog.NewLogLogger(logger.Handler(), slog.LevelWarn),
+		ErrorLog:          slog.NewLogLogger(errorLog.Handler(), slog.LevelWarn),
 	}
 }
 
@@ -233,8 +249,8 @@ func (s *Server) Start() error {
 		appLn = tls.NewListener(appLn, s.tlsConfig)
 		scheme = "https"
 	}
-	s.logger.Info("Started application connector", "scheme", scheme, "address", appLn.Addr().String())
-	s.logger.Info("Started admin connector", "scheme", "http", "address", adminLn.Addr().String())
+	s.connectors.Info("Started application connector", "scheme", scheme, "address", appLn.Addr().String())
+	s.connectors.Info("Started admin connector", "scheme", "http", "address", adminLn.Addr().String())
 	go s.serve(s.app, appLn, "application")
 	go s.serve(s.admin, adminLn, "admin")
 	return nil
@@ -242,7 +258,7 @@ func (s *Server) Start() error {
 
 func (s *Server) serve(srv *http.Server, ln net.Listener, name string) {
 	if err := srv.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
-		s.logger.Error("HTTP server stopped", "connector", name, "error", err)
+		s.jetty.Error("HTTP server stopped", "connector", name, "error", err)
 	}
 }
 

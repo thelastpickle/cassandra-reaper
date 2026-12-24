@@ -8,6 +8,10 @@ import (
 	"time"
 )
 
+// requestLogger names the Go-only "HTTP request" debug line after Dropwizard's request log
+// logger, so that loggers: {http.request: OFF} silences it as it silences Java's request log.
+const requestLogger = "http.request"
+
 // statusWriter records the status and the number of body bytes written. The logging and
 // recovery middlewares share one, so recovery knows whether headers already went out.
 type statusWriter struct {

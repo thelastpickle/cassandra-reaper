@@ -1,6 +1,7 @@
 package api
 
 import (
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -12,7 +13,7 @@ func pingMux(t *testing.T) (*http.ServeMux, func()) {
 	t.Helper()
 	s := newTestStorage(t)
 	mux := http.NewServeMux()
-	mux.Handle("GET /ping", pingHandler(NewHealthCheck(s, testutil.NewFakeClock(healthTestStart))))
+	mux.Handle("GET /ping", pingHandler(NewHealthCheck(s, testutil.NewFakeClock(healthTestStart)), slog.New(slog.DiscardHandler)))
 	return mux, func() { _ = s.Close() }
 }
 

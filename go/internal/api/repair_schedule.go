@@ -31,6 +31,9 @@ import (
 	"github.com/thelastpickle/cassandra-reaper/go/internal/storage"
 )
 
+// repairScheduleResourceLogger is the Java logger of RepairScheduleResource.
+const repairScheduleResourceLogger = "io.cassandrareaper.resources.RepairScheduleResource"
+
 // addScheduleIntParams are POST /repair_schedule's Optional<Integer> query parameters.
 var addScheduleIntParams = []string{"segmentCountPerNode", "scheduleDaysBetween", "repairThreadCount", "timeout", "percentUnrepairedThreshold"}
 
@@ -44,7 +47,8 @@ type repairScheduleResource struct {
 	repairRunService      *service.RepairRunService
 	repairScheduleDao     storage.RepairScheduleDAO  // Java: context.storage.getRepairScheduleDao()
 	schedulingManager     *service.SchedulingManager // nil: PUT answers Dropwizard's 500
-	logger                *slog.Logger
+	logger                *slog.Logger               // RepairScheduleResource
+	exceptions            *slog.Logger               // LoggingExceptionMapper
 	// location is the zone of trigger times given without an offset and of the default next
 	// activation (Java: the JVM's default zone).
 	location *time.Location
@@ -87,7 +91,7 @@ func (r *repairScheduleResource) addRepairSchedule(w http.ResponseWriter, req *h
 	}
 	status, msg, err := checkRequestForAddRepair(ctx, r.appCtx, q)
 	if err != nil {
-		writeInternalError(w, r.logger, err)
+		writeInternalError(w, r.exceptions, err)
 		return
 	}
 	if status != 0 {
@@ -118,7 +122,7 @@ func (r *repairScheduleResource) addRepairSchedule(w http.ResponseWriter, req *h
 	owner, _ := optString(q, "owner")
 	cluster, err := r.appCtx.Storage.ClusterDao().GetCluster(ctx, core.ToSymbolicName(clusterName))
 	if err != nil {
-		writeInternalError(w, r.logger, err) // checked by checkRequestForAddRepair; Java does not catch
+		writeInternalError(w, r.exceptions, err) // checked by checkRequestForAddRepair; Java does not catch
 		return
 	}
 
@@ -134,7 +138,7 @@ func (r *repairScheduleResource) addRepairSchedule(w http.ResponseWriter, req *h
 			r.logger.Error(iae.Message)
 			writeJSONText(w, http.StatusNotFound, iae.Message)
 		case isUncaughtServiceError(err):
-			writeInternalError(w, r.logger, err)
+			writeInternalError(w, r.exceptions, err)
 		default:
 			r.logger.Error(err.Error(), "error", err)
 			writeJSONText(w, http.StatusInternalServerError, err.Error())
@@ -223,7 +227,7 @@ func (r *repairScheduleResource) storeRepairSchedule(w http.ResponseWriter, req 
 	ctx := req.Context()
 	conflictingRepairSchedule, found, err := r.repairScheduleService.IdenticalRepairUnit(ctx, cluster, unitBuilder)
 	if err != nil {
-		writeInternalError(w, r.logger, err)
+		writeInternalError(w, r.exceptions, err)
 		return
 	}
 	if found {
@@ -233,7 +237,7 @@ func (r *repairScheduleResource) storeRepairSchedule(w http.ResponseWriter, req 
 
 	existingSchedule, found, err := r.repairScheduleService.ConflictingRepairSchedule(ctx, cluster, unitBuilder)
 	if err != nil {
-		writeInternalError(w, r.logger, err)
+		writeInternalError(w, r.exceptions, err)
 		return
 	}
 	if found {
@@ -252,7 +256,7 @@ func (r *repairScheduleResource) storeRepairSchedule(w http.ResponseWriter, req 
 
 	unit, found, err := r.repairUnitService.GetOrCreateRepairUnit(ctx, cluster, unitBuilder, force)
 	if err != nil {
-		writeInternalError(w, r.logger, err) // Java: runtime exceptions, not caught
+		writeInternalError(w, r.exceptions, err) // Java: runtime exceptions, not caught
 		return
 	}
 	if !found {
@@ -264,17 +268,17 @@ func (r *repairScheduleResource) storeRepairSchedule(w http.ResponseWriter, req 
 	}
 	// Java: two Preconditions.checkState, whose IllegalStateException is not caught.
 	if unit.IncrementalRepair != incremental && unit.SubrangeIncrementalRepair != incremental {
-		writeInternalError(w, r.logger, &service.IllegalStateError{Message: fmt.Sprintf("%t!=%t", unit.IncrementalRepair, incremental)})
+		writeInternalError(w, r.exceptions, &service.IllegalStateError{Message: fmt.Sprintf("%t!=%t", unit.IncrementalRepair, incremental)})
 		return
 	}
 	if percentUnrepairedThreshold > 0 && !incremental {
-		writeInternalError(w, r.logger, &service.IllegalStateError{Message: "Setting a % repaired threshold can only be done on incremental schedules"})
+		writeInternalError(w, r.exceptions, &service.IllegalStateError{Message: "Setting a % repaired threshold can only be done on incremental schedules"})
 		return
 	}
 	newRepairSchedule, err := r.repairScheduleService.StoreNewRepairSchedule(ctx, cluster, unit, days, next, owner,
 		segments, parallel, intensity, force, adaptive, percentUnrepairedThreshold)
 	if err != nil {
-		writeInternalError(w, r.logger, err) // Java: no checked exception here; all are uncaught
+		writeInternalError(w, r.exceptions, err) // Java: no checked exception here; all are uncaught
 		return
 	}
 	writeLocation(w, http.StatusCreated, repairScheduleURI(req, newRepairSchedule.ID))
@@ -357,7 +361,7 @@ func isScheduleResuming(oldState, newState core.ScheduleState) bool {
 func (r *repairScheduleResource) getSchedule(w http.ResponseWriter, req *http.Request, id core.UUID) (s core.RepairSchedule, found, ok bool) {
 	s, found, err := r.repairScheduleDao.GetRepairSchedule(req.Context(), id)
 	if err != nil {
-		writeInternalError(w, r.logger, err)
+		writeInternalError(w, r.exceptions, err)
 		return core.RepairSchedule{}, false, false
 	}
 	return s, found, true
@@ -388,7 +392,7 @@ func (r *repairScheduleResource) modifyState(w http.ResponseWriter, req *http.Re
 	}
 	// Java reads the unit and does not use it; a missing unit is its uncaught exception.
 	if _, err := r.appCtx.Storage.RepairUnitDao().GetRepairUnit(req.Context(), repairSchedule.RepairUnitID); err != nil {
-		writeInternalError(w, r.logger, err)
+		writeInternalError(w, r.exceptions, err)
 		return
 	}
 	newState, err := core.ParseScheduleState(strings.ToUpper(state))
@@ -422,12 +426,12 @@ func (r *repairScheduleResource) modifyState(w http.ResponseWriter, req *http.Re
 		return
 	}
 	if transition == nil {
-		writeInternalError(w, r.logger, errors.New("api: no scheduling manager (Options.SchedulingManager)"))
+		writeInternalError(w, r.exceptions, errors.New("api: no scheduling manager (Options.SchedulingManager)"))
 		return
 	}
 	// Java ignores the returned schedule; its IllegalStateException is not caught.
 	if _, err := transition(req.Context(), repairSchedule); err != nil {
-		writeInternalError(w, r.logger, err)
+		writeInternalError(w, r.exceptions, err)
 		return
 	}
 	writeLocation(w, http.StatusOK, location)
@@ -456,14 +460,14 @@ func (r *repairScheduleResource) repairScheduleStatus(ctx context.Context, repai
 // writeScheduleStatuses answers 200 with the views of schedules ([] when none).
 func (r *repairScheduleResource) writeScheduleStatuses(w http.ResponseWriter, req *http.Request, schedules []core.RepairSchedule, err error) {
 	if err != nil {
-		writeInternalError(w, r.logger, err)
+		writeInternalError(w, r.exceptions, err)
 		return
 	}
 	statuses := make([]view.RepairScheduleStatus, 0, len(schedules))
 	for _, s := range schedules {
 		status, err := r.repairScheduleStatus(req.Context(), s)
 		if err != nil {
-			writeInternalError(w, r.logger, err)
+			writeInternalError(w, r.exceptions, err)
 			return
 		}
 		statuses = append(statuses, status)
@@ -498,13 +502,13 @@ func (r *repairScheduleResource) answerSchedule(w http.ResponseWriter, req *http
 	if change != nil {
 		var err error
 		if repairSchedule, err = change(repairSchedule); err != nil {
-			writeInternalError(w, r.logger, err)
+			writeInternalError(w, r.exceptions, err)
 			return
 		}
 	}
 	status, err := r.repairScheduleStatus(req.Context(), repairSchedule)
 	if err != nil {
-		writeInternalError(w, r.logger, err)
+		writeInternalError(w, r.exceptions, err)
 		return
 	}
 	_ = writeJSON(w, http.StatusOK, status)
@@ -598,7 +602,7 @@ func (r *repairScheduleResource) deleteRepairSchedule(w http.ResponseWriter, req
 		return
 	}
 	if err := r.repairScheduleService.DeleteRepairSchedule(req.Context(), repairScheduleID); err != nil {
-		writeInternalError(w, r.logger, err)
+		writeInternalError(w, r.exceptions, err)
 		return
 	}
 	w.Header().Set("Content-Length", "0")
@@ -735,12 +739,12 @@ func (r *repairScheduleResource) patchRepairSchedule(w http.ResponseWriter, req 
 	patchedRepairSchedule, err := applyRepairPatchParams(&repairSchedule, editable.Owner, editable.RepairParallelism,
 		editable.Intensity, editable.DaysBetween, editable.SegmentCountPerNode, editable.Adaptive, editable.PercentUnrepairedThreshold)
 	if err != nil {
-		writeInternalError(w, r.logger, err)
+		writeInternalError(w, r.exceptions, err)
 		return
 	}
 	updated, err := r.repairScheduleDao.UpdateRepairSchedule(req.Context(), *patchedRepairSchedule)
 	if err != nil {
-		writeInternalError(w, r.logger, err)
+		writeInternalError(w, r.exceptions, err)
 		return
 	}
 	if !updated {
@@ -749,7 +753,7 @@ func (r *repairScheduleResource) patchRepairSchedule(w http.ResponseWriter, req 
 	}
 	status, err := r.repairScheduleStatus(req.Context(), *patchedRepairSchedule)
 	if err != nil {
-		writeInternalError(w, r.logger, err)
+		writeInternalError(w, r.exceptions, err)
 		return
 	}
 	_ = writeJSON(w, http.StatusOK, status)

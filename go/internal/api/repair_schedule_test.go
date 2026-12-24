@@ -612,7 +612,7 @@ func (failingUpdateDAO) UpdateRepairSchedule(context.Context, core.RepairSchedul
 
 // newPatchResource is the env's schedule resource on dao, served alone.
 func newPatchResource(e *resourceEnv, dao storage.RepairScheduleDAO) http.Handler {
-	r := &repairScheduleResource{appCtx: e.app, repairScheduleDao: dao, logger: slog.New(slog.DiscardHandler)}
+	r := &repairScheduleResource{appCtx: e.app, repairScheduleDao: dao, logger: slog.New(slog.DiscardHandler), exceptions: slog.New(slog.DiscardHandler)}
 	mux := http.NewServeMux()
 	mux.HandleFunc("PATCH /repair_schedule/{id}", r.patchRepairSchedule)
 	return mux
