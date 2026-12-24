@@ -1,0 +1,8 @@
+Byte-identical copies of src/server/src/main/docker/{Dockerfile,cassandra-reaper.yml,entrypoint.sh,
+configure-authentication.sh,configure-persistence.sh,configure-metrics.sh,configure-server.sh}
+at master commit 86623305 (git show 86623305:src/server/src/main/docker/<file>).
+The scripts are mode 0755 here, as the Java Dockerfile's chmod +x makes them.
+
+render.sh and capture/ are not Java sources: they run the scripts in the bash:5 image
+(alpine, busybox sh and sed, bash 5 for the bash scripts) to produce ../image/*.out.
+Run from go/: go run ./internal/config/testdata/java-image/capture

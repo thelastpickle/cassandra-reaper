@@ -1,0 +1,3 @@
+{
+  "REAPER_SERVER_APP_BIND_HOST": "${HOST:-0.0.0.0}"
+}

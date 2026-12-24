@@ -1,0 +1,6 @@
+{
+  "REAPER_CASS_CLUSTER_NAME": "my: cluster",
+  "REAPER_CASS_CONTACT_POINTS": "[host1, host2]",
+  "REAPER_CASS_LOCAL_DC": "dc1",
+  "REAPER_STORAGE_TYPE": "cassandra"
+}
