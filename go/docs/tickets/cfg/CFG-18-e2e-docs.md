@@ -25,3 +25,12 @@ leaves operators a complete reference.
 ## Acceptance criteria
 - All of the above is green in CI.
 - `configuration.md` has a row for every key enumerated in CFG-05, CFG-07 and CFG-11.
+
+## Note from CFG-08
+
+- e2e from a file: several application and admin connectors (each serving, port clashes failing
+  the startup with the address), an https connector with `needClientAuth`/`wantClientAuth`,
+  `certAlias`, and a JKS and a PKCS12 key store. `internal/api/testdata/connectors` holds the
+  Java captures (configs, stores, outcomes) to reuse.
+- Release notes: a PKCS12 key store holding several keys is refused (Java serves it); Go has no
+  SNI host check (`disableSniHostCheck: false` serves what Jetty answers 400).

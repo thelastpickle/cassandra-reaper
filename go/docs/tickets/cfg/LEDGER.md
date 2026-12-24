@@ -119,6 +119,7 @@ updates this table in the same commit and adds a forward note to every ticket th
 | `config.FromYAML(root *yamldoc.Node) (*Config, []Warning, error)`; `decodeServer` and `decodeLogging` hooks `(d *decoder, n *yamldoc.Node, cfg *Config)`; `decoder` helpers `object`, `fail`, `warn`, `refuse`, `violate`, `*shape`; `ValidationError`, `Violation` | 05 | 07, 11, 14, 15, 16 |
 | `Config.SegmentCount`, `RepairThreadCount`, `ClusterTimeoutInDays`, `RepairRunThreadCount` | 05 | 06 |
 | `config.Connector`, `config.HTTPSConnector` (with `ExcludedProtocols`, `ExcludedCipherSuites`, `TLSVersions()`, `CipherSuites()`), `Server.ApplicationConnectors`, `Server.AdminConnectors`, `Server.ShutdownGracePeriod` | 07 | 08, 14 |
+| `config.HTTPSConnector.GoTLSDefaults` (Docker mode's TLS, set by `Load` only; temporary); `api.Server.AppAddrs()`, `AdminAddrs()`; `tlsstore.Store.Aliases`. `Server.App`, `Admin`, `TLS`, `config.ServerTLS` and `ServerTLSPassword` are removed: `Load` fills the lists | 08 | 14, 15, 18 |
 | package `internal/logging`: `LoggerAttr = "logger"`, `ThreadAttr = "thread"`, `For(name string) *slog.Logger`; test-only `loggingtest.Install`, `Capture`, `Checker`, `ServerErrorLog`; guard `guardedTrees`, `checkTree` | 09 | 10, 11, 12 |
 | `logging.Named(base *slog.Logger, name string) *slog.Logger`; test-only `loggingtest.Recorder`, `Record`; guard `allowedRoots` (`file:func`) | 10 | 11, 14, 15 |
 | `logging.Config`, `LoggerConfig`, `Appender`, `FileAppender`, `Formatter`, `Sink`, `NewHandler(cfg, stdout, stderr) (slog.Handler, io.Closer, error)` | 11 | 12, 13, 14, 15 |
@@ -207,6 +208,9 @@ This list is the index.
 | CFG-06 | 16 | `clusterTimeoutInDays: 0` (or `~`) means 7 days in Go, a zero-day timeout in Java: list it in the file-mode release notes |
 | CFG-03 | 04 | The java-image directory, `render.sh` and the capture tool exist; `/bin/bash` link; refined rules; seven unloadable captures; multi-line quoted values unverified against Jackson |
 | CFG-03 | 15 | `LoadImageTemplate` + `ImageEnv(os.LookupEnv)`; TLS enable is any non-empty value; `JMX_ADDRESS_TRANSLATOR_*` unknown today and refused once rendered (Docker-mode change); exact storage `case`; unquoted values |
+| CFG-08 | 14 | One `http.Server` per list serves every connector of it; the handler chain is built once in `api.New`: the request log hooks into `loggingMiddleware` there |
+| CFG-08 | 15 | `GoTLSDefaults` and the suites in `internal/api/testdata/connectors/docker-tls-suites.txt`: the user decides before CFG-15 whether Docker moves to Java's suites |
+| CFG-08 | 18 | e2e cases for several connectors and HTTPS from a file; the captures in `internal/api/testdata/connectors` |
 
 ## Batch reports
 

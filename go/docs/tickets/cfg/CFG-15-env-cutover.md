@@ -113,3 +113,20 @@ template read like any other file.
 - The image's `loggers: {}` default and any `REAPER_LOGGING_LOGGERS` value become real
   `logging.loggers` entries: `decodeLogging` reads a level string or a logger object, and the
   routing handler applies them (that is the visible change the ledger lists).
+
+## Note from CFG-08
+
+- `Load` fills `Server.ApplicationConnectors` (one `http`, or `https` when
+  `REAPER_SERVER_TLS_ENABLE` is non-empty), `AdminConnectors` (one `http`) and
+  `ShutdownGracePeriod` (30 s). The https connector sets `HTTPSConnector.GoTLSDefaults`:
+  crypto/tls's defaults with TLS 1.2 as the minimum, every key of the key store, the trust store
+  only when given, Docker mode's errors unprefixed. Rendering the template through `FromYAML`
+  leaves it false, which moves Docker mode to Java's resolution: `TLSVersions()`,
+  `CipherSuites()`, Jetty's key selection, the key store as trust store.
+- **The user decides before CFG-15** whether Docker mode moves to Java's suites.
+  `internal/api/testdata/connectors/docker-tls-suites.txt` lists the difference: Docker would
+  stop accepting `TLS_ECDHE_{ECDSA,RSA}_WITH_AES_{128,256}_CBC_SHA` and start accepting
+  `TLS_ECDHE_{ECDSA,RSA}_WITH_AES_128_CBC_SHA256`. Keep `GoTLSDefaults` (set it on the rendered
+  connector) or remove it.
+- The "Effective configuration" line prints the connectors (`HTTPSConnector.String` redacts the
+  passwords).

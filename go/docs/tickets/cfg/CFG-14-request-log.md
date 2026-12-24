@@ -51,3 +51,11 @@ until this ticket lands.
   `logging_keys.go` already binds it; the logging block refuses filters, the request log may
   support them.
 - Its layout is logback-access's, not `DropwizardLayout`: `DefaultLogFormat` does not apply.
+
+## Note from CFG-08
+
+- `api.Server` has one `http.Server` for the application chain and one for the admin chain;
+  each serves every connector of its list (`Serve` per listener). The chains are built once in
+  `api.New` (`s.appHandler`, `s.adminHandler`): the request log hooks into
+  `loggingMiddleware` there and covers every connector of the list. Java logs requests of both
+  the application and the admin connectors.

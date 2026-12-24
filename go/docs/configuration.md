@@ -98,15 +98,21 @@ the Bean Validation path (`server.applicationConnectors[0].port must be between 
 Jetty tuning keys are warned with "Go has no Jetty thread pools"; their constraints are still
 checked as in Java.
 
+The connectors, their HTTPS keys, `bindHost` and `shutdownGracePeriod` take effect: Go Reaper
+serves every connector of both lists, each with its own TLS settings, and drains requests within
+the grace period (CFG-08; file mode reaches them with CFG-16). Docker mode's single https
+connector keeps the TLS settings it has always had (crypto/tls's defaults, TLS 1.2 minimum)
+until CFG-15.
+
 ### The server
 
 | Key | Java type | Default | `REAPER_*` | Treatment | Note |
 |---|---|---|---|---|---|
 | `server` | `ServerFactory` | `default` | — | supported | `~` fails validation (`server must not be null`) |
 | `type` | type id | `default` | — | supported | `simple` is refused: it changes URL paths. An unknown id is `default` (Jackson's `defaultImpl`); `type: ~` is an unknown field, as in Java |
-| `applicationConnectors` | list of connectors, `@NotNull` | one `http` connector on 8080 | `REAPER_SERVER_APP_PORT`, `REAPER_SERVER_APP_BIND_HOST` | supported | `[]` is accepted (no application connector), as in Java. A null item is refused (Java fails at startup) |
+| `applicationConnectors` | list of connectors, `@NotNull` | one `http` connector on 8080 | `REAPER_SERVER_APP_PORT`, `REAPER_SERVER_APP_BIND_HOST` | supported | `[]` is accepted (no application connector), as in Java. A null item is refused (Java fails at startup). Connectors bind in list order, application ones first; if one cannot bind, the others are closed and the startup fails naming the address |
 | `adminConnectors` | list of connectors, `@NotNull` | one `http` connector on 8081 | `REAPER_SERVER_ADMIN_PORT`, `REAPER_SERVER_ADMIN_BIND_HOST` | supported | as above. Two connectors on one port are not checked at load time (Java fails at bind time) |
-| `shutdownGracePeriod` | Dropwizard Duration | `30 seconds` | — | supported | text only (`30s`); `~` is refused, because Java fails to start with it |
+| `shutdownGracePeriod` | Dropwizard Duration | `30 seconds` | — | supported | text only (`30s`); `~` is refused, because Java fails to start with it. It bounds the drain of in-flight requests at shutdown |
 | `applicationContextPath`, `adminContextPath` | String, `@NotEmpty` | `/` | — | refused unless `/` | they change URL paths |
 | `rootPath` | String | null (Jersey's `/*`) | — | refused unless null or `/*` | it changes URL paths |
 | `requestLog` | `RequestLogFactory` | `logback-access` with a console appender | — | see below | |
@@ -158,13 +164,13 @@ HTTPS keys (`type: https` only):
 |---|---|---|---|---|---|
 | `keyStorePath` | String | null | `REAPER_SERVER_TLS_KEYSTORE_PATH` | supported | `keyStorePath should not be null` unless the type is `Windows-*` |
 | `keyStorePassword` | String | null | — (the image writes `changeit`) | supported | `keyStorePassword should not be null or empty` unless the type is `Windows-*` |
-| `keyStoreType` | String, `@NotEmpty` | `JKS` | — | supported for JKS and PKCS12 in any case | any other type (`JCEKS`, `BKS`, `Windows-MY`, …) is refused by name. `~` fails (Java: HV000090) |
-| `trustStorePath` | String | null | `REAPER_SERVER_TLS_TRUSTSTORE_PATH` | supported | |
-| `trustStorePassword` | String | null | — (`changeit`) | supported | |
-| `trustStoreType` | String, `@NotEmpty` | `JKS` | — | supported for JKS and PKCS12 | another type is refused when `trustStorePath` is set (Jetty reads it only then) |
-| `needClientAuth`, `wantClientAuth` | Boolean | null (false) | `REAPER_SERVER_TLS_CLIENT_AUTH` (need) | supported | |
-| `disableSniHostCheck` | boolean | false | `REAPER_SERVER_TLS_DISABLE_SNI` | supported | |
-| `certAlias` | String | null | — | supported | |
+| `keyStoreType` | String, `@NotEmpty` | `JKS` | — | supported for JKS and PKCS12 in any case | any other type (`JCEKS`, `BKS`, `Windows-MY`, …) is refused by name. `~` fails (Java: HV000090). The file's format is detected: a type that does not match the file is not an error, as on JDK 17, which reads a JKS file as PKCS12 and the reverse. A PKCS12 key store holding several keys is refused (Go reads one key per PKCS12 file; Java serves them) |
+| `trustStorePath` | String | null | `REAPER_SERVER_TLS_TRUSTSTORE_PATH` | supported | without it, the key store's certificates are the trusted ones, as in Jetty |
+| `trustStorePassword` | String | null | — (`changeit`) | supported | without it, a JKS trust store is read without its integrity check, and a PKCS12 one trusts nothing (keytool encrypts its certificates), as in Java |
+| `trustStoreType` | String, `@NotEmpty` | `JKS` | — | supported for JKS and PKCS12 | another type is refused when `trustStorePath` is set (Jetty reads it only then). The format is detected, as for `keyStoreType` |
+| `needClientAuth`, `wantClientAuth` | Boolean | null (false) | `REAPER_SERVER_TLS_CLIENT_AUTH` (need) | supported | need: a certificate the trust store vouches for is required. want: one is asked for, and an untrusted one fails the handshake. Both: need |
+| `disableSniHostCheck` | boolean | false | `REAPER_SERVER_TLS_DISABLE_SNI` | supported | deviation: Go has no SNI host check, so with `false` it serves a request Jetty would answer 400 (a Host that the served certificate does not name) |
+| `certAlias` | String | null | — | supported | as Jetty and the JDK choose the served key: an SNI name that a key's certificate names selects it (when the store names more than one host); otherwise the key with exactly this alias (lower-case, as the JDK reports aliases); without `certAlias`, the first key in `java.util.HashMap` order. An alias naming no key starts, and every handshake fails, as in Java |
 | `supportedProtocols`, `excludedProtocols` | list of patterns | null; `[SSL.*, TLSv1, TLSv1\.1]` | — | supported | Jetty patterns (regular expressions on the whole name). Go serves what Java 17 does, TLSv1.2 and TLSv1.3: an entry that reaches neither (`TLSv1`, `TLSv1.1`, `SSLv3`, `tlsv1.2`) is refused by name, and so are lists that leave no protocol |
 | `supportedCipherSuites`, `excludedCipherSuites` | list of patterns | null; null (Jetty's exclusions: `*_SHA`, `TLS_RSA_*`, `SSL_*`, `NULL`, `anon`) | — | supported | IANA names (JSSE's `SSL_` aliases too). An entry that matches no suite Go serves is refused by name: `TLS_DHE_*` (Go has none), RC4 and 3DES (Java 17 disables them too), unknown names. TLS 1.3 suites cannot be chosen in Go: listing or excluding only some of the three is warned (Go enables all three); leaving none turns TLS 1.3 off; leaving no TLS 1.2 suite turns TLS 1.2 off |
 | `keyManagerPassword` | String | null | — | refused unless equal to `keyStorePassword` | Go opens the key with the store's password |
