@@ -391,7 +391,7 @@ func TestFromYAML_defaults(t *testing.T) {
 	if cfg.AccessControl.Enabled || cfg.AutoScheduling.Enabled || cfg.HTTPManagement.Enabled {
 		t.Errorf("absent accessControl/autoScheduling/httpManagement must be disabled: %+v", cfg)
 	}
-	if s := cfg.Server; s.App != (Connector{Port: 8080}) || s.Admin != (Connector{Port: 8081}) || s.ShutdownGracePeriod != 30*time.Second ||
+	if s := cfg.Server; s.ShutdownGracePeriod != 30*time.Second ||
 		!equalConnectors(s.ApplicationConnectors, []Connector{{Type: "http", Port: 8080}}) ||
 		!equalConnectors(s.AdminConnectors, []Connector{{Type: "http", Port: 8081}}) {
 		t.Errorf("Server = %+v, want Dropwizard's defaults", cfg.Server)

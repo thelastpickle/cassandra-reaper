@@ -129,27 +129,14 @@ type HTTPSConnector struct {
 	GoTLSDefaults bool
 }
 
-// ServerTLS is the https application connector configure-server.sh writes.
-type ServerTLS struct {
-	Enabled        bool   // REAPER_SERVER_TLS_ENABLE is non-empty
-	KeystorePath   string // keyStorePath
-	TruststorePath string // trustStorePath
-	ClientAuth     bool   // needClientAuth
-	DisableSNI     bool   // disableSniHostCheck
-}
-
-// ServerTLSPassword is the key and trust store password configure-server.sh hard-codes.
-const ServerTLSPassword = "changeit"
+// serverTLSPassword is the key and trust store password configure-server.sh hard-codes.
+const serverTLSPassword = "changeit"
 
 // Server mirrors Dropwizard's server block (DefaultServerFactory).
 type Server struct {
-	App   Connector // applicationConnectors[0]; Load only (CFG-08 removes it)
-	Admin Connector // adminConnectors[0]; Load only (CFG-08 removes it)
-	TLS   ServerTLS // applicationConnectors[0] when type is https; Load only (CFG-08 removes it)
-
-	ApplicationConnectors []Connector   // server.applicationConnectors; FromYAML only, may be empty
-	AdminConnectors       []Connector   // server.adminConnectors; FromYAML only, may be empty
-	ShutdownGracePeriod   time.Duration // server.shutdownGracePeriod; FromYAML only
+	ApplicationConnectors []Connector   // server.applicationConnectors; may be empty
+	AdminConnectors       []Connector   // server.adminConnectors; may be empty
+	ShutdownGracePeriod   time.Duration // server.shutdownGracePeriod
 }
 
 // Warning is a non-fatal remark about one variable.
@@ -235,12 +222,18 @@ func Load(env func(string) (string, bool)) (*Config, []Warning, error) {
 		ac.Users = append(ac.Users, User{Username: ru, Password: rp, Roles: []string{"user"}})
 	}
 
-	s := &c.Server
-	s.App.Port = l.requiredInt(envServerAppPort)
-	s.App.BindHost = l.string(envServerAppBindHost)
-	s.Admin.Port = l.requiredInt(envServerAdminPort)
-	s.Admin.BindHost = l.string(envServerAdminBindHost)
-	s.TLS = l.serverTLS()
+	// configure-server.sh: one application connector, https when TLS is enabled, and one http
+	// admin connector; shutdownGracePeriod is not written, so Dropwizard's 30 s applies.
+	app := Connector{Type: "http", Port: l.requiredInt(envServerAppPort), BindHost: l.string(envServerAppBindHost)}
+	admin := Connector{Type: "http", Port: l.requiredInt(envServerAdminPort), BindHost: l.string(envServerAdminBindHost)}
+	if h := l.serverTLS(); h != nil {
+		app.Type, app.HTTPS = "https", h
+	}
+	c.Server = Server{
+		ApplicationConnectors: []Connector{app},
+		AdminConnectors:       []Connector{admin},
+		ShutdownGracePeriod:   defaultGracePeriod,
+	}
 
 	// Env mode keeps Go's text format (LogFormat "") until CFG-15.
 	c.Logging.Level = l.level(envLoggingRootLevel, slog.LevelInfo)
@@ -430,21 +423,25 @@ func (l *loader) datacenterAvailability() DatacenterAvailability {
 }
 
 // serverTLS follows configure-server.sh: any non-empty REAPER_SERVER_TLS_ENABLE (even
-// "false") writes the https connector; otherwise the other TLS variables are not read.
-func (l *loader) serverTLS() ServerTLS {
+// "false") writes the https connector, nil otherwise, and then the other TLS variables are not
+// read. The script writes the image's stores with changeit passwords and no store types,
+// protocol or cipher-suite lists: Docker mode keeps crypto/tls's defaults (GoTLSDefaults).
+func (l *loader) serverTLS() *HTTPSConnector {
 	enable := l.raw(envServerTLSEnable)
 	if enable == "" {
-		return ServerTLS{}
+		return nil
 	}
 	if !strings.EqualFold(strings.TrimSpace(enable), "true") {
 		l.warn(envServerTLSEnable, "value %q enables server TLS: the Java image enables it for any non-empty value", enable)
 	}
-	return ServerTLS{
-		Enabled:        true,
-		KeystorePath:   l.string(envServerTLSKeystorePath),
-		TruststorePath: l.string(envServerTLSTruststorePath),
-		ClientAuth:     l.bool(envServerTLSClientAuth, false),
-		DisableSNI:     l.bool(envServerTLSDisableSNI, false),
+	return &HTTPSConnector{
+		KeyStorePath:        l.string(envServerTLSKeystorePath),
+		KeyStorePassword:    serverTLSPassword,
+		TrustStorePath:      l.string(envServerTLSTruststorePath),
+		TrustStorePassword:  serverTLSPassword,
+		NeedClientAuth:      l.bool(envServerTLSClientAuth, false),
+		DisableSNIHostCheck: l.bool(envServerTLSDisableSNI, false),
+		GoTLSDefaults:       true,
 	}
 }
 

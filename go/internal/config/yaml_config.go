@@ -322,7 +322,6 @@ func javaDefaults() *Config {
 		AutoScheduling:                         AutoScheduling{PercentUnrepairedThreshold: -1, ExcludedKeyspaces: []string{}, ExcludedClusters: []string{}},
 		HTTPManagement:                         HTTPManagement{ManagementAPIPort: 8080, MgmtAPIMetricsPort: 9000},
 		AccessControl:                          AccessControl{SessionTimeout: javaTenMinutes, Users: []User{}},
-		Server:                                 Server{App: Connector{Port: 8080}, Admin: Connector{Port: 8081}},
 		Logging:                                logging.DefaultConfig(),
 		LoggingEnvLoggers:                      []FlowEntry{},
 	}

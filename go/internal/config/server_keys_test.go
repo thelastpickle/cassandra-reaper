@@ -3,6 +3,7 @@ package config
 import (
 	"errors"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"strconv"
 	"strings"
@@ -220,9 +221,6 @@ func TestDecodeServer_defaults(t *testing.T) {
 		if s.ShutdownGracePeriod != 30*time.Second {
 			t.Errorf("%q: grace period %v, want 30s", block, s.ShutdownGracePeriod)
 		}
-		if s.App != (Connector{Port: 8080}) || s.Admin != (Connector{Port: 8081}) {
-			t.Errorf("%q: the Load-only fields changed: %+v %+v", block, s.App, s.Admin)
-		}
 	}
 }
 
@@ -359,10 +357,17 @@ func TestDecodeServer_requestLog(t *testing.T) {
 	refusedAt(t, err, "server.requestLog", "not supported yet")
 }
 
-func TestDecodeServer_loadUnchanged(t *testing.T) {
+// Load fills the server block as configure-server.sh writes it (CFG-08): one http connector per
+// list, and Dropwizard's default grace period, which the template does not set.
+func TestDecodeServer_loadImageServer(t *testing.T) {
 	cfg, _ := mustLoad(t, map[string]string{})
-	if cfg.Server.ApplicationConnectors != nil || cfg.Server.AdminConnectors != nil || cfg.Server.ShutdownGracePeriod != 0 {
-		t.Errorf("Load fills the FromYAML-only fields: %+v", cfg.Server)
+	want := Server{
+		ApplicationConnectors: []Connector{{Type: "http", Port: 8080, BindHost: "0.0.0.0"}},
+		AdminConnectors:       []Connector{{Type: "http", Port: 8081, BindHost: "0.0.0.0"}},
+		ShutdownGracePeriod:   30 * time.Second,
+	}
+	if !reflect.DeepEqual(cfg.Server, want) {
+		t.Errorf("Load: %+v, want %+v", cfg.Server, want)
 	}
 }
 

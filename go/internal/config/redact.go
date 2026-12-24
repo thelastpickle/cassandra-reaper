@@ -51,3 +51,17 @@ type redactedConfig Config
 func (c *Config) LogValue() slog.Value {
 	return slog.AnyValue(redactedConfig(c.Redacted()))
 }
+
+// httpsConnectorFields has HTTPSConnector's fields and no String method.
+type httpsConnectorFields HTTPSConnector
+
+// String prints the connector's fields, as %+v would print the struct, with the store passwords
+// redacted: a Connector printed with %+v (the "Effective configuration" line) shows its HTTPS
+// keys instead of a pointer, and no password.
+func (h *HTTPSConnector) String() string {
+	if h == nil {
+		return "<nil>"
+	}
+	r := redactConnectors([]Connector{{HTTPS: h}})[0].HTTPS
+	return fmt.Sprintf("%+v", (*httpsConnectorFields)(r))
+}

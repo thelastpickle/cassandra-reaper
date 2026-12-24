@@ -71,8 +71,9 @@ func defaultConfig() *Config {
 			Users:          []User{{Username: "", Password: "", Roles: []string{"operator"}}},
 		},
 		Server: Server{
-			App:   Connector{Port: 8080, BindHost: "0.0.0.0"},
-			Admin: Connector{Port: 8081, BindHost: "0.0.0.0"},
+			ApplicationConnectors: []Connector{{Type: "http", Port: 8080, BindHost: "0.0.0.0"}},
+			AdminConnectors:       []Connector{{Type: "http", Port: 8081, BindHost: "0.0.0.0"}},
+			ShutdownGracePeriod:   30 * time.Second,
 		},
 		Logging: logging.Config{
 			Level:     slog.LevelInfo,
@@ -172,10 +173,10 @@ func TestLoad_eachVariable(t *testing.T) {
 		{"JWT_SECRET", "s3cret", func(c *Config) { c.AccessControl.JWTSecret = "s3cret" }},
 		{"REAPER_AUTH_USER", "admin", func(c *Config) { c.AccessControl.Users[0].Username = "admin" }},
 		{"REAPER_AUTH_PASSWORD", "pw", func(c *Config) { c.AccessControl.Users[0].Password = "pw" }},
-		{"REAPER_SERVER_APP_PORT", "9080", func(c *Config) { c.Server.App.Port = 9080 }},
-		{"REAPER_SERVER_APP_BIND_HOST", "127.0.0.1", func(c *Config) { c.Server.App.BindHost = "127.0.0.1" }},
-		{"REAPER_SERVER_ADMIN_PORT", "9081", func(c *Config) { c.Server.Admin.Port = 9081 }},
-		{"REAPER_SERVER_ADMIN_BIND_HOST", "::", func(c *Config) { c.Server.Admin.BindHost = "::" }},
+		{"REAPER_SERVER_APP_PORT", "9080", func(c *Config) { c.Server.ApplicationConnectors[0].Port = 9080 }},
+		{"REAPER_SERVER_APP_BIND_HOST", "127.0.0.1", func(c *Config) { c.Server.ApplicationConnectors[0].BindHost = "127.0.0.1" }},
+		{"REAPER_SERVER_ADMIN_PORT", "9081", func(c *Config) { c.Server.AdminConnectors[0].Port = 9081 }},
+		{"REAPER_SERVER_ADMIN_BIND_HOST", "::", func(c *Config) { c.Server.AdminConnectors[0].BindHost = "::" }},
 		{"REAPER_LOGGING_ROOT_LEVEL", "DEBUG", func(c *Config) { c.Logging.Level = slog.LevelDebug }},
 		{"REAPER_LOGGING_ROOT_LEVEL", "info", func(c *Config) { c.Logging.Level = slog.LevelInfo }},
 		{"REAPER_LOGGING_APPENDERS_CONSOLE_THRESHOLD", "WARN", func(c *Config) { c.Logging.Appenders[0].Threshold = slog.LevelWarn }},
@@ -288,8 +289,8 @@ func TestLoad_emptyValues(t *testing.T) {
 		{"REAPER_MGMT_API_METRICS_TLS", func(*Config) {}},
 		{"REAPER_AUTH_ENABLED", func(*Config) {}},
 		{"JWT_SECRET", func(c *Config) { c.AccessControl.JWTSecret = "" }},
-		{"REAPER_SERVER_APP_BIND_HOST", func(c *Config) { c.Server.App.BindHost = "" }},
-		{"REAPER_SERVER_ADMIN_BIND_HOST", func(c *Config) { c.Server.Admin.BindHost = "" }},
+		{"REAPER_SERVER_APP_BIND_HOST", func(c *Config) { c.Server.ApplicationConnectors[0].BindHost = "" }},
+		{"REAPER_SERVER_ADMIN_BIND_HOST", func(c *Config) { c.Server.AdminConnectors[0].BindHost = "" }},
 		{"REAPER_LOGGING_ROOT_LEVEL", func(*Config) {}},
 		{"REAPER_LOGGING_LOGGERS", func(*Config) {}},
 		{"REAPER_LOGGING_APPENDERS_CONSOLE_THRESHOLD", func(c *Config) { c.Logging.Appenders[0].Threshold = logging.LevelAll }},
@@ -349,10 +350,20 @@ func TestLoad_users(t *testing.T) {
 	}
 }
 
+// imageHTTPS is the https application connector configure-server.sh writes.
+func imageHTTPS(keystore, truststore string, clientAuth, disableSNI bool) Connector {
+	return Connector{Type: "https", Port: 8080, BindHost: "0.0.0.0", HTTPS: &HTTPSConnector{
+		KeyStorePath: keystore, KeyStorePassword: "changeit",
+		TrustStorePath: truststore, TrustStorePassword: "changeit",
+		NeedClientAuth: clientAuth, DisableSNIHostCheck: disableSNI, GoTLSDefaults: true,
+	}}
+}
+
 func TestLoad_serverTLS(t *testing.T) {
+	plain := []Connector{{Type: "http", Port: 8080, BindHost: "0.0.0.0"}}
 	c, w := mustLoad(t, nil)
-	if c.Server.TLS != (ServerTLS{}) || len(w) != 0 {
-		t.Errorf("unset: TLS = %+v, warnings %v", c.Server.TLS, w)
+	if !reflect.DeepEqual(c.Server.ApplicationConnectors, plain) || len(w) != 0 {
+		t.Errorf("unset: connectors = %+v, warnings %v", c.Server.ApplicationConnectors, w)
 	}
 
 	full := map[string]string{
@@ -363,33 +374,31 @@ func TestLoad_serverTLS(t *testing.T) {
 		"REAPER_SERVER_TLS_DISABLE_SNI":     "TRUE",
 	}
 	c, w = mustLoad(t, full)
-	want := ServerTLS{
-		Enabled:        true,
-		KeystorePath:   "/etc/encryption/server/keystore.jks",
-		TruststorePath: "/etc/encryption/server/truststore.jks",
-		ClientAuth:     true,
-		DisableSNI:     true,
+	want := []Connector{imageHTTPS("/etc/encryption/server/keystore.jks", "/etc/encryption/server/truststore.jks", true, true)}
+	if !reflect.DeepEqual(c.Server.ApplicationConnectors, want) || len(w) != 0 {
+		t.Errorf("true: connectors = %+v, warnings %v", c.Server.ApplicationConnectors, w)
 	}
-	if c.Server.TLS != want || len(w) != 0 {
-		t.Errorf("true: TLS = %+v, warnings %v", c.Server.TLS, w)
+	if adm := c.Server.AdminConnectors; len(adm) != 1 || adm[0].Type != "http" || adm[0].HTTPS != nil {
+		t.Errorf("admin connectors = %+v, want one http connector", adm)
 	}
 
 	c, w = mustLoad(t, map[string]string{"REAPER_SERVER_TLS_ENABLE": "false"})
-	if !c.Server.TLS.Enabled || c.Server.TLS.ClientAuth || c.Server.TLS.DisableSNI {
-		t.Errorf("false: TLS = %+v, want enabled (any non-empty value enables it)", c.Server.TLS)
+	want = []Connector{imageHTTPS("", "", false, false)}
+	if !reflect.DeepEqual(c.Server.ApplicationConnectors, want) {
+		t.Errorf("false: connectors = %+v, want https (any non-empty value enables it)", c.Server.ApplicationConnectors)
 	}
 	if len(w) != 1 || w[0].Var != "REAPER_SERVER_TLS_ENABLE" {
 		t.Errorf("false: warnings = %v, want one on REAPER_SERVER_TLS_ENABLE", w)
 	}
 
 	c, w = mustLoad(t, map[string]string{"REAPER_SERVER_TLS_ENABLE": "", "REAPER_SERVER_TLS_CLIENT_AUTH": "garbage"})
-	if c.Server.TLS.Enabled || len(w) != 0 {
-		t.Errorf("empty: TLS = %+v, warnings %v; the https connector is not written", c.Server.TLS, w)
+	if !reflect.DeepEqual(c.Server.ApplicationConnectors, plain) || len(w) != 0 {
+		t.Errorf("empty: connectors = %+v, warnings %v; the https connector is not written", c.Server.ApplicationConnectors, w)
 	}
 
 	c, _ = mustLoad(t, map[string]string{"REAPER_SERVER_TLS_ENABLE": "true", "REAPER_SERVER_TLS_CLIENT_AUTH": "", "REAPER_SERVER_TLS_DISABLE_SNI": ""})
-	if c.Server.TLS.ClientAuth || c.Server.TLS.DisableSNI {
-		t.Errorf("empty flags: TLS = %+v, want false", c.Server.TLS)
+	if h := c.Server.ApplicationConnectors[0].HTTPS; h.NeedClientAuth || h.DisableSNIHostCheck {
+		t.Errorf("empty flags: %+v, want false", h)
 	}
 
 	for _, name := range []string{"REAPER_SERVER_TLS_CLIENT_AUTH", "REAPER_SERVER_TLS_DISABLE_SNI"} {
@@ -398,8 +407,8 @@ func TestLoad_serverTLS(t *testing.T) {
 			t.Errorf("%s malformed: err = %v", name, err)
 		}
 	}
-	if ServerTLSPassword != "changeit" {
-		t.Errorf("ServerTLSPassword = %q", ServerTLSPassword)
+	if serverTLSPassword != "changeit" {
+		t.Errorf("serverTLSPassword = %q", serverTLSPassword)
 	}
 }
 
@@ -463,13 +472,7 @@ func TestLoad_operatorEnvironment(t *testing.T) {
 	want.AutoScheduling.ExcludedClusters = []string{"a", "b"}
 	want.AutoScheduling.ExcludedKeyspaces = []string{"a", "b"}
 	want.AccessControl.Users = []User{{Username: "reaper-ui", Password: "secret", Roles: []string{"operator"}}}
-	want.Server.TLS = ServerTLS{
-		Enabled:        true,
-		KeystorePath:   "/etc/encryption/server/keystore.jks",
-		TruststorePath: "/etc/encryption/server/truststore.jks",
-		ClientAuth:     true,
-		DisableSNI:     true,
-	}
+	want.Server.ApplicationConnectors = []Connector{imageHTTPS("/etc/encryption/server/keystore.jks", "/etc/encryption/server/truststore.jks", true, true)}
 	if !reflect.DeepEqual(c, want) {
 		t.Errorf("got\n%+v\nwant\n%+v", c, want)
 	}

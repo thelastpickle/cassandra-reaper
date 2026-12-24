@@ -2,6 +2,7 @@ package config
 
 import (
 	"bytes"
+	"fmt"
 	"log/slog"
 	"reflect"
 	"strings"
@@ -83,5 +84,24 @@ func TestConfig_RedactedLeavesOriginal(t *testing.T) {
 	empty := (&Config{}).Redacted()
 	if empty.AccessControl.JWTSecret != "" {
 		t.Errorf("empty secret redacted to %q, want empty", empty.AccessControl.JWTSecret)
+	}
+}
+
+func TestHTTPSConnector_String(t *testing.T) {
+	h := &HTTPSConnector{KeyStorePath: "/ks.jks", KeyStorePassword: "kspw", TrustStorePassword: "tspw", NeedClientAuth: true}
+	got := fmt.Sprintf("%+v", Connector{Type: "https", Port: 8443, HTTPS: h})
+	for _, want := range []string{"KeyStorePath:/ks.jks", "KeyStorePassword:[REDACTED]", "TrustStorePassword:[REDACTED]", "NeedClientAuth:true"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("%s lacks %s", got, want)
+		}
+	}
+	if strings.Contains(got, "kspw") || strings.Contains(got, "tspw") || strings.Contains(got, "0x") {
+		t.Errorf("%s shows a password or a pointer", got)
+	}
+	if h.KeyStorePassword != "kspw" {
+		t.Error("String changed the connector")
+	}
+	if got := (*HTTPSConnector)(nil).String(); got != "<nil>" {
+		t.Errorf("nil: %q", got)
 	}
 }

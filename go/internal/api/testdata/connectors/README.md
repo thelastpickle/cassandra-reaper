@@ -40,8 +40,8 @@ Every password is `changeit`.
 - `keyStoreType` does not have to match the file: JKS read as PKCS12 and PKCS12 read as JKS both
   serve (`jks-as-pkcs12`, `pkcs12-as-jks`; JDK 17's `keystore.type.compat`).
 - Key selection (`alias-*`, `two-keys-*`, `key-order*`): an SNI name that a key entry's
-  certificate matches (Jetty's `X509.matches`: DNS names, IP addresses, the CN when there is no
-  DNS name) selects that entry, even over `certAlias`. Otherwise `certAlias` selects the entry
+  certificate matches (Jetty's `X509.matches`: DNS names and IP addresses, and the CN, which
+  Jetty always adds) selects that entry, even over `certAlias`. Otherwise `certAlias` selects the entry
   with exactly that alias (`WRONG` matches nothing), and a missing alias or a trusted-certificate
   alias serves no certificate: the server starts, and the handshake fails. Without `certAlias`,
   the JDK's SunX509 key manager picks the first alias in `java.util.HashMap` order (not

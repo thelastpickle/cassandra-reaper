@@ -27,8 +27,8 @@ func testConfig() *config.Config {
 	return &config.Config{
 		EnableCrossOrigin: true,
 		Server: config.Server{
-			App:   config.Connector{BindHost: "127.0.0.1", Port: 0},
-			Admin: config.Connector{BindHost: "127.0.0.1", Port: 0},
+			ApplicationConnectors: []config.Connector{{Type: "http", BindHost: "127.0.0.1", Port: 0}},
+			AdminConnectors:       []config.Connector{{Type: "http", BindHost: "127.0.0.1", Port: 0}},
 		},
 	}
 }
@@ -109,7 +109,7 @@ func TestServer_bindError(t *testing.T) {
 	}
 	defer func() { _ = occupied.Close() }()
 	cfg := testConfig()
-	cfg.Server.Admin.Port = occupied.Addr().(*net.TCPAddr).Port
+	cfg.Server.AdminConnectors[0].Port = occupied.Addr().(*net.TCPAddr).Port
 	s := newTestServer(t, cfg)
 
 	err = s.Start()
@@ -117,7 +117,7 @@ func TestServer_bindError(t *testing.T) {
 		_ = s.Shutdown(context.Background())
 		t.Fatal("Start succeeded on an occupied port")
 	}
-	if want := net.JoinHostPort("127.0.0.1", strconv.Itoa(cfg.Server.Admin.Port)); !strings.Contains(err.Error(), want) {
+	if want := net.JoinHostPort("127.0.0.1", strconv.Itoa(cfg.Server.AdminConnectors[0].Port)); !strings.Contains(err.Error(), want) {
 		t.Errorf("error %q does not name %s", err, want)
 	}
 	if conn, err := net.Dial("tcp", s.AppAddr().String()); err == nil {
@@ -139,7 +139,7 @@ func serverKeystore(t *testing.T) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	data, err := pkcs12.Modern.Encode(key, c, nil, config.ServerTLSPassword)
+	data, err := pkcs12.Modern.Encode(key, c, nil, "changeit")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -182,13 +182,18 @@ func tlsClient(t *testing.T, withCert bool) *http.Client {
 	return &http.Client{Transport: &http.Transport{TLSClientConfig: cfg}, Timeout: 5 * time.Second}
 }
 
+// tlsConfig is the https application connector Docker mode serves (config.Load's).
 func tlsConfig(clientAuth bool, keystore string) *config.Config {
 	cfg := testConfig()
-	cfg.Server.TLS = config.ServerTLS{
-		Enabled:        true,
-		KeystorePath:   keystore,
-		TruststorePath: filepath.Join(tlsTestdata, "truststore.p12"),
-		ClientAuth:     clientAuth,
+	app := &cfg.Server.ApplicationConnectors[0]
+	app.Type = "https"
+	app.HTTPS = &config.HTTPSConnector{
+		KeyStorePath:       keystore,
+		KeyStorePassword:   "changeit",
+		TrustStorePath:     filepath.Join(tlsTestdata, "truststore.p12"),
+		TrustStorePassword: "changeit",
+		NeedClientAuth:     clientAuth,
+		GoTLSDefaults:      true,
 	}
 	return cfg
 }
@@ -235,9 +240,10 @@ func TestServer_tlsKeystoreWithoutKeyGoExtra(t *testing.T) {
 
 func TestServer_tlsBadTruststoreGoExtra(t *testing.T) {
 	cfg := tlsConfig(false, serverKeystore(t))
-	cfg.Server.TLS.TruststorePath = filepath.Join(t.TempDir(), "missing-trust.jks")
+	h := cfg.Server.ApplicationConnectors[0].HTTPS
+	h.TrustStorePath = filepath.Join(t.TempDir(), "missing-trust.jks")
 	_, err := New(Options{Config: cfg, Storage: newTestStorage(t)})
-	if err == nil || !strings.Contains(err.Error(), cfg.Server.TLS.TruststorePath) {
+	if err == nil || !strings.Contains(err.Error(), h.TrustStorePath) {
 		t.Errorf("err = %v, want one naming the truststore", err)
 	}
 }
