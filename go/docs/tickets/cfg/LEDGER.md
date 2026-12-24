@@ -66,7 +66,7 @@ Status values: `todo` · `planned` · `in progress` · `merged` (CI pending) · 
 | [CFG-08](CFG-08-connectors.md) | Serve every configured connector | 2d | 07 | 2 | todo | | | removes `Server.App/Admin/TLS` |
 | [CFG-09](CFG-09-logger-names-engine.md) | Java logger names, part 1 | 1.5d | — | 1 | done | `cfg-09-logger-names-engine` | `25656080` | new `internal/logging`, `loggingtest` |
 | [CFG-10](CFG-10-logger-names-edges.md) | Java logger names, part 2 | 1.5d | 09 | 2 | done | `cfg-10-logger-names-edges` | `32a0d2e1` | adds `logging.Named`, `loggingtest.Recorder`; guard covers the module |
-| [CFG-11](CFG-11-logging-model.md) | Logging configuration and the routing handler | 2d | 01, 09 | 2 | planned | | | |
+| [CFG-11](CFG-11-logging-model.md) | Logging configuration and the routing handler | 2d | 01, 09 | 2 | merged | `cfg-11-logging-model` | `5e830e5b` | about 180 captures; routing handler; file `@ValidationMethod`s ported early |
 | [CFG-12](CFG-12-logformat.md) | logback `logFormat` patterns | 2d | 11 | 3 | todo | | | |
 | [CFG-13](CFG-13-file-appender.md) | File appender with rotation | 2d | 11 | 3 | todo | | | |
 | [CFG-14](CFG-14-request-log.md) | Request log | 1d | 08, 13 | 3 | todo | | | |
