@@ -142,9 +142,7 @@ func (a *app) start() (err error) {
 	a.appCtx.ManagementConnectionFactory = factory
 	// Java builds a ClusterFacade per caller (ClusterFacade.create(context)); one per process
 	// shares its caches, as Java's static ones are.
-	a.appCtx.ClusterFacade = management.NewClusterFacade(management.ClusterFacadeConfig{
-		DatacenterAvailability: cfg.DatacenterAvailability,
-	}, factory, a.store.ClusterDao(), clock)
+	a.appCtx.ClusterFacade = management.NewClusterFacade(clusterFacadeConfig(cfg), factory, a.store.ClusterDao(), clock)
 
 	// Java: context.repairManager = RepairManager.create(...)
 	a.repairManager = service.NewRepairManagerFromContext(a.appCtx,
@@ -318,4 +316,13 @@ func (a *app) stopAll(ctx context.Context) error {
 		}
 	}
 	return errors.Join(errs...)
+}
+
+// clusterFacadeConfig is the part of cfg the cluster facade reads (Java's ClusterFacade reads
+// context.config). A clusterTimeoutInDays of 0 takes the facade's fallback of 7.
+func clusterFacadeConfig(cfg *config.Config) management.ClusterFacadeConfig {
+	return management.ClusterFacadeConfig{
+		DatacenterAvailability: cfg.DatacenterAvailability,
+		ClusterTimeoutInDays:   cfg.ClusterTimeoutInDays,
+	}
 }

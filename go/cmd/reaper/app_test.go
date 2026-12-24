@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/thelastpickle/cassandra-reaper/go/internal/config"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/core"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/logging/loggingtest"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/management"
@@ -320,4 +321,25 @@ func TestServer_stopsWithARunningRepair(t *testing.T) {
 		t.Errorf("exit code = %d, want 0", code)
 	}
 	waitGoroutines(t, goroutinesBefore)
+}
+
+// The facade gets clusterTimeoutInDays and datacenterAvailability from the config; in env mode
+// Load gives Java's getter default, 7.
+//
+// Java: ClusterFacade reads context.config.getClusterTimeoutInDays()
+func TestClusterFacadeConfig_fromConfig(t *testing.T) {
+	cfg, _, err := config.Load(func(string) (string, bool) { return "", false })
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := management.ClusterFacadeConfig{DatacenterAvailability: cfg.DatacenterAvailability, ClusterTimeoutInDays: 7}
+	if got := clusterFacadeConfig(cfg); got != want {
+		t.Errorf("env defaults: %+v, want %+v", got, want)
+	}
+	cfg.ClusterTimeoutInDays = 3
+	cfg.DatacenterAvailability = config.DatacenterAvailabilityEach
+	want = management.ClusterFacadeConfig{DatacenterAvailability: config.DatacenterAvailabilityEach, ClusterTimeoutInDays: 3}
+	if got := clusterFacadeConfig(cfg); got != want {
+		t.Errorf("configured: %+v, want %+v", got, want)
+	}
 }

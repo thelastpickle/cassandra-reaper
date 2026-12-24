@@ -536,6 +536,45 @@ func TestClusterFacade_ClusterTimeoutInDaysConfigured(t *testing.T) {
 	}
 }
 
+// A failed connection marks an ACTIVE cluster UNREACHABLE once its last contact is more than
+// ClusterTimeoutInDays old. A ClusterTimeoutInDays of 0 takes the fallback of 7.
+//
+// Deviation (CFG-06, file mode only): Java's clusterTimeoutInDays: 0 is a zero-day timeout, so
+// any failed contact after the day of the last one marks the cluster UNREACHABLE; Go keeps the
+// facade's fallback of 7 for 0, as the ticket says. This test pins it so a change is deliberate.
+//
+// Java: ClusterFacade.Async.markClusterUnreachable
+func TestClusterFacade_clusterTimeoutInDays(t *testing.T) {
+	for _, tc := range []struct {
+		days            int
+		lastContact     time.Time
+		wantUnreachable bool
+	}{
+		{2, utcDate(2026, 12, 11), true},  // 3 days ago
+		{2, utcDate(2026, 12, 13), false}, // 1 day ago
+		{0, utcDate(2026, 12, 11), false}, // 3 days ago, within the fallback of 7
+		{0, utcDate(2026, 12, 7), false},  // 7 days ago
+		{0, utcDate(2026, 12, 6), true},   // 8 days ago
+	} {
+		dao := &recordingClusterDAO{}
+		f := NewClusterFacade(ClusterFacadeConfig{DatacenterAvailability: config.DatacenterAvailabilityAll, ClusterTimeoutInDays: tc.days},
+			&fakeFactory{err: errors.New("down")}, dao, testutil.NewFakeClock(localNoon))
+		f.async = func(fn func()) { fn() }
+		c := testCluster()
+		c.LastContact = tc.lastContact
+		_, _ = f.Connect(context.Background(), c)
+		want := []core.Cluster(nil)
+		if tc.wantUnreachable {
+			u := c
+			u.State = core.ClusterStateUnreachable
+			want = []core.Cluster{u}
+		}
+		if got := dao.recorded(); !reflect.DeepEqual(got, want) {
+			t.Errorf("days %d, last contact %s: updates = %v; want %v", tc.days, tc.lastContact.Format(time.DateOnly), got, want)
+		}
+	}
+}
+
 func TestClusterFacade_CanceledContextDoesNotMarkUnreachable(t *testing.T) {
 	fx := newFixture(config.DatacenterAvailabilityAll, nil)
 	ctx, cancel := context.WithCancel(context.Background())
