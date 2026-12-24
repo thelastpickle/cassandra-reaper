@@ -94,3 +94,32 @@ func TestStartup_loadErrorAndRefusal(t *testing.T) {
 		}
 	}
 }
+
+// Startup's warnings, logged before main sets the default logger, carry ReaperApplication's name
+// once; the logger it returns is the root logger, without a name.
+func TestStartup_warningsNamed(t *testing.T) {
+	env := map[string]string{
+		"REAPER_HTTP_MANAGEMENT_ENABLE":   "true",
+		"REAPER_MEMORY_STORAGE_DIRECTORY": t.TempDir(),
+		"REAPER_REPAIR_RUN_THREADS":       "7",
+	}
+	var buf bytes.Buffer
+	_, log, err := Startup(environOf(env), &buf)
+	if err != nil {
+		t.Fatalf("Startup: %v", err)
+	}
+	lines := strings.Split(strings.TrimSuffix(buf.String(), "\n"), "\n")
+	if len(lines) == 0 || lines[0] == "" {
+		t.Fatal("no warning logged")
+	}
+	for _, line := range lines {
+		if strings.Count(line, " logger=") != 1 || !strings.Contains(line, " logger="+reaperApplicationLogger+" ") {
+			t.Errorf("line %q: want one logger=%s", line, reaperApplicationLogger)
+		}
+	}
+	buf.Reset()
+	log.Info("x")
+	if strings.Contains(buf.String(), "logger=") {
+		t.Errorf("the returned logger is named: %q", buf.String())
+	}
+}

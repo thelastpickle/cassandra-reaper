@@ -3,12 +3,15 @@ package config
 import (
 	"io"
 	"log/slog"
+
+	"github.com/thelastpickle/cassandra-reaper/go/internal/logging"
 )
 
 // Startup is the single entry point for every reaper command (RGO-43's schema-migration
 // subcommand included): it loads the configuration from environ ("NAME=value" entries),
 // refuses unsupported configurations, builds the logger on logOut and logs every Load
-// warning and every ignored-variable warning at Warn level. On error the config and logger
+// warning and every ignored-variable warning at Warn level, named reaperApplicationLogger. The
+// logger it returns is the root logger, without a logger name. On error the config and logger
 // are nil.
 func Startup(environ []string, logOut io.Writer) (*Config, *slog.Logger, error) {
 	env := environMap(environ)
@@ -23,8 +26,13 @@ func Startup(environ []string, logOut io.Writer) (*Config, *slog.Logger, error) 
 		return nil, nil, err
 	}
 	log := NewLogger(cfg.Logging, logOut)
+	app := logging.Named(log, reaperApplicationLogger)
 	for _, w := range append(warnings, IgnoredVarWarnings(environ, cfg)...) {
-		log.Warn(w.Message, slog.String("var", w.Var))
+		app.Warn(w.Message, slog.String("var", w.Var))
 	}
 	return cfg, log, nil
 }
+
+// reaperApplicationLogger names Startup's warnings (Go only) after ReaperApplication, where Java
+// checks the configuration.
+const reaperApplicationLogger = "io.cassandrareaper.ReaperApplication"
