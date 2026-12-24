@@ -10,7 +10,7 @@ package service
 // nextActivationStartDate                       | nextActivationStartDate           | Time from appCtx.Clock. hasScheduleSpreadPeriod() dropped: a zero spread adds nothing.
 // deleteRepairSchedule                          | deleteRepairSchedule              | DAO and service errors returned.
 // keyspaceCandidateForRepair                    | keyspaceCandidateForRepair        |
-// createRepairSchedule                          | createRepairSchedule              | subrangeIncrementalRepair and repairThreadCount are Java's defaults (see below).
+// createRepairSchedule                          | createRepairSchedule              |
 // ScheduledRepairDiffView                       | scheduledRepairDiffView           | Guava/Java HashSet iteration orders kept (javaHashSetOrder): they decide the spread slots.
 // ScheduledRepairDiffView.compareWithExistingSchedules | compareWithExistingSchedules |
 // ScheduledRepairDiffView.keyspacesWithoutSchedules | keyspacesThatRequireSchedules (field) |
@@ -36,13 +36,6 @@ const clusterRepairSchedulerLogger = "io.cassandrareaper.service.ClusterRepairSc
 const (
 	autoSchedulingRepairOwner = "auto-scheduling"
 	systemKeyspacePrefix      = "system"
-
-	// autoSchedulingSubrangeIncrementalRepair is autoScheduling.subrangeIncrementalRepair, which
-	// the Docker image's cassandra-reaper.yml never sets, so it is always Java's default.
-	autoSchedulingSubrangeIncrementalRepair = false
-	// autoSchedulingRepairThreadCount is the top-level repairThreadCount, which the image's
-	// cassandra-reaper.yml never sets, so it is always Java's default.
-	autoSchedulingRepairThreadCount = 1
 )
 
 // ClusterRepairScheduler creates repair schedules for the keyspaces of a cluster that have none,
@@ -154,14 +147,14 @@ func (s *ClusterRepairScheduler) keyspaceCandidateForRepair(ctx context.Context,
 func (s *ClusterRepairScheduler) createRepairSchedule(ctx context.Context, cluster core.Cluster, keyspace string, nextActivationTime time.Time) error {
 	cfg := s.appCtx.Config
 	incrementalRepair := cfg.AutoScheduling.Incremental
-	subrangeIncrementalRepair := autoSchedulingSubrangeIncrementalRepair
+	subrangeIncrementalRepair := cfg.AutoScheduling.SubrangeIncrementalRepair
 
 	builder := core.NewRepairUnitBuilder().
 		WithClusterName(cluster.Name).
 		WithKeyspaceName(keyspace).
 		WithIncrementalRepair(incrementalRepair).
 		WithSubrangeIncrementalRepair(subrangeIncrementalRepair).
-		WithRepairThreadCount(autoSchedulingRepairThreadCount).
+		WithRepairThreadCount(cfg.RepairThreadCount).
 		WithTimeout(cfg.HangingRepairTimeoutMins)
 
 	repairUnit, ok, err := s.repairUnitService.GetOrCreateRepairUnit(ctx, cluster, builder, false)
