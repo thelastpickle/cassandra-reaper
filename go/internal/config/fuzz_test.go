@@ -1,6 +1,7 @@
 package config
 
 import (
+	"bytes"
 	"errors"
 	"os"
 	"path/filepath"
@@ -121,6 +122,43 @@ func FuzzFromYAML(f *testing.F) {
 		}
 		if err1 == nil {
 			_ = Validate(cfg1)
+		}
+	})
+}
+
+// FuzzRenderImageConfig checks that RenderImageConfig never panics or fails, keeps the template
+// as its first bytes, and gives the same bytes twice, for any template and any value of the
+// variables its branches read.
+func FuzzRenderImageConfig(f *testing.F) {
+	template, err := os.ReadFile(javaImageTemplate)
+	if err != nil {
+		f.Fatal(err)
+	}
+	names := []string{
+		"REAPER_READ_USER", "REAPER_SERVER_TLS_ENABLE", "REAPER_STORAGE_TYPE",
+		"REAPER_CASS_ADDRESS_TRANSLATOR_MAPPING", "REAPER_CASS_ADDRESS_TRANSLATOR_TYPE",
+	}
+	for _, c := range readImageCases(f) {
+		f.Add(template, c.env[names[0]], c.env[names[1]], c.env[names[2]], c.env[names[3]], c.env[names[4]])
+	}
+	f.Add([]byte("users: []"), `-n`, "false", "cassandra", "a:b,,c", "multiIpPerNode")
+	f.Fuzz(func(t *testing.T, tmpl []byte, readUser, tls, storage, mapping, typ string) {
+		env := mapEnv(map[string]string{
+			names[0]: readUser, "REAPER_READ_USER_PASSWORD": readUser, names[1]: tls, names[2]: storage,
+			names[3]: mapping, names[4]: typ, "REAPER_CASS_ADDRESS_TRANSLATOR_ENABLED": "true",
+			"JMX_ADDRESS_TRANSLATOR_TYPE": typ, "JMX_ADDRESS_TRANSLATOR_MAPPING": mapping,
+			"REAPER_CASS_AUTH_ENABLED": "true", "REAPER_CASS_AUTH_USERNAME": readUser,
+		})
+		a, err := RenderImageConfig(tmpl, env)
+		if err != nil {
+			t.Fatalf("RenderImageConfig: %v", err)
+		}
+		if !bytes.HasPrefix(a, tmpl) {
+			t.Fatalf("the output does not start with the template")
+		}
+		b, _ := RenderImageConfig(tmpl, env)
+		if !bytes.Equal(a, b) {
+			t.Fatalf("two renders differ")
 		}
 	})
 }

@@ -94,6 +94,9 @@ accessControl:
       roles: ["operator"]
 persistenceStoragePath: /var/lib/cassandra-reaper/storage
 
+metrics:
+  frequency: 1 minute
+  reporters: []
 server:
   type: default
   applicationConnectors:
