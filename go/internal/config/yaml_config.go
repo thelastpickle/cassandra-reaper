@@ -38,6 +38,9 @@ type decoder struct {
 	err        error
 	violations []Violation
 	refusal    error
+	// lenient binds as Dropwizard's own mapper binds logging.loggers objects at startup:
+	// unknown keys are skipped and nothing is validated (logging_keys.go).
+	lenient bool
 }
 
 // fail keeps the first error only.
@@ -62,6 +65,9 @@ func (d *decoder) refuse(path, message string) {
 // violate records a Bean Validation violation at the Jackson path (printed in Bean Validation's
 // form, "a.b[0].c").
 func (d *decoder) violate(path, message string) {
+	if d.lenient {
+		return
+	}
 	d.violations = append(d.violations, Violation{Path: strings.ReplaceAll(path, ".[", "["), Message: message})
 }
 
@@ -84,6 +90,9 @@ func (d *decoder) object(n *yamldoc.Node, fs fields) {
 	}
 	for _, e := range n.Entries() {
 		bind, ok := fs[e.Key]
+		if !ok && d.lenient {
+			continue
+		}
 		if !ok {
 			d.fail(n.CheckKeys(keys...))
 			return
@@ -292,14 +301,9 @@ func (d *decoder) checkPoly(n *yamldoc.Node, s *shape) {
 	d.checkObject(n, obj.fields)
 }
 
-// The hook for Dropwizard's logging block, CFG-11's: until then it accepts the block unread
-// and leaves Dropwizard's defaults. decodeServer is in server_keys.go.
-
-func decodeLogging(_ *decoder, _ *yamldoc.Node, _ *Config) {}
-
 // javaDefaults is a Config with every Java getter's default: what an absent key gives.
 // Blocks Java leaves null (accessControl, autoScheduling) are off. Server and Logging are
-// Dropwizard's defaults: application port 8080, admin port 8081, level INFO, console threshold ALL.
+// Dropwizard's defaults: application port 8080, admin port 8081, logging.DefaultConfig.
 func javaDefaults() *Config {
 	c := &Config{
 		MaxPendingCompactions:                  20,

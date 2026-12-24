@@ -111,6 +111,12 @@ func (n *Node) Str() (string, bool, error) {
 	return s.String(), true, nil
 }
 
+// Textual reports whether n is a string or a boolean scalar: what Jackson's tree holds as a
+// TextNode or a BooleanNode (a number, binary, null or a collection is not).
+func (n *Node) Textual() bool {
+	return n != nil && n.Kind == KindScalar && (n.scalar.tok == tokString || n.scalar.tok == tokBool)
+}
+
 // Int reads a Java int: an integer in range, a number truncated toward zero, or text Java's
 // Integer.parseInt reads after trimming. "", blank and "null" text read as null.
 func (n *Node) Int() (int, bool, error) {

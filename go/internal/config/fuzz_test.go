@@ -103,6 +103,8 @@ func FuzzFromYAML(f *testing.F) {
 	if err != nil || len(files) == 0 {
 		f.Fatalf("seeds: %v", err)
 	}
+	// The logging-* captures are seeds with the rest; the routing capture's whole config too.
+	files = append(files, "testdata/yaml/logging-routing.yaml")
 	for _, file := range files {
 		src, err := os.ReadFile(file)
 		if err != nil {

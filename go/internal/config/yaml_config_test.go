@@ -151,9 +151,6 @@ func TestFromYAML_captures(t *testing.T) {
 	}
 	for _, file := range files {
 		name := strings.TrimSuffix(filepath.Base(file), ".yml")
-		if strings.HasPrefix(name, "logging-") {
-			continue // CFG-11 Task 5 replays these, once decodeLogging reads the block
-		}
 		t.Run(name, func(t *testing.T) { replayYAML(t, name, file) })
 	}
 }
@@ -189,6 +186,13 @@ func replayYAML(t *testing.T, name, file string) {
 		checkJavaError(t, java, err)
 		return
 	}
+	if strings.Contains(java, "\nlogging@configure=failed: ") {
+		// Java loads the file, then fails to start when Dropwizard configures logging (CFG-11).
+		if !errors.As(err, new(*StartupError)) {
+			t.Fatalf("Java fails to start, Go: %v", err)
+		}
+		return
+	}
 	if err != nil {
 		var se *StartupError
 		if errors.As(err, &se) {
@@ -204,6 +208,9 @@ func replayYAML(t *testing.T, name, file string) {
 			continue
 		}
 		pr, ok := probes[p]
+		if !ok && strings.HasPrefix(p, "logback:") {
+			pr, ok = logbackProbe(p), true
+		}
 		if !ok {
 			t.Fatalf("no probe for %q", p)
 		}
@@ -214,6 +221,9 @@ func replayYAML(t *testing.T, name, file string) {
 		got := pr.get(cfg)
 		if strings.HasSuffix(p, "StoreType") && strings.EqualFold(got, want) {
 			continue // Go upper-cases store types (CFG-07); Java keeps them as written
+		}
+		if loggingEquivalent(p, got, values[i]) {
+			continue
 		}
 		if got != want && got != values[i] {
 			t.Errorf("%s: Java %q, Go %q", p, values[i], got)

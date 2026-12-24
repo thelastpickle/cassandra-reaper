@@ -356,3 +356,23 @@ func TestCollections(t *testing.T) {
 		t.Errorf("empty StringMap = %#v %v %v", m, ok, err)
 	}
 }
+
+// Textual is Jackson's JsonNode.isTextual() || isBoolean(): what DefaultLoggingFactory takes as
+// a logger's level string.
+func TestTextual(t *testing.T) {
+	root, err := Parse([]byte("s: DEBUG\nq: '5'\nb: off\ny: yes\ni: 5\nf: 1.5\nn: ~\nm: {}\nl: []\nbin: !!binary aGk=\nt: !!str 5\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for key, want := range map[string]bool{
+		"s": true, "q": true, "b": true, "y": true, "t": true,
+		"i": false, "f": false, "n": false, "m": false, "l": false, "bin": false,
+	} {
+		if got := root.Get(key).Textual(); got != want {
+			t.Errorf("%s: Textual = %v, want %v", key, got, want)
+		}
+	}
+	if (*Node)(nil).Textual() {
+		t.Error("nil: Textual = true")
+	}
+}
