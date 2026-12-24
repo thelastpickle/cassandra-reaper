@@ -63,7 +63,7 @@ Status values: `todo` · `planned` · `in progress` · `merged` (CI pending) · 
 | [CFG-05](CFG-05-reaper-settings.md) | Reaper's own settings from the YAML tree | 2d | 01 | 1 | done | `cfg-05-reaper-settings` | `68a0e8c4` | starts `configuration.md`; 356 captures |
 | [CFG-06](CFG-06-wire-new-settings.md) | Use the settings that used to be hard-coded | 1d | 05 | 2 | done | `cfg-06-wire-new-settings` | `f1df7899` | `clusterTimeoutInDays: 0` deviation (file mode) |
 | [CFG-07](CFG-07-server-block.md) | The Dropwizard `server` block | 1.5d | 01 | 1 | done | `cfg-07-server-block` | `3e7ad8c4` | 170 captures; every 5.0.2 field classified |
-| [CFG-08](CFG-08-connectors.md) | Serve every configured connector | 2d | 07 | 2 | merged | `cfg-08-connectors` | `0afdb7f8` | removes `Server.App/Admin/TLS`; `GoTLSDefaults` keeps Docker TLS |
+| [CFG-08](CFG-08-connectors.md) | Serve every configured connector | 2d | 07 | 2 | done | `cfg-08-connectors` | `0afdb7f8` | removes `Server.App/Admin/TLS`; `GoTLSDefaults` keeps Docker TLS |
 | [CFG-09](CFG-09-logger-names-engine.md) | Java logger names, part 1 | 1.5d | — | 1 | done | `cfg-09-logger-names-engine` | `25656080` | new `internal/logging`, `loggingtest` |
 | [CFG-10](CFG-10-logger-names-edges.md) | Java logger names, part 2 | 1.5d | 09 | 2 | done | `cfg-10-logger-names-edges` | `32a0d2e1` | adds `logging.Named`, `loggingtest.Recorder`; guard covers the module |
 | [CFG-11](CFG-11-logging-model.md) | Logging configuration and the routing handler | 2d | 01, 09 | 2 | done | `cfg-11-logging-model` | `5e830e5b` | about 180 captures; routing handler; file `@ValidationMethod`s ported early |
@@ -266,3 +266,85 @@ scratch worktree (`mvn -pl src/server package -DskipTests -Denforcer.skip=true`:
 - Captures were made on JDK 17 on macOS. Non-ASCII environment values may decode differently on
   Linux (unverified; CFG-04 runs the image scripts in CI).
 - An ignored `.superpowers/sdd/` workspace is left in the working tree, for the user to delete.
+
+### Batch 2 (2026-12-24): CFG-03, 10, 11, 06, 08
+
+**Done:** all five tickets, merged into `go-config-file` and green on PR #1777. `go` did not move
+during the batch, so nothing was merged from `go`. Java oracle: master `86623305`, built in a
+scratch worktree (`mvn -pl src/server package -DskipTests -Denforcer.skip=true`).
+
+**For the user to decide:**
+- **Docker HTTPS cipher suites, before CFG-15.** CFG-08 keeps Docker mode's TLS exactly as it was,
+  through `HTTPSConnector.GoTLSDefaults`. Once CFG-15 moves Docker mode onto the YAML path, the
+  https connector would follow Jetty's defaults. That drops `TLS_ECDHE_{ECDSA,RSA}_WITH_AES_{128,256}_CBC_SHA`
+  and adds `TLS_ECDHE_{ECDSA,RSA}_WITH_AES_128_CBC_SHA256`
+  (`go/internal/api/testdata/connectors/docker-tls-suites.txt`). Keep Go's suites, or move to
+  Java's?
+- **`JMX_ADDRESS_TRANSLATOR_*` in Docker mode, before CFG-15** (found by CFG-03). Go ignores these
+  variables today. Once the template is rendered, a non-empty type writes `jmxAddressTranslator:`,
+  which both Java and `FromYAML` refuse. A container that starts today would then refuse to start.
+  This is a stop condition for CFG-15.
+
+**For the user to review** (all recorded in "Decisions"):
+- **Deviations from Java:**
+  - CFG-06: `clusterTimeoutInDays: 0` keeps the 7-day fallback (file mode only).
+  - CFG-08: a PKCS12 key store with several keys is refused (Docker mode already was). There is
+    still no SNI host check. A PKCS12 trust store with no password trusts nothing. Mixed RSA/EC
+    key selection only approximates the JDK.
+  - CFG-11: Java fails some logger objects late, at startup; Go refuses them at their path instead.
+    `messageRate`, a non-empty `filterFactories`, `type: external` and syslog/tcp/udp appenders are
+    refused. Short zone IDs (`PST`) are held as their target zone.
+- **Captures that overrode ticket text:**
+  - CFG-08: a `keyStoreType` that doesn't match the file is not an error in Java. A bad `certAlias`
+    or a store with no key starts, and then every handshake fails.
+  - CFG-11: Dropwizard's default `logFormat` uses `%dwTimeZone`. The file appender's
+    `@ValidationMethod`s were ported now, not in CFG-13.
+- **Docker-visible, within decided changes:**
+  - Every log line now carries `logger=<Java class>` (CFG-10, continuing CFG-09).
+  - The "Effective configuration" line prints the connector lists instead of `App/Admin/TLS`, with
+    passwords redacted (CFG-08).
+
+**Judgment calls by agents:**
+- **CFG-03:** `render.sh` links `/bin/bash` in `bash:5`. Seven captures don't load as YAML, in Java
+  as in Go (values pasted unquoted); they are listed in the test.
+- **CFG-10:**
+  - New helpers `logging.Named` and `loggingtest.Recorder`.
+  - Go-only lines got names: `http.request`, Jetty's `Server` and `AbstractConnector`, and
+    `ReaperDbMigrationCommand` for "Schema migration failed".
+  - `ReaperResource`'s line is `NodeStatsResource`.
+  - The guard's `allowedRoots` lists `internal/logging`'s own functions.
+- **CFG-11:**
+  - `includeCallerData`, `bufferSize`, `immediateFlush` and the async keys are warned.
+  - An empty `logFormat` means the default format.
+  - `ROOT` under `loggers` is the root logger.
+  - One sink per console writer.
+- **CFG-06:** a configured thread count does not create a new repair unit. Java matches units
+  without it, so an existing unit is reused. `enginetest.TestConfig.SegmentCount` is 200, as in
+  Java's test config.
+- **CFG-08:**
+  - Without `certAlias`, the key is the first in the JDK's HashMap order.
+  - SNI selection follows Jetty 12.1.10's rules.
+  - Server, `Load` and field removal went in one commit, so `cmd/reaper` never builds red.
+
+**Fixes outside tickets:**
+- **`b51176ac`:** a `time.Local` race in `internal/api` tests (Race repetition, shuffle
+  1798115659257168573). `utcLocal` wrote the zone while an earlier test's connection goroutine read
+  it. `TestMain` now sets UTC once.
+- **`4aa60d2d`:** the root `.gitignore`'s `*.log` kept CFG-10's and CFG-11's captured logs out of
+  git, so CI could not find them. `testdata` logs are tracked now. One test table was made
+  gofmt-stable: local Go is 1.27, CI is 1.26.12, and their gofmt differs.
+- **Flake, re-run once:** `TestRepairRunner_testTooManyPendingCompactions` timed out waiting for
+  PAUSED (shuffle 1798117513596484451). It also failed on `go` on 2026-12-22, before this epic, and
+  passed locally with the same seed.
+
+**Follow-ups:**
+- **Pause flake:** look into whether the pause is really lost (a retry writing RUNNING over
+  PAUSED) or just slow under CI load. That would be an engine bug, outside this epic.
+- **Operator drop-in browser check:** in CFG-08's local run, "repair run list shows the
+  dropin_check_go entry" failed because the finished run sat in the collapsed "Done" section.
+  Neither the UI nor `e2e/` changed. Not re-run on the base commit; check before CFG-18.
+- **Toolchains:** agents now run `GOTOOLCHAIN=go1.26.12 go fmt ./...` and check
+  `git status --ignored` before committing.
+- Agents' final reviews were self-reviews.
+- **Cleanup:** the scratch worktree `/private/tmp/claude-501/s/742683860893/scratchpad/master` (from
+  `git worktree add`) can be removed with `git worktree remove`.
