@@ -26,7 +26,7 @@ behavior behind each row is captured in `go/internal/config/testdata/yaml/`.
 | Key | Java type | Default | `REAPER_*` | Treatment | Note |
 |---|---|---|---|---|---|
 | `segmentCountPerNode` | Integer (int setter) | 64 | `REAPER_SEGMENT_COUNT_PER_NODE` | supported | `~` is 0 |
-| `segmentCount` | Integer (int setter) | 0 | — | supported | deprecated |
+| `segmentCount` | Integer (int setter) | 0 | — | supported | deprecated. As in Java, only the debug line "using given segment count … instead of configured value …" of `POST /repair_run` prints it; segments come from `segmentCountPerNode` |
 | `maxPendingCompactions` | Integer (int setter) | 20 | `REAPER_MAX_PENDING_COMPACTIONS` | supported | `~` is 0 |
 | `repairParallelism` | enum, `@NotNull` | required | `REAPER_REPAIR_PARALELLISM` | supported | `SEQUENTIAL`, `PARALLEL`, `DATACENTER_AWARE`, read as Dropwizard does: any case, `-` and `.` as `_`, or `dc_parallel` |
 | `repairIntensity` | Double, `@NotNull`, `> 0`, `<= 1` | required | `REAPER_REPAIR_INTENSITY` | supported | `~` is 0.0, which fails validation |
@@ -35,7 +35,7 @@ behavior behind each row is captured in `go/internal/config/testdata/yaml/`.
 | `blacklistTwcsTables` | Boolean | false | `REAPER_BLACKLIST_TWCS` | supported | |
 | `scheduleDaysBetween` | Integer (int setter) | 7 | `REAPER_SCHEDULE_DAYS_BETWEEN` | supported | `~` is 0 |
 | `repairRunThreadCount` | Integer, `@NotNull` | required | `REAPER_REPAIR_RUN_THREADS` | warned | required as in Java; any value other than 15 is warned and ignored. Go runs one goroutine per runner |
-| `repairThreadCount` | Integer | 1 | — | supported | |
+| `repairThreadCount` | Integer | 1 | — | supported | the thread count of a repair unit when `POST /repair_run` or `POST /repair_schedule` omits `repairThreadCount`, and of auto-scheduled units. `~` is 1. As in Java, an existing unit for the same keyspace, tables, nodes and datacenters is reused with its own count |
 | `maxParallelRepairs` | Integer (int setter) | 2 | `REAPER_MAX_PARALLEL_REPAIRS` | supported | |
 | `hangingRepairTimeoutMins` | Integer, `@NotNull` | required | `REAPER_HANGING_REPAIR_TIMEOUT_MINS` | supported | `~` is 0 |
 | `storageType` | String, `@NotEmpty` | required | `REAPER_STORAGE_TYPE` | supported | only `memory` and `sqlite`. Any other value is refused by Validate |
@@ -43,11 +43,11 @@ behavior behind each row is captured in `go/internal/config/testdata/yaml/`.
 | `enableCrossOrigin` | String | null | `REAPER_ENABLE_CROSS_ORIGIN` | supported | on only when it is `true` in any case |
 | `enableDynamicSeedList` | Boolean | true | `REAPER_ENABLE_DYNAMIC_SEED_LIST` | supported | `~` is false |
 | `repairManagerSchedulingIntervalSeconds` | Integer (int setter) | 30 | `REAPER_REPAIR_MANAGER_SCHEDULING_INTERVAL_SECONDS` | supported | |
-| `clusterTimeoutInDays` | Integer (int setter) | 7 | — | supported | |
+| `clusterTimeoutInDays` | Integer (int setter) | 7 | — | supported | how many days an ACTIVE cluster may go without contact before a failed connection marks it UNREACHABLE. **Deviation:** 0 (or `~`) means 7, where Java marks the cluster UNREACHABLE on the first failed contact after the day of the last one |
 | `datacenterAvailability` | enum | `ALL` | `REAPER_DATACENTER_AVAILABILITY` | supported | `EACH` and `SIDECAR` are refused by Validate |
 | `purgeRecordsAfterInDays` | Integer | 30 | `REAPER_PURGE_RECORDS_AFTER_IN_DAYS` | supported | |
-| `numberOfRunsToKeepPerUnit` | Integer | 50 | — | supported | |
-| `percentRepairedCheckIntervalMinutes` | Integer | 30 | — | supported | |
+| `numberOfRunsToKeepPerUnit` | Integer | 50 | — | supported | read by the purge service |
+| `percentRepairedCheckIntervalMinutes` | Integer | 30 | — | supported | read by the percent-repaired check and the scheduler |
 | `scheduleRetryOnError` | Boolean | false | `REAPER_SCHEDULE_RETRY_ON_ERROR` | supported | |
 | `scheduleRetryDelay` | ISO-8601 duration | `PT1H` | `REAPER_SCHEDULE_RETRY_DELAY` | supported | |
 | `autoScheduling` | object | null (off) | — | supported | null or absent turns auto scheduling off |
@@ -55,7 +55,7 @@ behavior behind each row is captured in `go/internal/config/testdata/yaml/`.
 | `autoScheduling.initialDelayPeriod`, `periodBetweenPolls`, `timeBeforeFirstSchedule` | ISO-8601 duration | null | `REAPER_AUTO_SCHEDULING_INITIAL_DELAY_PERIOD`, `…_PERIOD_BETWEEN_POLLS`, `…_TIME_BEFORE_FIRST_SCHEDULE` | supported | refused when null and auto scheduling is on, because Java fails on them |
 | `autoScheduling.scheduleSpreadPeriod` | ISO-8601 duration | null (no spread) | `REAPER_AUTO_SCHEDULING_SCHEDULE_SPREAD_PERIOD` | supported | |
 | `autoScheduling.excludedKeyspaces`, `excludedClusters` | list of strings | `[]` | `REAPER_AUTO_SCHEDULING_EXCLUDED_KEYSPACES`, `…_CLUSTERS` | supported | `~` is `[]` |
-| `autoScheduling.adaptive`, `incremental`, `subrangeIncrementalRepair` | Boolean | false | `REAPER_AUTO_SCHEDULING_ADAPTIVE`, `…_INCREMENTAL`, — | supported | |
+| `autoScheduling.adaptive`, `incremental`, `subrangeIncrementalRepair` | Boolean | false | `REAPER_AUTO_SCHEDULING_ADAPTIVE`, `…_INCREMENTAL`, — | supported | `subrangeIncrementalRepair: true` makes auto-scheduled units subrange incremental, and so incremental, even with `incremental: false` |
 | `autoScheduling.percentUnrepairedThreshold` | Integer | -1 | `REAPER_AUTO_SCHEDULING_PERCENT_UNREPAIRED_THRESHOLD` | supported | |
 | `httpManagement.enabled` | Boolean | false | `REAPER_HTTP_MANAGEMENT_ENABLE` | supported | false means JMX, which Validate refuses |
 | `httpManagement.managementApiPort` | Integer | 8080 | `REAPER_HTTP_MANAGEMENT_PORT` | supported | |

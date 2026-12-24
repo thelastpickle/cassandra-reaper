@@ -59,3 +59,11 @@ changes behavior, so every key family must be honored before files are accepted.
   caller adds `<file> has an error:` (one violation) or `<file> has the following errors:`
   (several).
 - **Unstable text:** Jackson's "Did you mean" list changes order between runs, so never compare it.
+
+## Note from CFG-06
+
+- **`clusterTimeoutInDays: 0` (or `~`)** gives the facade's fallback of 7 in Go, where Java uses a
+  zero-day timeout. A deviation visible only in file mode: list it with the file-mode release
+  notes. `TestClusterFacade_clusterTimeoutInDays` pins it.
+- `repairThreadCount`, `segmentCount` (debug line only) and
+  `autoScheduling.subrangeIncrementalRepair` now take effect from `Config`; nothing else to wire.
