@@ -120,6 +120,7 @@ updates this table in the same commit and adds a forward note to every ticket th
 | `Config.SegmentCount`, `RepairThreadCount`, `ClusterTimeoutInDays`, `RepairRunThreadCount` | 05 | 06 |
 | `config.Connector`, `config.HTTPSConnector` (with `ExcludedProtocols`, `ExcludedCipherSuites`, `TLSVersions()`, `CipherSuites()`), `Server.ApplicationConnectors`, `Server.AdminConnectors`, `Server.ShutdownGracePeriod` | 07 | 08, 14 |
 | package `internal/logging`: `LoggerAttr = "logger"`, `ThreadAttr = "thread"`, `For(name string) *slog.Logger`; test-only `loggingtest.Install`, `Capture`, `Checker`, `ServerErrorLog`; guard `guardedTrees`, `checkTree` | 09 | 10, 11, 12 |
+| `logging.Named(base *slog.Logger, name string) *slog.Logger`; test-only `loggingtest.Recorder`, `Record`; guard `allowedRoots` (`file:func`) | 10 | 11, 14, 15 |
 | `logging.Config`, `LoggerConfig`, `Appender`, `FileAppender`, `Formatter`, `Sink`, `NewHandler(cfg, stdout, stderr) (slog.Handler, io.Closer, error)` | 11 | 12, 13, 14, 15 |
 | `logging.ParsePattern(pattern string, zone *time.Location) (Formatter, error)` | 12 | 14, 15 |
 | `config.TemplateVarFor(path string) (string, bool)` | 15 | 16 |
@@ -193,6 +194,8 @@ This list is the index.
 | CFG-02 | 03, 04, 15, 16 | An empty variable never takes its default; the second pass substitutes values again; substitution runs in comments; read files with `DecodeSource`, then `Substitute`; error texts |
 | CFG-09 | 10 | Widen `guardedTrees`; `TestMain` with `loggingtest.Install`; net/http and stdlib `log` lines have no name; add `log.Print*` to the guard |
 | CFG-09 | 11, 12 | `logger` is a top-level `WithAttrs` attribute; `ThreadAttr` is reserved and unset |
+| CFG-10 | 11 | One `logger` per record; Go-only names; `config.NewLogger` is the guard's only production root (`allowedRoots`): update it when replacing `NewLogger` |
+| CFG-10 | 14 | `http.request` already names the Go-only "HTTP request" debug line |
 | CFG-05 | 06 | Defaults and null rules of the four new fields; wire `RepairThreadCount` and `AutoScheduling.SubrangeIncrementalRepair` |
 | CFG-05 | 07, 11 | Hook signatures, decoder helpers, two path forms, error order, fuzzy enums, console threshold ALL |
 | CFG-05 | 15, 16 | `Warning` format, refusals as `*StartupError` at a path, `ValidationError` without the header |

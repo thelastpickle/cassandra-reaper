@@ -35,3 +35,10 @@ until this ticket lands.
   - `external` has `enabled`.
   - An unknown type falls back to `logback-access`; a null `type` is an unknown field.
 - **Not checked yet:** appender content (two `yamlDeviations` in the capture test refuse first).
+
+## Note from CFG-10
+
+- `http.request` is already the logger of the Go-only "HTTP request" debug line that
+  `internal/api`'s `loggingMiddleware` logs for every request (`requestLogger` in
+  `internal/api/middleware.go`). CFG-14 decides whether the request log replaces that line or
+  takes another logger, so that `loggers: {http.request: ...}` still means what it means in Java.

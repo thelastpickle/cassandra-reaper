@@ -93,3 +93,23 @@ appenders per logger with additivity, and a threshold per appender.
   Dropwizard's source, not INFO).
 - The decoder helpers are the same as for CFG-07: see that ticket's note from CFG-05.
 - **Path forms:** Bean Validation paths print as `a[0].b`; Jackson's decode errors as `a.[0].b`.
+
+## Note from CFG-10
+
+- **One `logger` per record.** Every record of the module carries exactly one top-level
+  `logger` attribute (the `cmd/reaper` app test `TestServer_everyRecordNamed` checks every line
+  from startup to shutdown). Components take the root logger, unnamed, and name each part with
+  `logging.Named(base, name)` (nil base: `logging.For`). The routing handler can rely on a
+  single name.
+- **Go-only names** (see `internal/logging/doc.go`): `http.request` for the API's "HTTP request"
+  debug line, `org.eclipse.jetty.server.Server` for net/http's error log and "HTTP server
+  stopped", `org.eclipse.jetty.server.AbstractConnector` for "Started ... connector",
+  `io.dropwizard.jersey.errors.LoggingExceptionMapper` for "Error handling a request",
+  `io.cassandrareaper.ReaperApplication` for `config.Startup`'s warnings (logged before
+  `slog.SetDefault`, on the logger `Startup` builds).
+- **The guard's only production root** is `config.NewLogger`'s `slog.New`, allowed by the exact
+  entry `internal/config/logging.go:NewLogger` in `allowedRoots`
+  (`internal/logging/guard_test.go`). When CFG-11 replaces `NewLogger`, update that entry to the
+  new root (and nothing else). The other entries are `internal/logging`'s own implementation.
+- `loggingtest.Recorder` records each record's level, message and logger names, for tests that
+  assert on names.
