@@ -160,3 +160,37 @@ func TestServerErrorLog(t *testing.T) {
 		t.Errorf("output = %q, want it to contain %q", buf.String(), want)
 	}
 }
+
+func TestRecorder(t *testing.T) {
+	r := NewRecorder()
+	l := slog.New(r)
+	l.Debug("a")
+	l.With(logging.LoggerAttr, "x").Info("b", "k", 1)
+	l.With(logging.LoggerAttr, "x").Warn("c", logging.LoggerAttr, "y")
+	l.WithGroup("g").With(logging.LoggerAttr, "x").Error("d")
+	l.With(logging.LoggerAttr, "x").WithGroup("g").Info("e", logging.LoggerAttr, "z")
+	got := r.Records()
+	want := []Record{
+		{Level: slog.LevelDebug, Message: "a"},
+		{Level: slog.LevelInfo, Message: "b", Loggers: []string{"x"}},
+		{Level: slog.LevelWarn, Message: "c", Loggers: []string{"x", "y"}},
+		{Level: slog.LevelError, Message: "d"},
+		{Level: slog.LevelInfo, Message: "e", Loggers: []string{"x"}},
+	}
+	if !slices.EqualFunc(got, want, func(a, b Record) bool {
+		return a.Level == b.Level && a.Message == b.Message && slices.Equal(a.Loggers, b.Loggers)
+	}) {
+		t.Errorf("Records() = %+v, want %+v", got, want)
+	}
+}
+
+func TestRecord_Logger(t *testing.T) {
+	if got := (Record{Loggers: []string{"x"}}).Logger(); got != "x" {
+		t.Errorf("one name: %q", got)
+	}
+	for _, r := range []Record{{}, {Loggers: []string{"x", "y"}}} {
+		if got := r.Logger(); got != "" {
+			t.Errorf("Logger() of %v = %q, want \"\"", r.Loggers, got)
+		}
+	}
+}

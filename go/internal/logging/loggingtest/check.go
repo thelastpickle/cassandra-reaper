@@ -144,3 +144,86 @@ const ServerLogger = "loggingtest.Server"
 func ServerErrorLog() *log.Logger {
 	return slog.NewLogLogger(logging.For(ServerLogger).Handler(), slog.LevelInfo)
 }
+
+// Record is what a Recorder keeps of a log record: its level, message and the values of its
+// top-level logger attributes, in order (none, one, or more for a logger named twice).
+type Record struct {
+	Level   slog.Level
+	Message string
+	Loggers []string
+}
+
+// Logger is the record's logger name, or "" unless it has exactly one.
+func (r Record) Logger() string {
+	if len(r.Loggers) != 1 {
+		return ""
+	}
+	return r.Loggers[0]
+}
+
+// Recorder is a slog.Handler keeping every record, at every level, for tests that assert on
+// logger names.
+type Recorder struct {
+	loggers []string // top-level logger attributes added by WithAttrs
+	grouped bool
+	state   *recorderState
+}
+
+type recorderState struct {
+	mu      sync.Mutex
+	records []Record
+}
+
+// NewRecorder returns an empty Recorder.
+func NewRecorder() *Recorder { return &Recorder{state: &recorderState{}} }
+
+// Records returns the records handled so far, in order.
+func (r *Recorder) Records() []Record {
+	r.state.mu.Lock()
+	defer r.state.mu.Unlock()
+	return slices.Clone(r.state.records)
+}
+
+// Enabled reports true: every record is kept.
+func (r *Recorder) Enabled(context.Context, slog.Level) bool { return true }
+
+// Handle keeps rec.
+func (r *Recorder) Handle(_ context.Context, rec slog.Record) error {
+	loggers := slices.Clone(r.loggers)
+	if !r.grouped {
+		rec.Attrs(func(a slog.Attr) bool {
+			if a.Key == logging.LoggerAttr {
+				loggers = append(loggers, a.Value.String())
+			}
+			return true
+		})
+	}
+	r.state.mu.Lock()
+	r.state.records = append(r.state.records, Record{Level: rec.Level, Message: rec.Message, Loggers: loggers})
+	r.state.mu.Unlock()
+	return nil
+}
+
+// WithAttrs returns a Recorder for the logger with attrs added.
+func (r *Recorder) WithAttrs(attrs []slog.Attr) slog.Handler {
+	d := *r
+	if !r.grouped {
+		d.loggers = slices.Clone(r.loggers)
+		for _, a := range attrs {
+			if a.Key == logging.LoggerAttr {
+				d.loggers = append(d.loggers, a.Value.String())
+			}
+		}
+	}
+	return &d
+}
+
+// WithGroup returns a Recorder for the logger with the group opened.
+func (r *Recorder) WithGroup(name string) slog.Handler {
+	if name == "" {
+		return r
+	}
+	d := *r
+	d.grouped = true
+	return &d
+}

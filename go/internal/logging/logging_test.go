@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"log/slog"
+	"strings"
 	"testing"
 )
 
@@ -66,5 +67,22 @@ func TestFor_loggerOutsideGroups(t *testing.T) {
 func TestAttrNames(t *testing.T) {
 	if LoggerAttr != "logger" || ThreadAttr != "thread" {
 		t.Errorf("LoggerAttr %q, ThreadAttr %q; the ledger fixes logger and thread", LoggerAttr, ThreadAttr)
+	}
+}
+
+func TestNamed_nilBaseIsTheDefault(t *testing.T) {
+	buf := setDefault(t)
+	Named(nil, "a.B").Info("m")
+	if rec := decode(t, buf); rec[LoggerAttr] != "a.B" || rec["msg"] != "m" {
+		t.Errorf("record = %v, want logger a.B from the default handler", rec)
+	}
+}
+
+func TestNamed_baseGetsOneName(t *testing.T) {
+	buf := &bytes.Buffer{}
+	base := slog.New(slog.NewTextHandler(buf, nil)).With("k", 1)
+	Named(base, "a.B").Info("m")
+	if got := strings.Count(buf.String(), " "+LoggerAttr+"="); got != 1 || !strings.Contains(buf.String(), " k=1 "+LoggerAttr+"=a.B\n") {
+		t.Errorf("record %q: want k=1 and one logger=a.B", buf.String())
 	}
 }
