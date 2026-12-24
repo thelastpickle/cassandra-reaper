@@ -329,3 +329,22 @@ func TestRenderImageConfig_templateVerbatim(t *testing.T) {
 		t.Error("RenderImageConfig(env) differs from RenderImageConfig(ImageEnv(env))")
 	}
 }
+
+func TestExpandHeredoc(t *testing.T) {
+	get := func(name string) string { return map[string]string{"A": `x"${B}`, "B": "b"}[name] }
+	for _, tc := range []struct{ in, want string }{
+		{"${A}${B}", `x"${B}b`},
+		{"k: ${A}\n", "k: x\"${B}\n"},
+		{`"$(echo "${A}" | sed 's/"/\\"/g')"`, `"x\"${B}"`},
+		{"$", "$"},
+		{"a$b ${B", "a$b ${B"},
+		{`$(echo "${A}"`, `$(echo "x"${B}"`},
+		{"${}", ""},
+	} {
+		var b bytes.Buffer
+		expandHeredoc(&b, tc.in, get)
+		if b.String() != tc.want {
+			t.Errorf("expandHeredoc(%q) = %q, want %q", tc.in, b.String(), tc.want)
+		}
+	}
+}

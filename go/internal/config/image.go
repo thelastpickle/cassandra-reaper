@@ -23,12 +23,12 @@ var embeddedTemplate []byte
 // Any other failure (permission, a directory) is an error naming the path, never a silent fall
 // back to the embedded copy.
 func LoadImageTemplate(path string) ([]byte, error) {
-	b, err := os.ReadFile(path)
+	b, err := os.ReadFile(path) //nolint:gosec // G304: the operator's template path (ImageTemplatePath in production)
 	if errors.Is(err, fs.ErrNotExist) {
 		return bytes.Clone(embeddedTemplate), nil
 	}
 	if err != nil {
-		return nil, fmt.Errorf("read the config template %s: %w", path, err)
+		return nil, fmt.Errorf("config template: %w", err) // the *fs.PathError names the path
 	}
 	return b, nil
 }
