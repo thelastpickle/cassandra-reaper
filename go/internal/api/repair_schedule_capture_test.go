@@ -21,9 +21,14 @@ import (
 	"time"
 )
 
-// utcLocal makes time.Local UTC for the test, as the captured JVM's zone.
+// utcLocal makes time.Local UTC for the test, as the captured JVM's zone. TestMain already sets
+// it, so this writes only if a test changed it: a write while an earlier test's connection
+// goroutines read time.Local (net/http's setState calls time.Now) is a data race.
 func utcLocal(t *testing.T) {
 	t.Helper()
+	if time.Local == time.UTC {
+		return
+	}
 	saved := time.Local
 	time.Local = time.UTC
 	t.Cleanup(func() { time.Local = saved })

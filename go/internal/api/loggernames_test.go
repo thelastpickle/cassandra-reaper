@@ -7,11 +7,17 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/thelastpickle/cassandra-reaper/go/internal/logging/loggingtest"
 )
 
-func TestMain(m *testing.M) { os.Exit(loggingtest.Install(m)) }
+// TestMain sets the process zone to UTC, the captured JVM's, before any test or server
+// goroutine runs (see utcLocal), and checks every record carries a logger name.
+func TestMain(m *testing.M) {
+	time.Local = time.UTC
+	os.Exit(loggingtest.Install(m))
+}
 
 // wantLogger maps a message prefix to the Java logger its records must carry.
 type wantLogger struct{ prefix, logger string }
