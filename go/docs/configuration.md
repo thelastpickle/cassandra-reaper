@@ -196,4 +196,66 @@ responses. `gzip: ~` fails validation.
 
 ## `logging`
 
-To come with CFG-11.
+Dropwizard's `DefaultLoggingFactory`, its `loggers` (a level string or a `LoggerConfiguration`)
+and its appenders (`AbstractAppenderFactory`'s keys, `ConsoleAppenderFactory`,
+`FileAppenderFactory`), at Dropwizard 5.0.2 with logback 1.5.34. Paths below are relative to
+`logging`. Go routes records as logback does: a logger's level is its own or its nearest
+configured ancestor's (`a.b` covers `a.b.c` and `a.b$c`, not `a.bc`), else the root's; a record
+goes to its logger's appenders and each ancestor's, stopping after the first logger with
+`additive: false`, else ending with the root's; each appender drops records below its
+threshold. The root's level does not filter a child logger's records. `ROOT` (any case) under
+`loggers` is the root logger: its level wins over `level`, its appenders come before
+`appenders`.
+
+Every appender still prints Go's text format: `logFormat` and `timeZone` take effect with
+CFG-12, and file appenders are written with CFG-13 (until then a file appender stops Go at
+startup; file mode is not on yet). Env mode reads only `REAPER_LOGGING_ROOT_LEVEL` and
+`REAPER_LOGGING_APPENDERS_CONSOLE_THRESHOLD`; `REAPER_LOGGING_LOGGERS` and the console log format
+are warned until CFG-15.
+
+Logger objects are bound by Dropwizard only when it configures logging at startup, with a
+mapper of its own: unknown keys are ignored and nothing is validated. What fails there (a value
+that does not bind, a logger given as a number or `~`, a null appender, a console `target: ~`, a
+`messageRate` of 0) makes Java Reaper fail to start; Go refuses it at its path, after the
+file's decode and validation errors.
+
+| Key | Java type | Default | `REAPER_*` | Treatment | Note |
+|---|---|---|---|---|---|
+| `logging` | `LoggingFactory` | `default` | — | supported | `~` is the default factory |
+| `type` | type id | `default` | — | supported | `external` is refused: Dropwizard would leave logging to logback's own files. An unknown id is `default`; `type: ~` is an unknown field |
+| `level` | String, `@NotNull` | `INFO` | `REAPER_LOGGING_ROOT_LEVEL` | supported | read as logback does: a level name in any case, `off` (YAML false) is OFF, `on` is TRACE, anything else is INFO. `~` fails validation |
+| `loggers` | map of logger name to level or object, `@NotNull` | `{}` | `REAPER_LOGGING_LOGGERS` | supported | a level string (or YAML boolean), or an object below. `~` fails to bind |
+| `appenders` | list of appenders, `@Valid @NotNull` | one console appender | — | supported | `[]` writes nothing. `~` fails to bind; a null item is refused (Java fails at startup) |
+
+A logger object (`LoggerConfiguration`, bound at startup):
+
+| Key | Java type | Default | Treatment | Note |
+|---|---|---|---|---|
+| `level` | String | `INFO` | supported | as `level` above; `~` is INFO |
+| `additive` | boolean | true | supported | `~` is false (a primitive) |
+| `appenders` | list of appenders | `[]` | supported | as `appenders`, without validation |
+
+An appender, `type: console` or `type: file` (required; a missing, null or unknown type, `CONSOLE`
+included, fails at the item). `syslog`, `tcp`, `udp` and `tls` are refused: Go Reaper does not
+write them.
+
+| Key | Java type | Default | `REAPER_*` | Treatment | Note |
+|---|---|---|---|---|---|
+| `threshold` | String (a level) | TRACE (ALL in Go) | `REAPER_LOGGING_APPENDERS_CONSOLE_THRESHOLD` | supported | read as `level`; `~` is INFO |
+| `logFormat` | String | null (`%-5p [%d{ISO8601,<zone>}] %c: %m%n%dwREx`) | `REAPER_LOGGING_APPENDERS_CONSOLE_LOG_FORMAT` | supported | takes effect with CFG-12; `''` is the default pattern |
+| `timeZone` | TimeZone | `UTC` | — | supported | `TimeZone.getTimeZone`: a zone ID (case matters), Java's short IDs (`PST`), `GMT+2`, or GMT for anything else; `system` is the machine's zone. `~` fails to bind. Takes effect with CFG-12 |
+| `layout` | layout factory | null | — | supported when null | Reaper's jar registers no layout type: any other value fails to bind |
+| `filterFactories` | list of filters | `[]` | — | refused unless `[]` | a filter drops records (Reaper's jar knows only the request log's `uri` filter). `~` fails to bind |
+| `messageRate` | Duration, `@MinDuration(0, exclusive)`, `@MaxDuration(1 minute)` | null | — | refused when set | logback would drop the records over the rate |
+| `queueSize` | int, `@Min(1)` | 256 | — | warned | Go writes each record when it is logged, with no async queue; `~` is 0 and fails validation |
+| `discardingThreshold` | int | -1 | — | warned | as above |
+| `neverBlock` | boolean | false | — | warned | as above |
+| `includeCallerData` | boolean | false | — | warned | Go records carry no caller data |
+| `target` (`console`) | enum `STDOUT`, `STDERR` (any case) | `STDOUT` | — | supported | `~` fails validation |
+| `currentLogFilename` (`file`) | String | null | — | supported (CFG-13) | null only with `archive: true` |
+| `archive` (`file`) | boolean | true | — | supported (CFG-13) | |
+| `archivedLogFilenamePattern` (`file`) | String | null | — | supported (CFG-13) | required when `archive` is true |
+| `archivedFileCount` (`file`) | int, `@Min(0)` | 5 | — | supported (CFG-13) | |
+| `maxFileSize`, `totalSizeCap` (`file`) | DataSize | null | — | supported (CFG-13) | text only (`10MiB`). `maxFileSize` needs `%i` in the pattern, and `%i` needs `maxFileSize`; `totalSizeCap` needs `%d` with `maxFileSize` (Dropwizard's validation methods) |
+| `bufferSize` (`file`) | DataSize, `@MinDataSize(1 B)` | 8 KiB | — | warned | Go writes each record when it is logged. `~` is refused (Java fails at startup) |
+| `immediateFlush` (`file`) | boolean | true | — | warned | as above |

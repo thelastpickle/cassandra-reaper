@@ -101,3 +101,15 @@ template read like any other file.
   (`REAPER_CASS_CLUSTER_NAME="my: cluster"`, a multi-line bind host) makes the rendered file
   invalid YAML, as in Java; `storageType: *` (`REAPER_STORAGE_TYPE='*'`) too. Errors then point
   at rendered lines: map them to variables where `TemplateVarFor` can.
+
+## Note from CFG-11
+
+- Env mode still fills `logging.Config` by hand in `Load`: the root level, one console appender
+  with `REAPER_LOGGING_APPENDERS_CONSOLE_THRESHOLD`, target stdout, UTC, `LogFormat ""` (Go's
+  text format through `textFormatter`). `REAPER_LOGGING_LOGGERS` is parsed into
+  `Config.LoggingEnvLoggers` (env-only) and warned; `REAPER_LOGGING_APPENDERS_CONSOLE_LOG_FORMAT`
+  is warned in `validate.go`. The cutover renders them through the template and `decodeLogging`,
+  then drops `LoggingEnvLoggers` and the two warnings.
+- The image's `loggers: {}` default and any `REAPER_LOGGING_LOGGERS` value become real
+  `logging.loggers` entries: `decodeLogging` reads a level string or a logger object, and the
+  routing handler applies them (that is the visible change the ledger lists).

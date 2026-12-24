@@ -51,3 +51,27 @@ family.
 
 - `logging.ThreadAttr = "thread"` is reserved, but nothing sets it yet, so `%t` prints `main` on
   every line. If this ticket wants role names (for example per repair runner), it sets them.
+
+## Note from CFG-11
+
+- **The contract.** `logging.Formatter` is `Format(r slog.Record, logger string) []byte`. The
+  record is already merged: the logger's `With` attributes, its groups applied (nested
+  `slog.Group` values), then the record's own, in slog's order. `logger` is the route's name (""
+  for the root); the `logger` attribute is still in the record (the placeholder prints it), so
+  a pattern formatter should skip it when it prints the rest. The handler formats once per
+  distinct (`LogFormat`, zone) pair and serializes writes per sink.
+- **What to replace.** `textFormatter` in `internal/logging/text.go`: `NewHandler` passes
+  `func(Appender) Formatter { return textFormatter{} }` to `newHandler`; make it build the
+  pattern formatter from `a.LogFormat` and `a.TimeZone`, and keep `textFormatter` for
+  `LogFormat == ""`, which is what env mode sets until CFG-15.
+- **`DefaultLogFormat`** is `%-5p [%d{ISO8601,%dwTimeZone}] %c: %m%n%dwREx`: DropwizardLayout
+  builds its pattern with the zone ID where `%dwTimeZone` is, and `buildLayout` replaces
+  `%dwTimeZone` in a user `logFormat` with the zone ID too, so `ParsePattern` must substitute it.
+  The decoder stores `DefaultLogFormat` for an absent, null or empty `logFormat`.
+- **Zones.** `Appender.TimeZone` comes from `config.javaTimeZone` (`TimeZone.getTimeZone`'s
+  rules): Java's short IDs (`PST`) hold their target zone (`America/Los_Angeles`), so the ID
+  `%dwTimeZone` gets differs from Java's while the offsets agree; custom `GMT+02:00` zones are
+  `time.FixedZone`s named as Java names them; `system` is `time.Local`. `time.LoadLocation` needs
+  zone data at run time: check that the image has it (or import `time/tzdata`) before file mode.
+- **Exceptions.** `%dwREx` (the default's last element) is Dropwizard's root-cause-first
+  throwable converter; decide what Go prints for it (records carry an `err` attribute at most).

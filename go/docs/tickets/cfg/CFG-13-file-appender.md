@@ -34,3 +34,24 @@ With a fake clock and a temp directory:
 ## Acceptance criteria
 - Java's packaged sample's file appender (`src/packaging/resource/cassandra-reaper.yaml`)
   produces `reaper.log` and `reaper-<date>.log.gz` archives with Java's names.
+
+## Note from CFG-11
+
+- **The error to replace.** `builder.appenders` in `internal/logging/handler.go` returns
+  `<path>: file appenders are not supported yet (CFG-13 adds them)` for `Type == "file"`, with the
+  path `logging.appenders.[i]` or `logging.loggers.<name>.appenders.[i]`. Build a file `Sink`
+  there (one per distinct `CurrentLogFilename`, so two appenders on one file share a lock) and
+  add it to `core.sinks`, which the `io.Closer` closes.
+- **The closer.** `config.Startup` drops `NewHandler`'s `io.Closer` (console sinks never close
+  stdout or stderr). File sinks need it closed at shutdown: return it from `Startup` or keep it
+  where `cmd/reaper` stops the server.
+- **Validation done.** `decodeLogging` already ports `FileAppenderFactory`'s five
+  `@ValidationMethod`s (with Java's messages, captured in `logging-file-*`), `@Min(0)` on
+  `archivedFileCount`, `@MinDataSize(1)` on `bufferSize`, and refuses `bufferSize: ~` (Java's
+  build dereferences it). `FileAppender.MaxFileSize` and `TotalSizeCap` are 0 when absent.
+- **Not validated: file appenders under `loggers`.** Dropwizard binds logger objects at startup
+  without Bean Validation, so a logger's file appender with `archive: true` and no pattern loads,
+  and Java then fails in logback (`The FileNamePattern option must be set before using
+  TimeBasedRollingPolicy`). Decide what Go does with such an appender when it builds it.
+- `bufferSize` and `immediateFlush` are warned as performance keys; revisit if the file sink
+  buffers.

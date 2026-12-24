@@ -42,3 +42,12 @@ until this ticket lands.
   `internal/api`'s `loggingMiddleware` logs for every request (`requestLogger` in
   `internal/api/middleware.go`). CFG-14 decides whether the request log replaces that line or
   takes another logger, so that `loggers: {http.request: ...}` still means what it means in Java.
+
+## Note from CFG-11
+
+- Request-log appenders can reuse `logging.Appender` and `config.decodeAppender` (console and
+  file, `AbstractAppenderFactory`'s keys, the refused types). The request log's own
+  `FilterFactory` is the `uri` filter (`UriFilterFactory{uris}`): `filterShape` in
+  `logging_keys.go` already binds it; the logging block refuses filters, the request log may
+  support them.
+- Its layout is logback-access's, not `DropwizardLayout`: `DefaultLogFormat` does not apply.

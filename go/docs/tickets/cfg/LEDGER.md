@@ -122,6 +122,7 @@ updates this table in the same commit and adds a forward note to every ticket th
 | package `internal/logging`: `LoggerAttr = "logger"`, `ThreadAttr = "thread"`, `For(name string) *slog.Logger`; test-only `loggingtest.Install`, `Capture`, `Checker`, `ServerErrorLog`; guard `guardedTrees`, `checkTree` | 09 | 10, 11, 12 |
 | `logging.Named(base *slog.Logger, name string) *slog.Logger`; test-only `loggingtest.Recorder`, `Record`; guard `allowedRoots` (`file:func`) | 10 | 11, 14, 15 |
 | `logging.Config`, `LoggerConfig`, `Appender`, `FileAppender`, `Formatter`, `Sink`, `NewHandler(cfg, stdout, stderr) (slog.Handler, io.Closer, error)` | 11 | 12, 13, 14, 15 |
+| `logging.DefaultConfig()`, `DefaultLogFormat`, `LevelAll`, `LevelOff`, `ParseLevel`; `config.decodeAppender`, `javaTimeZone`, `Config.LoggingEnvLoggers` (env-only until 15) | 11 | 12, 13, 14, 15 |
 | `logging.ParsePattern(pattern string, zone *time.Location) (Formatter, error)` | 12 | 14, 15 |
 | `config.TemplateVarFor(path string) (string, bool)` | 15 | 16 |
 
