@@ -230,21 +230,19 @@ func (c *core) compute(name string) *route {
 
 // parent is the logger name above name: up to its last '.' or '$', "" (the root) for none.
 func parent(name string) string {
-	if i := strings.LastIndexAny(name, ".$"); i >= 0 {
-		return name[:i]
-	}
-	return ""
+	return name[:max(strings.LastIndexAny(name, ".$"), 0)]
 }
 
 // Enabled reports whether a record at level l can be written. Without a name from With, the
 // record's own logger attribute may still pick a route: the answer is then for the lowest level
-// any route writes, and Handle decides.
+// any route writes, and Handle decides. No record is written at LevelOff or above: logback has
+// no such record level.
 func (h *handler) Enabled(_ context.Context, l slog.Level) bool {
 	m := h.core.minLevel
 	if h.named {
 		m = h.core.resolve(h.name).min
 	}
-	return m < LevelOff && l >= m
+	return l >= m && l < LevelOff
 }
 
 // Handle writes r to every appender of its logger's route that takes its level.
@@ -260,7 +258,7 @@ func (h *handler) Handle(_ context.Context, r slog.Record) error {
 		})
 	}
 	rt := h.core.resolve(name)
-	if r.Level < rt.level {
+	if r.Level < rt.level || r.Level >= LevelOff {
 		return nil
 	}
 	var (
