@@ -78,14 +78,19 @@ before CFG-15 whether Docker moves to Java's suites.
 3. **`bindHost` forms**: `127.0.0.1` (loopback only), `::1`, `0.0.0.0`, `""` (all interfaces),
    a host name (`localhost`). `net.JoinHostPort` brackets IPv6. Task 3.
 4. **Client certificates**: `needClientAuth` (no cert → handshake fails; a cert not from the
-   trust store fails), `wantClientAuth` (no cert → served; a bad cert → as Java: capture it),
-   neither; and both set (Java's rule wins; capture). With no `trustStorePath`, the key store is
-   the trust store (CFG-07 note). Task 2.
-5. **Store types and aliases**: `keyStoreType` given and not matching the file, a PKCS12 file
-   read as JKS and the reverse, `certAlias` naming no entry or a trusted-cert entry, a key store
-   with two keys and no alias. JDK 17's `keystore.type.compat` lets a JKS `KeyStore` load a
-   PKCS12 file and the reverse, so the ticket's "it is an error, as in Java" must be checked:
-   the capture wins. Task 1 and 2.
+   trust store fails), `wantClientAuth` (no cert → served; an untrusted cert → the handshake
+   fails, as `VerifyClientCertIfGiven`: captured), neither; and both set (`needClientAuth` wins:
+   captured). With no `trustStorePath`, the key store is the trust store (captured). A trust
+   store with no password: JKS loads without its integrity check and trusts its entries; a
+   keytool PKCS12 loads but trusts nothing (captured). Task 2.
+5. **Store types and aliases** (corrected by the Task 1 captures): a `keyStoreType` or
+   `trustStoreType` that does not match the file is **not** an error in Java (both directions
+   serve), so the store type is ignored and the format detected. `certAlias` naming no entry, a
+   trusted-cert entry, or a key under another case (`WRONG` for `wrong`) starts, and the
+   handshake fails (no certificate). An SNI name matching a key entry's certificate (Jetty's
+   `X509.matches`) selects that entry even over `certAlias`. Without `certAlias` and no SNI
+   match, Java serves the first key alias in `java.util.HashMap` order (SunX509), not the first
+   in alias order. Task 1 and 2.
 
 ---
 
