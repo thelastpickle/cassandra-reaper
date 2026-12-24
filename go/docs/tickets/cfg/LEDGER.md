@@ -177,6 +177,8 @@ Re-check them whenever `master` is merged.
 | `internal/config/testdata/substitution/*.out` | `Substitute.java` run on the master jar (commons-text 1.15.0, Dropwizard 5.0.2 source providers), JDK 17 on macOS | `86623305` | CFG-02 |
 | `internal/config/testdata/yaml/*.out` | CFG-01's `Capture.java` (extended: `x()` method probes, a list index past the end reads null) on the master jar | `86623305` | CFG-05 |
 | `internal/config/testdata/yaml/server-*.out` | `Capture.java` (extended: `@class` probe) on the master jar; `bindHost: ''` checked against a real Jetty `ServerConnector` | `86623305` | CFG-07 |
+| `internal/config/image/cassandra-reaper.yml` (embedded, one source comment added) | `src/server/src/main/docker/cassandra-reaper.yml` | `86623305` | CFG-03 |
+| `internal/config/testdata/java-image/*` (Dockerfile, template, entrypoint and configure scripts, byte-identical) and `testdata/image/*.out` | `src/server/src/main/docker/*`, run by `render.sh` in `bash:5` (bash 5.3, busybox sh and sed) | `86623305` | CFG-03 |
 
 ## Forward notes
 
@@ -197,6 +199,8 @@ This list is the index.
 | CFG-07 | 08 | `Load` leaves the new fields empty; port 0, empty lists, `''` binds loopback; clashes found at bind time; use `TLSVersions()`/`CipherSuites()` |
 | CFG-07 | 14 | Refusals to replace; Java logs requests to the console when `requestLog` is absent; the factory types |
 | CFG-01 | 11 | `loggers` values are a level or an object; `Level()` rules (`off`, `on`, unknown is INFO) |
+| CFG-03 | 04 | The java-image directory, `render.sh` and the capture tool exist; `/bin/bash` link; refined rules; seven unloadable captures; multi-line quoted values unverified against Jackson |
+| CFG-03 | 15 | `LoadImageTemplate` + `ImageEnv(os.LookupEnv)`; TLS enable is any non-empty value; `JMX_ADDRESS_TRANSLATOR_*` unknown today and refused once rendered (Docker-mode change); exact storage `case`; unquoted values |
 
 ## Batch reports
 

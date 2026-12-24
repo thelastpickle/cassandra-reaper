@@ -78,3 +78,26 @@ template read like any other file.
   caller adds `<file> has an error:` (one violation) or `<file> has the following errors:`
   (several).
 - **Unstable text:** Jackson's "Did you mean" list changes order between runs, so never compare it.
+
+## Note from CFG-03
+
+- **Wiring:** read the template with `LoadImageTemplate(ImageTemplatePath)` (a missing file
+  gives the embedded copy; an unreadable path or a directory is an error naming the path), and
+  pass `ImageEnv(os.LookupEnv)` to both `RenderImageConfig` and `Substitute`. `ImageEnv` leaves
+  `JWT_SECRET` and `REAPER_SCHEDULE_RETRY_*` unset, so the template's `${X:-d}` defaults apply.
+  `RenderImageConfig`'s error is always nil today.
+- **`REAPER_SERVER_TLS_ENABLE` is "any non-empty value"** (`[ -z ]`): `false` selects the HTTPS
+  connector, as in Java and as today's `Load` already does (it warns on a value other than
+  `true`). Keep that warning.
+- **`JMX_ADDRESS_TRANSLATOR_TYPE` / `_MAPPING`** have no `REAPER_` prefix and are in neither
+  `SupportedVars` nor `IgnoredVars`, so today Go ignores them silently. Rendered, any non-empty
+  type writes `jmxAddressTranslator:`, which Java refuses (abstract type) and `FromYAML` refuses
+  at the same path (CFG-05). That is a Docker-mode change (today: started; after: refused, as in
+  Java): check it against the stop conditions before the switch.
+- **`REAPER_STORAGE_TYPE` is matched exactly** by the script's `case`: `Memory`, `memory ` or
+  `""` write no `persistenceStoragePath` (and `cassandra` writes the `cassandra:` block). Check
+  that today's `Load` and the new path agree on those values.
+- **Values are pasted unquoted**, so a value with `: ` or a newline in an unquoted position
+  (`REAPER_CASS_CLUSTER_NAME="my: cluster"`, a multi-line bind host) makes the rendered file
+  invalid YAML, as in Java; `storageType: *` (`REAPER_STORAGE_TYPE='*'`) too. Errors then point
+  at rendered lines: map them to variables where `TemplateVarFor` can.

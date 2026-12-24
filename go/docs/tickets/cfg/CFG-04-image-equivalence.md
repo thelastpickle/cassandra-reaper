@@ -36,3 +36,31 @@ same variables and comparing the results.
   `${A:-${UNSET}}` gives `alpha}`.
 - **Substitution ignores YAML.** It runs inside comments, quotes and keys, so an undefined `${X}`
   in a comment is an error.
+
+## Note from CFG-03
+
+- **Already there:** `internal/config/testdata/java-image/` (the master `86623305` scripts,
+  Dockerfile and template, byte-identical, scripts mode 0755), `render.sh` (entrypoint.sh's
+  config-writing lines, `configure-jmx-credentials.sh` left out) and the capture tool
+  (`go run ./internal/config/testdata/java-image/capture [case ...]` from `go/`). The tool passes
+  the Java Dockerfile's `ENV` block, then the case, as `docker run -e` exec arguments. CFG-04
+  adds the CI job, the tree comparison, the operator environments and the "every variable once"
+  matrix; it may reuse the tool and the 59 cases of `testdata/image/`.
+- **`bash:5` has no `/bin/bash`**, which the scripts' `#!` needs: `render.sh` links
+  `/usr/local/bin/bash` there (the Java image's `apk add bash` provides it).
+- **Case names must differ in more than case:** on macOS `metrics_True.json` overwrote
+  `metrics_true.json` (now `metrics_capital_True`).
+- **Rules the captures refined** (all ported, see `image_render.go`): `echo` prints nothing for
+  any `-[neE]+` argument (`-nn`, `-neE`); mappings are read with `read -r` (backslashes literal),
+  keep spaces and tabs, drop one trailing empty field, read only the first line (a value that
+  starts with a newline gives `ipTranslations:` with no items); `JMX_ADDRESS_TRANSLATOR_TYPE=" "`
+  appends `type:  `.
+- **Seven captures are not a loadable config** (listed in `unparsedImageCases`, the same in Java
+  since the scripts do not quote): leave them out of the tree comparison or compare the error.
+  `read_user_dollar` fails only on `${HOME}`: the Java container has `HOME` (and `PATH`,
+  `HOSTNAME`) set, which the case environment does not, so substitute with the container's
+  environment if you compare it.
+- **Unverified against Jackson:** a double-quoted value continued on a line at column 0
+  (`read_user_multiline`, `read_user_trailing_newlines`, `cassandra_auth_echo`) parses in
+  `yamldoc`; CFG-01 has no capture of that shape. The equivalence job compares Go with Go's
+  parser, so check one such case against the master jar.
