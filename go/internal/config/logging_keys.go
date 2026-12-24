@@ -225,10 +225,9 @@ func appenderFields(d *decoder, a *logging.Appender) fields {
 		"threshold": func(v *yamldoc.Node) { a.Threshold, _ = d.level(v) },
 		// buildLayout keeps the default pattern for a null or empty logFormat.
 		"logFormat": func(v *yamldoc.Node) {
-			if s, ok := d.str(v); ok && s != "" {
+			a.LogFormat = logging.DefaultLogFormat
+			if s, _ := d.str(v); s != "" {
 				a.LogFormat = s
-			} else {
-				a.LogFormat = logging.DefaultLogFormat
 			}
 		},
 		// No DiscoverableLayoutFactory is registered in Reaper's jar: only null binds.
@@ -390,47 +389,47 @@ func capitalized(id string) bool {
 	return true
 }
 
-// customGMT reads Java's custom zone IDs: GMT, a sign, then h, hh, hmm or hhmm, or h:mm or
-// hh:mm, with hours up to 23 and minutes up to 59. Its ID is GMT±hh:mm.
+// customGMT is java.util.TimeZone.parseCustomTimeZone (Java 17): GMT, a sign, then digits with
+// at most one ':'. Without one, up to two digits are hours and more are hhmm; with one, up to two
+// digits of hours (none is 0) and exactly two of minutes. Hours are up to 23, minutes up to 59.
+// Its ID is GMT±hh:mm.
 func customGMT(id string) (*time.Location, bool) {
 	rest, ok := strings.CutPrefix(id, "GMT")
 	if !ok || len(rest) < 2 || (rest[0] != '+' && rest[0] != '-') {
 		return nil, false
 	}
-	sign, digits := rest[:1], rest[1:]
-	h, m, colon := digits, "", strings.IndexByte(digits, ':')
-	switch {
-	case colon >= 0:
-		h, m = digits[:colon], digits[colon+1:]
-		if len(m) != 2 {
+	hours, num, delims, n := 0, 0, 0, 0
+	for _, c := range rest[1:] {
+		switch {
+		case c == ':':
+			if delims > 0 || n > 2 {
+				return nil, false
+			}
+			hours, num, n = num, 0, 0
+			delims++
+		case c < '0' || c > '9':
 			return nil, false
+		default:
+			num = num*10 + int(c-'0')
+			n++
 		}
-	case len(digits) > 2:
-		h, m = digits[:len(digits)-2], digits[len(digits)-2:]
 	}
-	hours, err1 := strconv.Atoi(h)
-	minutes := 0
-	var err2 error
-	if m != "" {
-		minutes, err2 = strconv.Atoi(m)
-	}
-	if err1 != nil || err2 != nil || len(h) == 0 || len(h) > 2 || !digitsOnly(h+m) || hours > 23 || minutes > 59 {
+	switch {
+	case delims == 0 && n <= 2:
+		hours, num = num, 0
+	case delims == 0:
+		hours, num = num/100, num%100
+	case n != 2:
 		return nil, false
 	}
-	offset := (hours*60 + minutes) * 60
-	if sign == "-" {
+	if hours > 23 || num > 59 {
+		return nil, false
+	}
+	offset := (hours*60 + num) * 60
+	if rest[0] == '-' {
 		offset = -offset
 	}
-	return time.FixedZone("GMT"+sign+twoDigits(hours)+":"+twoDigits(minutes), offset), true
-}
-
-func digitsOnly(s string) bool {
-	for _, r := range s {
-		if r < '0' || r > '9' {
-			return false
-		}
-	}
-	return true
+	return time.FixedZone("GMT"+rest[:1]+twoDigits(hours)+":"+twoDigits(num), offset), true
 }
 
 func twoDigits(n int) string {

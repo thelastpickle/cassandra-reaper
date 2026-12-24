@@ -448,3 +448,31 @@ func TestDecodeLogging_routingCapture(t *testing.T) {
 		out.Reset()
 	}
 }
+
+// A null and a scalar fail to bind with different messages, at the key's path.
+func TestDecodeLogging_bindErrors(t *testing.T) {
+	for block, want := range map[string]string{
+		"  loggers: ~":   "logging.loggers: cannot bind null",
+		"  loggers: x":   "logging.loggers: cannot bind: expected a mapping",
+		"  appenders: ~": "logging.appenders: cannot bind null",
+		"  appenders: [{type: console, timeZone: ~}]": "logging.appenders.[0].timeZone: cannot bind null",
+		"  appenders: [{type: console, layout: {}}]":  "logging.appenders.[0].layout: " + errLayout.Error(),
+		"  appenders: [{type: CONSOLE}]":              "logging.appenders.[0]: " + errAppenderType.Error(),
+	} {
+		_, _, err := fromLogging(t, block)
+		if err == nil || err.Error() != want {
+			t.Errorf("%s: %v, want %s", block, err, want)
+		}
+	}
+	// logFormat: an empty or null pattern is the default one; any other is kept.
+	for block, want := range map[string]string{
+		"  appenders: [{type: console, logFormat: ''}]": logging.DefaultLogFormat,
+		"  appenders: [{type: console, logFormat: ~}]":  logging.DefaultLogFormat,
+		"  appenders: [{type: console, logFormat: x}]":  "x",
+	} {
+		c, _, err := fromLogging(t, block)
+		if err != nil || c.Logging.Appenders[0].LogFormat != want {
+			t.Errorf("%s: %v, %+v", block, err, c)
+		}
+	}
+}

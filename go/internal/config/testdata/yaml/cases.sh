@@ -876,3 +876,10 @@ lg file-name-null "$FA" "  appenders: [{type: file, archivedLogFilenamePattern: 
 lg file-unknown "" "  appenders: [{type: file, currentLogFilename: /r.log, archive: false, fooBar: 1}]"
 lg file-target "" "  appenders: [{type: file, currentLogFilename: /r.log, archive: false, target: stdout}]"
 lg file-violations "" "  appenders: [{type: file, archivedFileCount: -1, bufferSize: 0B, archivedLogFilenamePattern: /r-%i.log}]"
+lg file-buffer-1 "" "  appenders: [{type: file, currentLogFilename: /r.log, archive: false, bufferSize: 1B}]"
+lg file-noarchive-pattern-i "$FA" "  appenders: [{type: file, currentLogFilename: /r.log, archive: false, archivedLogFilenamePattern: /r-%i.log}]"
+lg file-noarchive-max "$FA" "  appenders: [{type: file, currentLogFilename: /r.log, archive: false, maxFileSize: 1MiB, totalSizeCap: 1GiB}]"
+lg file-max-cap "$FA" "  appenders: [{type: file, archivedLogFilenamePattern: /r-%d-%i.log, maxFileSize: 1MiB, totalSizeCap: 1GiB}]"
+for z in GMT+10 GMT+:30 GMT++2 GMT+2a GMT+123:00 /UTC Europe/ Europe//Paris GMT+1:5a; do
+  n=$(printf '%s' "$z" | tr '/+:' 'spc'); lg "console-timezone-x-$n" "$CA" "  appenders: [{type: console, timeZone: '$z'}]"
+done
