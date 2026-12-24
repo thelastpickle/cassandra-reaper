@@ -1,0 +1,9 @@
+OK
+logging@class=DefaultLoggingFactory
+logging.level@level=ERROR
+logging@configure=ok
+logging.appenders[0]@class=ConsoleAppenderFactory
+logback:ROOT@level=ERROR
+logback:ROOT@effective=ERROR
+logback:ROOT@additive=true
+logback:ROOT@appenders=1

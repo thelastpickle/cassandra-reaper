@@ -1,0 +1,2 @@
+OK
+logging@configure=failed: Wrong format of logger 'a' / Cannot deserialize value of type `java.util.ArrayList<io.dropwizard.logging.common.AppenderFactory<ch.qos.logback.classic.spi.ILoggingEvent>>` from String value (token `JsonToken.VALUE_STRING`)  at [Source: UNKNOWN; byte offset: #UNKNOWN] (through reference chain: io.dropwizard.logging.common.LoggerConfiguration["appenders"])

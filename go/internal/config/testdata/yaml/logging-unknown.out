@@ -1,0 +1,8 @@
+ERROR
+logging-unknown.yml has an error:
+  * Unrecognized field at: logging.fooBar
+    Did you mean?:
+      - loggers
+      - level
+      - appenders
+

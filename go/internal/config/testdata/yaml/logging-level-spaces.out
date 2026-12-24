@@ -1,0 +1,9 @@
+OK
+logging@class=DefaultLoggingFactory
+logging.level@level=DEBUG
+logging@configure=ok
+logging.appenders[0]@class=ConsoleAppenderFactory
+logback:ROOT@level=DEBUG
+logback:ROOT@effective=DEBUG
+logback:ROOT@additive=true
+logback:ROOT@appenders=1

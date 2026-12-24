@@ -1,0 +1,5 @@
+OK
+logging.appenders[0].threshold=OFF
+logging.appenders[0].logFormat=null
+logging.appenders[0].timeZone.ID=UTC
+logging.appenders[0].target=STDOUT

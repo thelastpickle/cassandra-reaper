@@ -1,0 +1,4 @@
+ERROR
+logging-loggers-null.yml has an error:
+  * Failed to parse configuration at: logging.loggers; Cannot invoke "java.util.Map.size()" because "m" is null (through reference chain: io.cassandrareaper.ReaperApplicationConfiguration["logging"]->io.dropwizard.logging.common.DefaultLoggingFactory["loggers"])
+

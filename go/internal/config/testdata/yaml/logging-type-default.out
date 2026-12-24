@@ -1,0 +1,5 @@
+OK
+logging@class=DefaultLoggingFactory
+logging.level@level=INFO
+logging@configure=ok
+logging.appenders[0]@class=ConsoleAppenderFactory

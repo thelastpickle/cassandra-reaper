@@ -1,0 +1,5 @@
+ERROR
+logging-scalar.yml has an error:
+  * Failed to parse configuration at: logging; Cannot construct instance of `io.dropwizard.logging.common.DefaultLoggingFactory` (although at least one Creator exists): no String-argument constructor/factory method to deserialize from String value ('x')
+ at [Source: UNKNOWN; byte offset: #UNKNOWN] (through reference chain: io.cassandrareaper.ReaperApplicationConfiguration["logging"])
+

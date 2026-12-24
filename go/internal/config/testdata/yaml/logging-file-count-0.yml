@@ -1,0 +1,9 @@
+# probe: logging.appenders[0].currentLogFilename, logging.appenders[0].archive, logging.appenders[0].archivedLogFilenamePattern, logging.appenders[0].archivedFileCount, logging.appenders[0].maxFileSize.toBytes(), logging.appenders[0].totalSizeCap.toBytes()
+storageType: memory
+hangingRepairTimeoutMins: 30
+incrementalRepair: false
+repairIntensity: 0.9
+repairParallelism: DATACENTER_AWARE
+repairRunThreadCount: 15
+logging:
+  appenders: [{type: file, currentLogFilename: /r.log, archivedLogFilenamePattern: /r-%d.log, archivedFileCount: 0}]

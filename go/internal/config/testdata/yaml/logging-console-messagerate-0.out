@@ -1,0 +1,4 @@
+ERROR
+logging-console-messagerate-0.yml has an error:
+  * logging.appenders[0].messageRate must be greater than 0 SECONDS
+

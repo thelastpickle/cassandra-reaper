@@ -648,3 +648,231 @@ sv simple-connector-null "" "  type: simple
   connector: ~"
 sv metricprefix-null "server.metricPrefix" "  metricPrefix: ~"
 sv rl-external-enabled-null "server.getRequestLogFactory().enabled" "  requestLog: {type: external, enabled: ~}"
+
+# The Dropwizard logging block (CFG-11). lg name probes body: body is the logging block's
+# content. logging@configure runs DefaultLoggingFactory.configure, as Dropwizard does at startup,
+# and logback:<name>@<attr> then reads logback's logger <name>.
+lg() { mk "logging-$1" "$2" "" "logging:
+$3"; }
+LP="logging@class, logging.level@level, logging@configure, logging.appenders[0]@class"
+CA="logging.appenders[0].threshold, logging.appenders[0].logFormat, logging.appenders[0].timeZone.ID, logging.appenders[0].target"
+CA1=${CA//\[0\]/[1]}
+FA="logging.appenders[0].currentLogFilename, logging.appenders[0].archive, logging.appenders[0].archivedLogFilenamePattern, logging.appenders[0].archivedFileCount, logging.appenders[0].maxFileSize.toBytes(), logging.appenders[0].totalSizeCap.toBytes()"
+lb() { local out="" n; for n in "$@"; do out+="${out:+, }logback:$n@level, logback:$n@effective, logback:$n@additive, logback:$n@appenders"; done; printf '%s' "$out"; }
+mk logging-absent "$LP, $CA, $(lb ROOT)" "" ""
+mk logging-null "$LP, $CA, $(lb ROOT)" "" "logging: ~"
+mk logging-empty "$LP, $CA, $(lb ROOT)" "" "logging: {}"
+mk logging-scalar "" "" "logging: x"
+mk logging-list "" "" "logging: [x]"
+lg type-default "$LP" "  type: default"
+lg type-external "logging@class" "  type: external"
+lg type-external-keys "" "  type: external
+  level: DEBUG"
+lg type-bogus "$LP" "  type: bogus"
+lg type-null "" "  type: ~"
+lg unknown "" "  fooBar: 1"
+# Case-only variants get their own suffix: the file names must differ on a case-insensitive disk.
+for l in ALL TRACE DEBUG INFO WARN ERROR OFF bogus 5; do
+  lg "level-$l" "$LP, $(lb ROOT)" "  level: $l"
+done
+lg level-lower "$LP, $(lb ROOT)" "  level: debug"
+lg level-mixed "$LP, $(lb ROOT)" "  level: Warn"
+lg level-off-unquoted "$LP, $(lb ROOT)" "  level: off"
+lg level-off-quoted "$LP, $(lb ROOT)" "  level: 'off'"
+lg level-on "$LP, $(lb ROOT)" "  level: on"
+lg level-empty "$LP, $(lb ROOT)" "  level: ''"
+lg level-spaces "$LP, $(lb ROOT)" "  level: ' debug '"
+lg level-null "" "  level: ~"
+lg level-list "" "  level: [DEBUG]"
+# loggers
+lg loggers-null "" "  loggers: ~"
+lg loggers-empty "$LP, $(lb ROOT a)" "  loggers: {}"
+lg loggers-scalar "" "  loggers: x"
+lg loggers-list "" "  loggers: [a]"
+lg loggers-strings "logging@configure, $(lb a a.b c d e f g)" "  loggers:
+    a: DEBUG
+    a.b: off
+    c: on
+    d: bogus
+    e: ''
+    f: 'off'
+    g: Warn"
+lg loggers-hierarchy "logging@configure, $(lb ROOT a a.b a.b.c a.bc b a\$b)" "  level: WARN
+  loggers:
+    a: DEBUG
+    a.b: ERROR"
+lg loggers-root "logging@configure, $(lb ROOT)" "  level: WARN
+  loggers:
+    ROOT: DEBUG"
+lg loggers-root-lower "logging@configure, $(lb ROOT root)" "  level: WARN
+  loggers:
+    root: ERROR"
+lg loggers-root-object "logging@configure, $(lb ROOT)" "  level: WARN
+  loggers:
+    ROOT: {level: TRACE, additive: false, appenders: [{type: console}]}"
+lg loggers-trailing-dot "logging@configure, $(lb a. a a.x)" "  loggers:
+    a.: DEBUG"
+lg loggers-empty-name "logging@configure, $(lb ROOT)" "  level: WARN
+  loggers:
+    '': DEBUG"
+lg logger-object "logging@configure, $(lb a ROOT)" "  loggers:
+    a:
+      level: DEBUG
+      additive: false
+      appenders: [{type: console, threshold: WARN}]"
+lg logger-object-nolevel "logging@configure, $(lb a)" "  loggers:
+    a: {additive: false}"
+lg logger-object-empty "logging@configure, $(lb a)" "  loggers:
+    a: {}"
+lg logger-object-level-null "logging@configure, $(lb a)" "  loggers:
+    a: {level: ~}"
+lg logger-object-level-off "logging@configure, $(lb a)" "  loggers:
+    a: {level: off}"
+lg logger-additive-maybe "logging@configure" "  loggers:
+    a: {additive: maybe}"
+lg logger-additive-null "logging@configure, $(lb a)" "  loggers:
+    a: {additive: ~}"
+lg logger-unknown "logging@configure" "  loggers:
+    a: {level: DEBUG, fooBar: 1}"
+lg logger-null "logging@configure" "  loggers:
+    a: ~"
+lg logger-number "logging@configure" "  loggers:
+    a: 5"
+lg logger-list "logging@configure" "  loggers:
+    a: [DEBUG]"
+lg logger-appenders-null "logging@configure" "  loggers:
+    a: {appenders: ~}"
+lg logger-appenders-scalar "logging@configure" "  loggers:
+    a: {appenders: x}"
+lg logger-appender-bogus "logging@configure" "  loggers:
+    a: {appenders: [{type: bogus}]}"
+lg logger-appender-notype "logging@configure" "  loggers:
+    a: {appenders: [{threshold: INFO}]}"
+lg logger-appender-unknown "logging@configure" "  loggers:
+    a: {appenders: [{type: console, fooBar: 1}]}"
+lg logger-appender-target-null "logging@configure" "  loggers:
+    a: {appenders: [{type: console, target: ~}]}"
+lg logger-appender-queue0 "logging@configure, $(lb a)" "  loggers:
+    a: {appenders: [{type: console, queueSize: 0}]}"
+lg logger-appender-rate0 "logging@configure" "  loggers:
+    a: {appenders: [{type: console, messageRate: 0s}]}"
+lg logger-appender-rate-over "logging@configure, $(lb a)" "  loggers:
+    a: {appenders: [{type: console, messageRate: 2 minutes}]}"
+lg logger-appender-lenient "logging@configure, $(lb a)" "  loggers:
+    a: {appenders: [{type: console, threshold: ~, timeZone: bogus, discardingThreshold: -5}]}"
+lg logger-appender-timezone-null "logging@configure" "  loggers:
+    a: {appenders: [{type: console, timeZone: ~}]}"
+lg logger-appender-filters-null "logging@configure" "  loggers:
+    a: {appenders: [{type: console, filterFactories: ~}]}"
+lg logger-appender-layout "logging@configure" "  loggers:
+    a: {appenders: [{type: console, layout: {type: json}}]}"
+lg logger-appender-null-item "logging@configure" "  loggers:
+    a: {appenders: [~]}"
+lg logger-level-list "logging@configure" "  loggers:
+    a: {level: [DEBUG]}"
+lg logger-level-number "logging@configure, $(lb a)" "  loggers:
+    a: {level: 5}"
+lg logger-additive-text "logging@configure, $(lb a)" "  loggers:
+    a: {additive: 'false'}"
+lg logger-additive-number "logging@configure, $(lb a)" "  loggers:
+    a: {additive: 0}"
+lg logger-appender-syslog "logging@configure, $(lb a)" "  loggers:
+    a: {appenders: [{type: syslog}]}"
+lg logger-appender-file "" "  loggers:
+    a: {appenders: [{type: file, archive: false, currentLogFilename: /tmp/cfg11.log}]}"
+# appenders
+lg appenders-null "" "  appenders: ~"
+lg appenders-empty "$LP, $(lb ROOT)" "  appenders: []"
+lg appenders-scalar "" "  appenders: x"
+lg appenders-null-item "logging@configure" "  appenders: [~]"
+lg appender-notype "" "  appenders: [{threshold: INFO}]"
+lg appender-type-null "" "  appenders: [{type: ~}]"
+lg appender-bogus "" "  appenders: [{type: bogus}]"
+lg appender-upper "" "  appenders: [{type: CONSOLE}]"
+for t in syslog tcp udp tls; do
+  lg "appender-$t" "logging.appenders[0]@class" "  appenders: [{type: $t}]"
+done
+lg appender-unknown "" "  appenders: [{type: console, fooBar: 1}]"
+lg console-defaults "$LP, $CA" "  appenders: [{type: console}]"
+lg console-two "$LP, $CA, logging.appenders[1]@class, $CA1, $(lb ROOT)" "  appenders: [{type: console}, {type: console, target: stderr}]"
+for v in stdout STDERR; do lg "console-target-$v" "$CA" "  appenders: [{type: console, target: $v}]"; done
+lg console-target-mixed "$CA" "  appenders: [{type: console, target: Stderr}]"
+lg console-target-bogus "" "  appenders: [{type: console, target: bogus}]"
+lg console-target-null "" "  appenders: [{type: console, target: ~}]"
+lg console-target-dash "$CA" "  appenders: [{type: console, target: ' std-err '}]"
+for v in WARN OFF ALL bogus; do lg "console-threshold-$v" "$CA" "  appenders: [{type: console, threshold: $v}]"; done
+lg console-threshold-lower "$CA" "  appenders: [{type: console, threshold: debug}]"
+lg console-threshold-off-unquoted "$CA" "  appenders: [{type: console, threshold: off}]"
+lg console-threshold-null "$CA" "  appenders: [{type: console, threshold: ~}]"
+lg console-logformat "$CA" "  appenders: [{type: console, logFormat: '%-5level %logger: %msg%n'}]"
+lg console-logformat-empty "$CA" "  appenders: [{type: console, logFormat: ''}]"
+lg console-logformat-null "$CA" "  appenders: [{type: console, logFormat: ~}]"
+lg console-timezone-lower-utc "$CA" "  appenders: [{type: console, timeZone: utc}]"
+lg console-timezone-lower-paris "$CA" "  appenders: [{type: console, timeZone: europe/paris}]"
+for v in UTC Europe/Paris Etc/UTC bogus system GMT GMT+2 GMT-05:30 UTC+2 PST EST Z Local ''; do
+  lg "console-timezone-$(echo "$v" | tr -dc 'A-Za-z0-9+-')" "$CA" "  appenders: [{type: console, timeZone: '$v'}]"
+done
+lg console-timezone-null "" "  appenders: [{type: console, timeZone: ~}]"
+lg console-timezone-number "$CA" "  appenders: [{type: console, timeZone: 5}]"
+lg console-queuesize "logging.appenders[0].queueSize" "  appenders: [{type: console, queueSize: 10}]"
+lg console-queuesize-0 "" "  appenders: [{type: console, queueSize: 0}]"
+lg console-queuesize-null "logging.appenders[0].queueSize" "  appenders: [{type: console, queueSize: ~}]"
+lg console-queuesize-text "" "  appenders: [{type: console, queueSize: abc}]"
+lg console-discarding "logging.appenders[0].discardingThreshold" "  appenders: [{type: console, discardingThreshold: 0}]"
+lg console-discarding-default "logging.appenders[0].discardingThreshold" "  appenders: [{type: console, discardingThreshold: -1}]"
+lg console-neverblock "" "  appenders: [{type: console, neverBlock: true}]"
+lg console-neverblock-false "" "  appenders: [{type: console, neverBlock: false}]"
+lg console-messagerate "logging.appenders[0].messageRate" "  appenders: [{type: console, messageRate: 1s}]"
+lg console-messagerate-0 "" "  appenders: [{type: console, messageRate: 0s}]"
+lg console-messagerate-max "logging.appenders[0].messageRate" "  appenders: [{type: console, messageRate: 1 minute}]"
+lg console-messagerate-over "" "  appenders: [{type: console, messageRate: 2 minutes}]"
+lg console-messagerate-null "logging.appenders[0].messageRate" "  appenders: [{type: console, messageRate: ~}]"
+lg console-messagerate-bare "" "  appenders: [{type: console, messageRate: 5}]"
+lg console-callerdata "logging.appenders[0].includeCallerData" "  appenders: [{type: console, includeCallerData: true}]"
+lg console-callerdata-false "logging.appenders[0].includeCallerData" "  appenders: [{type: console, includeCallerData: false}]"
+lg console-filters-empty "logging.appenders[0].filterFactories" "  appenders: [{type: console, filterFactories: []}]"
+lg console-filters-uri "" "  appenders: [{type: console, filterFactories: [{type: uri, uris: [/ping]}]}]"
+lg console-filters-bogus "" "  appenders: [{type: console, filterFactories: [{type: bogus}]}]"
+lg console-filters-null "" "  appenders: [{type: console, filterFactories: ~}]"
+lg console-layout-null "logging.appenders[0].layout" "  appenders: [{type: console, layout: ~}]"
+lg console-layout-json "" "  appenders: [{type: console, layout: {type: json}}]"
+lg console-layout-empty "" "  appenders: [{type: console, layout: {}}]"
+lg console-violations "" "  appenders: [{type: console, queueSize: 0, messageRate: 0s, target: ~}, {type: console, queueSize: -1}]"
+# file appenders
+lg file-all "$LP, $FA" "  appenders:
+    - type: file
+      currentLogFilename: /var/log/reaper.log
+      archive: true
+      archivedLogFilenamePattern: /var/log/reaper-%d-%i.log.gz
+      archivedFileCount: 7
+      maxFileSize: 10MiB
+      totalSizeCap: 1GiB
+      bufferSize: 16KiB
+      immediateFlush: false
+      threshold: INFO
+      timeZone: Europe/Paris
+      logFormat: '%m%n'"
+lg file-defaults "$FA" "  appenders: [{type: file, currentLogFilename: /r.log, archivedLogFilenamePattern: /r-%d.log}]"
+lg file-noarchive "$FA" "  appenders: [{type: file, currentLogFilename: /r.log, archive: false}]"
+lg file-noarchive-noname "" "  appenders: [{type: file, archive: false}]"
+lg file-noname "$FA" "  appenders: [{type: file, archivedLogFilenamePattern: /r-%d.log}]"
+lg file-nopattern "" "  appenders: [{type: file, currentLogFilename: /r.log}]"
+lg file-count-0 "$FA" "  appenders: [{type: file, currentLogFilename: /r.log, archivedLogFilenamePattern: /r-%d.log, archivedFileCount: 0}]"
+lg file-count-neg "" "  appenders: [{type: file, currentLogFilename: /r.log, archivedLogFilenamePattern: /r-%d.log, archivedFileCount: -1}]"
+lg file-count-null "$FA" "  appenders: [{type: file, currentLogFilename: /r.log, archivedLogFilenamePattern: /r-%d.log, archivedFileCount: ~}]"
+lg file-maxsize-i "$FA" "  appenders: [{type: file, currentLogFilename: /r.log, archivedLogFilenamePattern: /r-%i.log, maxFileSize: 1MB}]"
+lg file-maxsize-noi "" "  appenders: [{type: file, currentLogFilename: /r.log, archivedLogFilenamePattern: /r-%d.log, maxFileSize: 1MB}]"
+lg file-i-nomaxsize "" "  appenders: [{type: file, currentLogFilename: /r.log, archivedLogFilenamePattern: /r-%i.log}]"
+lg file-cap-i "" "  appenders: [{type: file, currentLogFilename: /r.log, archivedLogFilenamePattern: /r-%i.log, maxFileSize: 1MB, totalSizeCap: 10MB}]"
+lg file-cap-d "$FA" "  appenders: [{type: file, currentLogFilename: /r.log, archivedLogFilenamePattern: /r-%d.log, totalSizeCap: 10MB}]"
+lg file-maxsize-bare "" "  appenders: [{type: file, currentLogFilename: /r.log, archive: false, maxFileSize: 1024}]"
+lg file-maxsize-null "$FA" "  appenders: [{type: file, currentLogFilename: /r.log, archive: false, maxFileSize: ~}]"
+lg file-buffer-0 "" "  appenders: [{type: file, currentLogFilename: /r.log, archive: false, bufferSize: 0B}]"
+lg file-buffer-null "" "  appenders: [{type: file, currentLogFilename: /r.log, archive: false, bufferSize: ~}]"
+lg file-buffer "" "  appenders: [{type: file, currentLogFilename: /r.log, archive: false, bufferSize: 1KiB}]"
+lg file-flush "" "  appenders: [{type: file, currentLogFilename: /r.log, archive: false, immediateFlush: false}]"
+lg file-archive-null "$FA" "  appenders: [{type: file, currentLogFilename: /r.log, archive: ~}]"
+lg file-name-null "$FA" "  appenders: [{type: file, archivedLogFilenamePattern: /r-%d.log, currentLogFilename: ~}]"
+lg file-unknown "" "  appenders: [{type: file, currentLogFilename: /r.log, archive: false, fooBar: 1}]"
+lg file-target "" "  appenders: [{type: file, currentLogFilename: /r.log, archive: false, target: stdout}]"
+lg file-violations "" "  appenders: [{type: file, archivedFileCount: -1, bufferSize: 0B, archivedLogFilenamePattern: /r-%i.log}]"

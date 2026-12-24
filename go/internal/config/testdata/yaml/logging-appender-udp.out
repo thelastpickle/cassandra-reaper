@@ -1,0 +1,2 @@
+OK
+logging.appenders[0]@class=UdpSocketAppenderFactory

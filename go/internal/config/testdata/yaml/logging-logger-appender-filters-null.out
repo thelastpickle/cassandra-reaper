@@ -1,0 +1,2 @@
+OK
+logging@configure=failed: Wrong format of logger 'a' / Cannot invoke "java.util.Collection.toArray()" because "c" is null (through reference chain: io.dropwizard.logging.common.LoggerConfiguration["appenders"]->java.util.ArrayList[0]->io.dropwizard.logging.common.ConsoleAppenderFactory["filterFactories"]) / Cannot invoke "java.util.Collection.toArray()" because "c" is null

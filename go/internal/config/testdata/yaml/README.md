@@ -16,7 +16,14 @@ The cases (`cases.sh`):
   `httpClientConfiguration` (Java has no `httpClient` key), `metrics`, `admin`, `health`;
 - `server-*` (CFG-07): Dropwizard's `server` block: connectors (`@class` probes name the bound
   connector type), HTTPS keys and their validation, protocol and cipher-suite lists, context
-  paths, Jetty tuning, `gzip`, `requestLog`.
+  paths, Jetty tuning, `gzip`, `requestLog`;
+- `logging-*` (CFG-11): Dropwizard's `logging` block: levels, `loggers` (strings and objects),
+  console and file appenders and their validation, the refused appender types. Logger objects are
+  bound only when Dropwizard configures logging at startup, so these cases probe
+  `logging@configure` and then logback's loggers (`logback:<name>@level`, `@effective`,
+  `@additive`, `@appenders`). `logging-routing.yaml` is a whole Reaper config run with
+  `java -jar <jar> server`; `logging-routing.log` is its console output (each appender prints a
+  prefix naming it).
 
 Source: Reaper master commit `86623305` (Dropwizard 5.0.2), Java 17.
 

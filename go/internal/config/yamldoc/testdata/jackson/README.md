@@ -6,7 +6,9 @@ what Java made of it:
 
 - `OK`, then `<path>=<value>` for each path named in the file's first line
   (`# probe: <path>, ...`), as `String.valueOf` prints the getter's value. A path ending in
-  `@level` prints the logback level `DefaultLoggingFactory.toLevel` gives for the text.
+  `@level` prints the logback level `DefaultLoggingFactory.toLevel` gives for the text; `@class`
+  the bound class; `@configure` runs the logging factory's `configure` as Dropwizard does at
+  startup; `logback:<name>@<attr>` then reads a logback logger (see `Capture.java`).
 - `ERROR`, then the exception message (Dropwizard's `ConfigurationParsingException`, a
   validation error, or another exception).
 

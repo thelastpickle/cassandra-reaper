@@ -1,0 +1,6 @@
+OK
+logging@configure=ok
+logback:a@level=INFO
+logback:a@effective=INFO
+logback:a@additive=true
+logback:a@appenders=1

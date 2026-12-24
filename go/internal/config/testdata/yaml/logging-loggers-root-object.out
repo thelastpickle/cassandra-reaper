@@ -1,0 +1,6 @@
+OK
+logging@configure=ok
+logback:ROOT@level=TRACE
+logback:ROOT@effective=TRACE
+logback:ROOT@additive=false
+logback:ROOT@appenders=2

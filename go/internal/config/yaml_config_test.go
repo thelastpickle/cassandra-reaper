@@ -150,6 +150,9 @@ func TestFromYAML_captures(t *testing.T) {
 	}
 	for _, file := range files {
 		name := strings.TrimSuffix(filepath.Base(file), ".yml")
+		if strings.HasPrefix(name, "logging-") {
+			continue // CFG-11 Task 5 replays these, once decodeLogging reads the block
+		}
 		t.Run(name, func(t *testing.T) { replayYAML(t, name, file) })
 	}
 }

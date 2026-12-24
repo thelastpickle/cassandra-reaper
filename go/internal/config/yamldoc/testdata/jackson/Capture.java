@@ -11,12 +11,23 @@
 // "server" read getLoggingFactory() and getServerFactory(). A segment ending in "()" calls the
 // method of that exact name ("isEnableCrossOrigin()", "getMetricsFactory()"). A path ending in
 // "@level" prints the logback level DefaultLoggingFactory.toLevel gives for the text; a path ending
-// in "@class" prints the simple class name of the value (CFG-07: which connector type was bound).
+// in "@class" prints the simple class name of the value (CFG-07: which connector type was bound). A
+// path ending in "@configure" calls configure() on the LoggingFactory it reads, as Dropwizard does
+// at startup (ConfiguredCommand.run), and prints "ok" or "failed: " with the exception's messages,
+// causes included (CFG-11: logger objects are bound only then). A probe "logback:<name>@<attr>",
+// read after a "@configure", reads logback's logger <name> (getLogger: "ROOT" in any case is the
+// root): its own level, effective level, additivity, or the number of appenders attached to it
+// (attr level, effective, additive, appenders; Dropwizard's InstrumentedAppender is not counted).
 
 import io.cassandrareaper.ReaperApplication;
 import io.cassandrareaper.ReaperApplicationConfiguration;
 import io.dropwizard.core.setup.Bootstrap;
+import com.codahale.metrics.MetricRegistry;
 import io.dropwizard.logging.common.DefaultLoggingFactory;
+import io.dropwizard.logging.common.LoggingFactory;
+import ch.qos.logback.classic.LoggerContext;
+import ch.qos.logback.core.Appender;
+import org.slf4j.LoggerFactory;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -77,10 +88,15 @@ public class Capture {
   }
 
   static Object read(Object root, String probe) throws Exception {
+    if (probe.startsWith("logback:")) {
+      return logback(probe.substring("logback:".length()));
+    }
     boolean level = probe.endsWith("@level");
     boolean klass = probe.endsWith("@class");
+    boolean configure = probe.endsWith("@configure");
     String path = level ? probe.substring(0, probe.length() - "@level".length())
-        : klass ? probe.substring(0, probe.length() - "@class".length()) : probe;
+        : klass ? probe.substring(0, probe.length() - "@class".length())
+        : configure ? probe.substring(0, probe.length() - "@configure".length()) : probe;
     String[] parts = path.split("\\.");
     Object cur = root;
     for (int i = 0; i < parts.length && cur != null; i++) {
@@ -111,12 +127,50 @@ public class Capture {
     if (klass) {
       return cur == null ? null : cur.getClass().getSimpleName();
     }
+    if (configure) {
+      try {
+        ((LoggingFactory) cur).configure(new MetricRegistry(), "cassandra-reaper");
+        return "ok";
+      } catch (Exception e) {
+        StringBuilder msg = new StringBuilder("failed: " + e.getMessage());
+        for (Throwable c = e.getCause(); c != null; c = c.getCause()) {
+          msg.append(" / ").append(c.getMessage());
+        }
+        return msg.toString().replace('\n', ' ');
+      }
+    }
     if (level) {
       Method m = DefaultLoggingFactory.class.getDeclaredMethod("toLevel", String.class);
       m.setAccessible(true);
       return m.invoke(null, cur == null ? null : String.valueOf(cur));
     }
     return cur;
+  }
+
+  static Object logback(String spec) {
+    int at = spec.lastIndexOf('@');
+    String attr = spec.substring(at + 1);
+    LoggerContext ctx = (LoggerContext) LoggerFactory.getILoggerFactory();
+    ch.qos.logback.classic.Logger l = ctx.getLogger(spec.substring(0, at));
+    switch (attr) {
+      case "level":
+        return l.getLevel();
+      case "effective":
+        return l.getEffectiveLevel();
+      case "additive":
+        return l.isAdditive();
+      case "appenders":
+        int n = 0;
+        for (var it = l.iteratorForAppenders(); it.hasNext(); ) {
+          Appender<?> a = it.next();
+          if (!a.getClass().getSimpleName().equals("InstrumentedAppender")) {
+            n++;
+          }
+        }
+        return n;
+      default:
+        throw new IllegalArgumentException("no logback attribute " + attr);
+    }
   }
 
   static Object unwrap(Object o) {
