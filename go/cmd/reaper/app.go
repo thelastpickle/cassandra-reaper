@@ -287,7 +287,12 @@ func (a *app) shutdown(ctx context.Context) error {
 func (a *app) stopAll(ctx context.Context) error {
 	var errs []error
 	if a.srv != nil {
-		if err := a.srv.Shutdown(ctx); err != nil {
+		// Dropwizard bounds the connectors' drain by server.shutdownGracePeriod (30 s in Docker
+		// mode, as the overall shutdown).
+		hctx, cancel := context.WithTimeout(ctx, a.cfg.Server.ShutdownGracePeriod)
+		err := a.srv.Shutdown(hctx)
+		cancel()
+		if err != nil {
 			errs = append(errs, err)
 		}
 	}
