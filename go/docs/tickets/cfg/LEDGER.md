@@ -58,14 +58,14 @@ Status values: `todo` · `planned` · `in progress` · `merged` (CI pending) · 
 |---|---|---|---|---|---|---|---|---|
 | [CFG-01](CFG-01-yaml-document.md) | YAML document layer with Jackson semantics | 1.5d | — | 1 | done | `cfg-01-yaml-document` | `cc80fd06` | adds `go.yaml.in/yaml/v3` v3.0.6; 439 captures |
 | [CFG-02](CFG-02-substitution.md) | `${VAR}` substitution as Dropwizard does it | 1d | — | 1 | done | `cfg-02-substitution` | `ce97cec1` | 91 captures; adds `DecodeSource` |
-| [CFG-03](CFG-03-image-template.md) | Render the image's config from `REAPER_*` | 2d | 01, 02 | 2 | merged | `cfg-03-image-template` | `1fda6de2` | 59 captures (bash 5); image ships the template |
+| [CFG-03](CFG-03-image-template.md) | Render the image's config from `REAPER_*` | 2d | 01, 02 | 2 | done | `cfg-03-image-template` | `1fda6de2` | 59 captures (bash 5); image ships the template |
 | [CFG-04](CFG-04-image-equivalence.md) | Prove the rendered config equals the Java image's | 1.5d | 03 | 3 | todo | | | needs Docker in CI |
 | [CFG-05](CFG-05-reaper-settings.md) | Reaper's own settings from the YAML tree | 2d | 01 | 1 | done | `cfg-05-reaper-settings` | `68a0e8c4` | starts `configuration.md`; 356 captures |
 | [CFG-06](CFG-06-wire-new-settings.md) | Use the settings that used to be hard-coded | 1d | 05 | 2 | todo | | | |
 | [CFG-07](CFG-07-server-block.md) | The Dropwizard `server` block | 1.5d | 01 | 1 | done | `cfg-07-server-block` | `3e7ad8c4` | 170 captures; every 5.0.2 field classified |
 | [CFG-08](CFG-08-connectors.md) | Serve every configured connector | 2d | 07 | 2 | todo | | | removes `Server.App/Admin/TLS` |
 | [CFG-09](CFG-09-logger-names-engine.md) | Java logger names, part 1 | 1.5d | — | 1 | done | `cfg-09-logger-names-engine` | `25656080` | new `internal/logging`, `loggingtest` |
-| [CFG-10](CFG-10-logger-names-edges.md) | Java logger names, part 2 | 1.5d | 09 | 2 | todo | | | |
+| [CFG-10](CFG-10-logger-names-edges.md) | Java logger names, part 2 | 1.5d | 09 | 2 | planned | | | |
 | [CFG-11](CFG-11-logging-model.md) | Logging configuration and the routing handler | 2d | 01, 09 | 2 | todo | | | |
 | [CFG-12](CFG-12-logformat.md) | logback `logFormat` patterns | 2d | 11 | 3 | todo | | | |
 | [CFG-13](CFG-13-file-appender.md) | File appender with rotation | 2d | 11 | 3 | todo | | | |
