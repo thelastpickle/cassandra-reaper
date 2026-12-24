@@ -1,7 +1,10 @@
 package tlsstore
 
 import (
+	"bytes"
 	"crypto/x509"
+	"encoding/asn1"
+	"encoding/binary"
 	"os"
 	"path/filepath"
 	"slices"
@@ -122,5 +125,78 @@ func TestLoadStore_pkcs12SeveralKeys(t *testing.T) {
 	_, err := LoadStore(path, Password)
 	if err == nil || !strings.Contains(err.Error(), path) || !strings.Contains(err.Error(), "PKCS12 key stores holding several keys are not supported") {
 		t.Errorf("err = %v", err)
+	}
+}
+
+// emptyChainJKS is a JKS store with one key entry and no certificate chain (and a wrong digest,
+// which a password-less load does not check).
+func emptyChainJKS() []byte {
+	var b bytes.Buffer
+	w32 := func(v uint32) { _ = binary.Write(&b, binary.BigEndian, v) }
+	w32(0xFEEDFEED)
+	w32(2) // version
+	w32(1) // entries
+	w32(1) // private key entry
+	_ = binary.Write(&b, binary.BigEndian, uint16(1))
+	b.WriteString("k")
+	_ = binary.Write(&b, binary.BigEndian, uint64(0)) // timestamp
+	w32(1)
+	b.WriteByte(0) // encrypted key
+	w32(0)         // chain length
+	b.Write(make([]byte, 20))
+	return b.Bytes()
+}
+
+func TestLoadStore_noPasswordEmptyChain(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "empty-chain.jks")
+	if err := os.WriteFile(path, emptyChainJKS(), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	s, err := LoadStore(path, "")
+	if err == nil {
+		t.Fatalf("LoadStore = %+v, want an error", s)
+	}
+	if !strings.Contains(err.Error(), path) || !strings.Contains(err.Error(), `entry "k": no certificate chain`) {
+		t.Errorf("err = %v", err)
+	}
+}
+
+func TestPKCS12KeyAliases_unreadable(t *testing.T) {
+	signed, err := asn1.Marshal(p12PFX{Version: 3, AuthSafe: p12ContentInfo{ContentType: asn1.ObjectIdentifier{1, 2, 840, 113549, 1, 7, 2}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, data := range map[string][]byte{"signedData": signed, "garbage": []byte("nope")} {
+		if got := pkcs12KeyAliases(data); got != nil {
+			t.Errorf("%s: %q, want nil", name, got)
+		}
+	}
+}
+
+func TestFriendlyName(t *testing.T) {
+	attr := func(tag int, value []byte) []p12BagAttribute {
+		v, err := asn1.Marshal(asn1.RawValue{Tag: tag, Bytes: value})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return []p12BagAttribute{
+			{ID: asn1.ObjectIdentifier{1, 2, 840, 113549, 1, 9, 21}, Values: asn1.RawValue{Bytes: v}}, // localKeyId: skipped
+			{ID: oidFriendlyName, Values: asn1.RawValue{Bytes: v}},
+		}
+	}
+	cases := map[string]struct {
+		attrs []p12BagAttribute
+		want  string
+	}{
+		"BMPString":  {attr(asn1.TagBMPString, []byte{0, 'K', 0, 'e', 0, 'Y'}), "key"},
+		"UTF8String": {attr(asn1.TagUTF8String, []byte("key")), ""},
+		"odd length": {attr(asn1.TagBMPString, []byte{0, 'k', 0}), ""},
+		"unreadable": {[]p12BagAttribute{{ID: oidFriendlyName, Values: asn1.RawValue{Bytes: []byte{0xff}}}}, ""},
+		"none":       {nil, ""},
+	}
+	for name, tc := range cases {
+		if got := friendlyName(tc.attrs); got != tc.want {
+			t.Errorf("%s: %q, want %q", name, got, tc.want)
+		}
 	}
 }

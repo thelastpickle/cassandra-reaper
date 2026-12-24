@@ -399,6 +399,8 @@ func TestJettyX509_matches(t *testing.T) {
 		{wild, "0:0:0:0:0:0:0:1", true},
 		{wild, "::2", false},
 		{wild, "999.1.1.1", false},
+		{wild, ".example.com", true}, // Jetty: the domain after the first dot, even at 0
+		{wild, "x:y:z", false},
 	}
 	for _, tc := range cases {
 		if got := newJettyX509(tc.cert).matches(tc.host); got != tc.want {
@@ -414,6 +416,12 @@ func TestJettyX509_matches(t *testing.T) {
 
 // Expected orders printed by JDK 17's java.util.HashMap.keySet() after putting the keys in order
 // (jshell).
+func TestAsciiLower(t *testing.T) {
+	if got := asciiLower("A@Z[aÉ"); got != "a@z[aÉ" {
+		t.Errorf("asciiLower = %q", got)
+	}
+}
+
 func TestJavaHashMapOrder(t *testing.T) {
 	cases := []struct{ keys, want []string }{
 		{[]string{"server", "wrong"}, []string{"server", "wrong"}},
@@ -421,6 +429,15 @@ func TestJavaHashMapOrder(t *testing.T) {
 		{[]string{"alpha", "key2"}, []string{"key2", "alpha"}},
 		{[]string{"BB", "Aa"}, []string{"BB", "Aa"}}, // same hash: insertion order
 		{[]string{"Aa", "BB", "server"}, []string{"Aa", "BB", "server"}},
+		// 12 keys fit a 16-bucket table; the 13th grows it to 32.
+		{
+			[]string{"k0", "k7", "k14", "k21", "k28", "k35", "k42", "k49", "k56", "k63", "k70", "k77"},
+			[]string{"k28", "k49", "k0", "k70", "k42", "k63", "k77", "k21", "k7", "k35", "k56", "k14"},
+		},
+		{
+			[]string{"k0", "k7", "k14", "k21", "k28", "k35", "k42", "k49", "k56", "k63", "k70", "k77", "k84"},
+			[]string{"k0", "k70", "k84", "k42", "k63", "k77", "k21", "k7", "k35", "k56", "k14", "k28", "k49"},
+		},
 		{
 			[]string{"server", "wrong", "alpha", "key1", "key2", "zulu", "a", "b", "first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth", "été", "Aa", "BB"},
 			[]string{"key1", "Aa", "BB", "server", "key2", "a", "b", "tenth", "eighth", "wrong", "second", "sixth", "third", "seventh", "alpha", "ninth", "fifth", "fourth", "zulu", "été", "first"},
@@ -507,19 +524,23 @@ func TestKeySelector(t *testing.T) {
 		certAlias string
 		sni       string
 		want      string // the served CN, "" for none
+		wantErr   string // part of the error when none is served
 	}{
-		{"exact name over wildcard", []string{"w", "e"}, []tls.Certificate{named("w", "*.example.com"), named("e", "a.example.com")}, "", "a.example.com", "e"},
-		{"wildcard", []string{"w", "e"}, []tls.Certificate{named("w", "*.example.com"), named("e", "a.example.com")}, "", "b.example.com", "w"},
-		{"SNI over certAlias", []string{"a", "b"}, []tls.Certificate{named("a.example"), named("b.example")}, "a", "b.example", "b.example"},
-		{"no SNI match: certAlias", []string{"a", "b"}, []tls.Certificate{named("a.example"), named("b.example")}, "b", "c.example", "b.example"},
-		{"no SNI match: hash order", []string{"key1", "alpha"}, []tls.Certificate{named("x"), named("y")}, "", "c.example", "x"},
-		{"no SNI: hash order", []string{"alpha", "key2"}, []tls.Certificate{named("x"), named("y")}, "", "", "y"},
-		{"certAlias missing", []string{"a", "b"}, []tls.Certificate{named("a.example"), named("b.example")}, "c", "", ""},
-		{"one host, one key: no SNI selection", []string{"a"}, []tls.Certificate{named("a.example")}, "b", "a.example", ""},
-		{"a CA is not selected by SNI", []string{"ca", "z"}, []tls.Certificate{ca, named("z.example")}, "z", "ca.example", "z.example"},
-		{"SNI names a key the client cannot use", []string{"r", "e"}, []tls.Certificate{rsa, named("e.example")}, "", "127.0.0.1", ""},
-		{"the client cannot use the first key", []string{"key2", "alpha"}, []tls.Certificate{rsa, named("e.example")}, "", "", "e.example"},
-		{"no key", nil, nil, "", "", ""},
+		{"exact name over wildcard", []string{"w", "e"}, []tls.Certificate{named("w", "*.example.com"), named("e", "a.example.com")}, "", "a.example.com", "e", ""},
+		{"wildcard", []string{"w", "e"}, []tls.Certificate{named("w", "*.example.com"), named("e", "a.example.com")}, "", "b.example.com", "w", ""},
+		{"SNI over certAlias", []string{"a", "b"}, []tls.Certificate{named("a.example"), named("b.example")}, "a", "b.example", "b.example", ""},
+		{"no SNI match: certAlias", []string{"a", "b"}, []tls.Certificate{named("a.example"), named("b.example")}, "b", "c.example", "b.example", ""},
+		{"no SNI match: hash order", []string{"key1", "alpha"}, []tls.Certificate{named("x"), named("y")}, "", "c.example", "x", ""},
+		{"no SNI: hash order", []string{"alpha", "key2"}, []tls.Certificate{named("x"), named("y")}, "", "", "y", ""},
+		{"certAlias missing", []string{"a", "b"}, []tls.Certificate{named("a.example"), named("b.example")}, "c", "", "", `no key "c" in store.jks`},
+		{"one key with a wildcard: SNI selection", []string{"a"}, []tls.Certificate{named("x", "*.example.com")}, "nope", "a.example.com", "x", ""},
+		{"one host, two keys: SNI selection", []string{"ca", "p", "q"}, []tls.Certificate{ca, named("same.example"), named("same.example")}, "q", "same.example", "same.example", ""},
+		{"equal matches: the first in HashMap order", []string{"q", "p"}, []tls.Certificate{named("q.example", "both.example"), named("p.example", "both.example")}, "", "both.example", "p.example", ""},
+		{"one host, one key: no SNI selection", []string{"a"}, []tls.Certificate{named("a.example")}, "b", "a.example", "", ""},
+		{"a CA is not selected by SNI", []string{"ca", "z"}, []tls.Certificate{ca, named("z.example")}, "z", "ca.example", "z.example", ""},
+		{"SNI names a key the client cannot use", []string{"r", "e"}, []tls.Certificate{rsa, named("e.example")}, "", "127.0.0.1", "", ""},
+		{"the client cannot use the first key", []string{"key2", "alpha"}, []tls.Certificate{rsa, named("e.example")}, "", "", "e.example", ""},
+		{"no key", nil, nil, "", "", "", "no key in store.jks"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -533,6 +554,9 @@ func TestKeySelector(t *testing.T) {
 			}
 			if got != tc.want {
 				t.Errorf("served %q (err %v), want %q", got, err, tc.want)
+			}
+			if tc.wantErr != "" && (err == nil || !strings.Contains(err.Error(), tc.wantErr)) {
+				t.Errorf("err = %v, want one containing %q", err, tc.wantErr)
 			}
 		})
 	}

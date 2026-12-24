@@ -6,7 +6,6 @@ import (
 	"encoding/asn1"
 	"fmt"
 	"net"
-	"regexp"
 	"slices"
 	"strings"
 	"unicode/utf16"
@@ -234,15 +233,9 @@ func newJettyX509(c *x509.Certificate) *jettyX509 {
 
 var oidCommonName = asn1.ObjectIdentifier{2, 5, 4, 3}
 
-// Jetty's X509 IPV4_REGEXP and IPV6_REGEXP (the latter's lookahead "(?=.*:.*:)" is a check for two
-// colons).
-var (
-	ipv4Like = regexp.MustCompile(`^([0-9]{1,3})(\.[0-9]{1,3}){3}$`)
-	ipv6Like = regexp.MustCompile(`^([0-9a-fA-F:\[\]]+)(:([0-9]{1,3})(\.[0-9]{1,3}){3})?$`)
-)
-
 // matches is X509.matches: a host name, a wildcard's subdomain or the wildcard's domain itself,
-// or an IP address.
+// or an IP address (Jetty: an IPv4 or IPv6 look-alike read by InetAddress; here net.ParseIP,
+// which refuses the leading zeros InetAddress reads as decimal).
 func (x *jettyX509) matches(host string) bool {
 	host = asciiLower(host)
 	if x.hosts[host] || x.wilds[host] {
@@ -251,11 +244,8 @@ func (x *jettyX509) matches(host string) bool {
 	if dot := strings.IndexByte(host, '.'); dot >= 0 && x.wilds[host[dot+1:]] {
 		return true
 	}
-	if ipv4Like.MatchString(host) || (strings.Count(host, ":") >= 2 && ipv6Like.MatchString(host)) {
-		ip := net.ParseIP(strings.TrimSuffix(strings.TrimPrefix(host, "["), "]"))
-		return ip != nil && slices.ContainsFunc(x.addresses, ip.Equal)
-	}
-	return false
+	ip := net.ParseIP(strings.TrimSuffix(strings.TrimPrefix(host, "["), "]"))
+	return ip != nil && slices.ContainsFunc(x.addresses, ip.Equal)
 }
 
 // isCertSign is X509.isCertSign: the keyCertSign key usage.
