@@ -556,6 +556,7 @@ func TestDecodeLogging_fileWarnings(t *testing.T) {
 	}
 	for _, block := range []string{
 		"  appenders: [{" + base + "archivedLogFilenamePattern: /r-%i.log, maxFileSize: 1MiB, archivedFileCount: 21}]",
+		"  appenders: [{" + base + "archivedLogFilenamePattern: /r-%i.log, maxFileSize: 1MiB, archivedFileCount: 1}]",
 		"  appenders: [{" + base + "archivedLogFilenamePattern: /r-%d.log, archivedFileCount: 0}]",
 		"  appenders: [{" + base + "archivedLogFilenamePattern: /r-%d.log.xz, archive: false}]",
 		"  appenders: [{" + base + "archivedLogFilenamePattern: /r-%d.%i.log, maxFileSize: 1MiB, archivedFileCount: 30}]",
