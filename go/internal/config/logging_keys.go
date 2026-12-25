@@ -195,9 +195,7 @@ func decodeAppender(d *decoder, n *yamldoc.Node) (logging.Appender, bool) {
 	setZone := fs["timeZone"]
 	fs["timeZone"] = func(v *yamldoc.Node) {
 		setZone(v)
-		if s, ok, err := v.Str(); ok && err == nil {
-			zoneID = s
-		}
+		zoneID, _, _ = v.Str() // a value that is no string fails the decode first
 	}
 	var check func()
 	if a.Type == "console" {
