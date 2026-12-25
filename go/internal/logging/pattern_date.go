@@ -86,40 +86,19 @@ func parseDatePattern(p string) ([]dateElem, error) {
 		c := p[i]
 		switch {
 		case c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z':
-			j := i
-			for j < len(p) && p[j] == c {
-				j++
+			e, err := dateLetters(p, i)
+			if err != nil {
+				return nil, err
 			}
-			count := j - i
-			most, ok := maxLetters[c]
-			if !ok {
-				return nil, fmt.Errorf("%%d pattern letter '%c' is not supported by Go Reaper (in %q)", c, p)
-			}
-			if count > most {
-				return nil, fmt.Errorf("%%d pattern %q has too many '%c' letters: Java ignores it and prints ISO8601 dates", p, c)
-			}
-			elems = append(elems, dateElem{letter: c, count: count})
-			i = j
+			elems = append(elems, e)
+			i += e.count
 		case c == '\'':
-			j := i + 1
-			for ; j < len(p); j++ {
-				if p[j] == '\'' {
-					if j+1 < len(p) && p[j+1] == '\'' {
-						j++
-						continue
-					}
-					break
-				}
+			s, next, err := dateQuoted(p, i)
+			if err != nil {
+				return nil, err
 			}
-			if j >= len(p) {
-				return nil, fmt.Errorf("%%d pattern %q ends inside a quoted literal: Java ignores it and prints ISO8601 dates", p)
-			}
-			if s := p[i+1 : j]; s == "" {
-				lit("'")
-			} else {
-				lit(strings.ReplaceAll(s, "''", "'"))
-			}
-			i = j + 1
+			lit(s)
+			i = next
 		case c == '[' || c == ']' || c == '{' || c == '}' || c == '#':
 			return nil, fmt.Errorf("%%d pattern %q uses '%c', which Go Reaper does not support", p, c)
 		default:
@@ -132,6 +111,46 @@ func parseDatePattern(p string) ([]dateElem, error) {
 		}
 	}
 	return elems, nil
+}
+
+// dateLetters reads the run of the letter at p[i].
+func dateLetters(p string, i int) (dateElem, error) {
+	c := p[i]
+	j := i
+	for j < len(p) && p[j] == c {
+		j++
+	}
+	most, ok := maxLetters[c]
+	if !ok {
+		return dateElem{}, fmt.Errorf("%%d pattern letter '%c' is not supported by Go Reaper (in %q)", c, p)
+	}
+	if j-i > most {
+		return dateElem{}, fmt.Errorf("%%d pattern %q has too many '%c' letters: Java ignores it and prints ISO8601 dates", p, c)
+	}
+	return dateElem{letter: c, count: j - i}, nil
+}
+
+// dateQuoted reads the quoted literal at p[i] (” inside is a quote; ” alone is a quote too). It
+// returns the text and the index after the closing quote.
+func dateQuoted(p string, i int) (string, int, error) {
+	j := i + 1
+	for ; j < len(p); j++ {
+		if p[j] != '\'' {
+			continue
+		}
+		if j+1 < len(p) && p[j+1] == '\'' {
+			j++
+			continue
+		}
+		break
+	}
+	if j >= len(p) {
+		return "", 0, fmt.Errorf("%%d pattern %q ends inside a quoted literal: Java ignores it and prints ISO8601 dates", p)
+	}
+	if s := p[i+1 : j]; s != "" {
+		return strings.ReplaceAll(s, "''", "'"), j + 1, nil
+	}
+	return "'", j + 1, nil
 }
 
 var (

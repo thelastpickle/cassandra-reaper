@@ -2,6 +2,7 @@ package logging
 
 import (
 	"bufio"
+	"bytes"
 	"errors"
 	"log/slog"
 	"os"
@@ -112,14 +113,13 @@ func outUnescape(s string) string {
 
 func readCapture(t testing.TB, zone string) map[string]*captureResult {
 	t.Helper()
-	f, err := os.Open(filepath.Join(captureDir, "capture."+strings.ReplaceAll(zone, "/", "-")+".out"))
+	data, err := os.ReadFile(filepath.Join(captureDir, "capture."+strings.ReplaceAll(zone, "/", "-")+".out"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer f.Close()
 	out := map[string]*captureResult{}
 	var cur *captureResult
-	sc := bufio.NewScanner(f)
+	sc := bufio.NewScanner(bytes.NewReader(data))
 	sc.Buffer(make([]byte, 1<<20), 1<<20)
 	for sc.Scan() {
 		line := sc.Text()

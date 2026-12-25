@@ -99,143 +99,170 @@ const (
 	stateRightParen
 )
 
-// tokenize is logback-core 1.5.34's TokenStream.tokenize (with OptionTokenizer and
-// RegularEscapeUtil), over runes: a rune outside the BMP is two Java chars, neither of which is
-// special or part of an identifier, so it behaves as one.
+// tokenizer is logback-core 1.5.34's TokenStream (with OptionTokenizer and RegularEscapeUtil),
+// over runes: a rune outside the BMP is two Java chars, neither of which is special or part of an
+// identifier, so it behaves as one.
+type tokenizer struct {
+	rs     []rune
+	pos    int
+	state  tokenizerState
+	buf    []rune
+	tokens []patToken
+}
+
+// tokenize is TokenStream.tokenize.
 func tokenize(p string) ([]patToken, error) {
-	rs := []rune(p)
-	n := len(rs)
-	var tokens []patToken
-	var buf []rune
-	state := stateLiteral
-	pos := 0
-	add := func(kind tokenKind) {
-		if len(buf) > 0 {
-			tokens = append(tokens, patToken{kind: kind, value: string(buf)})
-			buf = buf[:0]
-		}
-	}
-	// escape is RegularEscapeUtil.escape for the escape character just read.
-	escape := func(chars string) error {
-		if pos >= n {
-			return nil // a trailing backslash is dropped
-		}
-		next := rs[pos]
-		pos++
-		switch {
-		case strings.ContainsRune(chars, next):
-			buf = append(buf, next)
-		case next == '_':
-		case next == '\\':
-			buf = append(buf, '\\')
-		case next == 't':
-			buf = append(buf, '\t')
-		case next == 'r':
-			buf = append(buf, '\r')
-		case next == 'n':
-			buf = append(buf, '\n')
-		default:
-			return fmt.Errorf("\\%c at column %d is not a logback escape: logback allows \\\\, \\_, \\%%, \\(, \\), \\t, \\n and \\r, and prints nothing with any other", next, pos)
-		}
-		return nil
-	}
-	for pos < n {
-		c := rs[pos]
-		pos++
-		switch state {
+	z := &tokenizer{rs: []rune(p)}
+	for z.pos < len(z.rs) {
+		c := z.rs[z.pos]
+		z.pos++
+		var err error
+		switch z.state {
 		case stateLiteral:
-			switch c {
-			case '\\':
-				if err := escape("%()"); err != nil {
-					return nil, err
-				}
-			case '%':
-				add(tokLiteral)
-				tokens = append(tokens, patToken{kind: tokPercent})
-				state = stateModifier
-			case ')':
-				add(tokLiteral)
-				state = stateRightParen
-			default:
-				buf = append(buf, c)
-			}
+			err = z.literal(c)
 		case stateModifier:
-			switch {
-			case c == '(':
-				add(tokModifier)
-				tokens = append(tokens, patToken{kind: tokComposite, value: ""})
-				state = stateLiteral
-			case identifierStart(c):
-				add(tokModifier)
-				state = stateKeyword
-				buf = append(buf, c)
-			default:
-				buf = append(buf, c)
-			}
+			z.modifier(c)
 		case stateKeyword:
-			switch {
-			case identifierPart(c):
-				buf = append(buf, c)
-			case c == '{':
-				add(tokKeyword)
-				state = stateOption
-			case c == '(':
-				add(tokComposite)
-				state = stateLiteral
-			case c == '%':
-				add(tokKeyword)
-				tokens = append(tokens, patToken{kind: tokPercent})
-				state = stateModifier
-			case c == ')':
-				add(tokKeyword)
-				state = stateRightParen
-			default:
-				add(tokKeyword)
-				if c == '\\' {
-					if err := escape("%()"); err != nil {
-						return nil, err
-					}
-				} else {
-					buf = append(buf, c)
-				}
-				state = stateLiteral
-			}
+			err = z.keyword(c)
 		case stateOption:
-			opts, next, err := tokenizeOption(rs, pos, c)
-			if err != nil {
-				return nil, err
+			var opts []string
+			if opts, z.pos, err = tokenizeOption(z.rs, z.pos, c); err == nil {
+				z.tokens = append(z.tokens, patToken{kind: tokOption, options: opts})
+				z.state = stateLiteral
 			}
-			pos = next
-			tokens = append(tokens, patToken{kind: tokOption, options: opts})
-			state = stateLiteral
 		case stateRightParen:
-			tokens = append(tokens, patToken{kind: tokRightParen})
-			switch c {
-			case ')':
-			case '{':
-				state = stateOption
-			case '\\':
-				if err := escape("%{}"); err != nil {
-					return nil, err
-				}
-				state = stateLiteral
-			default:
-				buf = append(buf, c)
-				state = stateLiteral
-			}
+			err = z.rightParen(c)
+		}
+		if err != nil {
+			return nil, err
 		}
 	}
-	switch state {
+	switch z.state {
 	case stateLiteral:
-		add(tokLiteral)
+		z.add(tokLiteral)
 	case stateKeyword:
-		add(tokKeyword)
+		z.add(tokKeyword)
 	case stateRightParen:
-		tokens = append(tokens, patToken{kind: tokRightParen})
+		z.tokens = append(z.tokens, patToken{kind: tokRightParen})
 	default: // stateModifier, stateOption
 		return nil, errors.New("the pattern ends inside a conversion (a '%' with no word, or a '{' with no '}'): logback prints nothing with it")
 	}
-	return tokens, nil
+	return z.tokens, nil
+}
+
+// add ends the buffered token, if any.
+func (z *tokenizer) add(kind tokenKind) {
+	if len(z.buf) > 0 {
+		z.tokens = append(z.tokens, patToken{kind: kind, value: string(z.buf)})
+		z.buf = z.buf[:0]
+	}
+}
+
+// percent starts a conversion.
+func (z *tokenizer) percent() {
+	z.tokens = append(z.tokens, patToken{kind: tokPercent})
+	z.state = stateModifier
+}
+
+func (z *tokenizer) literal(c rune) error {
+	switch c {
+	case '\\':
+		return z.escape("%()")
+	case '%':
+		z.add(tokLiteral)
+		z.percent()
+	case ')':
+		z.add(tokLiteral)
+		z.state = stateRightParen
+	default:
+		z.buf = append(z.buf, c)
+	}
+	return nil
+}
+
+func (z *tokenizer) modifier(c rune) {
+	switch {
+	case c == '(':
+		z.add(tokModifier)
+		z.tokens = append(z.tokens, patToken{kind: tokComposite, value: ""})
+		z.state = stateLiteral
+	case identifierStart(c):
+		z.add(tokModifier)
+		z.state = stateKeyword
+		z.buf = append(z.buf, c)
+	default:
+		z.buf = append(z.buf, c)
+	}
+}
+
+func (z *tokenizer) keyword(c rune) error {
+	if identifierPart(c) {
+		z.buf = append(z.buf, c)
+		return nil
+	}
+	kind := tokKeyword
+	if c == '(' {
+		kind = tokComposite
+	}
+	z.add(kind)
+	switch c {
+	case '{':
+		z.state = stateOption
+	case '(':
+		z.state = stateLiteral
+	case '%':
+		z.percent()
+	case ')':
+		z.state = stateRightParen
+	case '\\':
+		z.state = stateLiteral
+		return z.escape("%()")
+	default:
+		z.buf = append(z.buf, c)
+		z.state = stateLiteral
+	}
+	return nil
+}
+
+func (z *tokenizer) rightParen(c rune) error {
+	z.tokens = append(z.tokens, patToken{kind: tokRightParen})
+	switch c {
+	case ')':
+	case '{':
+		z.state = stateOption
+	case '\\':
+		z.state = stateLiteral
+		return z.escape("%{}")
+	default:
+		z.buf = append(z.buf, c)
+		z.state = stateLiteral
+	}
+	return nil
+}
+
+// escape is RegularEscapeUtil.escape for the escape character just read.
+func (z *tokenizer) escape(chars string) error {
+	if z.pos >= len(z.rs) {
+		return nil // a trailing backslash is dropped
+	}
+	next := z.rs[z.pos]
+	z.pos++
+	switch {
+	case strings.ContainsRune(chars, next):
+		z.buf = append(z.buf, next)
+	case next == '_':
+	case next == '\\':
+		z.buf = append(z.buf, '\\')
+	case next == 't':
+		z.buf = append(z.buf, '\t')
+	case next == 'r':
+		z.buf = append(z.buf, '\r')
+	case next == 'n':
+		z.buf = append(z.buf, '\n')
+	default:
+		return fmt.Errorf("\\%c at column %d is not a logback escape: logback allows \\\\, \\_, \\%%, \\(, \\), \\t, \\n and \\r, and prints nothing with any other", next, z.pos)
+	}
+	return nil
 }
 
 var errOptionEnd = errors.New("the pattern ends inside a conversion's {options}: logback prints nothing with it")
@@ -356,7 +383,7 @@ func parseFormatInfo(s string) (*formatInfo, error) {
 		if v >= 0 {
 			fi.min = v
 		} else {
-			fi.min, fi.leftPad = int(int32(-v)), false // -MinInt32 stays negative, as in Java
+			fi.min, fi.leftPad = javaNegate(v), false
 		}
 	}
 	if maxPart != "" {
@@ -367,7 +394,7 @@ func parseFormatInfo(s string) (*formatInfo, error) {
 		if v >= 0 {
 			fi.max = v
 		} else {
-			fi.max, fi.leftTruncate = int(int32(-v)), false
+			fi.max, fi.leftTruncate = javaNegate(v), false
 		}
 		if fi.max < 0 {
 			return nil, fmt.Errorf("the format modifier %q has a maximum logback cannot apply", "%"+s)
@@ -377,6 +404,14 @@ func parseFormatInfo(s string) (*formatInfo, error) {
 		return nil, fmt.Errorf("the format modifier %q is too wide: Go Reaper pads to at most %d characters", "%"+s, maxWidth)
 	}
 	return fi, nil
+}
+
+// javaNegate is -v for a Java int: -MIN_VALUE overflows to MIN_VALUE, which stays negative.
+func javaNegate(v int) int {
+	if v == math.MinInt32 {
+		return v
+	}
+	return -v
 }
 
 // javaParseInt is Integer.parseInt for ASCII digits.
@@ -493,7 +528,7 @@ func compile(tokens []patToken, sys systemZone) (*patternFormatter, error) {
 			continue
 		}
 		// tokPercent: an optional modifier, then a keyword or a composite (the tokenizer
-		// guarantees one follows).
+		// guarantees one follows), then its options.
 		i++
 		var fi *formatInfo
 		if tokens[i].kind == tokModifier {
@@ -504,51 +539,17 @@ func compile(tokens []patToken, sys systemZone) (*patternFormatter, error) {
 			i++
 		}
 		w := tokens[i]
-		if w.kind == tokComposite {
-			if w.value == "" {
-				return nil, errors.New("%(...) is not supported by Go Reaper")
-			}
-			return nil, fmt.Errorf("%%%s(...) is not supported by Go Reaper", w.value)
-		}
 		var opts []string
 		if i+1 < len(tokens) && tokens[i+1].kind == tokOption {
 			opts = tokens[i+1].options
 			i++
 		}
-		kind, ok := words[w.value]
-		if !ok {
-			return nil, fmt.Errorf("%%%s is not supported by Go Reaper", w.value)
+		c, err := compileWord(w, opts, sys)
+		if err != nil {
+			return nil, err
 		}
-		c := converter{kind: kind, fi: fi, abbr: -1}
-		switch kind {
-		case convDate:
-			d, err := newDateFormat(opts, sys)
-			if err != nil {
-				return nil, err
-			}
-			c.date = d
-		case convLogger:
-			if len(opts) > 0 {
-				v, ok := javaParseInt(opts[0])
-				if !ok {
-					return nil, fmt.Errorf("%%%s{%s}: the option is not a number (logback reports an error and ignores it)", w.value, opts[0])
-				}
-				if v >= 0 {
-					c.abbr = v
-				}
-			}
-		case convThrowable, convPrefixed:
-			if len(opts) > 0 {
-				if o := strings.ToLower(opts[0]); o != "full" && o != "short" {
-					if _, ok := javaParseInt(o); !ok {
-						return nil, fmt.Errorf("%%%s{%s}: the option is not full, short or a number (logback reports an error and ignores it)", w.value, opts[0])
-					}
-				}
-			}
-			handlesThrowable = true
-		case convNop:
-			handlesThrowable = true
-		}
+		c.fi = fi
+		handlesThrowable = handlesThrowable || c.kind == convThrowable || c.kind == convPrefixed || c.kind == convNop
 		f.convs = append(f.convs, c)
 	}
 	if !handlesThrowable {
@@ -565,6 +566,44 @@ func compile(tokens []patToken, sys systemZone) (*patternFormatter, error) {
 		}
 	}
 	return f, nil
+}
+
+// compileWord is the converter of a conversion word w (a keyword or a composite) and its options.
+func compileWord(w patToken, opts []string, sys systemZone) (converter, error) {
+	if w.kind == tokComposite {
+		if w.value == "" {
+			return converter{}, errors.New("%(...) is not supported by Go Reaper")
+		}
+		return converter{}, fmt.Errorf("%%%s(...) is not supported by Go Reaper", w.value)
+	}
+	kind, ok := words[w.value]
+	if !ok {
+		return converter{}, fmt.Errorf("%%%s is not supported by Go Reaper", w.value)
+	}
+	c := converter{kind: kind, abbr: -1}
+	switch {
+	case kind == convDate:
+		d, err := newDateFormat(opts, sys)
+		if err != nil {
+			return converter{}, err
+		}
+		c.date = d
+	case kind == convLogger && len(opts) > 0:
+		v, ok := javaParseInt(opts[0])
+		if !ok {
+			return converter{}, fmt.Errorf("%%%s{%s}: the option is not a number (logback reports an error and ignores it)", w.value, opts[0])
+		}
+		if v >= 0 {
+			c.abbr = v
+		}
+	case (kind == convThrowable || kind == convPrefixed) && len(opts) > 0:
+		if o := strings.ToLower(opts[0]); o != "full" && o != "short" {
+			if _, ok := javaParseInt(o); !ok {
+				return converter{}, fmt.Errorf("%%%s{%s}: the option is not full, short or a number (logback reports an error and ignores it)", w.value, opts[0])
+			}
+		}
+	}
+	return c, nil
 }
 
 type needs int
