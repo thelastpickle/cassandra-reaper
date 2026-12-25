@@ -36,7 +36,7 @@ type Appender struct {
 	File      *FileAppender  // file: its settings
 }
 
-// FileAppender holds FileAppenderFactory's fields (CFG-13 writes the files).
+// FileAppender holds FileAppenderFactory's fields (file.go writes and rolls the file).
 type FileAppender struct {
 	CurrentLogFilename         string
 	Archive                    bool

@@ -10,8 +10,10 @@ import (
 // NewHandler returns the slog.Handler that routes records by logger name as logback routes
 // cfg's loggers and appenders, and the io.Closer of its sinks. Console appenders write to
 // stdout or stderr, which Close never closes. Each appender prints its LogFormat (ParsePattern
-// with its TimeZone); an empty LogFormat prints Go's text format (env mode, until CFG-15). A
-// file appender is an error until CFG-13.
+// with its TimeZone); an empty LogFormat prints Go's text format (env mode, until CFG-15). File
+// appenders open their files here and roll them as logback does (file.go); Close closes them,
+// after their pending compression. A file that cannot be opened, or settings logback fails with,
+// are an error at the appender's path.
 func NewHandler(cfg Config, stdout, stderr io.Writer) (slog.Handler, io.Closer, error) {
 	return newHandler(cfg, stdout, stderr, appenderFormatter)
 }

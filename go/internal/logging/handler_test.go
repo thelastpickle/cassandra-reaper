@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"io"
 	"log/slog"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -205,19 +207,67 @@ func TestEnabled_nameFromRecord(t *testing.T) {
 	}
 }
 
+// File appenders write their files; one file's appenders share its sink. Errors are at the
+// appender's path: a file that cannot be opened, Dropwizard's validation of a logger's file
+// appender (which Java skips), settings that differ for one file, a bad logFormat.
 func TestNewHandler_fileAppender(t *testing.T) {
-	file := Appender{Type: "file", Threshold: LevelAll, TimeZone: time.UTC, File: &FileAppender{CurrentLogFilename: "/x.log"}}
+	dir := t.TempDir()
+	file := func(name string) Appender {
+		return Appender{Type: "file", Threshold: LevelAll, LogFormat: "F", TimeZone: time.UTC,
+			File: &FileAppender{CurrentLogFilename: filepath.Join(dir, name)}}
+	}
+	cfg := Config{Level: slog.LevelInfo,
+		Loggers:   []LoggerConfig{{Name: "io.x", Level: slog.LevelInfo, Additive: true, Appenders: []Appender{file("a.log")}}},
+		Appenders: []Appender{console("R"), file("a.log"), file("./b.log")}}
+	h, closer, err := newHandler(cfg, io.Discard, io.Discard, tagFormatters)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := h.(*handler).core
+	if len(c.sinks) != 3 { // the console (the files report there), a.log, b.log
+		t.Errorf("%d sinks, want 3", len(c.sinks))
+	}
+	if c.loggers["io.x"].appenders[0].out != c.root.appenders[1].out {
+		t.Error("two appenders of a.log: two sinks")
+	}
+	slog.New(h).With(LoggerAttr, "io.x").Info("m")
+	if err := closer.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(filepath.Join(dir, "a.log")); string(b) != "F INFO io.x m\nF INFO io.x m\n" {
+		t.Errorf("a.log %q", b)
+	}
+	if b, _ := os.ReadFile(filepath.Join(dir, "b.log")); string(b) != "F INFO io.x m\n" {
+		t.Errorf("b.log %q", b)
+	}
+
+	other := file("a.log")
+	other.File.ArchivedFileCount = 3
+	noPattern := file("c.log")
+	noPattern.File.Archive = true
+	badFormat := file("d.log")
+	badFormat.LogFormat = "%bogus"
 	for _, c := range []struct {
-		cfg  Config
-		path string
+		cfg       Config
+		path, msg string
 	}{
-		{Config{Appenders: []Appender{console("R"), file}}, "logging.appenders.[1]"},
-		{Config{Loggers: []LoggerConfig{{Name: "a"}, {Name: "io.x", Appenders: []Appender{file}}}}, "logging.loggers.io.x.appenders.[0]"},
+		{Config{Appenders: []Appender{console("R"), file("no/such\x00dir")}}, "logging.appenders.[1]", "cannot"},
+		{Config{Loggers: []LoggerConfig{{Name: "a"}, {Name: "io.x", Appenders: []Appender{noPattern}}}}, "logging.loggers.io.x.appenders.[0]",
+			"must have archivedLogFilenamePattern if archive is true"},
+		{Config{Appenders: []Appender{file("a.log"), other}}, "logging.appenders.[1]", "writes the file of logging.appenders.[0] with other settings"},
+		{Config{Appenders: []Appender{{Type: "file", TimeZone: time.UTC}}}, "logging.appenders.[0]", "without its settings"},
 	} {
-		_, _, err := newHandler(c.cfg, os.Stdout, os.Stderr, tagFormatters)
-		if err == nil || !strings.HasPrefix(err.Error(), c.path+": ") || !strings.Contains(err.Error(), "file appenders") {
-			t.Errorf("err = %v, want one at %s", err, c.path)
+		_, _, err := newHandler(c.cfg, io.Discard, io.Discard, tagFormatters)
+		if err == nil || !strings.HasPrefix(err.Error(), c.path+": ") || !strings.Contains(err.Error(), c.msg) {
+			t.Errorf("err = %v, want %q at %s", err, c.msg, c.path)
 		}
+	}
+	_, _, err = NewHandler(Config{Appenders: []Appender{badFormat}}, io.Discard, io.Discard)
+	if err == nil || !strings.HasPrefix(err.Error(), "logging.appenders.[0].logFormat: ") {
+		t.Errorf("bad logFormat: %v", err)
+	}
+	if exists(filepath.Join(dir, "d.log")) {
+		t.Error("a file appender with a bad logFormat opened its file")
 	}
 	for _, a := range []Appender{{Type: "syslog"}, {Type: "console", Target: "stdlog"}} {
 		if _, _, err := newHandler(Config{Appenders: []Appender{a}}, os.Stdout, os.Stderr, tagFormatters); err == nil {

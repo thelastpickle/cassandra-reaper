@@ -6,9 +6,11 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 )
 
 // Formatter turns a record into the bytes an appender writes. The record holds every attribute
@@ -84,14 +86,33 @@ func (s *sink) write(b []byte) error {
 // appenders with the same pattern and zone share one, so a record is formatted once for both. A
 // formatter's error is the appender's, at its logFormat.
 func newHandler(cfg Config, stdout, stderr io.Writer, formatter func(Appender) (Formatter, error)) (slog.Handler, io.Closer, error) {
-	b := &builder{core: &core{loggers: map[string]*node{}}, formatter: formatter, stdout: stdout, stderr: stderr, formats: map[formatKey]int{}}
+	return newHandlerAt(cfg, stdout, stderr, formatter, time.Now, time.Local)
+}
+
+// newHandlerAt is newHandler with the clock and the system zone of the file appenders. On error
+// it closes the files it opened.
+func newHandlerAt(cfg Config, stdout, stderr io.Writer, formatter func(Appender) (Formatter, error),
+	clock func() time.Time, local *time.Location,
+) (slog.Handler, io.Closer, error) {
+	b := &builder{core: &core{loggers: map[string]*node{}}, formatter: formatter, stdout: stdout, stderr: stderr,
+		formats: map[formatKey]int{}, clock: clock, local: local, files: map[string]*fileEntry{}}
+	h, err := b.build(cfg)
+	if err != nil {
+		_ = b.core.Close()
+		return nil, nil, err
+	}
+	return h, b.core, nil
+}
+
+// build builds the handler of cfg.
+func (b *builder) build(cfg Config) (slog.Handler, error) {
 	c := b.core
 	c.root.level = cfg.Level
 	var rootAppenders []*appender
 	for _, l := range cfg.Loggers {
 		as, err := b.appenders(l.Appenders, "logging.loggers."+l.Name+".appenders")
 		if err != nil {
-			return nil, nil, err
+			return nil, err
 		}
 		if strings.EqualFold(l.Name, "ROOT") { // logback's getLogger("ROOT") is the root logger
 			c.root.level = l.Level
@@ -102,14 +123,14 @@ func newHandler(cfg Config, stdout, stderr io.Writer, formatter func(Appender) (
 	}
 	as, err := b.appenders(cfg.Appenders, "logging.appenders")
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	c.root.appenders = append(rootAppenders, as...)
 	c.minLevel = c.resolve("").min
 	for name := range c.loggers {
 		c.minLevel = min(c.minLevel, c.resolve(name).min)
 	}
-	return &handler{core: c, attrs: make([][]slog.Attr, 1)}, c, nil
+	return &handler{core: c, attrs: make([][]slog.Attr, 1)}, nil
 }
 
 // formatKey identifies the formatters appenders can share.
@@ -121,6 +142,16 @@ type builder struct {
 	stdout, stderr io.Writer
 	console        map[string]*sink // by target
 	formats        map[formatKey]int
+	clock          func() time.Time
+	local          *time.Location        // the system zone, for the file names' dates
+	files          map[string]*fileEntry // by file
+}
+
+// fileEntry is the sink of one file, shared by the appenders that write it.
+type fileEntry struct {
+	sink     *sink
+	settings FileAppender
+	at       string
 }
 
 // appenders builds the appenders of list, at path in the configuration.
@@ -128,20 +159,29 @@ func (b *builder) appenders(list []Appender, path string) ([]*appender, error) {
 	out := make([]*appender, 0, len(list))
 	for i, a := range list {
 		at := path + ".[" + strconv.Itoa(i) + "]"
+		var (
+			s   *sink
+			f   int
+			err error
+		)
 		switch a.Type {
 		case "console":
+			if s, err = b.consoleSink(a.Target); err != nil {
+				return nil, fmt.Errorf("%s: %w", at, err)
+			}
+			if f, err = b.format(a); err != nil {
+				return nil, fmt.Errorf("%s.logFormat: %w", at, err)
+			}
 		case "file":
-			return nil, errors.New(at + ": file appenders are not supported yet (CFG-13 adds them)")
+			// The formatter first: a bad logFormat opens no file.
+			if f, err = b.format(a); err != nil {
+				return nil, fmt.Errorf("%s.logFormat: %w", at, err)
+			}
+			if s, err = b.fileSink(a, at); err != nil {
+				return nil, err
+			}
 		default:
 			return nil, fmt.Errorf("%s: unknown appender type %q", at, a.Type)
-		}
-		s, err := b.consoleSink(a.Target)
-		if err != nil {
-			return nil, fmt.Errorf("%s: %w", at, err)
-		}
-		f, err := b.format(a)
-		if err != nil {
-			return nil, fmt.Errorf("%s.logFormat: %w", at, err)
 		}
 		out = append(out, &appender{threshold: a.Threshold, format: f, out: s})
 	}
@@ -186,6 +226,36 @@ func (b *builder) consoleSink(target string) (*sink, error) {
 		}
 	}
 	return b.console[target], nil
+}
+
+// fileSink returns the sink of a's file, opened on first use: appenders writing one file share
+// its sink, so their writes and its rollovers are serialized. They must agree on its settings.
+func (b *builder) fileSink(a Appender, at string) (*sink, error) {
+	if a.File == nil {
+		return nil, errors.New(at + ": a file appender without its settings")
+	}
+	key := filepath.Clean(javaTrim(a.File.CurrentLogFilename))
+	if javaTrim(a.File.CurrentLogFilename) == "" {
+		key = "pattern " + a.File.ArchivedLogFilenamePattern
+	}
+	if e, ok := b.files[key]; ok {
+		if e.settings != *a.File {
+			return nil, fmt.Errorf("%s: writes the file of %s with other settings: give each file one set of settings", at, e.at)
+		}
+		return e.sink, nil
+	}
+	report, err := b.consoleSink("stderr")
+	if err != nil {
+		return nil, err
+	}
+	fs, err := newFileSink(*a.File, b.clock, b.local, func(msg string) { _ = report.write([]byte(msg + "\n")) })
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", at, err)
+	}
+	s := &sink{w: fs}
+	b.files[key] = &fileEntry{sink: s, settings: *a.File, at: at}
+	b.core.sinks = append(b.core.sinks, s)
+	return s, nil
 }
 
 // Close closes every sink.
