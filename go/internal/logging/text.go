@@ -5,6 +5,7 @@ import (
 	"context"
 	"io"
 	"log/slog"
+	"time"
 )
 
 // NewHandler returns the slog.Handler that routes records by logger name as logback routes
@@ -16,6 +17,14 @@ import (
 // are an error at the appender's path.
 func NewHandler(cfg Config, stdout, stderr io.Writer) (slog.Handler, io.Closer, error) {
 	return newHandler(cfg, stdout, stderr, appenderFormatter)
+}
+
+// NewHandlers is NewHandler with the request log of requestLog (server.requestLog), built
+// with the same sinks: a file both write is opened once, and its writes and rollovers are
+// serialized. The *RequestLog is nil when the request log writes nothing. Its errors are at the
+// appender's path (server.requestLog.appenders.[i]). The closer closes the sinks of both.
+func NewHandlers(cfg Config, requestLog RequestLogConfig, stdout, stderr io.Writer) (slog.Handler, *RequestLog, io.Closer, error) {
+	return newHandlersAt(cfg, requestLog, stdout, stderr, appenderFormatter, time.Now, time.Local)
 }
 
 // appenderFormatter is the formatter of a's LogFormat.

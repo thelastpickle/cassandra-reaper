@@ -46,9 +46,11 @@ type core struct {
 	sinks      []*sink
 }
 
-// node is one configured logger (or the root): its level, additivity and own appenders.
+// node is one configured logger (or the root): its level, additivity and own appenders. A node
+// that inherits has no level of its own (http.request made non-additive by the request log).
 type node struct {
 	level     slog.Level
+	inherit   bool
 	additive  bool
 	appenders []*appender
 }
@@ -89,30 +91,39 @@ func newHandler(cfg Config, stdout, stderr io.Writer, formatter func(Appender) (
 	return newHandlerAt(cfg, stdout, stderr, formatter, time.Now, time.Local)
 }
 
-// newHandlerAt is newHandler with the clock and the system zone of the file appenders. On error
-// it closes the files it opened.
+// newHandlerAt is newHandler with the clock and the system zone of the file appenders.
 func newHandlerAt(cfg Config, stdout, stderr io.Writer, formatter func(Appender) (Formatter, error),
 	clock func() time.Time, local *time.Location,
 ) (slog.Handler, io.Closer, error) {
-	b := &builder{core: &core{loggers: map[string]*node{}}, formatter: formatter, stdout: stdout, stderr: stderr,
-		formats: map[formatKey]int{}, clock: clock, local: local, files: map[string]*fileEntry{}}
-	h, err := b.build(cfg)
-	if err != nil {
-		_ = b.core.Close()
-		return nil, nil, err
-	}
-	return h, b.core, nil
+	h, _, closer, err := newHandlersAt(cfg, RequestLogConfig{}, stdout, stderr, formatter, clock, local)
+	return h, closer, err
 }
 
-// build builds the handler of cfg.
-func (b *builder) build(cfg Config) (slog.Handler, error) {
+// newHandlersAt builds the handler of cfg and the request log of rl with one builder, so that
+// they share their sinks (a file written by both has one sink). On error it closes the files it
+// opened.
+func newHandlersAt(cfg Config, rl RequestLogConfig, stdout, stderr io.Writer, formatter func(Appender) (Formatter, error),
+	clock func() time.Time, local *time.Location,
+) (slog.Handler, *RequestLog, io.Closer, error) {
+	b := &builder{core: &core{loggers: map[string]*node{}}, formatter: formatter, stdout: stdout, stderr: stderr,
+		formats: map[formatKey]int{}, clock: clock, local: local, files: map[string]*fileEntry{}}
+	h, l, err := b.build(cfg, rl)
+	if err != nil {
+		_ = b.core.Close()
+		return nil, nil, nil, err
+	}
+	return h, l, b.core, nil
+}
+
+// build builds the handler of cfg and the request log of rl (nil when rl writes nothing).
+func (b *builder) build(cfg Config, rl RequestLogConfig) (slog.Handler, *RequestLog, error) {
 	c := b.core
 	c.root.level = cfg.Level
 	var rootAppenders []*appender
 	for _, l := range cfg.Loggers {
 		as, err := b.appenders(l.Appenders, "logging.loggers."+l.Name+".appenders")
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		if strings.EqualFold(l.Name, "ROOT") { // logback's getLogger("ROOT") is the root logger
 			c.root.level = l.Level
@@ -123,14 +134,72 @@ func (b *builder) build(cfg Config) (slog.Handler, error) {
 	}
 	as, err := b.appenders(cfg.Appenders, "logging.appenders")
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	c.root.appenders = append(rootAppenders, as...)
+	l, err := b.requestLog(rl)
+	if err != nil {
+		return nil, nil, err
+	}
 	c.minLevel = c.resolve("").min
 	for name := range c.loggers {
 		c.minLevel = min(c.minLevel, c.resolve(name).min)
 	}
-	return &handler{core: c, attrs: make([][]slog.Attr, 1)}, nil
+	h := &handler{core: c, attrs: make([][]slog.Attr, 1)}
+	if l != nil && rl.Type == RequestLogExternal {
+		l.external = h.WithAttrs([]slog.Attr{slog.String(LoggerAttr, externalLogger)})
+		l.externalDate = newAccessDate(time.UTC)
+	}
+	return h, l, nil
+}
+
+// requestLog builds the request log of rl, nil when it writes nothing. A logback-access or
+// classic request log makes the logger http.request non-additive, keeping its level (or its
+// inherited one), as their build methods do.
+func (b *builder) requestLog(rl RequestLogConfig) (*RequestLog, error) {
+	if !rl.enabled() {
+		return nil, nil
+	}
+	l := &RequestLog{}
+	if rl.Type == RequestLogExternal {
+		return l, nil
+	}
+	if nd, ok := b.core.loggers[RequestLogger]; ok {
+		nd.additive = false
+	} else {
+		b.core.loggers[RequestLogger] = &node{inherit: true}
+	}
+	for i, a := range rl.Appenders {
+		at := "server.requestLog.appenders.[" + strconv.Itoa(i) + "]"
+		var (
+			s   *sink
+			err error
+		)
+		switch a.Type {
+		case "console":
+			if s, err = b.consoleSink(a.Target); err != nil {
+				return nil, fmt.Errorf("%s: %w", at, err)
+			}
+		case "file":
+			if s, err = b.fileSink(a, at); err != nil {
+				return nil, err
+			}
+		default:
+			return nil, fmt.Errorf("%s: unknown appender type %q", at, a.Type)
+		}
+		out := &accessAppender{out: s, format: accessFormat(a.TimeZone)}
+		if rl.Type == RequestLogClassic {
+			out.format = classicFormat(rl.TimeZone)
+		}
+		if len(a.DenyURIs) > 0 {
+			out.deny = map[string]bool{}
+			for _, u := range a.DenyURIs {
+				out.deny[u] = true
+			}
+		}
+		l.appenders = append(l.appenders, out)
+	}
+	return l, nil
 }
 
 // formatKey identifies the formatters appenders can share.
@@ -291,7 +360,7 @@ func (c *core) compute(name string) *route {
 		if !ok {
 			continue
 		}
-		if !leveled {
+		if !leveled && !nd.inherit {
 			r.level, leveled = nd.level, true
 		}
 		r.appenders = append(r.appenders, nd.appenders...)

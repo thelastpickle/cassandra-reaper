@@ -351,7 +351,7 @@ func TestDecodeLogging_loggers(t *testing.T) {
 		t.Fatalf("Loggers = %+v", cfg.Logging.Loggers)
 	}
 	for i, l := range cfg.Logging.Loggers {
-		if l.Name != want[i].Name || l.Level != want[i].Level || l.Additive != want[i].Additive || !slices.Equal(l.Appenders, want[i].Appenders) {
+		if l.Name != want[i].Name || l.Level != want[i].Level || l.Additive != want[i].Additive || !reflect.DeepEqual(l.Appenders, want[i].Appenders) {
 			t.Errorf("Loggers[%d] = %+v, want %+v", i, l, want[i])
 		}
 	}

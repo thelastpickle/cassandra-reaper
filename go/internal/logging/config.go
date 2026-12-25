@@ -34,6 +34,9 @@ type Appender struct {
 	TimeZone  *time.Location // the zone of the pattern's dates
 	Target    string         // console: "stdout" or "stderr"
 	File      *FileAppender  // file: its settings
+	// DenyURIs are the uris of a request log appender's uri filters (UriFilterFactory): a request
+	// whose path, without the query, is one of them is not written. Empty elsewhere.
+	DenyURIs []string
 }
 
 // FileAppender holds FileAppenderFactory's fields (file.go writes and rolls the file).
