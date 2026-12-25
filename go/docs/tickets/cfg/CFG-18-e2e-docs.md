@@ -43,3 +43,12 @@ leaves operators a complete reference.
   outside without waiting a period; `%d{yyyy-MM-dd_HH-mm}` (minutely) with a short run shows one.
 - The unit-level oracle is `internal/logging/testdata/rolling` (`capture.sh`, master
   `86623305`); re-run it if logback or Dropwizard moves on `master`.
+
+## Note from CFG-04
+
+- The `image-equivalence` job of `go.yml` (`make image-equivalence`) runs on pull requests and
+  is documented in the README's "CI gates". It needs no `go-e2e.yml` run. Its cases cover the
+  rendered config only; the image smoke with a mounted template (this ticket) is still the only
+  check that the Go image reads `/etc/cassandra-reaper/cassandra-reaper.yml`.
+- `internal/config/imagetest` runs the Java scripts in the pinned `bash:5` image
+  (`imagetest.Image`); reuse it for any e2e check that needs the Java image's rendered file.

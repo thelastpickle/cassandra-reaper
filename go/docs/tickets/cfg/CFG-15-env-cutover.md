@@ -175,3 +175,28 @@ template read like any other file.
   `startup` returns the closer and each command defers `closeLogs(closer, stderr)`. Env mode has
   no file appender, so the closer only holds the console (never closed). Keep the defer when
   Docker mode moves to the YAML pipeline.
+
+## Note from CFG-04
+
+- **What the equivalence job proves:** `RenderImageConfig` equals the Java scripts (bytes and
+  trees) for every case of `testdata/image/`, JMX translator cases included. It does not cover
+  the Docker-mode entry's hiding of `JMX_ADDRESS_TRANSLATOR_*` (the user's 2026-12-25
+  decision): test that omission here, as the CFG-03 note says. Keep the job green: the entry may
+  filter the lookup it passes, but `RenderImageConfig` stays a faithful port.
+- **Reuse the cases.** `testdata/image/operator_local.json` and `operator_cassandra.json` are
+  the operator's environment from `docs/operator-dropin.md` (secrets as placeholders that need
+  quoting), and `matrix_*.json` set every variable the template and scripts read to a
+  non-default value (`TestImageCases_coverEveryVariable`). Running them through the new
+  pipeline and through today's `Load` is a cheap way to find where the two disagree.
+- **New warnings in Docker mode with HTTP management.** The template always writes
+  `jmxConnectionTimeoutInSeconds: 20`, `useAddressTranslator: false` and `jmxPorts: {}`.
+  `FromYAML` warns on all three ("is set but ignored by Go Reaper (JMX is not supported)")
+  whenever `httpManagement.enabled` is true, which is the operator's environment
+  (`operator_local`, `operator_cassandra`, `matrix_http_management`); today's `Load` logs none of
+  them for the same environment, because the operator sets none of those variables. Checked
+  with `RenderImageConfig` → `Substitute(ImageEnv)` → `yamldoc.Parse` → `FromYAML` at CFG-04's
+  head. Every operator start would log three WARN lines it does not log today: a Docker-mode
+  change beyond the decided logging one, so settle it in the plan (for example, warn in env mode
+  only for a variable the environment sets, which `IgnoredVarWarnings` already does, and drop
+  the YAML-path warning for a value equal to the image default) or ask the user.
+- **`repairRunThreadCount`** warns only for a value other than 15 (`matrix_repair`), as today.

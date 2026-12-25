@@ -24,6 +24,7 @@ make fuzz                  # every fuzz target for 1 minute each (FUZZTIME=2m to
 make race-repeat           # every test 5 times, in one random order, with -race (RACE_COUNT=1 to change it)
 make mutation PKG=internal/core   # mutation testing of one package (needs jq)
 make e2e                   # end-to-end repairs on three Cassandra nodes (needs docker)
+make image-equivalence     # Docker mode's rendered config against the Java image's scripts (needs docker)
 go run ./cmd/reaper        # run without building
 ```
 
@@ -192,6 +193,16 @@ base, waiting on a distroless rebuild.
 [`.github/workflows/go.yml`](../.github/workflows/go.yml) runs `make lint test build` and
 `make vuln` (govulncheck) on changes under `go/**`, to `.dockerignore`, or to the workflow file
 itself, then builds, tests and scans the image (see [Container image](#container-image)).
+Its `image-equivalence` job runs `make image-equivalence`: for every case of
+`internal/config/testdata/image/` it runs the Java image's own config-writing scripts (master
+copies in `internal/config/testdata/java-image/`) in a `bash:5` container pinned by digest, and
+fails unless `config.RenderImageConfig` writes the same bytes, both files load to the same tree
+(after variable substitution with the container's environment), and the committed capture is
+current. The cases set every variable the scripts and the template read to a non-default value at
+least once (`TestImageCases_coverEveryVariable`, which needs no Docker), and include the
+k8ssandra-operator's environment ([docs/operator-dropin.md](docs/operator-dropin.md)). After a
+master change to those scripts, copy them and recapture with
+`go run ./internal/config/testdata/java-image/capture`.
 
 [`.github/workflows/go-e2e.yml`](../.github/workflows/go-e2e.yml) runs `make e2e` (see
 [e2e/README.md](e2e/README.md)) nightly, by hand, and on pushes to `go` touching `go/e2e/**`.
@@ -205,6 +216,7 @@ other branches.
 |---|---|---|
 | `make lint` | `go.yml` | a linter of [`.golangci.yml`](.golangci.yml) finds something, a production function is above cognitive complexity 30, or production code is duplicated |
 | `make test` | `go.yml` | a test fails under `-race`, or coverage of hand-written code is below 80% |
+| `make image-equivalence` | `go.yml` | Docker mode's rendered config differs from the Java image's for a case, or Docker is missing |
 | `make fuzz FUZZTIME=2m` | `go-quality.yml` | an input crashes a fuzz target |
 | `make race-repeat` | `go-quality.yml` | a test fails or races in one of 5 rounds, which all use the same random order (a new one per run) |
 | `make mutation PKG=...` | `go-quality.yml`, one job per package | test efficacy or mutant coverage is below 90%, or the run is incomplete |

@@ -190,6 +190,8 @@ Re-check them whenever `master` is merged.
 | `internal/config/testdata/yaml/logging-logger-appender-file-*.out` | CFG-01's `Capture.java` (`logging@configure`) on the master jar | `86623305` | CFG-13 |
 | `internal/config/image/cassandra-reaper.yml` (embedded, one source comment added) | `src/server/src/main/docker/cassandra-reaper.yml` | `86623305` | CFG-03 |
 | `internal/config/testdata/java-image/*` (Dockerfile, template, entrypoint and configure scripts, byte-identical) and `testdata/image/*.out` | `src/server/src/main/docker/*`, run by `render.sh` in `bash:5` (bash 5.3, busybox sh and sed) | `86623305` | CFG-03 |
+| `internal/config/testdata/image/{matrix_*,operator_*}.out`; `bash:5` pinned as `imagetest.Image` (`bash@sha256:86e6fc84…66fd1`, bash 5.3.20); checked live on every PR by `make image-equivalence` | the same scripts, rechecked byte-identical (`cmp`) | `86623305` | CFG-04 |
+| `internal/config/yamldoc/testdata/jackson/dq_col0_*` | CFG-01's `Capture.java` on the master jar (a double-quoted value continued at column 0) | `86623305` | CFG-04 |
 
 ## Forward notes
 
@@ -225,6 +227,8 @@ This list is the index.
 | CFG-13 | 15 | `Startup` returns the closer; `cmd/reaper` defers `closeLogs` |
 | CFG-13 | 16 | The closer; the packaged sample's `/var/log/cassandra-reaper` must be creatable (Go refuses to start, Java drops the lines); archives' `%d` is UTC because `startup` sets `time.Local` first; deviations in `configuration.md` |
 | CFG-13 | 18 | e2e case for log files; the rolling captures |
+| CFG-04 | 15 | The equivalence covers `RenderImageConfig`, not the hiding of `JMX_ADDRESS_TRANSLATOR_*`; reuse the operator and matrix cases; three new JMX "set but ignored" warnings in Docker mode whenever HTTP management is on (the operator's case): settle in the plan or ask |
+| CFG-04 | 18 | The job is in `go.yml` and the README; `imagetest` runs the Java scripts |
 
 ## Batch reports
 
