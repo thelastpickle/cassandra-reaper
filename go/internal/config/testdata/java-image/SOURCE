@@ -6,3 +6,8 @@ The scripts are mode 0755 here, as the Java Dockerfile's chmod +x makes them.
 render.sh and capture/ are not Java sources: they run the scripts in the bash:5 image
 (alpine, busybox sh and sed, bash 5 for the bash scripts) to produce ../image/*.out.
 Run from go/: go run ./internal/config/testdata/java-image/capture
+
+Checked byte-identical again (cmp against master 86623305's src/server/src/main/docker/) for
+CFG-04 on 2026-12-25. The image is pinned by digest (bash 5.3.20, the multi-platform index
+bash@sha256:86e6fc84d9b6aee1501da6eeaf3b5c89b7c3dc2b57de12fa4c642d02f8b66fd1); recapturing
+every case with it changed no .out file.

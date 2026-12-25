@@ -22,7 +22,9 @@ import (
 )
 
 const (
-	image   = "bash:5"
+	// image is bash:5 (bash 5.3.20, alpine with busybox sh and sed), pinned by the digest of
+	// its multi-platform index, resolved on 2026-12-25.
+	image   = "bash@sha256:86e6fc84d9b6aee1501da6eeaf3b5c89b7c3dc2b57de12fa4c642d02f8b66fd1"
 	javaDir = "internal/config/testdata/java-image"
 	caseDir = "internal/config/testdata/image"
 )
