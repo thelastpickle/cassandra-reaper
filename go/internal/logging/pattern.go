@@ -21,7 +21,11 @@ const errorAttr = "error"
 // zone (time.Local), as in Java. The error names the conversion word, option or position Go
 // Reaper does not print as logback does.
 func ParsePattern(pattern string, zone *time.Location) (Formatter, error) {
-	return parsePattern(pattern, zone, time.Local)
+	f, err := parsePattern(pattern, zone, time.Local)
+	if err != nil {
+		return nil, err
+	}
+	return f, nil
 }
 
 // systemZone is the JVM's system zone, and the marker that stands for it in a pattern where

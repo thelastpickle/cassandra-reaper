@@ -62,7 +62,7 @@ func TestFormatters_shared(t *testing.T) {
 	other.TimeZone = paris
 	made := 0
 	h, _, err := newHandler(Config{Appenders: []Appender{console("O"), console("O"), other, console("X")}}, io.Discard, io.Discard,
-		func(a Appender) Formatter { made++; return tagFormatters(a) })
+		func(a Appender) (Formatter, error) { made++; return tagFormatters(a) })
 	if err != nil {
 		t.Fatal(err)
 	}

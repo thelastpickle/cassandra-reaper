@@ -81,8 +81,9 @@ func (s *sink) write(b []byte) error {
 }
 
 // newHandler builds the routing handler for cfg. formatter makes the formatter of an appender;
-// appenders with the same pattern and zone share one, so a record is formatted once for both.
-func newHandler(cfg Config, stdout, stderr io.Writer, formatter func(Appender) Formatter) (slog.Handler, io.Closer, error) {
+// appenders with the same pattern and zone share one, so a record is formatted once for both. A
+// formatter's error is the appender's, at its logFormat.
+func newHandler(cfg Config, stdout, stderr io.Writer, formatter func(Appender) (Formatter, error)) (slog.Handler, io.Closer, error) {
 	b := &builder{core: &core{loggers: map[string]*node{}}, formatter: formatter, stdout: stdout, stderr: stderr, formats: map[formatKey]int{}}
 	c := b.core
 	c.root.level = cfg.Level
@@ -116,7 +117,7 @@ type formatKey struct{ format, zone string }
 
 type builder struct {
 	core           *core
-	formatter      func(Appender) Formatter
+	formatter      func(Appender) (Formatter, error)
 	stdout, stderr io.Writer
 	console        map[string]*sink // by target
 	formats        map[formatKey]int
@@ -138,23 +139,31 @@ func (b *builder) appenders(list []Appender, path string) ([]*appender, error) {
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", at, err)
 		}
-		out = append(out, &appender{threshold: a.Threshold, format: b.format(a), out: s})
+		f, err := b.format(a)
+		if err != nil {
+			return nil, fmt.Errorf("%s.logFormat: %w", at, err)
+		}
+		out = append(out, &appender{threshold: a.Threshold, format: f, out: s})
 	}
 	return out, nil
 }
 
 // format returns the index of a's formatter, made on first use.
-func (b *builder) format(a Appender) int {
+func (b *builder) format(a Appender) (int, error) {
 	k := formatKey{format: a.LogFormat}
 	if a.TimeZone != nil {
 		k.zone = a.TimeZone.String()
 	}
 	if i, ok := b.formats[k]; ok {
-		return i
+		return i, nil
 	}
-	b.core.formatters = append(b.core.formatters, b.formatter(a))
+	f, err := b.formatter(a)
+	if err != nil {
+		return 0, err
+	}
+	b.core.formatters = append(b.core.formatters, f)
 	b.formats[k] = len(b.core.formatters) - 1
-	return b.formats[k]
+	return b.formats[k], nil
 }
 
 // consoleSink returns the sink of a console target. Both targets share one sink when stdout and

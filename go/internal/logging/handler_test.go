@@ -20,7 +20,7 @@ func (f *tagFormatter) Format(r slog.Record, logger string) []byte {
 	return []byte(f.tag + " " + r.Level.String() + " " + logger + " " + r.Message + "\n")
 }
 
-func tagFormatters(a Appender) Formatter { return &tagFormatter{tag: a.LogFormat} }
+func tagFormatters(a Appender) (Formatter, error) { return &tagFormatter{tag: a.LogFormat}, nil }
 
 // console is a console appender to stdout at threshold ALL, tagged.
 func console(tag string) Appender {

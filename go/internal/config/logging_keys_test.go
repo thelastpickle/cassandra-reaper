@@ -249,6 +249,13 @@ var loggingFields = []loggingField{
 	{"console", "type", "console", "supported", nil},
 	{"console", "threshold", "WARN", "supported", func(l logging.Config) bool { return l.Appenders[0].Threshold == slog.LevelWarn }},
 	{"console", "logFormat", "'%m%n'", "supported", func(l logging.Config) bool { return l.Appenders[0].LogFormat == "%m%n" }},
+	{"console", "logFormat", "'%-5level %logger: %msg%n'", "supported", func(l logging.Config) bool {
+		return l.Appenders[0].LogFormat == "%-5level %logger: %msg%n"
+	}},
+	{"console", "logFormat", "'%X'", "refused", nil},
+	{"console", "logFormat", "'%d{HH, Mars/Base}'", "refused", nil},
+	{"file", "logFormat", "'%red(%m)'", "refused", nil},
+	{"logger", "appenders", "[{type: console, logFormat: '%caller'}]", "refused", nil},
 	{"console", "layout", "~", "supported", nil},
 	{"console", "timeZone", "Europe/Paris", "supported", func(l logging.Config) bool { return l.Appenders[0].TimeZone.String() == "Europe/Paris" }},
 	{"console", "queueSize", "512", "warned", nil},
@@ -475,6 +482,50 @@ func TestDecodeLogging_bindErrors(t *testing.T) {
 		c, _, err := fromLogging(t, block)
 		if err != nil || c.Logging.Appenders[0].LogFormat != want {
 			t.Errorf("%s: %v, %+v", block, err, c)
+		}
+	}
+}
+
+// A logFormat Go does not print as logback does is refused at its path, absent or not (the
+// default always parses), in a logger object's appenders too.
+func TestDecodeLogging_logFormat(t *testing.T) {
+	for block, want := range map[string]string{
+		"  appenders: [{type: console, logFormat: '%X %m'}]":                                   "logging.appenders.[0].logFormat: %X is not supported by Go Reaper",
+		"  appenders: [{type: console}, {type: console, logFormat: '%m%'}]":                    "logging.appenders.[1].logFormat: the pattern ends inside a conversion",
+		"  loggers:\n    a: {appenders: [{type: console, logFormat: '%caller'}]}":              "logging.loggers.a.appenders.[0].logFormat: %caller is not supported",
+		"  appenders: [{type: console}]":                                                       "",
+		"  appenders: [{type: console, timeZone: system}]":                                     "",
+		"  appenders: [{type: console, timeZone: GMT+2}]":                                      "",
+		"  appenders: [{type: console, timeZone: Nowhere}]":                                    "",
+		"  appenders: [{type: console, logFormat: '%-6level [%d] [%t] %logger{5} - %msg %n'}]": "",
+	} {
+		_, _, err := fromLogging(t, block)
+		switch {
+		case want == "" && err != nil:
+			t.Errorf("%s: %v", block, err)
+		case want != "" && (err == nil || !strings.HasPrefix(err.Error(), want)):
+			t.Errorf("%s: got %v, want %s", block, err, want)
+		}
+	}
+}
+
+// Java writes a short zone ID (PST) where %dwTimeZone is, and ZoneId.of refuses it in a %d
+// option: Java Reaper fails to start with the default logFormat and timeZone PST (capture
+// dw-default-pst in internal/logging/testdata/logback), so Go refuses it. Outside a %d option the
+// ID is only text, and both start.
+func TestDecodeLogging_logFormatShortZone(t *testing.T) {
+	for block, want := range map[string]string{
+		"  appenders: [{type: console, timeZone: PST}]":                                  `logging.appenders.[0].logFormat: %d time zone "PST"`,
+		"  appenders: [{type: console, timeZone: EST, logFormat: '%d{HH,%dwTimeZone}'}]": `logging.appenders.[0].logFormat: %d time zone "EST"`,
+		"  appenders: [{type: console, timeZone: PST, logFormat: '[%dwTimeZone] %m'}]":   "",
+		"  appenders: [{type: console, timeZone: America/Los_Angeles}]":                  "",
+	} {
+		_, _, err := fromLogging(t, block)
+		switch {
+		case want == "" && err != nil:
+			t.Errorf("%s: %v", block, err)
+		case want != "" && (err == nil || !strings.HasPrefix(err.Error(), want)):
+			t.Errorf("%s: got %v, want %s", block, err, want)
 		}
 	}
 }

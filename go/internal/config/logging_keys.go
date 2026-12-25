@@ -191,6 +191,14 @@ func decodeAppender(d *decoder, n *yamldoc.Node) (logging.Appender, bool) {
 		return a, false
 	}
 	fs := appenderFields(d, &a)
+	zoneID := ""
+	setZone := fs["timeZone"]
+	fs["timeZone"] = func(v *yamldoc.Node) {
+		setZone(v)
+		if s, ok, err := v.Str(); ok && err == nil {
+			zoneID = s
+		}
+	}
 	var check func()
 	if a.Type == "console" {
 		a.Target = "stdout"
@@ -214,7 +222,26 @@ func decodeAppender(d *decoder, n *yamldoc.Node) (logging.Appender, bool) {
 	if d.err == nil && check != nil && !d.lenient {
 		check()
 	}
+	if d.err == nil {
+		checkLogFormat(d, n.Path, a, zoneID)
+	}
 	return a, d.err == nil
+}
+
+// checkLogFormat refuses a logFormat that Go Reaper does not print as logback does, at its path
+// (absent, it is the default, which always parses). Logback builds the layout when Dropwizard
+// configures logging, for an appender of a logger object too. Go holds a short zone ID (PST) as
+// its target zone, but Java writes the short ID where %dwTimeZone is, and ZoneId.of refuses it in
+// a %d option: the check replaces it as Java does, so that Go refuses what Java fails to start
+// with.
+func checkLogFormat(d *decoder, path string, a logging.Appender, zoneID string) {
+	pattern := a.LogFormat
+	if _, short := javaShortZones[zoneID]; short {
+		pattern = strings.ReplaceAll(pattern, "%dwTimeZone", zoneID)
+	}
+	if _, err := logging.ParsePattern(pattern, a.TimeZone); err != nil {
+		d.refuse(path+".logFormat", err.Error())
+	}
 }
 
 // appenderFields are AbstractAppenderFactory's properties.
