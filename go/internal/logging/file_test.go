@@ -678,3 +678,36 @@ func TestCopyFile(t *testing.T) {
 		t.Errorf("renaming a missing file: %v", err)
 	}
 }
+
+// TimeBasedArchiveRemover.computeParentCleaningFlag: a '/' in the primary %d's pattern, or in a
+// literal after the first %d.
+func TestParentClean(t *testing.T) {
+	for p, want := range map[string]bool{
+		"logs/r-%d.log": false, "r-%d.log": false, "r-%d{yyyy/MM}.log": true, "r-%d/x.log": true,
+		"%d{yyyy,aux}/r-%d.log": true, "logs/%d{yyyy,aux}-r-%d.log": false,
+	} {
+		if got := parentClean(mustPattern(t, p, time.UTC)); got != want {
+			t.Errorf("%s: %v, want %v", p, got, want)
+		}
+	}
+	dir := t.TempDir()
+	deep := filepath.Join(dir, "a", "b", "c", "d")
+	if err := os.MkdirAll(deep, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	removeEmptyDirs(deep)
+	if exists(filepath.Join(dir, "a", "b")) || !exists(filepath.Join(dir, "a")) {
+		t.Error("removeEmptyDirs: want d, c and b removed, a kept")
+	}
+	full := filepath.Join(dir, "full")
+	if err := os.MkdirAll(full, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(full, "f"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	removeEmptyDirs(full)
+	if !exists(full) {
+		t.Error("removeEmptyDirs removed a directory holding a file")
+	}
+}
