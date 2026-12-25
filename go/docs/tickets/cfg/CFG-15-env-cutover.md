@@ -123,10 +123,12 @@ template read like any other file.
   only when given, Docker mode's errors unprefixed. Rendering the template through `FromYAML`
   leaves it false, which moves Docker mode to Java's resolution: `TLSVersions()`,
   `CipherSuites()`, Jetty's key selection, the key store as trust store.
-- **The user decides before CFG-15** whether Docker mode moves to Java's suites.
-  `internal/api/testdata/connectors/docker-tls-suites.txt` lists the difference: Docker would
-  stop accepting `TLS_ECDHE_{ECDSA,RSA}_WITH_AES_{128,256}_CBC_SHA` and start accepting
-  `TLS_ECDHE_{ECDSA,RSA}_WITH_AES_128_CBC_SHA256`. Keep `GoTLSDefaults` (set it on the rendered
-  connector) or remove it.
+- **Decided by the user (2026-12-25): Docker mode moves to Java's defaults.** Remove
+  `GoTLSDefaults` (field, `Load`'s use and the `connectorTLSConfig` branch), so the rendered https
+  connector follows `TLSVersions()`, `CipherSuites()`, Jetty's key selection and the key store as
+  trust store. Docker stops accepting `TLS_ECDHE_{ECDSA,RSA}_WITH_AES_{128,256}_CBC_SHA` and starts
+  accepting `TLS_ECDHE_{ECDSA,RSA}_WITH_AES_128_CBC_SHA256`
+  (`internal/api/testdata/connectors/docker-tls-suites.txt`). This is a decided Docker-mode
+  change, not a stop: it goes in the release notes with the logging change.
 - The "Effective configuration" line prints the connectors (`HTTPSConnector.String` redacts the
   passwords).
