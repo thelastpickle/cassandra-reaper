@@ -64,3 +64,11 @@ same variables and comparing the results.
   (`read_user_multiline`, `read_user_trailing_newlines`, `cassandra_auth_echo`) parses in
   `yamldoc`; CFG-01 has no capture of that shape. The equivalence job compares Go with Go's
   parser, so check one such case against the master jar.
+
+## Note from the user's decision (2026-12-25)
+
+- **`JMX_ADDRESS_TRANSLATOR_*` is ignored in Docker mode** (CFG-15 hides it from the render and
+  warns). This ticket compares `RenderImageConfig`, which stays a faithful port, so JMX
+  translator cases must still be equal to Java's scripts. Their rendered files are refused by
+  Java and by `FromYAML` alike (abstract `AddressTranslator`): compare them as text or as trees,
+  not as loaded configs. CFG-15 tests the Docker-mode entry's omission separately.

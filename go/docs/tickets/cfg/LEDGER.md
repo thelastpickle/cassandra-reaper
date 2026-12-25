@@ -160,6 +160,7 @@ reopen them in a plan.
 | Deviation accepted in CFG-06 (per the ticket): `clusterTimeoutInDays: 0` keeps the facade's 7-day fallback, where Java uses a zero-day timeout. File mode only (2026-12-24) | Claude, recorded for the user in the batch 2 report | 06, 16 |
 | Deviations accepted in CFG-08: a PKCS12 key store with several keys is refused (Docker mode already was); no SNI host check (as before); a passwordless PKCS12 trust store trusts nothing; IP SNI names with leading zeros; mixed RSA/EC key choice and HashMap-bucket ties approximate the JDK. Captures overrode the ticket: a `keyStoreType` that does not match the file is not an error, and a bad `certAlias` starts and fails each handshake, as in Java (2026-12-24) | Claude, recorded for the user in the batch 2 report | 08, 18 |
 | Docker-mode HTTPS moves to Java's TLS resolution at CFG-15: `GoTLSDefaults` (CFG-08's bridge) is removed, so the image drops the four ECDHE `*_CBC_SHA` suites and adds two `*_CBC_SHA256`, as Java serves. A decided Docker-mode change for the release notes (2026-12-25) | user | 08, 15, 18 |
+| Docker mode ignores `JMX_ADDRESS_TRANSLATOR_*` with the ignored-variable warning and never renders its blocks (the Docker-mode entry hides the names from `RenderImageConfig`, which stays a faithful port). Java's image fails to start whenever the type is set (abstract `AddressTranslator`); Go starts today and keeps starting. File mode still refuses a `jmxAddressTranslator` key, as Java does (2026-12-25) | user, on Claude's recommendation | 04, 15 |
 
 New decisions go here, dated, with who made them.
 
@@ -209,7 +210,7 @@ This list is the index.
 | CFG-01 | 11 | `loggers` values are a level or an object; `Level()` rules (`off`, `on`, unknown is INFO) |
 | CFG-06 | 16 | `clusterTimeoutInDays: 0` (or `~`) means 7 days in Go, a zero-day timeout in Java: list it in the file-mode release notes |
 | CFG-03 | 04 | The java-image directory, `render.sh` and the capture tool exist; `/bin/bash` link; refined rules; seven unloadable captures; multi-line quoted values unverified against Jackson |
-| CFG-03 | 15 | `LoadImageTemplate` + `ImageEnv(os.LookupEnv)`; TLS enable is any non-empty value; `JMX_ADDRESS_TRANSLATOR_*` unknown today and refused once rendered (Docker-mode change); exact storage `case`; unquoted values |
+| CFG-03 | 15 | `LoadImageTemplate` + `ImageEnv(os.LookupEnv)`; TLS enable is any non-empty value; `JMX_ADDRESS_TRANSLATOR_*` ignored with a warning, not rendered (user decision 2026-12-25) (Docker-mode change); exact storage `case`; unquoted values |
 | CFG-08 | 14 | One `http.Server` per list serves every connector of it; the handler chain is built once in `api.New`: the request log hooks into `loggingMiddleware` there |
 | CFG-08 | 15 | `GoTLSDefaults` and the suites in `internal/api/testdata/connectors/docker-tls-suites.txt`: the user decides before CFG-15 whether Docker moves to Java's suites |
 | CFG-08 | 18 | e2e cases for several connectors and HTTPS from a file; the captures in `internal/api/testdata/connectors` |

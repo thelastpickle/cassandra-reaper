@@ -89,11 +89,20 @@ template read like any other file.
 - **`REAPER_SERVER_TLS_ENABLE` is "any non-empty value"** (`[ -z ]`): `false` selects the HTTPS
   connector, as in Java and as today's `Load` already does (it warns on a value other than
   `true`). Keep that warning.
-- **`JMX_ADDRESS_TRANSLATOR_TYPE` / `_MAPPING`** have no `REAPER_` prefix and are in neither
-  `SupportedVars` nor `IgnoredVars`, so today Go ignores them silently. Rendered, any non-empty
-  type writes `jmxAddressTranslator:`, which Java refuses (abstract type) and `FromYAML` refuses
-  at the same path (CFG-05). That is a Docker-mode change (today: started; after: refused, as in
-  Java): check it against the stop conditions before the switch.
+- **`JMX_ADDRESS_TRANSLATOR_TYPE` / `_MAPPING`: decided by the user (2026-12-25), ignored with
+  a warning.** Java's image fails to start whenever the type is set: Jackson cannot build the
+  abstract `AddressTranslator` (`testdata/yaml/jmxat_*.out`), and `FromYAML` refuses the same.
+  Go starts today. Docker mode keeps starting:
+  - add `{Name: "JMX_ADDRESS_TRANSLATOR_", Prefix: true}` to `IgnoredVars` (no image default), so
+    a set value gets the usual ignored-variable warning;
+  - the Docker-mode entry hides every `JMX_ADDRESS_TRANSLATOR_*` name from the lookup it passes to
+    `RenderImageConfig` (and `Substitute`), so the JMX translator blocks are never rendered.
+    `RenderImageConfig` itself stays a faithful port of the scripts (CFG-03's goldens and
+    CFG-04's comparison are unchanged);
+  - tests: with `JMX_ADDRESS_TRANSLATOR_TYPE=ec2MultiRegion` (and `multiIpPerNode` with a
+    mapping), Docker mode starts, logs the ignored-variable warning naming the variable, and the
+    config has no `jmxAddressTranslator`.
+  File mode is unchanged: a `jmxAddressTranslator` key in a file is refused, as in Java.
 - **`REAPER_STORAGE_TYPE` is matched exactly** by the script's `case`: `Memory`, `memory ` or
   `""` write no `persistenceStoragePath` (and `cassandra` writes the `cassandra:` block). Check
   that today's `Load` and the new path agree on those values.
