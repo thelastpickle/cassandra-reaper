@@ -69,7 +69,7 @@ Status values: `todo` · `planned` · `in progress` · `merged` (CI pending) · 
 | [CFG-11](CFG-11-logging-model.md) | Logging configuration and the routing handler | 2d | 01, 09 | 2 | done | `cfg-11-logging-model` | `5e830e5b` | about 180 captures; routing handler; file `@ValidationMethod`s ported early |
 | [CFG-12](CFG-12-logformat.md) | logback `logFormat` patterns | 2d | 11 | 3 | done | `cfg-12-logformat` | `c2553848` | 384 captures × 2 zones; patterns checked at decode |
 | [CFG-13](CFG-13-file-appender.md) | File appender with rotation | 2d | 11 | 3 | done | `cfg-13-file-appender` | `33d124b5` | 47 rotation captures; `Startup` returns the log closer |
-| [CFG-14](CFG-14-request-log.md) | Request log | 1d | 08, 13 | 3 | merged | `cfg-14-request-log` | `3eabdc76` | 13 server cases + 14 YAML captures; `external` now supported |
+| [CFG-14](CFG-14-request-log.md) | Request log | 1d | 08, 13 | 3 | done | `cfg-14-request-log` | `3eabdc76` | 13 server cases + 14 YAML captures; `external` now supported |
 | [CFG-15](CFG-15-env-cutover.md) | Docker mode moves to the YAML pipeline | 2d | 03, 05, 07, 08, 10, 12 | 3 | todo | | | **visible change**: Docker log format |
 | [CFG-16](CFG-16-file-mode.md) | `reaper server <file>`, `schema-migration <file>` | 1.5d | 06, 08, 13, 14, 15 | 4 | todo | | | turns file mode on |
 | [CFG-17](CFG-17-java-samples.md) | Every Java sample and test config loads as expected | 1d | 16 | 4 | todo | | | |
