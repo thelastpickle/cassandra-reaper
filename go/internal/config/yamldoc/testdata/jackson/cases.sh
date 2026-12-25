@@ -267,3 +267,19 @@ for body in 'persistenceStoragePath:\tb' 'persistenceStoragePath: b\t' 'persiste
   i=$((i+1)); mk "tab_$(printf %02d $i)" "persistenceStoragePath, autoScheduling.excludedKeyspaces" "" "$(printf "$body")"
 done
 mk alias_unknown persistenceStoragePath "" "persistenceStoragePath: *nope"
+# CFG-04: a double-quoted value continued at column 0, as the image scripts write a value with a
+# newline (testdata/image read_user_multiline, read_user_trailing_newlines, cassandra_auth_echo)
+mk dq_col0_map "jmxCredentials.c1.username, jmxCredentials.c1.password" "" 'jmxCredentials:
+  c1:
+    username: "line1
+line2"
+    password: "\"a\"
+\"b\""'
+mk dq_col0_list autoScheduling.excludedKeyspaces "" 'autoScheduling:
+  excludedKeyspaces:
+    - "line1
+line2"
+    - "a
+
+b
+"'

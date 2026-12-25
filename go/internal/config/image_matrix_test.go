@@ -1,11 +1,14 @@
 package config
 
 import (
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
 	"testing"
+
+	"github.com/thelastpickle/cassandra-reaper/go/internal/config/imagetest"
 )
 
 // imageScripts are the scripts render.sh runs, in its order; they read their variables when
@@ -136,5 +139,20 @@ func TestImageCases_unreadVariables(t *testing.T) {
 	}
 	if string(unread) != string(defaults) {
 		t.Errorf("matrix_unread differs from defaults at %s", lineDiff(unread, defaults))
+	}
+}
+
+// TestImageRunner_env checks that the container runner passes the same ENV block as ImageEnv
+// layers under a case.
+func TestImageRunner_env(t *testing.T) {
+	r, err := imagetest.NewRunner(javaImageDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := r.Env(); !maps.Equal(got, imageEnvDefaults) {
+		t.Errorf("imagetest's ENV block differs from imageEnvDefaults:\n%v\n%v", got, imageEnvDefaults)
+	}
+	if _, err := imagetest.NewRunner(t.TempDir()); err == nil {
+		t.Error("NewRunner on a directory without a Dockerfile: no error")
 	}
 }
