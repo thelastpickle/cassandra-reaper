@@ -1,0 +1,10 @@
+# Hourly rollover across both DST changes of 2026 in Paris.
+# zone: Europe/Paris
+set currentLogFilename reaper.log
+set archivedLogFilenamePattern reaper-%d{yyyy-MM-dd-HH}.log
+set archivedFileCount 0
+build
+writen 2026-03-29T00:30:00Z 4 3600 20 march
+writen 2026-10-24T23:30:00Z 4 3600 20 october
+write 2026-10-25T04:00:00Z after
+stop

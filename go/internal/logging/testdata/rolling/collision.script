@@ -1,0 +1,7 @@
+# A daily date pattern whose names repeat within a year.
+# zone: UTC
+set currentLogFilename reaper.log
+set archivedLogFilenamePattern reaper-%d{MM-dd}.log
+build
+write 2026-12-24T10:00:00Z day 24
+stop

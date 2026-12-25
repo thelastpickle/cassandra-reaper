@@ -1,0 +1,7 @@
+# currentLogFilename matches the archive pattern.
+# zone: UTC
+set currentLogFilename reaper-2026-12-24.log
+set archivedLogFilenamePattern reaper-%d.log
+build
+write 2026-12-24T10:00:00Z day 24
+stop

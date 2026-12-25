@@ -1,0 +1,6 @@
+started: false
+status ERROR: Missing integer token, that is %i, in FileNamePattern [$DIR/reaper-%d.log]
+status ERROR: See also https://logback.qos.ch/codes.html#sat_missing_integer_token
+status WARN: Subcomponent did not start. TimeBasedRollingPolicy will not start.
+status WARN: TriggeringPolicy has not started. RollingFileAppender will not start
+status WARN: Attempted to append to non started appender [file-appender].

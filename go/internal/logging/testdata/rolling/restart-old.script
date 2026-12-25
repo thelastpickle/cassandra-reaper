@@ -1,0 +1,9 @@
+# An active file last modified two days ago rolls on the first write, under its own day's name.
+# zone: UTC
+set currentLogFilename reaper.log
+set archivedLogFilenamePattern reaper-%d.log.gz
+set archivedFileCount 99
+pre reaper.log 2026-12-23T08:00:00Z 20
+build
+write 2026-12-25T10:00:00Z today
+stop

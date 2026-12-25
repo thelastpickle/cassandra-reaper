@@ -780,6 +780,12 @@ lg logger-appender-syslog "logging@configure, $(lb a)" "  loggers:
     a: {appenders: [{type: syslog}]}"
 lg logger-appender-file "" "  loggers:
     a: {appenders: [{type: file, archive: false, currentLogFilename: /tmp/cfg11.log}]}"
+# CFG-13: logger objects are bound without Bean Validation, so FileAppenderFactory's
+# @ValidationMethods do not run for their file appenders.
+lg logger-appender-file-nopattern "logging@configure, $(lb a)" "  loggers:
+    a: {appenders: [{type: file, currentLogFilename: /tmp/cfg13-nopattern.log}]}"
+lg logger-appender-file-maxsize-noi "logging@configure, $(lb a)" "  loggers:
+    a: {appenders: [{type: file, currentLogFilename: /tmp/cfg13-noi.log, archivedLogFilenamePattern: /tmp/cfg13-%d.log, maxFileSize: 1MiB}]}"
 # appenders
 lg appenders-null "" "  appenders: ~"
 lg appenders-empty "$LP, $(lb ROOT)" "  appenders: []"

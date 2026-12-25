@@ -1,0 +1,10 @@
+== reaper.log (27 bytes)
+day 24
+day 25
+day 25 again
+== ro/
+started: true
+status WARN: Failed to rename file [$DIR/reaper.log] as [$DIR/ro/reaper-2026-12-24.log<nanos>.tmp].
+status WARN: Please consider leaving the [file] option of RollingFileAppender empty.
+status WARN: See also https://logback.qos.ch/codes.html#renamingError
+status WARN: The file to compress named [$DIR/ro/reaper-2026-12-24.log<nanos>.tmp] does not exist.
