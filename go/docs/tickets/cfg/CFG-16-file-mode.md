@@ -67,3 +67,20 @@ changes behavior, so every key family must be honored before files are accepted.
   notes. `TestClusterFacade_clusterTimeoutInDays` pins it.
 - `repairThreadCount`, `segmentCount` (debug line only) and
   `autoScheduling.subrangeIncrementalRepair` now take effect from `Config`; nothing else to wire.
+
+## Note from CFG-13
+
+- **Closer.** File mode's `Startup` returns the log files' closer; `cmd/reaper` already defers it
+  (`closeLogs`) after the shutdown's last line, in the server and schema-migration commands.
+  Keep it last for any new command.
+- **The packaged sample** writes `/var/log/cassandra-reaper/reaper.log`. Go creates the missing
+  directories, as logback does, but refuses to start when it cannot open the file (Java starts
+  and silently drops the file appender's lines). The packages and the docs must create the
+  directory or say so; list it in the file-mode release notes.
+- **System zone.** A `%d` without a zone in `archivedLogFilenamePattern` names (and rolls)
+  archives in the system zone, `time.Local` when `NewHandler` runs. `cmd/reaper`'s `startup` sets
+  `time.Local = UTC` *before* `config.Startup`, so Go names archives in UTC, where Java uses the
+  JVM's zone (the machine's). Same issue as CFG-12's `[%d]` note: decide once for both (read the
+  zone before setting UTC, or document UTC).
+- **Deviations to list:** see `go/docs/configuration.md`, "Log files" (the fixed window's size
+  check, refusals where logback's appender never starts, a logger's file appender validated).

@@ -34,3 +34,12 @@ leaves operators a complete reference.
   Java captures (configs, stores, outcomes) to reuse.
 - Release notes: a PKCS12 key store holding several keys is refused (Java serves it); Go has no
   SNI host check (`disableSniHostCheck: false` serves what Jetty answers 400).
+
+## Note from CFG-13
+
+- Add an e2e case for log files: run the server with the packaged sample's `logging` block
+  pointed at a writable directory, check `reaper.log` fills, and that stopping the server leaves
+  it complete (the closer runs after the shutdown lines). A rollover cannot be forced from
+  outside without waiting a period; `%d{yyyy-MM-dd_HH-mm}` (minutely) with a short run shows one.
+- The unit-level oracle is `internal/logging/testdata/rolling` (`capture.sh`, master
+  `86623305`); re-run it if logback or Dropwizard moves on `master`.

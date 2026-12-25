@@ -213,8 +213,8 @@ threshold. The root's level does not filter a child logger's records. `ROOT` (an
 `loggers` is the root logger: its level wins over `level`, its appenders come before
 `appenders`.
 
-Each appender prints its own `logFormat` (see "Log patterns" below); file appenders are written
-with CFG-13 (until then a file appender stops Go at startup; file mode is not on yet). Env mode
+Each appender prints its own `logFormat` (see "Log patterns" below); file appenders write and
+roll their files as logback does (see "Log files" below; file mode is not on yet). Env mode
 reads only `REAPER_LOGGING_ROOT_LEVEL` and `REAPER_LOGGING_APPENDERS_CONSOLE_THRESHOLD`, and
 prints Go's text format; `REAPER_LOGGING_LOGGERS` and the console log format are warned until
 CFG-15.
@@ -258,13 +258,54 @@ write them.
 | `neverBlock` | boolean | false | — | warned | as above |
 | `includeCallerData` | boolean | false | — | warned | Go records carry no caller data |
 | `target` (`console`) | enum `STDOUT`, `STDERR` (any case) | `STDOUT` | — | supported | `~` fails validation |
-| `currentLogFilename` (`file`) | String | null | — | supported (CFG-13) | null only with `archive: true` |
-| `archive` (`file`) | boolean | true | — | supported (CFG-13) | |
-| `archivedLogFilenamePattern` (`file`) | String | null | — | supported (CFG-13) | required when `archive` is true |
-| `archivedFileCount` (`file`) | int, `@Min(0)` | 5 | — | supported (CFG-13) | |
-| `maxFileSize`, `totalSizeCap` (`file`) | DataSize | null | — | supported (CFG-13) | text only (`10MiB`). `maxFileSize` needs `%i` in the pattern, and `%i` needs `maxFileSize`; `totalSizeCap` needs `%d` with `maxFileSize` (Dropwizard's validation methods) |
-| `bufferSize` (`file`) | DataSize, `@MinDataSize(1 B)` | 8 KiB | — | warned | Go writes each record when it is logged. `~` is refused (Java fails at startup) |
-| `immediateFlush` (`file`) | boolean | true | — | warned | as above |
+| `currentLogFilename` (`file`) | String | null | — | supported | the active file, opened in append mode, its directories created. Null only with `archive: true`: the active file is then the current period's archive name. A file that cannot be opened stops Go at startup (Java starts and loses the appender's lines) |
+| `archive` (`file`) | boolean | true | — | supported | false: one file, never rolled |
+| `archivedLogFilenamePattern` (`file`) | String | null | — | supported | required when `archive` is true; picks the policy ("Log files" below) |
+| `archivedFileCount` (`file`) | int, `@Min(0)` | 5 | — | supported | the number of periods of archives kept (0: all); for a fixed window, its size, 1 to 21 (warned outside) |
+| `maxFileSize`, `totalSizeCap` (`file`) | DataSize | null | — | supported | text only (`10MiB`). `maxFileSize` needs `%i` in the pattern, and `%i` needs `maxFileSize`; `totalSizeCap` needs `%d` with `maxFileSize` (Dropwizard's validation methods). `totalSizeCap` is warned, and has no effect, with `archivedFileCount: 0` |
+| `bufferSize` (`file`) | DataSize, `@MinDataSize(1 B)` | 8 KiB | — | warned | Go writes each record when it is logged, unbuffered (`immediateFlush: true`). `~` is refused (Java fails at startup) |
+| `immediateFlush` (`file`) | boolean | true | — | warned | as above: `false` changes nothing in Go |
+
+### Log files
+
+A file appender follows Dropwizard 5.0.2's `FileAppenderFactory` over logback-core 1.5.34
+(captures in `internal/logging/testdata/rolling`, made with `Rolling.java`). The policy:
+
+| Settings | Policy | Rollover | Archive names |
+|---|---|---|---|
+| `archive: false` | none | never | — |
+| `maxFileSize`, no `%d` in the pattern | fixed window | when the file has reached `maxFileSize` | `%i` from 1 to `archivedFileCount` (at most 21); 1 is the newest, the oldest is dropped |
+| no `maxFileSize` | time based | on the first write in a new period of the first `%d` without `aux` | the elapsed period's date |
+| `maxFileSize` and `%d` | size and time | as both above | the date, and `%i` from 0 within each period |
+
+- **The pattern.** `%d{pattern, zone, aux}`: a `DateTimeFormatter` pattern (default
+  `yyyy-MM-dd`), a zone (default the system zone) and `aux` (names only). Its period is the
+  shortest unit whose change changes the name (millisecond to month), counted in the `%d`'s
+  zone, across DST as logback counts it. `%i` takes a minimum width (`%3i` is `001`; Dropwizard's check still wants the text `%i` in the pattern). A second
+  `%d` without `aux` only names; `%i` twice prints the index twice, as in Java. Refused by name:
+  any other conversion word (logback writes `%PARSER_ERROR[x]` into the names), a date pattern
+  that changes less often than monthly or repeats its names within a year (Java fails to start,
+  or the appender never writes), `ISO8601`, and the letters `u`, `x` and `XXXX` in file names.
+- **Compression** by suffix: `.gz` or `.zip` (one entry, the archive's name without `.zip`; for
+  a fixed window, named with the rollover's date, `yyyy-MM-dd_HHmm`). `.xz` is warned and written
+  as `.gz`, as Reaper's jar does (it has no XZ library). Time-based compression runs in the
+  background; shutdown waits for it. A failed compression keeps the original file (logback
+  deletes it).
+- **Restart.** An existing active file belongs to the period it was last modified in, so a
+  server restarted the next day rolls it on the first write, under its own day's name. A size
+  and time series continues after the period's highest index. Nothing is deleted at startup.
+- **Retention**, on each time-based rollover: the archives of the periods older than
+  `archivedFileCount` (the first rollover looks 32 periods back, later ones over the periods
+  elapsed since), then, with `totalSizeCap`, the oldest archives over the cap; directories made by
+  the date that end up empty are removed.
+- **Deviations.** A fixed window checks the size on every write (logback at most once a minute,
+  so its files can overshoot). Where logback's appender never starts and drops every line
+  (unwritable directory, a logger's file appender that fails Dropwizard's validation, which Java
+  does not run there, `currentLogFilename` matching the pattern), Go refuses to start, naming the
+  appender's path. Rollover, compression and write failures are reported once on the console
+  (the handler's stderr), and writing goes on to the active file, as in logback. Two appenders
+  of one file share it; they must have the same file settings. Compression and clean-up run one
+  after the other (logback runs them at once).
 
 ### Log patterns
 

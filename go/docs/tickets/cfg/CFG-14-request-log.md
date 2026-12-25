@@ -71,3 +71,18 @@ until this ticket lands.
 - `config.decodeAppender` now calls `ParsePattern` on every appender's `logFormat` (absent: the
   default). If request-log appenders are decoded with it, skip that check for them, or a
   request-log appender with an access pattern is refused for the wrong reason.
+
+## Note from CFG-13
+
+- **File sinks.** `builder.fileSink(a, at)` in `internal/logging/handler.go` opens a file appender's
+  file (`newFileSink`, `file.go`) and shares one sink per file: the key is
+  `filepath.Clean(currentLogFilename)`, else `"pattern " + archivedLogFilenamePattern`, and two
+  appenders of one file must have equal `FileAppender` settings. A request-log file appender
+  should go through the same code (and, if the request log has its own handler, the same
+  builder or the same key map), so that an application and a request log on one file share a
+  lock instead of rolling the file twice.
+- `newFileSink` runs `FileAppenderFactory`'s five validation methods itself (`validateFile`),
+  with Dropwizard's messages; it reports rollover failures through a `report func(string)`
+  (the handler's stderr console sink).
+- The rotation captures (`internal/logging/testdata/rolling`, `Rolling.java`) apply unchanged:
+  logback-access's file appender is the same `FileAppenderFactory`.

@@ -186,6 +186,8 @@ Re-check them whenever `master` is merged.
 | `internal/config/testdata/yaml/*.out` | CFG-01's `Capture.java` (extended: `x()` method probes, a list index past the end reads null) on the master jar | `86623305` | CFG-05 |
 | `internal/config/testdata/yaml/server-*.out` | `Capture.java` (extended: `@class` probe) on the master jar; `bindHost: ''` checked against a real Jetty `ServerConnector` | `86623305` | CFG-07 |
 | `internal/logging/testdata/logback/*` | `Capture.java` run on the master jar (logback 1.5.34 under `DropwizardLayout`), JDK 17, system zones UTC and Europe/Paris | `86623305` | CFG-12 |
+| `internal/logging/testdata/rolling/*.tree` (and `sample-logging.yml`, the packaged sample's `logging` block) | `Rolling.java` run on the master jar (Dropwizard 5.0.2 `FileAppenderFactory`, logback-core 1.5.34), JDK 17 on macOS; `src/packaging/resource/cassandra-reaper.yaml` | `86623305` | CFG-13 |
+| `internal/config/testdata/yaml/logging-logger-appender-file-*.out` | CFG-01's `Capture.java` (`logging@configure`) on the master jar | `86623305` | CFG-13 |
 | `internal/config/image/cassandra-reaper.yml` (embedded, one source comment added) | `src/server/src/main/docker/cassandra-reaper.yml` | `86623305` | CFG-03 |
 | `internal/config/testdata/java-image/*` (Dockerfile, template, entrypoint and configure scripts, byte-identical) and `testdata/image/*.out` | `src/server/src/main/docker/*`, run by `render.sh` in `bash:5` (bash 5.3, busybox sh and sed) | `86623305` | CFG-03 |
 
@@ -219,6 +221,10 @@ This list is the index.
 | CFG-12 | 13 | Build file appenders' formatters through `b.format` |
 | CFG-12 | 14 | Request-log appenders use logback-access patterns: skip `decodeAppender`'s `ParsePattern` check for them |
 | CFG-12 | 15 | New console bytes; `[%d]` prints the container's zone (zone data or `time/tzdata`); drop `textFormatter`; a `REAPER_LOGGING_APPENDERS_CONSOLE_LOG_FORMAT` with a refused word would stop a container that starts today (user decision needed) |
+| CFG-13 | 14 | `builder.fileSink` shares one sink per file (key, equal settings); request-log file appenders reuse it and the rotation captures |
+| CFG-13 | 15 | `Startup` returns the closer; `cmd/reaper` defers `closeLogs` |
+| CFG-13 | 16 | The closer; the packaged sample's `/var/log/cassandra-reaper` must be creatable (Go refuses to start, Java drops the lines); archives' `%d` is UTC because `startup` sets `time.Local` first; deviations in `configuration.md` |
+| CFG-13 | 18 | e2e case for log files; the rolling captures |
 
 ## Batch reports
 

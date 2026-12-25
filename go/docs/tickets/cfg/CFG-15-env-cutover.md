@@ -168,3 +168,10 @@ template read like any other file.
   starts with most of them (and prints `%PARSER_ERROR[X]`, or nothing at all for a pattern
   logback cannot parse). Refusing or warning-and-falling-back to the default is a Docker-mode
   behaviour change for the user to decide.
+
+## Note from CFG-13
+
+- `config.Startup` now returns `(*Config, *slog.Logger, io.Closer, error)`; `cmd/reaper`'s
+  `startup` returns the closer and each command defers `closeLogs(closer, stderr)`. Env mode has
+  no file appender, so the closer only holds the console (never closed). Keep the defer when
+  Docker mode moves to the YAML pipeline.
