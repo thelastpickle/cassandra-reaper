@@ -67,7 +67,7 @@ Status values: `todo` · `planned` · `in progress` · `merged` (CI pending) · 
 | [CFG-09](CFG-09-logger-names-engine.md) | Java logger names, part 1 | 1.5d | — | 1 | done | `cfg-09-logger-names-engine` | `25656080` | new `internal/logging`, `loggingtest` |
 | [CFG-10](CFG-10-logger-names-edges.md) | Java logger names, part 2 | 1.5d | 09 | 2 | done | `cfg-10-logger-names-edges` | `32a0d2e1` | adds `logging.Named`, `loggingtest.Recorder`; guard covers the module |
 | [CFG-11](CFG-11-logging-model.md) | Logging configuration and the routing handler | 2d | 01, 09 | 2 | done | `cfg-11-logging-model` | `5e830e5b` | about 180 captures; routing handler; file `@ValidationMethod`s ported early |
-| [CFG-12](CFG-12-logformat.md) | logback `logFormat` patterns | 2d | 11 | 3 | todo | | | |
+| [CFG-12](CFG-12-logformat.md) | logback `logFormat` patterns | 2d | 11 | 3 | merged | `cfg-12-logformat` | `c2553848` | 384 captures × 2 zones; patterns checked at decode |
 | [CFG-13](CFG-13-file-appender.md) | File appender with rotation | 2d | 11 | 3 | todo | | | |
 | [CFG-14](CFG-14-request-log.md) | Request log | 1d | 08, 13 | 3 | todo | | | |
 | [CFG-15](CFG-15-env-cutover.md) | Docker mode moves to the YAML pipeline | 2d | 03, 05, 07, 08, 10, 12 | 3 | todo | | | **visible change**: Docker log format |
@@ -184,6 +184,7 @@ Re-check them whenever `master` is merged.
 | `internal/config/testdata/substitution/*.out` | `Substitute.java` run on the master jar (commons-text 1.15.0, Dropwizard 5.0.2 source providers), JDK 17 on macOS | `86623305` | CFG-02 |
 | `internal/config/testdata/yaml/*.out` | CFG-01's `Capture.java` (extended: `x()` method probes, a list index past the end reads null) on the master jar | `86623305` | CFG-05 |
 | `internal/config/testdata/yaml/server-*.out` | `Capture.java` (extended: `@class` probe) on the master jar; `bindHost: ''` checked against a real Jetty `ServerConnector` | `86623305` | CFG-07 |
+| `internal/logging/testdata/logback/*` | `Capture.java` run on the master jar (logback 1.5.34 under `DropwizardLayout`), JDK 17, system zones UTC and Europe/Paris | `86623305` | CFG-12 |
 | `internal/config/image/cassandra-reaper.yml` (embedded, one source comment added) | `src/server/src/main/docker/cassandra-reaper.yml` | `86623305` | CFG-03 |
 | `internal/config/testdata/java-image/*` (Dockerfile, template, entrypoint and configure scripts, byte-identical) and `testdata/image/*.out` | `src/server/src/main/docker/*`, run by `render.sh` in `bash:5` (bash 5.3, busybox sh and sed) | `86623305` | CFG-03 |
 
@@ -214,6 +215,9 @@ This list is the index.
 | CFG-08 | 14 | One `http.Server` per list serves every connector of it; the handler chain is built once in `api.New`: the request log hooks into `loggingMiddleware` there |
 | CFG-08 | 15 | `GoTLSDefaults` and the suites in `internal/api/testdata/connectors/docker-tls-suites.txt`: the user decides before CFG-15 whether Docker moves to Java's suites |
 | CFG-08 | 18 | e2e cases for several connectors and HTTPS from a file; the captures in `internal/api/testdata/connectors` |
+| CFG-12 | 13 | Build file appenders' formatters through `b.format` |
+| CFG-12 | 14 | Request-log appenders use logback-access patterns: skip `decodeAppender`'s `ParsePattern` check for them |
+| CFG-12 | 15 | New console bytes; `[%d]` prints the container's zone (zone data or `time/tzdata`); drop `textFormatter`; a `REAPER_LOGGING_APPENDERS_CONSOLE_LOG_FORMAT` with a refused word would stop a container that starts today (user decision needed) |
 
 ## Batch reports
 
