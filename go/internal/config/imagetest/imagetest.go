@@ -107,7 +107,7 @@ func ContainerEnv(ctx context.Context) (map[string]string, error) {
 }
 
 func docker(ctx context.Context, args []string) ([]byte, error) {
-	cmd := exec.CommandContext(ctx, "docker", args...)
+	cmd := exec.CommandContext(ctx, "docker", args...) //nolint:gosec // G204: docker with arguments built here (mounts, -e pairs, the pinned image)
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	if err := cmd.Run(); err != nil {
