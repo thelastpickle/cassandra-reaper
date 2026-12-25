@@ -232,6 +232,18 @@ func TestRenderImageConfig_goldenParses(t *testing.T) {
 	scalar("everything", "cassandra.authProvider.password", "cassandra")
 	scalar("everything", "cassandra.addressTranslator.ipTranslations.[0].to", "1.2.3.4")
 	scalar("everything", "jmxAddressTranslator.ipTranslations.[1].to", "5.6.7.8")
+	scalar("operator_local", "storageType", "memory")
+	scalar("operator_local", "accessControl.users.[0].username", "dropin-ui: admin")
+	scalar("operator_local", "accessControl.users.[0].password", "p@ss: w#rd'x")
+	scalar("operator_local", "httpManagement.enabled", "true")
+	absent("operator_local", "cassandra")
+	scalar("operator_cassandra", "cassandra.authProvider.password", `p@ss:w"rd`)
+	scalar("operator_cassandra", "cassandra.contactPoints.[0].host", "dropin-dc1-service")
+	scalar("matrix_logging", "logging.appenders.[0].logFormat", "%-5level %logger{10}: %msg%n")
+	scalar("matrix_auth", "accessControl.users.[0].password", "s3cr3t: #1")
+	if n := nodeAt(roots["matrix_repair"], "jmxPorts"); n == nil || n.Get("127.0.0.2") == nil || n.Get("127.0.0.2").Value != "7299" {
+		t.Errorf("matrix_repair: jmxPorts = %+v, want 127.0.0.2: 7299", n)
+	}
 	if n := nodeAt(roots["everything"], "metrics.reporters"); n == nil || n.Kind != yamldoc.KindSequence || len(n.Items()) != 0 {
 		t.Errorf("everything: metrics.reporters = %+v, want []", n)
 	}
