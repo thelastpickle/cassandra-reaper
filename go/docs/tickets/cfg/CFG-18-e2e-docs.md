@@ -52,3 +52,16 @@ leaves operators a complete reference.
   check that the Go image reads `/etc/cassandra-reaper/cassandra-reaper.yml`.
 - `internal/config/imagetest` runs the Java scripts in the pinned `bash:5` image
   (`imagetest.Image`); reuse it for any e2e check that needs the Java image's rendered file.
+
+## Note from CFG-14
+
+- **e2e check of the access line.** Start Go Reaper from a file with a console (or file)
+  request-log appender, make a few requests (an application one with a query, a 404, an admin
+  `/healthcheck`), and check each line against the logback-access format of
+  `internal/api/testdata/requestlog/access-utc.log` (times aside). Also check that the Docker
+  image (`appenders: []`) writes none.
+- The captures (`internal/api/testdata/requestlog`, `run.sh`, `requests.sh`) record Java's
+  lines; two Go answers differ outside the request log (`apiDifferences` in
+  `internal/api/request_log_test.go`): `/healthcheck`'s timestamps print the JVM's zone
+  (`+01:00` in the captures) where Go prints `Z`, and `GET /x/../ping` gets Go's ServeMux 307
+  where Jetty answers 404. Decide whether either matters for the docs.

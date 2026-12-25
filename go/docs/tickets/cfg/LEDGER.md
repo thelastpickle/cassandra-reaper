@@ -125,7 +125,9 @@ updates this table in the same commit and adds a forward note to every ticket th
 | `logging.Config`, `LoggerConfig`, `Appender`, `FileAppender`, `Formatter`, `Sink`, `NewHandler(cfg, stdout, stderr) (slog.Handler, io.Closer, error)` | 11 | 12, 13, 14, 15 |
 | `logging.DefaultConfig()`, `DefaultLogFormat`, `LevelAll`, `LevelOff`, `ParseLevel`; `config.decodeAppender`, `javaTimeZone`, `Config.LoggingEnvLoggers` (env-only until 15) | 11 | 12, 13, 14, 15 |
 | `logging.ParsePattern(pattern string, zone *time.Location) (Formatter, error)` | 12 | 14, 15 |
-| `config.Startup(environ []string, logOut io.Writer) (*Config, *slog.Logger, io.Closer, error)`: the closer closes the log files, last (`cmd/reaper` defers it); file sinks are shared per file (`filepath.Clean(currentLogFilename)`, else the pattern) | 13 | 14, 15, 16 |
+| `config.Startup(environ []string, logOut io.Writer) (*Config, *slog.Logger, *logging.RequestLog, io.Closer, error)` (CFG-14 added the request log, nil when none): the closer closes the log files of both, last (`cmd/reaper` defers it); file sinks are shared per file (`filepath.Clean(currentLogFilename)`, else the pattern) | 13, 14 | 15, 16 |
+| `logging.NewHandlers(cfg Config, requestLog RequestLogConfig, stdout, stderr io.Writer) (slog.Handler, *RequestLog, io.Closer, error)` (one builder: shared sinks; `NewHandler` is it without a request log); `logging.RequestLogConfig{Type, TimeZone, Appenders}` (zero value: none), `RequestLogAccess`, `RequestLogClassic`, `RequestLogExternal`, `RequestLogger = "http.request"`; `Appender.DenyURIs` (uri filters); `AccessEvent`; `(*RequestLog).Log(ctx, AccessEvent)` (nil-safe); `config.Server.RequestLog`; `config.decodeAppenderOf(d, n, requestLog)` | 14 | 15, 16, 18 |
+| `api.Options.RequestLog *logging.RequestLog` (both chains; times from `Options.Clock`); `auth.NoteUser(ctx) (context.Context, func() string)` (the user `RolesAllowed` authenticates, for the classic `%u`) | 14 | 16, 18 |
 | `config.TemplateVarFor(path string) (string, bool)` | 15 | 16 |
 
 ## Decisions
@@ -188,6 +190,8 @@ Re-check them whenever `master` is merged.
 | `internal/logging/testdata/logback/*` | `Capture.java` run on the master jar (logback 1.5.34 under `DropwizardLayout`), JDK 17, system zones UTC and Europe/Paris | `86623305` | CFG-12 |
 | `internal/logging/testdata/rolling/*.tree` (and `sample-logging.yml`, the packaged sample's `logging` block) | `Rolling.java` run on the master jar (Dropwizard 5.0.2 `FileAppenderFactory`, logback-core 1.5.34), JDK 17 on macOS; `src/packaging/resource/cassandra-reaper.yaml` | `86623305` | CFG-13 |
 | `internal/config/testdata/yaml/logging-logger-appender-file-*.out` | CFG-01's `Capture.java` (`logging@configure`) on the master jar | `86623305` | CFG-13 |
+| `internal/api/testdata/requestlog/*` (`run.sh`, `requests.sh`, `requests-head.sh`, per-case `.yaml`, `.log`, `.err`, `file.file`) | the master jar run as a server (Dropwizard 5.0.2, logback-access 2.0.12, Jetty 12.1.10), memory storage, JDK 17 on macOS, English locale | `86623305` | CFG-14 |
+| `internal/config/testdata/yaml/server-rl-{filter-*,classic-filter,classic-logformat,classic-timezone-*,threshold,timezone-pst,file-invalid,null-item,external-appenders}.out` | CFG-01's `Capture.java` on the master jar | `86623305` | CFG-14 |
 | `internal/config/image/cassandra-reaper.yml` (embedded, one source comment added) | `src/server/src/main/docker/cassandra-reaper.yml` | `86623305` | CFG-03 |
 | `internal/config/testdata/java-image/*` (Dockerfile, template, entrypoint and configure scripts, byte-identical) and `testdata/image/*.out` | `src/server/src/main/docker/*`, run by `render.sh` in `bash:5` (bash 5.3, busybox sh and sed) | `86623305` | CFG-03 |
 | `internal/config/testdata/image/{matrix_*,operator_*}.out`; `bash:5` pinned as `imagetest.Image` (`bash@sha256:86e6fc84…66fd1`, bash 5.3.20); checked live on every PR by `make image-equivalence` | the same scripts, rechecked byte-identical (`cmp`) | `86623305` | CFG-04 |
@@ -229,6 +233,9 @@ This list is the index.
 | CFG-13 | 18 | e2e case for log files; the rolling captures |
 | CFG-04 | 15 | The equivalence covers `RenderImageConfig`, not the hiding of `JMX_ADDRESS_TRANSLATOR_*`; reuse the operator and matrix cases; three new JMX "set but ignored" warnings in Docker mode whenever HTTP management is on (the operator's case): settle in the plan or ask |
 | CFG-04 | 18 | The job is in `go.yml` and the README; `imagetest` runs the Java scripts |
+| CFG-14 | 15 | `Startup` returns the request log; Docker mode keeps none (`appenders: []`, `TestRenderImageConfig_noRequestLog`); `http.request` non-additive only with a request log |
+| CFG-14 | 16 | Release note: an absent `requestLog` logs every request to the console, as Java; refusals and deviations in `configuration.md`; a `runServer` test of a request-log file appender |
+| CFG-14 | 18 | e2e check of the access line; two API answers that differ outside the request log (`/healthcheck` timestamps' zone, `/x/../ping` 307) |
 
 ## Batch reports
 

@@ -84,3 +84,20 @@ changes behavior, so every key family must be honored before files are accepted.
   zone before setting UTC, or document UTC).
 - **Deviations to list:** see `go/docs/configuration.md`, "Log files" (the fixed window's size
   check, refusals where logback's appender never starts, a logger's file appender validated).
+
+## Note from CFG-14
+
+- **Release note: file mode logs every request to the console by default.** A file without
+  `server.requestLog` (absent, `~` or `{}`) gets Dropwizard's default, one console appender, as
+  in Java: one logback-access line per request on stdout. `appenders: []` turns it off. List it in
+  the file-mode release notes, with the deviations in `go/docs/configuration.md` ("`requestLog`":
+  Go refuses a custom logback-access `logFormat`, a short zone ID and a `classic` uri filter;
+  writes synchronously; prints no logback status lines).
+- `startup` returns the request log; `runServer` passes it to `api.New`; the schema-migration
+  command ignores it (Java's command starts no server). Add a file-mode test that a request-log
+  file appender gets a line per request through `runServer` (the acceptance criterion is checked
+  in `internal/api`'s `TestRequestLog_fileAppender` only, through `api.New`).
+- A request-log file appender and a logging one on the same file share one sink (same
+  `filepath.Clean` key, equal settings), as CFG-13's note asks.
+- The JWT in an `access_token` query parameter is logged with the query, as in Java (Review
+  Focus 5: no Reaper endpoint takes a password in a query string; `/login` reads the form body).

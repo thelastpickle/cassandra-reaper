@@ -200,3 +200,15 @@ template read like any other file.
   only for a variable the environment sets, which `IgnoredVarWarnings` already does, and drop
   the YAML-path warning for a value equal to the image default) or ask the user.
 - **`repairRunThreadCount`** warns only for a value other than 15 (`matrix_repair`), as today.
+
+## Note from CFG-14
+
+- `config.Startup` now returns `(*Config, *slog.Logger, *logging.RequestLog, io.Closer, error)`
+  and builds both with `logging.NewHandlers(cfg.Logging, cfg.Server.RequestLog, ...)`.
+  `cmd/reaper` hands the request log to `api.Options.RequestLog`.
+- **Docker mode stays without a request log.** `Load` leaves `Server.RequestLog` empty, and the
+  image template writes `requestLog: appenders: []`, which `FromYAML` decodes to the empty
+  `RequestLogConfig` (`TestRenderImageConfig_noRequestLog`). Keep it so when Docker mode moves to
+  `FromYAML`: an absent `requestLog` would log every request to the console, as Java does.
+- `http.request` (the Go-only "HTTP request" debug line) is made non-additive only when a
+  request log is on, so Docker mode's routing of that line does not change.

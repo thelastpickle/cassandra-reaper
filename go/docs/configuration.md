@@ -115,7 +115,7 @@ until CFG-15.
 | `shutdownGracePeriod` | Dropwizard Duration | `30 seconds` | — | supported | text only (`30s`); `~` is refused, because Java fails to start with it. It bounds the drain of in-flight requests at shutdown |
 | `applicationContextPath`, `adminContextPath` | String, `@NotEmpty` | `/` | — | refused unless `/` | they change URL paths |
 | `rootPath` | String | null (Jersey's `/*`) | — | refused unless null or `/*` | it changes URL paths |
-| `requestLog` | `RequestLogFactory` | `logback-access` with a console appender | — | see below | |
+| `requestLog` | `RequestLogFactory` | `logback-access` with a console appender | — | supported | see below |
 | `gzip` | `GzipHandlerFactory`, `@NotNull` | enabled | — | warned | Go Reaper does not compress responses |
 | `allowedMethods` | set of strings, `@NotNull` | GET, POST, PUT, DELETE, HEAD, OPTIONS, PATCH | — | refused unless the default set | serving other methods changes what is exposed |
 | `maxThreads` | int, `@Min(4)` | 1024 | — | warned | Jetty tuning; `minThreads <= maxThreads` is checked as Java does |
@@ -192,13 +192,48 @@ responses. `gzip: ~` fails validation.
 
 ### `requestLog`
 
+Dropwizard's request log: one line per request answered by any connector, application or admin
+(`internal/api/testdata/requestlog` holds Java's lines). Docker mode has none (the image writes
+`appenders: []`); env mode has none until CFG-15.
+
 | Key | Java type | Default | `REAPER_*` | Treatment | Note |
 |---|---|---|---|---|---|
-| `requestLog` | `RequestLogFactory` | `logback-access`, one console appender | — | supported when it logs nothing | absent, `~` and `{}` are accepted although Java logs requests to the console (CFG-14 adds the request log) |
+| `requestLog` | `RequestLogFactory` | `logback-access`, one console appender | — | supported | absent, `~` and `{}` log every request to the console, as in Java |
 | `type` | type id | `logback-access` | — | supported | `logback-access`, `classic`, `external`; an unknown id is `logback-access`; `type: ~` is an unknown field |
-| `appenders` (`logback-access`, `classic`) | list of appenders, `@NotNull` | one console appender | — (the image writes `[]`) | supported when `[]`; refused otherwise | "request log appenders are not supported yet" |
-| `timeZone` (`classic`) | TimeZone, `@NotNull` | UTC | — | supported | |
-| `enabled` (`external`) | boolean | true | — | refused when true | the external request log is not supported yet |
+| `appenders` (`logback-access`, `classic`) | list of appenders, `@NotNull` | one console appender | — (the image writes `[]`) | supported | `console` and `file` appenders, as in `logging` (below), with the differences below; `[]` logs nothing; a null item is refused (Java fails to start); `~` fails validation |
+| `timeZone` (`classic`) | TimeZone, `@NotNull` | UTC | — | supported | the zone of `classic`'s `%t` (Jackson's `TimeZone`: `system` is GMT, as is an unknown ID) |
+| `enabled` (`external`) | boolean | true | — | supported | true: the `classic` line in UTC, at INFO, on the logger `org.eclipse.jetty.server.RequestLog`, through the `logging` block's appenders (so `org.eclipse.jetty: WARN` silences it) |
+
+The lines, field by field as Java prints them:
+
+- `logback-access`: `%h %l %u [%t] "%r" %s %b "%i{Referer}" "%i{User-Agent}" %D`
+  (`LogbackAccessRequestLayout`). `%h` is the client address (IPv6 in full, in brackets:
+  `[0:0:0:0:0:0:0:1]`); `%l` and `%u` are `-` (Java's logback-access never sees Reaper's
+  logged-in user); `%t` is when the request was answered, `dd/MMM/yyyy:HH:mm:ss Z` in the
+  appender's `timeZone`, months in English; `%r` is the method, the path and query as sent
+  (still escaped; `?` kept for an empty query) and the protocol; `%b` the body bytes (0 for none,
+  and for `HEAD` on the application connectors, where Jersey writes none; the admin servlets'
+  `HEAD` counts the body they write); a header is its values joined with `,`, `-` for none; `%D`
+  the milliseconds taken.
+- `classic` and `external`: Jetty's `CustomRequestLog` with
+  `%{client}a - %u %t "%m %U %H" %s %O "%{Referer}i" "%{User-Agent}i" %{ms}T`. `%u` is the user
+  the request's bearer token authenticated (also when a role then forbids it), `-` for none; `%t`
+  is when the request came in, in the request log's `timeZone`; `%U` is the path without the
+  query; a header is its first value, nothing for none; inside quotes `"` and `\` are escaped.
+  Each appender writes the line as it is: its `logFormat` and `timeZone` do not apply.
+
+What differs for a request log appender:
+
+| Key | Treatment | Note |
+|---|---|---|
+| `logFormat` | refused when set (`logback-access`); warned (`classic`) | Go writes Dropwizard's line only (spec). `classic`'s layout ignores it, in Java too. `''` is the default |
+| `threshold` | warned when set | access events have no level (`NullLevelFilterFactory`): Java ignores it too |
+| `timeZone` | supported | `logback-access`'s `%t` zone; a short ID (`PST`) is refused, because Java fails to start with it (`ZoneId.of`). Ignored by `classic` |
+| `filterFactories` | supported (`logback-access`); refused unless `[]` (`classic`) | `uri` filters: a request whose path, without the query, is one of `uris` is not written by that appender. `uris: ~` is refused (Java writes no line through the appender, failing on each request); absent is the empty set. Through a `classic` appender, Java writes no line at all |
+
+Go writes each line when the request is answered, as it writes the application log; Java writes
+both through async appenders. Logback's own status lines, which Java prints to stdout when its
+logback-access finds another logback-core version, are not printed.
 
 ## `logging`
 
@@ -251,7 +286,7 @@ write them.
 | `logFormat` | String | null (`%-5p [%d{ISO8601,%dwTimeZone}] %c: %m%n%dwREx`) | `REAPER_LOGGING_APPENDERS_CONSOLE_LOG_FORMAT` | supported | a logback pattern ("Log patterns" below); `''` is the default pattern. What Go does not print as logback does is refused at this path, absent included (the default with `timeZone: PST` is refused, as Java fails to start with it) |
 | `timeZone` | TimeZone | `UTC` | — | supported | `TimeZone.getTimeZone`: a zone ID (case matters), Java's short IDs (`PST`), `GMT+2`, or GMT for anything else; `system` is the machine's zone. `~` fails to bind. Only `%dwTimeZone` in `logFormat` reads it |
 | `layout` | layout factory | null | — | supported when null | Reaper's jar registers no layout type: any other value fails to bind |
-| `filterFactories` | list of filters | `[]` | — | refused unless `[]` | a filter drops records (Reaper's jar knows only the request log's `uri` filter). `~` fails to bind |
+| `filterFactories` | list of filters | `[]` | — | refused unless `[]` | a filter drops records (Reaper's jar knows only the request log's `uri` filter, supported in `requestLog`). `~` fails to bind |
 | `messageRate` | Duration, `@MinDuration(0, exclusive)`, `@MaxDuration(1 minute)` | null | — | refused when set | logback would drop the records over the rate |
 | `queueSize` | int, `@Min(1)` | 256 | — | warned | Go writes each record when it is logged, with no async queue; `~` is 0 and fails validation |
 | `discardingThreshold` | int | -1 | — | warned | as above |
