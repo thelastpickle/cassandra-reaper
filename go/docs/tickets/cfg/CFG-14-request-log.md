@@ -59,3 +59,15 @@ until this ticket lands.
   `api.New` (`s.appHandler`, `s.adminHandler`): the request log hooks into
   `loggingMiddleware` there and covers every connector of the list. Java logs requests of both
   the application and the admin connectors.
+
+## Note from CFG-12
+
+- `logging.ParsePattern` is logback-classic's converter map (`%level`, `%logger`, `%msg`, ...).
+  A request log's pattern is logback-access's (`%h`, `%l`, `%u`, `%t{...}` as a date, `%r`, `%s`,
+  `%b`), so `ParsePattern` cannot print it; since a custom request-log `logFormat` is refused,
+  the default line is printed by code. What is reusable from `internal/logging/pattern.go` and
+  `pattern_date.go`: the logback-core tokenizer (`tokenize`, `tokenizeOption`, `parseFormatInfo`)
+  and the `java.time` date printing (`newDateFormat`, `javaZoneID`), unexported.
+- `config.decodeAppender` now calls `ParsePattern` on every appender's `logFormat` (absent: the
+  default). If request-log appenders are decoded with it, skip that check for them, or a
+  request-log appender with an access pattern is refused for the wrong reason.

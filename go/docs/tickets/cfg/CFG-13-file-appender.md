@@ -55,3 +55,11 @@ With a fake clock and a temp directory:
   TimeBasedRollingPolicy`). Decide what Go does with such an appender when it builds it.
 - `bufferSize` and `immediateFlush` are warned as performance keys; revisit if the file sink
   buffers.
+
+## Note from CFG-12
+
+- `builder.appenders` returns the file-appender error before it builds the appender's
+  formatter. When it builds file sinks, call `b.format(a)` for file appenders too: a formatter
+  error is returned as `<appender path>.logFormat: <error>`. Formatters are shared by
+  (`LogFormat`, zone) across console and file appenders; `config.decodeAppender` already refuses a
+  bad `logFormat` for both types.

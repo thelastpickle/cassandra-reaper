@@ -141,3 +141,30 @@ template read like any other file.
   change, not a stop: it goes in the release notes with the logging change.
 - The "Effective configuration" line prints the connectors (`HTTPSConnector.String` redacts the
   passwords).
+
+## Note from CFG-12
+
+- **The console's bytes.** Rendering the template moves Docker mode's console from `LogFormat ""`
+  (Go's text format through `textFormatter`) to the image default
+  `%-6level [%d] [%t] %logger{5} - %msg %n`, which `logging.ParsePattern` prints byte for byte as
+  Java does (`TestParsePattern_defaults`, row `image-default`). `%t` prints `main` (nothing sets
+  `thread`); `%msg` prints the attributes after the message as `key=value`, except the top-level
+  `logger`, `thread` and `error`; the pattern has no throwable word, so the `error` attribute's
+  text follows the line on its own line (logback's implicit `%ex`).
+- **The zone.** `[%d]` has no zone option, so it prints in the machine's zone (`time.Local`), as
+  Java prints in the JVM's: the container's `TZ` or `/etc/localtime`, UTC when neither is set.
+  The appender's `timeZone` (absent in the template, so UTC) reaches a pattern only through
+  `%dwTimeZone`. A zone ID in a `%d` option or in `timeZone` needs zone data at run time
+  (`time.LoadLocation`): check that the image has `/usr/share/zoneinfo`, or import `time/tzdata`.
+- **The placeholder goes.** `textFormatter` and `appenderFormatter`'s `LogFormat == ""` branch
+  (`internal/logging/text.go`) can go once env mode no longer sets `""`; `TestPlaceholder_*` and
+  `TestNewHandler_patternFormat`'s first appender pin it, and `cmd/reaper`'s
+  `TestServer_everyRecordNamed` reads the text format.
+- **Stop condition to settle with the user.** `decodeAppender` refuses a `logFormat` Go does not
+  print as logback does (`%X`, `%highlight(...)`, `%d{HHH}`, `\{`, ...), at
+  `logging.appenders.[0].logFormat`. Today Docker mode ignores
+  `REAPER_LOGGING_APPENDERS_CONSOLE_LOG_FORMAT` with a warning, so a container with such a value
+  starts; after the cutover it would stop (`TemplateVarFor` names the variable). Java's image
+  starts with most of them (and prints `%PARSER_ERROR[X]`, or nothing at all for a pattern
+  logback cannot parse). Refusing or warning-and-falling-back to the default is a Docker-mode
+  behaviour change for the user to decide.

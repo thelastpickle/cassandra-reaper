@@ -213,11 +213,11 @@ threshold. The root's level does not filter a child logger's records. `ROOT` (an
 `loggers` is the root logger: its level wins over `level`, its appenders come before
 `appenders`.
 
-Every appender still prints Go's text format: `logFormat` and `timeZone` take effect with
-CFG-12, and file appenders are written with CFG-13 (until then a file appender stops Go at
-startup; file mode is not on yet). Env mode reads only `REAPER_LOGGING_ROOT_LEVEL` and
-`REAPER_LOGGING_APPENDERS_CONSOLE_THRESHOLD`; `REAPER_LOGGING_LOGGERS` and the console log format
-are warned until CFG-15.
+Each appender prints its own `logFormat` (see "Log patterns" below); file appenders are written
+with CFG-13 (until then a file appender stops Go at startup; file mode is not on yet). Env mode
+reads only `REAPER_LOGGING_ROOT_LEVEL` and `REAPER_LOGGING_APPENDERS_CONSOLE_THRESHOLD`, and
+prints Go's text format; `REAPER_LOGGING_LOGGERS` and the console log format are warned until
+CFG-15.
 
 Logger objects are bound by Dropwizard only when it configures logging at startup, with a
 mapper of its own: unknown keys are ignored and nothing is validated. What fails there (a value
@@ -248,8 +248,8 @@ write them.
 | Key | Java type | Default | `REAPER_*` | Treatment | Note |
 |---|---|---|---|---|---|
 | `threshold` | String (a level) | TRACE (ALL in Go) | `REAPER_LOGGING_APPENDERS_CONSOLE_THRESHOLD` | supported | read as `level`; `~` is INFO |
-| `logFormat` | String | null (`%-5p [%d{ISO8601,<zone>}] %c: %m%n%dwREx`) | `REAPER_LOGGING_APPENDERS_CONSOLE_LOG_FORMAT` | supported | takes effect with CFG-12; `''` is the default pattern |
-| `timeZone` | TimeZone | `UTC` | — | supported | `TimeZone.getTimeZone`: a zone ID (case matters), Java's short IDs (`PST`), `GMT+2`, or GMT for anything else; `system` is the machine's zone. `~` fails to bind. Takes effect with CFG-12 |
+| `logFormat` | String | null (`%-5p [%d{ISO8601,%dwTimeZone}] %c: %m%n%dwREx`) | `REAPER_LOGGING_APPENDERS_CONSOLE_LOG_FORMAT` | supported | a logback pattern ("Log patterns" below); `''` is the default pattern. What Go does not print as logback does is refused at this path, absent included (the default with `timeZone: PST` is refused, as Java fails to start with it) |
+| `timeZone` | TimeZone | `UTC` | — | supported | `TimeZone.getTimeZone`: a zone ID (case matters), Java's short IDs (`PST`), `GMT+2`, or GMT for anything else; `system` is the machine's zone. `~` fails to bind. Only `%dwTimeZone` in `logFormat` reads it |
 | `layout` | layout factory | null | — | supported when null | Reaper's jar registers no layout type: any other value fails to bind |
 | `filterFactories` | list of filters | `[]` | — | refused unless `[]` | a filter drops records (Reaper's jar knows only the request log's `uri` filter). `~` fails to bind |
 | `messageRate` | Duration, `@MinDuration(0, exclusive)`, `@MaxDuration(1 minute)` | null | — | refused when set | logback would drop the records over the rate |
@@ -265,3 +265,58 @@ write them.
 | `maxFileSize`, `totalSizeCap` (`file`) | DataSize | null | — | supported (CFG-13) | text only (`10MiB`). `maxFileSize` needs `%i` in the pattern, and `%i` needs `maxFileSize`; `totalSizeCap` needs `%d` with `maxFileSize` (Dropwizard's validation methods) |
 | `bufferSize` (`file`) | DataSize, `@MinDataSize(1 B)` | 8 KiB | — | warned | Go writes each record when it is logged. `~` is refused (Java fails at startup) |
 | `immediateFlush` (`file`) | boolean | true | — | warned | as above |
+
+### Log patterns
+
+`logFormat` is logback 1.5.34's pattern language as Dropwizard 5.0.2's `DropwizardLayout` reads
+it, and Go prints it byte for byte as Java does (captures in
+`internal/logging/testdata/logback`), except for the thread and the exception text below. The
+image's default (`%-6level [%d] [%t] %logger{5} - %msg %n`) and Dropwizard's default are covered.
+
+- **`%dwTimeZone`** is replaced by the appender's `timeZone` ID before the pattern is read, as
+  Dropwizard does: `%d{ISO8601,%dwTimeZone}` prints in that zone, `[%dwTimeZone]` prints its ID.
+  With `timeZone: system` it is the machine's zone inside a `%d` option, and prints `Local`
+  elsewhere (Java prints the zone's ID). A short ID (`PST`) prints its target zone's ID
+  (`America/Los_Angeles`) outside a `%d` option; inside one, Java fails to start, and Go refuses.
+- **`%level`, `%le`, `%p`**: TRACE, DEBUG, INFO, WARN or ERROR.
+- **`%d`, `%date`**: options are a `java.time` date pattern (none or `ISO8601` is
+  `yyyy-MM-dd HH:mm:ss,SSS`, `STRICT` puts a `T` between date and time), a zone, and a locale. A
+  comma ends an option, so quote a pattern holding one (`%d{"HH:mm, dd MMM", UTC}`). The letters
+  `y u M d H h m s S a E Z X x` are printed as `DateTimeFormatter` prints them, with `'quoted'`
+  text and other punctuation; any other letter, `[ ] { } #`, an unterminated quote or too many
+  letters (where Java warns and prints ISO8601 dates) is refused. **Without a zone option, `%d`
+  prints in the machine's zone, not the appender's `timeZone`**, as in Java: in Docker, the
+  container's zone. The zone is what `ZoneId.of` reads: `Z`, `UTC`, `GMT`, `UT`, an offset (`+2`,
+  `+02:00`, `-0530`, `UTC+01:30`) or a zone ID (`Europe/Paris`); anything else is refused, as Java
+  fails to start with it (`PST`, `EST`, `europe/paris`). Only English locales print as Go does:
+  `en` and `en-US` (and none) are accepted, others refused. Dates are in milliseconds, as logback's
+  events are.
+- **`%t`, `%thread`**: Go has no threads. It prints the record's `thread` attribute when it has
+  one, and `main` otherwise (no code sets `thread` yet).
+- **`%logger`, `%lo`, `%c`**: the logger name, `ROOT` for the root. `{0}` keeps the last part,
+  `{n}` shortens it as logback's `TargetLengthBasedClassNameAbbreviator` does; a negative `{n}` is
+  the whole name, a non-number is refused (logback reports an error).
+- **`%msg`, `%m`, `%message`**: the message, then ` key=value` for each attribute as Go's text
+  format prints it (`group.key`, values quoted when needed), except the top-level `logger`,
+  `thread` and `error`.
+- **`%n`**: a newline.
+- **Exceptions.** A record's `error` attribute is its exception. `%ex`, `%exception`,
+  `%throwable`, `%xEx`, `%xException`, `%xThrowable`, `%rEx` and `%rootException` print its text
+  and a newline; Dropwizard's `%dwEx`, `%dwException`, `%dwThrowable`, `%dwREx`,
+  `%dwRootException`, `%dwXEx`, `%dwXException` and `%dwXThrowable` print each line of it after
+  `! `. Go has an error's text, not a stack trace: Java prints the trace and its causes in the
+  same place. Without an `error`, they print nothing. A pattern with none of these words prints
+  the error at its end, as logback adds `%ex`; `%nopex` (`%nopexception`) prints nothing and
+  stops that.
+- **Format modifiers**: `%-5level` (left-justify), `%5level` (minimum width), `%.3level` (at most
+  3 characters, keeping the right end), `%.-3level` (keeping the left end), counted in UTF-16
+  units as Java counts them. Minimum widths above 4096 are refused.
+- **Escapes and syntax**: `\%`, `\(`, `\)`, `\\`, `\t`, `\n`, `\r`, and `\_` (nothing); any
+  other escape (`\{` included) is refused, as logback refuses the pattern and prints nothing.
+  An unescaped `)` ends the pattern, as in logback: what follows it is not printed. A pattern
+  that ends inside a `%` or `{...}` is refused.
+- **Refused**: every other conversion word, by name (`%X`, `%mdc`, `%caller`, `%C`, `%M`, `%L`,
+  `%F`, `%r`, `%cn`, `%marker`, `%kvp`, `%property`, `%sn`, ...), composites (`%(...)`,
+  `%replace(...)`, `%highlight(...)`, the colours, `%prefix(...)`), and words logback does not
+  know (Java prints `%PARSER_ERROR[word]`). Where logback reports an error or warning for a
+  pattern and goes on, Go refuses it; where it is silent, Go prints what it prints.
