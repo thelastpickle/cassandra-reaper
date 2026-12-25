@@ -360,3 +360,35 @@ func TestExpandHeredoc(t *testing.T) {
 		}
 	}
 }
+
+// The image's template sets requestLog: appenders: [], so Docker mode writes no request log
+// once it moves to FromYAML (CFG-15): every rendered case that loads has none (CFG-14).
+func TestRenderImageConfig_noRequestLog(t *testing.T) {
+	template := readJavaTemplate(t)
+	loaded := 0
+	for _, c := range readImageCases(t) {
+		out, err := RenderImageConfig(template, mapEnv(c.env))
+		if err != nil {
+			t.Fatal(err)
+		}
+		src, err := Substitute(DecodeSource(out), ImageEnv(mapEnv(c.env)))
+		if err != nil {
+			continue
+		}
+		root, err := yamldoc.Parse([]byte(src))
+		if err != nil {
+			continue
+		}
+		cfg, _, err := FromYAML(root)
+		if err != nil {
+			continue
+		}
+		loaded++
+		if rl := cfg.Server.RequestLog; rl.Type != "" || rl.Appenders != nil {
+			t.Errorf("%s: request log %+v", c.name, rl)
+		}
+	}
+	if loaded == 0 {
+		t.Fatal("no case loads")
+	}
+}

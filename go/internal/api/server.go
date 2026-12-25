@@ -55,6 +55,9 @@ type Options struct {
 	SchedulingManager *service.SchedulingManager
 	// Version is shown by the web UI (index.html meta tag); "" → unknown.
 	Version string
+	// RequestLog writes a line per answered request of every connector, application and admin
+	// (Dropwizard's request log, set on the Jetty server); nil → none. Its times come from Clock.
+	RequestLog *logging.RequestLog
 }
 
 // Server holds the app server (the REST API) and the admin server (health and ping), each
@@ -181,9 +184,11 @@ func New(opts Options) (*Server, error) {
 		app = corsMiddleware(app)
 	}
 	requests := logging.Named(root, requestLogger)
-	s.appHandler = loggingMiddleware(requests, recoverMiddleware(s.exceptions, app))
+	access := accessLog{log: opts.RequestLog, clock: clock}
+	s.appHandler = loggingMiddleware(requests, access, recoverMiddleware(s.exceptions, app))
 	// Admin chain: logging → recover → mux.
-	s.adminHandler = loggingMiddleware(requests, recoverMiddleware(s.exceptions, s.adminMux))
+	access.admin = true
+	s.adminHandler = loggingMiddleware(requests, access, recoverMiddleware(s.exceptions, s.adminMux))
 
 	s.app = newHTTPServer(s.appHandler, s.jetty)
 	s.admin = newHTTPServer(s.adminHandler, s.jetty)

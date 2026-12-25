@@ -19,7 +19,7 @@ func TestStartup_imageDefaultsClean(t *testing.T) {
 	env["REAPER_HTTP_MANAGEMENT_ENABLE"] = "true"
 	env["REAPER_MEMORY_STORAGE_DIRECTORY"] = t.TempDir()
 	var buf bytes.Buffer
-	cfg, log, _, err := Startup(environOf(env), &buf)
+	cfg, log, _, _, err := Startup(environOf(env), &buf)
 	if err != nil {
 		t.Fatalf("Startup: %v", err)
 	}
@@ -35,7 +35,7 @@ func TestStartup_imageDefaultsClean(t *testing.T) {
 func TestStartup_returnsCloser(t *testing.T) {
 	env := map[string]string{"REAPER_HTTP_MANAGEMENT_ENABLE": "true", "REAPER_MEMORY_STORAGE_DIRECTORY": t.TempDir()}
 	var buf bytes.Buffer
-	_, log, closer, err := Startup(environOf(env), &buf)
+	_, log, _, closer, err := Startup(environOf(env), &buf)
 	if err != nil || closer == nil {
 		t.Fatalf("Startup: closer %v, %v", closer, err)
 	}
@@ -62,7 +62,7 @@ func TestStartup_operatorLocalStorage(t *testing.T) {
 		"REAPER_SKIP_SCHEMA_MIGRATION":    "true",
 	}
 	var buf bytes.Buffer
-	if _, _, _, err := Startup(environOf(env), &buf); err != nil {
+	if _, _, _, _, err := Startup(environOf(env), &buf); err != nil {
 		t.Fatalf("Startup: %v", err)
 	}
 	lines := strings.Split(strings.TrimSuffix(buf.String(), "\n"), "\n")
@@ -87,7 +87,7 @@ func TestStartup_loadWarningsLogged(t *testing.T) {
 		"REAPER_LOGGING_LOGGERS":          "{io.cassandrareaper: DEBUG}",
 	}
 	var buf bytes.Buffer
-	if _, _, _, err := Startup(environOf(env), &buf); err != nil {
+	if _, _, _, _, err := Startup(environOf(env), &buf); err != nil {
 		t.Fatalf("Startup: %v", err)
 	}
 	if !strings.Contains(buf.String(), "level=WARN") || !strings.Contains(buf.String(), "var=REAPER_LOGGING_LOGGERS") {
@@ -105,7 +105,7 @@ func TestStartup_loadErrorAndRefusal(t *testing.T) {
 	}
 	for _, tc := range cases {
 		var buf bytes.Buffer
-		cfg, log, closer, err := Startup(environOf(tc.env), &buf)
+		cfg, log, _, closer, err := Startup(environOf(tc.env), &buf)
 		if err == nil || !strings.HasPrefix(err.Error(), tc.wantVar) {
 			t.Errorf("%v: err = %v, want one naming %s", tc.env, err, tc.wantVar)
 		}
@@ -124,7 +124,7 @@ func TestStartup_warningsNamed(t *testing.T) {
 		"REAPER_REPAIR_RUN_THREADS":       "7",
 	}
 	var buf bytes.Buffer
-	_, log, _, err := Startup(environOf(env), &buf)
+	_, log, _, _, err := Startup(environOf(env), &buf)
 	if err != nil {
 		t.Fatalf("Startup: %v", err)
 	}
@@ -141,5 +141,20 @@ func TestStartup_warningsNamed(t *testing.T) {
 	log.Info("x")
 	if strings.Contains(buf.String(), "logger=") {
 		t.Errorf("the returned logger is named: %q", buf.String())
+	}
+}
+
+// Env mode (Docker) has no request log: Load leaves Server.RequestLog empty (CFG-14).
+func TestStartup_noRequestLog(t *testing.T) {
+	env := dockerfileEnv(t)
+	env["REAPER_HTTP_MANAGEMENT_ENABLE"] = "true"
+	env["REAPER_MEMORY_STORAGE_DIRECTORY"] = t.TempDir()
+	var buf bytes.Buffer
+	cfg, _, requestLog, _, err := Startup(environOf(env), &buf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if requestLog != nil || cfg.Server.RequestLog.Type != "" || len(cfg.Server.RequestLog.Appenders) != 0 {
+		t.Errorf("request log %v, config %+v", requestLog, cfg.Server.RequestLog)
 	}
 }

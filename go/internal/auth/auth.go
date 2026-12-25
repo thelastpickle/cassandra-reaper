@@ -119,6 +119,20 @@ func UserFrom(ctx context.Context) (User, bool) {
 	return u, ok
 }
 
+// userNoteKey holds a request's *userNote.
+type userNoteKey struct{}
+
+// userNote is where RolesAllowed writes the name of the user it authenticated.
+type userNote struct{ name string }
+
+// NoteUser returns ctx with a note that RolesAllowed fills with the name of the user it
+// authenticates, and the func that reads it ("" when no user was authenticated): the request
+// log prints it (Jetty's %u). The note is read once the request is answered, in its goroutine.
+func NoteUser(ctx context.Context) (context.Context, func() string) {
+	n := &userNote{}
+	return context.WithValue(ctx, userNoteKey{}, n), func() string { return n.name }
+}
+
 // RolesAllowed returns middleware that lets a request through only when it carries a valid
 // Bearer token of a user any of roles authorizes (Java's @RolesAllowed with Dropwizard's
 // OAuthCredentialAuthFilter). Without valid credentials it answers the 401 challenge; with a
@@ -144,6 +158,9 @@ func (a *Auth) RolesAllowed(roles ...string) func(http.Handler) http.Handler {
 			if !ok {
 				writeUnauthorized(w)
 				return
+			}
+			if n, ok := r.Context().Value(userNoteKey{}).(*userNote); ok {
+				n.name = user.Name
 			}
 			// Jersey hands RoleAuthorizer GET for a HEAD request that a GET resource answers
 			// (captured: a "user" HEAD → 200).

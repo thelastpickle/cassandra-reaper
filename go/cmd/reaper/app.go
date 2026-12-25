@@ -50,7 +50,9 @@ type app struct {
 	cfg    *config.Config
 	root   *slog.Logger // unnamed: handed to the components, which name their records
 	logger *slog.Logger // ReaperApplication
-	deps   appDeps
+	// requestLog is server.requestLog's (nil: none); the log closer closes its files.
+	requestLog *logging.RequestLog
+	deps       appDeps
 
 	store         *storage.Storage
 	stopFactory   context.CancelFunc // ends the Management API factory's TLS watcher and job pollers
@@ -69,14 +71,14 @@ type app struct {
 //
 // Java: ReaperApplication.run, then Dropwizard's lifecycle at shutdown
 func runServer(ctx context.Context, environ []string, stdout, stderr io.Writer, deps appDeps) int {
-	cfg, root, closer := startup(environ, stdout, stderr)
+	cfg, root, requestLog, closer := startup(environ, stdout, stderr)
 	if cfg == nil {
 		return 1
 	}
 	// Last, after the shutdown's lines: the HTTP servers and the engine have stopped by then.
 	defer closeLogs(closer, stderr)
 	logger := logging.Named(root, reaperApplicationLogger)
-	a := &app{cfg: cfg, root: root, logger: logger, deps: deps}
+	a := &app{cfg: cfg, root: root, logger: logger, requestLog: requestLog, deps: deps}
 	if err := a.start(); err != nil { //nolint:contextcheck // what start builds outlives ctx: shutdown stops it, in order, once ctx has ended
 		logger.Error("Reaper failed to start", "error", err)
 		return 1
@@ -176,6 +178,7 @@ func (a *app) start() (err error) {
 		App:               a.appCtx,
 		SchedulingManager: a.sm,
 		Version:           version,
+		RequestLog:        a.requestLog,
 	})
 	if err != nil {
 		return err

@@ -86,14 +86,14 @@ type accessAppender struct {
 	out    *sink
 }
 
-// Log writes e's line to every appender whose uri filters keep it. A write error is dropped, as
-// logback reports it to its status only.
-func (l *RequestLog) Log(e AccessEvent) {
+// Log writes e's line to every appender whose uri filters keep it; ctx is the request's (the
+// external log's record is handled with it). A write error is dropped, as logback reports it to
+// its status only.
+func (l *RequestLog) Log(ctx context.Context, e AccessEvent) {
 	if l == nil {
 		return
 	}
 	if l.external != nil {
-		ctx := context.Background()
 		if l.external.Enabled(ctx, slog.LevelInfo) {
 			line := classicLine(nil, &e, l.externalDate)
 			r := slog.NewRecord(e.End, slog.LevelInfo, string(line), 0)

@@ -3,6 +3,7 @@ package logging
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"log/slog"
 	"net/http"
 	"os"
@@ -179,7 +180,7 @@ func checkCapture(t *testing.T, file string, cfg Config, rl RequestLogConfig) {
 	_, l, out := requestLogOn(t, cfg, rl)
 	classic := rl.Type != RequestLogAccess
 	for i, c := range capturedRequests {
-		l.Log(timed(t, c.ev, want[i], classic))
+		l.Log(context.Background(), timed(t, c.ev, want[i], classic))
 		got := strings.TrimSuffix(out.String(), "\n")
 		out.Reset()
 		if rl.Type == RequestLogExternal {
@@ -224,7 +225,7 @@ func TestAccessLine_external(t *testing.T) {
 	// Its logger's level applies: org.eclipse.jetty at WARN silences it.
 	cfg.Loggers = []LoggerConfig{{Name: "org.eclipse.jetty", Level: slog.LevelWarn, Additive: true}}
 	_, l, out := requestLogOn(t, cfg, RequestLogConfig{Type: RequestLogExternal})
-	l.Log(get("/ping", 200, 5))
+	l.Log(context.Background(), get("/ping", 200, 5))
 	if out.Len() != 0 {
 		t.Errorf("WARN: %q", out.String())
 	}
@@ -236,7 +237,7 @@ func TestRequestLog_disabled(t *testing.T) {
 		if l != nil {
 			t.Errorf("%+v: a request log", rl)
 		}
-		l.Log(get("/ping", 200, 5)) // a nil request log writes nothing
+		l.Log(context.Background(), get("/ping", 200, 5)) // a nil request log writes nothing
 	}
 }
 
@@ -250,7 +251,7 @@ func TestRequestLog_uriFilter(t *testing.T) {
 	all := captureLines(t, "access-utc.log")
 	var kept, java []string
 	for i, c := range capturedRequests {
-		l.Log(c.ev)
+		l.Log(context.Background(), c.ev)
 		if out.Len() > 0 {
 			kept = append(kept, tokenInQuery.ReplaceAllString(requestOf.FindString(all[i]), "access_token=<token> "))
 		}
@@ -269,7 +270,7 @@ func TestRequestLog_threshold(t *testing.T) {
 	a := consoleAt("UTC")
 	a.Threshold = LevelOff
 	_, l, out := requestLogOn(t, Config{}, RequestLogConfig{Type: RequestLogAccess, Appenders: []Appender{a}})
-	l.Log(get("/ping", 200, 5))
+	l.Log(context.Background(), get("/ping", 200, 5))
 	if out.Len() == 0 {
 		t.Error("nothing written")
 	}
@@ -286,7 +287,7 @@ func TestRequestLog_concurrent(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			for range 20 {
-				l.Log(get("/ping/"+strconv.Itoa(i), 200, 5))
+				l.Log(context.Background(), get("/ping/"+strconv.Itoa(i), 200, 5))
 			}
 		}()
 	}
@@ -352,7 +353,7 @@ func TestRequestLog_file(t *testing.T) {
 	_, l, _ := requestLogOn(t, Config{}, RequestLogConfig{Type: RequestLogAccess,
 		Appenders: []Appender{{Type: "file", TimeZone: time.UTC, File: f}}})
 	for range 30 {
-		l.Log(get("/ping", 200, 5)) // 81 bytes a line
+		l.Log(context.Background(), get("/ping", 200, 5)) // 81 bytes a line
 	}
 	for _, name := range []string{"access.log", "access-1.log"} {
 		b, err := os.ReadFile(filepath.Join(dir, name))
@@ -381,7 +382,7 @@ func TestRequestLog_sharedFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	slog.New(h).Info("app")
-	l.Log(get("/ping", 200, 5))
+	l.Log(context.Background(), get("/ping", 200, 5))
 	slog.New(h).Info("app again")
 	if err := closer.Close(); err != nil {
 		t.Fatal(err)

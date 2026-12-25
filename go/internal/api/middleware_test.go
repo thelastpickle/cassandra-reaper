@@ -99,7 +99,7 @@ func TestServer_recoverAbortHandlerPropagatesGoExtra(t *testing.T) {
 
 func TestServer_loggingMiddlewareGoExtra(t *testing.T) {
 	var logs logRecords
-	h := loggingMiddleware(logs.logger(), http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	h := loggingMiddleware(logs.logger(), accessLog{}, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		writeText(w, http.StatusTeapot, "text/plain", "abc")
 	}))
 	serve(h, httptest.NewRequest(http.MethodPost, "/some/path", nil))
@@ -119,7 +119,7 @@ func TestServer_loggingMiddlewareGoExtra(t *testing.T) {
 
 func TestServer_loggingDefaultStatusGoExtra(t *testing.T) {
 	var logs logRecords
-	h := loggingMiddleware(logs.logger(), http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	h := loggingMiddleware(logs.logger(), accessLog{}, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = w.Write([]byte("x"))
 	}))
 	serve(h, httptest.NewRequest(http.MethodGet, "/", nil))
@@ -131,7 +131,7 @@ func TestServer_loggingDefaultStatusGoExtra(t *testing.T) {
 // The status-recording writer unwraps, so http.ResponseController reaches the real writer.
 func TestServer_statusWriterUnwrapsGoExtra(t *testing.T) {
 	var logs logRecords
-	h := loggingMiddleware(logs.logger(), http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	h := loggingMiddleware(logs.logger(), accessLog{}, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		if err := http.NewResponseController(w).Flush(); err != nil {
 			t.Errorf("Flush: %v", err)
 		}
