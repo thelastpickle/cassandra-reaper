@@ -137,6 +137,8 @@ type Server struct {
 	ApplicationConnectors []Connector   // server.applicationConnectors; may be empty
 	AdminConnectors       []Connector   // server.adminConnectors; may be empty
 	ShutdownGracePeriod   time.Duration // server.shutdownGracePeriod
+	// RequestLog is server.requestLog; the zero value (Load, appenders: []) writes nothing.
+	RequestLog logging.RequestLogConfig
 }
 
 // Warning is a non-fatal remark about one variable.

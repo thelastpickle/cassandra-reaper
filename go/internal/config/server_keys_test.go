@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/thelastpickle/cassandra-reaper/go/internal/config/yamldoc"
+	"github.com/thelastpickle/cassandra-reaper/go/internal/logging"
 )
 
 // The server-* captures' probes: what Go keeps of the server block, and what it drops.
@@ -29,10 +30,6 @@ func init() {
 	// Java fails in its own validation method (HV000090, a NullPointerException on the null
 	// type); Go reports the type as empty. Both refuse the file.
 	yamlDeviations["server-https-storetype-null"] = "ERROR"
-	// Non-empty request log appenders are refused before their content is bound (CFG-14 binds
-	// them); Java's decode error and Go's refusal both refuse the file.
-	yamlDeviations["server-rl-appender-bogus"] = "ERROR"
-	yamlDeviations["server-rl-appender-unknown"] = "ERROR"
 	// bindHost "" is stored as 127.0.0.1, the address Jetty binds for it (Java's getter keeps "").
 	yamlDeviations["server-bindhost-empty"] = "OK"
 }
@@ -342,19 +339,89 @@ func TestDecodeServer_jettyTuning(t *testing.T) {
 }
 
 func TestDecodeServer_requestLog(t *testing.T) {
-	for _, block := range []string{"  type: default", "  requestLog: ~", "  requestLog: {}", "  requestLog: {appenders: []}",
-		"  requestLog: {type: classic, appenders: []}", "  requestLog: {type: external, enabled: false}"} {
-		_, warnings := mustServer(t, block)
+	console := logging.Appender{Type: "console", Threshold: logging.LevelAll, TimeZone: time.UTC, Target: "stdout"}
+	access := func(as ...logging.Appender) logging.RequestLogConfig {
+		return logging.RequestLogConfig{Type: logging.RequestLogAccess, Appenders: as}
+	}
+	paris, _ := time.LoadLocation("Europe/Paris")
+	inParis := console
+	inParis.TimeZone = paris
+	toStderr := console
+	toStderr.Target = "stderr"
+	filtered := console
+	filtered.DenyURIs = []string{"/ping", "/a", "/b"}
+	file := console
+	file.Type, file.Target = "file", ""
+	file.File = &logging.FileAppender{CurrentLogFilename: "/tmp/access.log", ArchivedFileCount: 5}
+	for _, c := range []struct {
+		block string
+		want  logging.RequestLogConfig
+	}{
+		// Absent, null or empty: Java's default, one console appender.
+		{"  type: default", access(console)},
+		{"  requestLog: ~", access(console)},
+		{"  requestLog: {}", access(console)},
+		{"  requestLog: {type: bogus}", access(console)},
+		{"  requestLog: {appenders: []}", logging.RequestLogConfig{}},
+		{"  requestLog: {type: classic, appenders: []}", logging.RequestLogConfig{}},
+		{"  requestLog: {type: external, enabled: false}", logging.RequestLogConfig{}},
+		{"  requestLog: {type: external}", logging.RequestLogConfig{Type: logging.RequestLogExternal}},
+		{"  requestLog: {appenders: [{type: console, timeZone: Europe/Paris}, {type: console, target: stderr}]}", access(inParis, toStderr)},
+		{"  requestLog: {appenders: [{type: console, logFormat: ''}]}", access(console)},
+		{"  requestLog: {appenders: [{type: file, currentLogFilename: /tmp/access.log, archive: false}]}", access(file)},
+		{"  requestLog: {appenders: [{type: console, filterFactories: [{type: uri, uris: [/ping, /a]}, {type: uri, uris: [/b]}, {type: uri}]}]}",
+			access(filtered)},
+		{"  requestLog: {type: classic}", logging.RequestLogConfig{Type: logging.RequestLogClassic, TimeZone: time.UTC,
+			Appenders: []logging.Appender{console}}},
+		{"  requestLog: {type: classic, timeZone: Europe/Paris, appenders: [{type: console, timeZone: PST}]}",
+			logging.RequestLogConfig{Type: logging.RequestLogClassic, TimeZone: paris, Appenders: []logging.Appender{
+				{Type: "console", Threshold: logging.LevelAll, TimeZone: javaTimeZone("PST"), Target: "stdout"}}}},
+	} {
+		cfg, warnings := mustServer(t, c.block)
 		if len(warnings) != 0 {
-			t.Errorf("%q: warnings %v", block, warnings)
+			t.Errorf("%q: warnings %v", c.block, warnings)
+		}
+		if !reflect.DeepEqual(cfg.Server.RequestLog, c.want) {
+			t.Errorf("%q:\n got %+v\nwant %+v", c.block, cfg.Server.RequestLog, c.want)
 		}
 	}
-	for _, block := range []string{"  requestLog: {appenders: [{type: console}]}", "  requestLog: {type: classic, appenders: [{type: console}]}"} {
-		_, _, err := fromServer(t, block)
-		refusedAt(t, err, "server.requestLog.appenders", "request log appenders are not supported yet")
+	// The classic factory's timeZone is Jackson's TimeZone: "system" is GMT, as is an unknown ID.
+	for _, zone := range []string{"system", "Bogus/Zone"} {
+		cfg, _ := mustServer(t, "  requestLog: {type: classic, timeZone: "+zone+"}")
+		if tz := cfg.Server.RequestLog.TimeZone; tz.String() != "GMT" {
+			t.Errorf("%s: %v", zone, tz)
+		}
 	}
-	_, _, err := fromServer(t, "  requestLog: {type: external}")
-	refusedAt(t, err, "server.requestLog", "not supported yet")
+	// A server block without the key still logs to the console (yamlDefaults).
+	if cfg, _ := mustServer(t, ""); !reflect.DeepEqual(cfg.Server.RequestLog, access(console)) {
+		t.Errorf("no server block: %+v", cfg.Server.RequestLog)
+	}
+
+	for _, c := range []struct{ block, at, msg string }{
+		{"  requestLog: {appenders: [{type: console, logFormat: '%h %l'}]}", "server.requestLog.appenders.[0].logFormat",
+			"Go Reaper writes the request log in Dropwizard's format only"},
+		{"  requestLog: {appenders: [{type: console, timeZone: PST}]}", "server.requestLog.appenders.[0].timeZone",
+			"short zone ID PST: Java Reaper fails to start"},
+		{"  requestLog: {appenders: [~]}", "server.requestLog.appenders.[0]", "NullPointerException"},
+		{"  requestLog: {appenders: [{type: tcp}]}", "server.requestLog.appenders.[0]", "a TCP socket appender"},
+		{"  requestLog: {appenders: [{type: console, filterFactories: [{type: uri, uris: ~}]}]}",
+			"server.requestLog.appenders.[0].filterFactories.[0].uris", "Java writes no line through this appender"},
+		{"  requestLog: {type: classic, appenders: [{type: console, filterFactories: [{type: uri, uris: [/a]}]}]}",
+			"server.requestLog.appenders.[0].filterFactories", "classic request log"},
+	} {
+		_, _, err := fromServer(t, c.block)
+		refusedAt(t, err, c.at, c.msg)
+	}
+	for _, c := range []struct{ block, at, msg string }{
+		{"  requestLog: {appenders: [{type: console, threshold: ERROR}]}", "server.requestLog.appenders.[0].threshold", "no levels"},
+		{"  requestLog: {type: classic, appenders: [{type: console, logFormat: '%h'}]}", "server.requestLog.appenders.[0].logFormat",
+			"Jetty's line"},
+	} {
+		_, warnings := mustServer(t, c.block)
+		if len(warnings) != 1 || warnings[0].Var != c.at || !strings.Contains(warnings[0].Message, c.msg) {
+			t.Errorf("%q: warnings %v", c.block, warnings)
+		}
+	}
 }
 
 // Load fills the server block as configure-server.sh writes it (CFG-08): one http connector per

@@ -174,6 +174,14 @@ func decodeAppenders(d *decoder, n *yamldoc.Node) []logging.Appender {
 // so a missing, null or unknown type fails at the item. Types other than console and file are
 // refused before their fields are bound (both refuse the file).
 func decodeAppender(d *decoder, n *yamldoc.Node) (logging.Appender, bool) {
+	return decodeAppenderOf(d, n, "")
+}
+
+// decodeAppenderOf is decodeAppender for the logging block (requestLog "") or for a request log
+// of that type (logging.RequestLogAccess or RequestLogClassic), whose appenders print access
+// lines: their logFormat is not a logback-classic pattern, they may have uri filters, and their
+// threshold does nothing (requestLogAppender).
+func decodeAppenderOf(d *decoder, n *yamldoc.Node, requestLog string) (logging.Appender, bool) {
 	a := logging.Appender{Threshold: logging.LevelAll, LogFormat: logging.DefaultLogFormat, TimeZone: time.UTC}
 	if n.Kind == yamldoc.KindMapping {
 		if t := n.Get("type"); !t.IsAbsent() {
@@ -192,6 +200,9 @@ func decodeAppender(d *decoder, n *yamldoc.Node) (logging.Appender, bool) {
 		return a, false
 	}
 	fs := appenderFields(d, &a)
+	if requestLog != "" {
+		fs["filterFactories"] = d.uriFilters(&a, requestLog)
+	}
 	zoneID := ""
 	setZone := fs["timeZone"]
 	fs["timeZone"] = func(v *yamldoc.Node) {
@@ -224,10 +235,73 @@ func decodeAppender(d *decoder, n *yamldoc.Node) (logging.Appender, bool) {
 	if d.err == nil && a.File != nil {
 		fileWarnings(d, n.Path, a.File)
 	}
-	if d.err == nil {
+	if d.err == nil && requestLog != "" {
+		requestLogAppender(d, n, &a, requestLog, zoneID)
+	} else if d.err == nil {
 		checkLogFormat(d, n.Path, a, zoneID)
 	}
 	return a, d.err == nil
+}
+
+// requestLogAppender checks what a request log appender holds beyond AbstractAppenderFactory's
+// shape. A custom logFormat is refused for logback-access (spec: Go prints Dropwizard's line
+// only); classic's layout ignores it, as it ignores the zone. The threshold does nothing
+// (NullLevelFilterFactory). A short zone ID fails logback-access's %t (ZoneId.of), and Java
+// fails to start (access-pst capture).
+func requestLogAppender(d *decoder, n *yamldoc.Node, a *logging.Appender, requestLog, zoneID string) {
+	custom := a.LogFormat != logging.DefaultLogFormat
+	a.LogFormat = ""
+	if a.Threshold != logging.LevelAll {
+		d.warn(n.Path+".threshold", "the request log has no levels; Java ignores it too")
+	}
+	if requestLog == logging.RequestLogClassic {
+		if custom {
+			d.warn(n.Path+".logFormat", "the classic request log writes Jetty's line as it is; Java ignores it too")
+		}
+		return
+	}
+	if custom {
+		d.refuse(n.Path+".logFormat", "is set: Go Reaper writes the request log in Dropwizard's format only. Remove the key.")
+	}
+	if _, short := javaShortZones[zoneID]; short {
+		d.refuse(n.Path+".timeZone", "is the short zone ID "+zoneID+": Java Reaper fails to start with it in a request log "+
+			"appender (ZoneId.of). Use a region ID such as "+javaShortZones[zoneID]+".")
+	}
+}
+
+// uriFilters binds a request log appender's filters: uri filters (UriFilterFactory), whose
+// uris the appender does not write. A classic request log's appenders get logging events, which
+// a uri filter fails on (a ClassCastException logback swallows): Java writes no line through
+// them, and Go refuses them.
+func (d *decoder) uriFilters(a *logging.Appender, requestLog string) func(*yamldoc.Node) {
+	return func(n *yamldoc.Node) {
+		if n.Kind == yamldoc.KindNull { // the setter copies the list
+			d.fail(&yamldoc.PathError{Path: n.Path, Err: errNull})
+			return
+		}
+		d.check(n, filterShape)
+		if d.err != nil || len(n.Items()) == 0 {
+			return
+		}
+		if requestLog == logging.RequestLogClassic {
+			d.refuse(n.Path, "is set on a classic request log: Java writes no line through a uri filter there (it fails "+
+				"on every request). Remove the key, or use type: logback-access.")
+			return
+		}
+		for _, f := range n.Items() {
+			u := f.Get("uris")
+			if u == nil { // absent: the empty set
+				continue
+			}
+			if u.Kind == yamldoc.KindNull {
+				d.refuse(u.Path, "is null: Java writes no line through this appender (a NullPointerException on every "+
+					"request). Remove the key, or list the URIs.")
+				return
+			}
+			uris, _ := d.list(u)
+			a.DenyURIs = append(a.DenyURIs, uris...)
+		}
+	}
 }
 
 // checkLogFormat refuses a logFormat that Go Reaper does not print as logback does, at its path
@@ -303,9 +377,11 @@ func (d *decoder) messageRate() func(*yamldoc.Node) {
 	}
 }
 
-// filterShape is a List<FilterFactory>; Reaper's jar registers only the request log's uri filter.
+// filterShape is a List<FilterFactory>; Reaper's jar registers only the request log's uri
+// filter. Its uris are @NotNull, but nothing validates them (filterFactories is not @Valid): a
+// null fails on every record instead (uriFilters).
 var filterShape = &shape{read: "seq", elem: &shape{read: "poly", types: map[string]*shape{
-	"uri": {read: "object", fields: map[string]*shape{"type": {read: "str"}, "uris": {read: "list", notNull: true}}},
+	"uri": {read: "object", fields: map[string]*shape{"type": {read: "str"}, "uris": {read: "list"}}},
 }}}
 
 // filterFactories binds the appender's filters. A filter drops records, which Go does not do: a

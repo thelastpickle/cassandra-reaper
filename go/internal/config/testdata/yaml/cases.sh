@@ -640,6 +640,35 @@ sv rl-appender-bogus "" "  requestLog:
     appenders: [{type: bogus}]"
 sv rl-appender-unknown "" "  requestLog:
     appenders: [{type: console, fooBar: 1}]"
+# Request log appenders (CFG-14).
+RA="server.getRequestLogFactory().appenders"
+sv rl-filter-uri "$RA" "  requestLog:
+    appenders: [{type: console, filterFactories: [{type: uri, uris: [/ping, /x]}]}]"
+sv rl-filter-uris-absent "$RA" "  requestLog:
+    appenders: [{type: console, filterFactories: [{type: uri}]}]"
+sv rl-filter-uris-null "" "  requestLog:
+    appenders: [{type: console, filterFactories: [{type: uri, uris: ~}]}]"
+sv rl-filter-bogus "" "  requestLog:
+    appenders: [{type: console, filterFactories: [{type: bogus}]}]"
+sv rl-filter-null "" "  requestLog:
+    appenders: [{type: console, filterFactories: ~}]"
+sv rl-classic-filter "$RA" "  requestLog:
+    type: classic
+    appenders: [{type: console, filterFactories: [{type: uri, uris: [/ping]}]}]"
+sv rl-threshold "$RA" "  requestLog:
+    appenders: [{type: console, threshold: ERROR}]"
+sv rl-timezone-pst "$RA" "  requestLog:
+    appenders: [{type: console, timeZone: PST}]"
+sv rl-file-invalid "" "  requestLog:
+    appenders: [{type: file, archive: false}]"
+sv rl-null-item "$RA" "  requestLog:
+    appenders: [~]"
+sv rl-classic-timezone-bogus "server.getRequestLogFactory().timeZone.ID" "  requestLog: {type: classic, timeZone: Bogus/Zone}"
+sv rl-classic-timezone-system "server.getRequestLogFactory().timeZone.ID" "  requestLog: {type: classic, timeZone: system}"
+sv rl-external-appenders "" "  requestLog: {type: external, appenders: []}"
+sv rl-classic-logformat "$RA" "  requestLog:
+    type: classic
+    appenders: [{type: console, logFormat: '%msg'}]"
 # Nulls whose handling the source alone does not settle.
 sv metered-null "" "  responseMeteredLevel: ~"
 sv rl-classic-timezone-null "" "  requestLog: {type: classic, appenders: [], timeZone: ~}"

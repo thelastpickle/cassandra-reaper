@@ -1,0 +1,4 @@
+ERROR
+server-rl-filter-null.yml has an error:
+  * Failed to parse configuration at: server.requestLog.appenders.[0].filterFactories; Cannot invoke "java.util.Collection.toArray()" because "c" is null (through reference chain: io.cassandrareaper.ReaperApplicationConfiguration["server"]->io.dropwizard.core.server.DefaultServerFactory["requestLog"]->io.dropwizard.request.logging.LogbackAccessRequestLogFactory["appenders"]->java.util.ArrayList[0]->io.dropwizard.logging.common.ConsoleAppenderFactory["filterFactories"])
+

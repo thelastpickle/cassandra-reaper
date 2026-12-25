@@ -32,7 +32,7 @@ var serverFields = []serverField{
 	{"server", "adminContextPath", "/", "supported"},
 	{"server", "adminContextPath", "/admin", "refused"},
 	{"server", "requestLog", "{appenders: []}", "supported"},
-	{"server", "requestLog", "{appenders: [{type: console}]}", "refused"},
+	{"server", "requestLog", "{appenders: [{type: console}]}", "supported"},
 	{"server", "gzip", "{enabled: false}", "warned"},
 	{"server", "responseMeteredLevel", "ALL", "warned"},
 	{"server", "metricPrefix", "reaper", "warned"},
@@ -144,11 +144,19 @@ var serverFields = []serverField{
 	// RequestLogFactory: logback-access (the default), classic, external.
 	{"logback-access", "type", "logback-access", "supported"},
 	{"logback-access", "appenders", "[]", "supported"},
-	{"logback-access", "appenders", "[{type: file, currentLogFilename: /tmp/r.log, archive: false}]", "refused"},
+	{"logback-access", "appenders", "[{type: file, currentLogFilename: /tmp/r.log, archive: false}]", "supported"},
+	{"logback-access", "appenders", "[{type: console, filterFactories: [{type: uri, uris: [/ping]}]}]", "supported"},
+	{"logback-access", "appenders", "[{type: console, threshold: WARN}]", "warned"},
+	{"logback-access", "appenders", "[{type: console, logFormat: '%h'}]", "refused"},
+	{"logback-access", "appenders", "[{type: console, timeZone: PST}]", "refused"},
+	{"logback-access", "appenders", "[{type: syslog}]", "refused"},
 	{"classic", "appenders", "[]", "supported"},
+	{"classic", "appenders", "[{type: console, timeZone: PST}]", "supported"},
+	{"classic", "appenders", "[{type: console, logFormat: '%h'}]", "warned"},
+	{"classic", "appenders", "[{type: console, filterFactories: [{type: uri, uris: [/ping]}]}]", "refused"},
 	{"classic", "timeZone", "UTC", "supported"},
 	{"external", "enabled", "false", "supported"},
-	{"external", "enabled", "true", "refused"},
+	{"external", "enabled", "true", "supported"},
 }
 
 // yamlOf is the server block holding f, and the path f's key has in it.
@@ -190,7 +198,7 @@ func TestDecodeServer_everyFieldClassified(t *testing.T) {
 			}
 		case len(warnings) > 0:
 			got = "warned"
-			if len(warnings) != 1 || warnings[0].Var != path {
+			if len(warnings) != 1 || (warnings[0].Var != path && !strings.HasPrefix(warnings[0].Var, path+".")) {
 				t.Errorf("%s.%s: warnings %v, want one at %s", f.class, f.key, warnings, path)
 			}
 		}

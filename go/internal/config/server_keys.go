@@ -5,9 +5,11 @@ import (
 	"errors"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/thelastpickle/cassandra-reaper/go/internal/config/yamldoc"
+	"github.com/thelastpickle/cassandra-reaper/go/internal/logging"
 )
 
 // Dropwizard 5.0.2's server block: DefaultServerFactory with AbstractServerFactory's fields,
@@ -40,7 +42,10 @@ var defaultAllowedMethods = []string{"DELETE", "GET", "HEAD", "OPTIONS", "PATCH"
 // responseMeteredLevels are com.codahale.metrics.annotation.ResponseMeteredLevel's constants.
 var responseMeteredLevels = []string{"COARSE", "DETAILED", "ALL"}
 
+// defaultServerConnectors sets Dropwizard's defaults of a missing server block: the connectors,
+// the grace period and the request log.
 func defaultServerConnectors(s *Server) {
+	s.RequestLog = defaultRequestLog()
 	s.ApplicationConnectors = []Connector{{Type: "http", Port: defaultAppPort}}
 	s.AdminConnectors = []Connector{{Type: "http", Port: defaultAdminPort}}
 	s.ShutdownGracePeriod = defaultGracePeriod
@@ -66,7 +71,7 @@ func decodeServer(d *decoder, n *yamldoc.Node, c *Config) {
 		return
 	}
 	s := &c.Server
-	a := &abstractServer{maxThreads: 1024, minThreads: 8}
+	a := &abstractServer{maxThreads: 1024, minThreads: 8, requestLog: &s.RequestLog}
 	fs := a.fields(d)
 	if t == nil || !t.IsAbsent() {
 		fs["type"] = func(*yamldoc.Node) {}
@@ -94,7 +99,7 @@ func decodeServer(d *decoder, n *yamldoc.Node, c *Config) {
 
 // decodeSimpleServer binds SimpleServerFactory for its shape, then refuses it.
 func decodeSimpleServer(d *decoder, n *yamldoc.Node) {
-	a := &abstractServer{maxThreads: 1024, minThreads: 8}
+	a := &abstractServer{maxThreads: 1024, minThreads: 8, requestLog: &logging.RequestLogConfig{}}
 	fs := a.fields(d)
 	fs["type"] = func(*yamldoc.Node) {}
 	fs["connector"] = func(v *yamldoc.Node) {
@@ -112,8 +117,12 @@ func decodeSimpleServer(d *decoder, n *yamldoc.Node) {
 		"under /application and the admin pages under /admin). Remove the key or set it to default.")
 }
 
-// abstractServer holds what AbstractServerFactory's own validation method reads.
-type abstractServer struct{ maxThreads, minThreads int }
+// abstractServer holds what AbstractServerFactory's own validation method reads, and where its
+// request log goes.
+type abstractServer struct {
+	maxThreads, minThreads int
+	requestLog             *logging.RequestLogConfig
+}
 
 // check is AbstractServerFactory.isThreadPoolSizedCorrectly.
 func (a *abstractServer) check(d *decoder) {
@@ -125,7 +134,7 @@ func (a *abstractServer) check(d *decoder) {
 // fields are AbstractServerFactory's properties.
 func (a *abstractServer) fields(d *decoder) fields {
 	return fields{
-		"requestLog":           func(v *yamldoc.Node) { decodeRequestLog(d, v) },
+		"requestLog":           func(v *yamldoc.Node) { decodeRequestLog(d, v, a.requestLog) },
 		"gzip":                 d.warned(reasonGzip, d.shaped(gzipShape)),
 		"responseMeteredLevel": d.warned(reasonMetrics, d.shaped(&shape{read: "enum", names: responseMeteredLevels, notNull: true})),
 		"metricPrefix":         d.warned(reasonMetrics, d.shaped(&shape{read: "str"})),
@@ -396,46 +405,85 @@ func httpFields(d *decoder, c *Connector) fields {
 	}
 }
 
-// decodeRequestLog binds RequestLogFactory: @JsonTypeInfo(property = "type", defaultImpl =
-// LogbackAccessRequestLogFactory). Go Reaper writes no request log yet (CFG-14): absent, null
-// or empty appenders are accepted; any appender, or an enabled external log, is refused.
-func decodeRequestLog(d *decoder, n *yamldoc.Node) {
+// decodeRequestLog binds RequestLogFactory into dst: @JsonTypeInfo(property = "type",
+// defaultImpl = LogbackAccessRequestLogFactory). Null keeps the getter's default, logback-access
+// with one console appender (defaultRequestLog), as when absent. appenders: [] and an external
+// log with enabled: false write nothing: dst is then the zero value.
+func decodeRequestLog(d *decoder, n *yamldoc.Node, dst *logging.RequestLogConfig) {
 	if n.Kind == yamldoc.KindNull {
-		return // the getter's default: logback-access with a console appender, as when absent
+		return
 	}
-	id := "logback-access"
+	id := logging.RequestLogAccess
 	t := n.Get("type")
-	if v, _ := d.str(t); v == "classic" || v == "external" {
+	if v, _ := d.str(t); v == logging.RequestLogClassic || v == logging.RequestLogExternal {
 		id = v
 	}
 	if d.err != nil {
 		return
 	}
+	rl := defaultRequestLog()
+	rl.Type = id
 	enabled := true
 	fs := fields{}
 	if t == nil || !t.IsAbsent() {
 		fs["type"] = func(*yamldoc.Node) {}
 	}
 	switch id {
-	case "external":
+	case logging.RequestLogExternal:
+		rl.Appenders = nil
 		fs["enabled"] = d.primBool(&enabled)
-	case "classic":
-		fs["timeZone"] = d.shaped(&shape{read: "str", notNull: true})
+	case logging.RequestLogClassic:
+		rl.TimeZone = time.UTC
+		fs["timeZone"] = func(v *yamldoc.Node) {
+			d.check(v, &shape{read: "str", notNull: true})
+			if s, ok, _ := v.Str(); ok {
+				rl.TimeZone = classicTimeZone(s)
+			}
+		}
 		fallthrough
 	default:
 		fs["appenders"] = func(v *yamldoc.Node) {
-			switch {
-			case v.Kind == yamldoc.KindNull:
+			switch v.Kind {
+			case yamldoc.KindNull:
 				d.violate(v.Path, "must not be null")
-			case v.Kind != yamldoc.KindSequence:
+			case yamldoc.KindSequence:
+				rl.Appenders = []logging.Appender{}
+				for _, item := range v.Items() {
+					if item.Kind == yamldoc.KindNull {
+						d.refuse(item.Path, "is null: Java Reaper fails to start with it (NullPointerException). Remove the item.")
+						continue
+					}
+					if a, ok := decodeAppenderOf(d, item, id); ok {
+						rl.Appenders = append(rl.Appenders, a)
+					}
+				}
+			default:
 				d.fail(&yamldoc.PathError{Path: v.Path, Err: errNotList})
-			case len(v.Items()) > 0:
-				d.refuse(v.Path, "request log appenders are not supported yet. Set appenders to [] (no request log).")
 			}
 		}
 	}
 	d.object(n, fs)
-	if d.err == nil && id == "external" && enabled {
-		d.refuse(n.Path, "is an external request log, which is not supported yet. Remove the block, or set enabled to false.")
+	switch {
+	case !enabled, id != logging.RequestLogExternal && len(rl.Appenders) == 0:
+		*dst = logging.RequestLogConfig{}
+	default:
+		*dst = rl
 	}
+}
+
+// defaultRequestLog is AbstractServerFactory.getRequestLogFactory's default: logback-access with
+// one ConsoleAppenderFactory (stdout, UTC, threshold ALL).
+func defaultRequestLog() logging.RequestLogConfig {
+	return logging.RequestLogConfig{Type: logging.RequestLogAccess, Appenders: []logging.Appender{{
+		Type: "console", Threshold: logging.LevelAll, TimeZone: time.UTC, Target: "stdout",
+	}}}
+}
+
+// classicTimeZone is Jackson's TimeZone deserializer: TimeZone.getTimeZone(id), with no
+// "system" of its own (GMT, as any unknown ID).
+func classicTimeZone(id string) *time.Location {
+	if strings.EqualFold(id, "system") {
+		return time.FixedZone("GMT", 0)
+	}
+	return javaTimeZone(id)
 }
