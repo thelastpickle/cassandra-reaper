@@ -125,6 +125,7 @@ updates this table in the same commit and adds a forward note to every ticket th
 | `logging.Config`, `LoggerConfig`, `Appender`, `FileAppender`, `Formatter`, `Sink`, `NewHandler(cfg, stdout, stderr) (slog.Handler, io.Closer, error)` | 11 | 12, 13, 14, 15 |
 | `logging.DefaultConfig()`, `DefaultLogFormat`, `LevelAll`, `LevelOff`, `ParseLevel`; `config.decodeAppender`, `javaTimeZone`, `Config.LoggingEnvLoggers` (env-only until 15) | 11 | 12, 13, 14, 15 |
 | `logging.ParsePattern(pattern string, zone *time.Location) (Formatter, error)` | 12 | 14, 15 |
+| `config.Startup(environ []string, logOut io.Writer) (*Config, *slog.Logger, io.Closer, error)`: the closer closes the log files, last (`cmd/reaper` defers it); file sinks are shared per file (`filepath.Clean(currentLogFilename)`, else the pattern) | 13 | 14, 15, 16 |
 | `config.TemplateVarFor(path string) (string, bool)` | 15 | 16 |
 
 ## Decisions

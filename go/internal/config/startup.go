@@ -12,32 +12,31 @@ import (
 // refuses unsupported configurations, builds the logger on logOut (logging.NewHandler over
 // cfg.Logging, both console targets writing to logOut) and logs every Load
 // warning and every ignored-variable warning at Warn level, named reaperApplicationLogger. The
-// logger it returns is the root logger, without a logger name. On error the config and logger
-// are nil.
-func Startup(environ []string, logOut io.Writer) (*Config, *slog.Logger, error) {
+// logger it returns is the root logger, without a logger name; the closer closes its log files
+// (file appenders), after their pending compression: the caller closes it last, once nothing
+// logs any more. On error the config, logger and closer are nil.
+func Startup(environ []string, logOut io.Writer) (*Config, *slog.Logger, io.Closer, error) {
 	env := environMap(environ)
 	cfg, warnings, err := Load(func(name string) (string, bool) {
 		v, ok := env[name]
 		return v, ok
 	})
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	if err := Validate(cfg); err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
-	// The closer is dropped: console sinks never close stdout or stderr. CFG-13's file appenders
-	// need it closed at shutdown.
-	h, _, err := logging.NewHandler(cfg.Logging, logOut, logOut)
+	h, closer, err := logging.NewHandler(cfg.Logging, logOut, logOut)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	log := slog.New(h)
 	app := logging.Named(log, reaperApplicationLogger)
 	for _, w := range append(warnings, IgnoredVarWarnings(environ, cfg)...) {
 		app.Warn(w.Message, slog.String("var", w.Var))
 	}
-	return cfg, log, nil
+	return cfg, log, closer, nil
 }
 
 // reaperApplicationLogger names Startup's warnings (Go only) after ReaperApplication, where Java

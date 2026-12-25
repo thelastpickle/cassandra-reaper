@@ -65,8 +65,9 @@ func run(ctx context.Context, args, environ []string, stdout, stderr io.Writer) 
 // startup is what every command that reads the configuration does first: UTC as the process
 // zone, then the configuration and its guards, then the logger as slog's default. It returns
 // the root logger, without a logger name: components name their own records, and commands
-// name theirs with logging.Named. On error it prints the error to stderr and returns nil.
-func startup(environ []string, stdout, stderr io.Writer) (*config.Config, *slog.Logger) {
+// name theirs with logging.Named. The closer closes the log files: the command closes it last,
+// once nothing logs any more. On error it prints the error to stderr and returns nil.
+func startup(environ []string, stdout, stderr io.Writer) (*config.Config, *slog.Logger, io.Closer) {
 	// Java: DateTimeZone.setDefault(DateTimeZone.UTC) ("Using UTC times everywhere as default").
 	// Joda dates are UTC whatever TZ says; time.Local is what Go's parsing and formatting of
 	// zone-less times uses (RGO-40's scheduleTriggerTime and first activation).
@@ -76,14 +77,14 @@ func startup(environ []string, stdout, stderr io.Writer) (*config.Config, *slog.
 		time.Local = time.UTC
 	}
 	// Java: checkConfiguration(config), plus RGO-03's guards.
-	cfg, logger, err := config.Startup(environ, stdout)
+	cfg, logger, closer, err := config.Startup(environ, stdout)
 	if err != nil {
 		fmt.Fprintf(stderr, "reaper: %v\n", err)
-		return nil, nil
+		return nil, nil, nil
 	}
 	slog.SetDefault(logger)
 	logging.Named(logger, reaperApplicationLogger).Info("reaper " + version)
-	return cfg, logger
+	return cfg, logger, closer
 }
 
 // runSchemaMigration opens the storage, which runs the migrations, then closes it.
@@ -91,10 +92,11 @@ func startup(environ []string, stdout, stderr io.Writer) (*config.Config, *slog.
 // Java: ReaperDbMigrationCommand.run (InitializeStorage...initializeStorageBackend, then
 // System.exit(0))
 func runSchemaMigration(environ []string, stdout, stderr io.Writer) int {
-	cfg, logger := startup(environ, stdout, stderr)
+	cfg, logger, closer := startup(environ, stdout, stderr)
 	if cfg == nil {
 		return 1
 	}
+	defer closeLogs(closer, stderr)
 	store, err := storage.NewStorage(cfg.PersistenceStoragePath, storage.Options{})
 	if err != nil {
 		logging.Named(logger, reaperDbMigrationCommandLogger).Error("Schema migration failed", "error", err)
@@ -104,6 +106,13 @@ func runSchemaMigration(environ []string, stdout, stderr io.Writer) int {
 		return 1
 	}
 	return 0
+}
+
+// closeLogs closes the log files, last; an error goes to stderr, the logger being gone.
+func closeLogs(closer io.Closer, stderr io.Writer) {
+	if err := closer.Close(); err != nil {
+		fmt.Fprintf(stderr, "reaper: %v\n", err)
+	}
 }
 
 // main runs the command with a context that the first SIGTERM or SIGINT ends. A second signal

@@ -7,6 +7,7 @@ import (
 	"io"
 	"log/slog"
 	"os"
+	"path/filepath"
 	"reflect"
 	"regexp"
 	"slices"
@@ -526,6 +527,61 @@ func TestDecodeLogging_logFormatShortZone(t *testing.T) {
 			t.Errorf("%s: %v", block, err)
 		case want != "" && (err == nil || !strings.HasPrefix(err.Error(), want)):
 			t.Errorf("%s: got %v, want %s", block, err, want)
+		}
+	}
+}
+
+// Where logback does otherwise than a file appender's settings say (its status messages, which
+// Dropwizard does not print), Go warns: testdata/rolling's fixed-cap, fixed-zero, count-0 and xz.
+func TestDecodeLogging_fileWarnings(t *testing.T) {
+	const base = "type: file, currentLogFilename: /c.log, "
+	for _, c := range []struct {
+		block, path, msg string
+	}{
+		{"  appenders: [{" + base + "archivedLogFilenamePattern: /r-%i.log, maxFileSize: 1MiB, archivedFileCount: 25}]",
+			"logging.appenders.[0].archivedFileCount", "at most 21 archives"},
+		{"  appenders: [{" + base + "archivedLogFilenamePattern: /r-%i.log, maxFileSize: 1MiB, archivedFileCount: 0}]",
+			"logging.appenders.[0].archivedFileCount", "keeps one archive"},
+		{"  appenders: [{" + base + "archivedLogFilenamePattern: /r-%d.log, archivedFileCount: 0, totalSizeCap: 1MiB}]",
+			"logging.appenders.[0].totalSizeCap", "no effect with archivedFileCount 0"},
+		{"  appenders: [{" + base + "archivedLogFilenamePattern: /r-%d.log.xz}]",
+			"logging.appenders.[0].archivedLogFilenamePattern", "gzip archives named .gz"},
+		{"  loggers:\n    a: {appenders: [{" + base + "archivedLogFilenamePattern: /r-%d.log.xz}]}",
+			"logging.loggers.a.appenders.[0].archivedLogFilenamePattern", "gzip archives named .gz"},
+	} {
+		_, warnings, err := fromLogging(t, c.block)
+		if err != nil || len(warnings) != 1 || warnings[0].Var != c.path || !strings.Contains(warnings[0].Message, c.msg) {
+			t.Errorf("%s: %v %v, want one warning at %s with %q", c.block, warnings, err, c.path, c.msg)
+		}
+	}
+	for _, block := range []string{
+		"  appenders: [{" + base + "archivedLogFilenamePattern: /r-%i.log, maxFileSize: 1MiB, archivedFileCount: 21}]",
+		"  appenders: [{" + base + "archivedLogFilenamePattern: /r-%d.log, archivedFileCount: 0}]",
+		"  appenders: [{" + base + "archivedLogFilenamePattern: /r-%d.log.xz, archive: false}]",
+		"  appenders: [{" + base + "archivedLogFilenamePattern: /r-%d.%i.log, maxFileSize: 1MiB, archivedFileCount: 30}]",
+	} {
+		if _, warnings, err := fromLogging(t, block); err != nil || len(warnings) != 0 {
+			t.Errorf("%s: %v %v, want no warning", block, warnings, err)
+		}
+	}
+}
+
+// A logger's file appender is bound without Dropwizard's validation. Java: without a pattern,
+// configure fails (startup fails); maxFileSize without %i attaches an appender that never starts,
+// and the logger's lines are lost. Go refuses both when it builds the handler (a deviation for
+// the second).
+func TestLoggerFileAppender_validatedByHandler(t *testing.T) {
+	for name, msg := range map[string]string{
+		"logging-logger-appender-file-nopattern":   "must have archivedLogFilenamePattern if archive is true",
+		"logging-logger-appender-file-maxsize-noi": "when specifying maxFileSize, archivedLogFilenamePattern must contain %i",
+	} {
+		cfg, _, err := fromFile(t, filepath.Join("testdata", "yaml", name+".yml"))
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		_, _, err = logging.NewHandler(cfg.Logging, io.Discard, io.Discard)
+		if err == nil || !strings.HasPrefix(err.Error(), "logging.loggers.a.appenders.[0]: ") || !strings.Contains(err.Error(), msg) {
+			t.Errorf("%s: %v, want %q at the appender", name, err, msg)
 		}
 	}
 }

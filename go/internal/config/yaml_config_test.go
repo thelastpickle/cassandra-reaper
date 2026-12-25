@@ -3,6 +3,7 @@ package config
 import (
 	"errors"
 	"fmt"
+	"io"
 	"math"
 	"os"
 	"path/filepath"
@@ -188,6 +189,12 @@ func replayYAML(t *testing.T, name, file string) {
 	}
 	if strings.Contains(java, "\nlogging@configure=failed: ") {
 		// Java loads the file, then fails to start when Dropwizard configures logging (CFG-11).
+		// Go refuses it, or (a logger's file appender, CFG-13) fails to build its handler.
+		if err == nil {
+			if _, _, herr := logging.NewHandler(cfg.Logging, io.Discard, io.Discard); herr != nil {
+				return
+			}
+		}
 		if !errors.As(err, new(*StartupError)) {
 			t.Fatalf("Java fails to start, Go: %v", err)
 		}

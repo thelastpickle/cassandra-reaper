@@ -69,10 +69,12 @@ type app struct {
 //
 // Java: ReaperApplication.run, then Dropwizard's lifecycle at shutdown
 func runServer(ctx context.Context, environ []string, stdout, stderr io.Writer, deps appDeps) int {
-	cfg, root := startup(environ, stdout, stderr)
+	cfg, root, closer := startup(environ, stdout, stderr)
 	if cfg == nil {
 		return 1
 	}
+	// Last, after the shutdown's lines: the HTTP servers and the engine have stopped by then.
+	defer closeLogs(closer, stderr)
 	logger := logging.Named(root, reaperApplicationLogger)
 	a := &app{cfg: cfg, root: root, logger: logger, deps: deps}
 	if err := a.start(); err != nil { //nolint:contextcheck // what start builds outlives ctx: shutdown stops it, in order, once ctx has ended

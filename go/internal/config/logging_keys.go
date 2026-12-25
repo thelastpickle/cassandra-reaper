@@ -2,6 +2,7 @@ package config
 
 import (
 	"errors"
+	"fmt"
 	"log/slog"
 	"strconv"
 	"strings"
@@ -220,6 +221,9 @@ func decodeAppender(d *decoder, n *yamldoc.Node) (logging.Appender, bool) {
 	if d.err == nil && check != nil && !d.lenient {
 		check()
 	}
+	if d.err == nil && a.File != nil {
+		fileWarnings(d, n.Path, a.File)
+	}
 	if d.err == nil {
 		checkLogFormat(d, n.Path, a, zoneID)
 	}
@@ -367,6 +371,31 @@ func fileFields(d *decoder, f *logging.FileAppender, fs fields) func() {
 		if !f.Archive && !hasName {
 			d.violate("", "currentLogFilename can only be null when archiving is enabled")
 		}
+	}
+}
+
+// fileWarnings warns where logback (and Go) do otherwise than a file appender's settings say,
+// as logback's status messages, which Dropwizard does not print, would.
+func fileWarnings(d *decoder, path string, f *logging.FileAppender) {
+	if !f.Archive {
+		return
+	}
+	pattern := f.ArchivedLogFilenamePattern
+	fixed := f.MaxFileSize > 0 && !strings.Contains(pattern, "%d")
+	switch {
+	case fixed && f.ArchivedFileCount > 21:
+		d.warnings = append(d.warnings, Warning{Var: path + ".archivedFileCount", Message: fmt.Sprintf(
+			"%s.archivedFileCount is %d: a fixed window (maxFileSize without %%d) keeps at most 21 archives in logback, and in Go Reaper", path, f.ArchivedFileCount)})
+	case fixed && f.ArchivedFileCount < 1:
+		d.warnings = append(d.warnings, Warning{Var: path + ".archivedFileCount", Message: path +
+			".archivedFileCount is 0: a fixed window (maxFileSize without %d) keeps one archive in logback, and in Go Reaper"})
+	case !fixed && f.ArchivedFileCount == 0 && f.TotalSizeCap > 0:
+		d.warnings = append(d.warnings, Warning{Var: path + ".totalSizeCap", Message: path +
+			".totalSizeCap has no effect with archivedFileCount 0 (every archive is kept), in logback and in Go Reaper"})
+	}
+	if strings.HasSuffix(pattern, ".xz") {
+		d.warnings = append(d.warnings, Warning{Var: path + ".archivedLogFilenamePattern", Message: path +
+			".archivedLogFilenamePattern ends with .xz: Reaper's jar has no XZ library, so logback writes gzip archives named .gz instead, and so does Go Reaper"})
 	}
 }
 
