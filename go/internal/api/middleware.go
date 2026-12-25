@@ -106,15 +106,12 @@ func accessEvent(r *http.Request, status, bytes int, start, end time.Time, user 
 	}
 }
 
-// requestTarget is the path and query of r's request target as the client sent them, still
-// escaped (Jetty's getRequestURI and getQueryString). An absolute-form target logs its path.
+// requestTarget is the path and query of r's request target (RequestURI, as a server request
+// has it) as the client sent them, still escaped (Jetty's getRequestURI and getQueryString). An
+// absolute-form target logs its path.
 func requestTarget(r *http.Request) (path, query string, hasQuery bool) {
-	target := r.RequestURI
-	if target == "" { // a request built in process
-		return r.URL.EscapedPath(), r.URL.RawQuery, r.URL.ForceQuery || r.URL.RawQuery != ""
-	}
-	path, query, hasQuery = strings.Cut(target, "?")
-	if !strings.HasPrefix(path, "/") && r.URL.IsAbs() {
+	path, query, hasQuery = strings.Cut(r.RequestURI, "?")
+	if r.URL.IsAbs() {
 		path = r.URL.EscapedPath()
 	}
 	return path, query, hasQuery

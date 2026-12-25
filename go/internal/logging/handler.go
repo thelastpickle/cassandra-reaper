@@ -191,11 +191,9 @@ func (b *builder) requestLog(rl RequestLogConfig) (*RequestLog, error) {
 		if rl.Type == RequestLogClassic {
 			out.format = classicFormat(rl.TimeZone)
 		}
-		if len(a.DenyURIs) > 0 {
-			out.deny = map[string]bool{}
-			for _, u := range a.DenyURIs {
-				out.deny[u] = true
-			}
+		out.deny = make(map[string]bool, len(a.DenyURIs))
+		for _, u := range a.DenyURIs {
+			out.deny[u] = true
 		}
 		l.appenders = append(l.appenders, out)
 	}

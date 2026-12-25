@@ -154,6 +154,7 @@ var serverFields = []serverField{
 	{"classic", "appenders", "[{type: console, timeZone: PST}]", "supported"},
 	{"classic", "appenders", "[{type: console, logFormat: '%h'}]", "warned"},
 	{"classic", "appenders", "[{type: console, filterFactories: [{type: uri, uris: [/ping]}]}]", "refused"},
+	{"classic", "appenders", "[{type: console, filterFactories: []}]", "supported"},
 	{"classic", "timeZone", "UTC", "supported"},
 	{"external", "enabled", "false", "supported"},
 	{"external", "enabled", "true", "supported"},
