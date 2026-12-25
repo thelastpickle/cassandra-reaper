@@ -2,6 +2,7 @@ package logging
 
 import (
 	"strings"
+	"unicode"
 	"unicode/utf16"
 	"unicode/utf8"
 )
@@ -22,16 +23,11 @@ func abbreviate(name string, target int) string {
 	if inLen < target {
 		return name
 	}
-	rightMostDot := -1
-	for i := inLen - 1; i >= 0; i-- {
-		if s[i] == '.' {
-			rightMostDot = i
-			break
-		}
-	}
-	if rightMostDot == -1 {
+	dot := strings.LastIndexByte(name, '.')
+	if dot < 0 {
 		return name
 	}
+	rightMostDot := utf16Len(name[:dot])
 	lastSegmentLength := inLen - rightMostDot // including the dot
 	leftSegmentsTargetLen := max(target-lastSegmentLength, 0)
 	leftSegmentsLen := inLen - lastSegmentLength
@@ -84,13 +80,13 @@ func fromUTF16(u []uint16) string {
 	for i := 0; i < len(u); i++ {
 		c := rune(u[i])
 		switch {
-		case utf16.IsSurrogate(c) && c < 0xDC00 && i+1 < len(u) && u[i+1] >= 0xDC00 && u[i+1] <= 0xDFFF:
+		case !utf16.IsSurrogate(c):
+			b.WriteRune(c)
+		case i+1 < len(u) && utf16.DecodeRune(c, rune(u[i+1])) != unicode.ReplacementChar:
 			b.WriteRune(utf16.DecodeRune(c, rune(u[i+1])))
 			i++
-		case utf16.IsSurrogate(c):
-			b.WriteByte('?')
 		default:
-			b.WriteRune(c)
+			b.WriteByte('?')
 		}
 	}
 	return b.String()

@@ -57,6 +57,11 @@ func TestAbbreviate_utf16(t *testing.T) {
 		{"", 0, ""},
 		{"abc", 0, "abc"},
 		{"a.b.", 0, ""},
+		// Checked against TargetLengthBasedClassNameAbbreviator on the master jar.
+		{"aa.bb.c", 6, "a.bb.c"},
+		{"aa.bb.c", 5, "a.b.c"},
+		{"aaa.bb.c", 7, "a.bb.c"},
+		{"a.bb.ccc.d", 8, "a.b.c.d"},
 	} {
 		if got := abbreviate(c.name, c.target); got != c.want {
 			t.Errorf("abbreviate(%q, %d) = %q, want %q", c.name, c.target, got, c.want)
@@ -79,10 +84,12 @@ func TestAbbreviate_utf16(t *testing.T) {
 			t.Errorf("truncate(%q, %d, %v) = %q, want %q", c.s, c.max, c.left, got, c.want)
 		}
 	}
-	if n := utf16Len("aé😀"); n != 4 {
-		t.Errorf("utf16Len = %d, want 4", n)
+	for s, n := range map[string]int{"aé😀": 4, "\uffff": 1, "\U00010000": 2} {
+		if got := utf16Len(s); got != n {
+			t.Errorf("utf16Len(%q) = %d, want %d", s, got, n)
+		}
 	}
-	if s := fromUTF16([]uint16{0xDC00, 'a', 0xD800}); s != "?a?" {
+	if s := fromUTF16([]uint16{0xDC00, 'a', 0xD800, 0xD800, 0xDC00, 0xD83D}); s != "?a?\U00010000?" {
 		t.Errorf("fromUTF16 of lone surrogates = %q", s)
 	}
 }

@@ -313,11 +313,9 @@ func tokenizeOption(rs []rune, pos int, first rune) ([]string, int, error) {
 				opts = append(opts, string(buf))
 				buf = buf[:0]
 				state = expecting
-			case c == '\\': // AsIsEscapeUtil keeps the backslash and the next rune
-				if pos < n {
-					buf = append(buf, '\\', rs[pos])
-					pos++
-				}
+			case c == '\\': // AsIsEscapeUtil keeps the backslash and the next rune (one follows c)
+				buf = append(buf, '\\', rs[pos])
+				pos++
 			default:
 				buf = append(buf, c)
 			}
@@ -558,11 +556,9 @@ func compile(tokens []patToken, sys systemZone) (*patternFormatter, error) {
 	for _, c := range f.convs {
 		switch c.kind {
 		case convMessage:
-			f.needs |= needMessage
-		case convThread:
-			f.needs |= needThread
-		case convThrowable, convPrefixed:
-			f.needs |= needError
+			f.message, f.scan = true, true
+		case convThread, convThrowable, convPrefixed:
+			f.scan = true
 		}
 	}
 	return f, nil
@@ -606,19 +602,12 @@ func compileWord(w patToken, opts []string, sys systemZone) (converter, error) {
 	return c, nil
 }
 
-type needs int
-
-const (
-	needMessage needs = 1 << iota
-	needThread
-	needError
-)
-
 // patternFormatter formats records with a compiled pattern. It holds no state that Format
 // changes, so goroutines share it.
 type patternFormatter struct {
-	convs []converter
-	needs needs
+	convs   []converter
+	scan    bool // a converter reads the attributes
+	message bool // %msg prints them
 }
 
 // recordParts are what the converters read from a record's attributes.
@@ -656,7 +645,7 @@ func (f *patternFormatter) parts(r slog.Record) recordParts {
 				return
 			}
 		}
-		if f.needs&needMessage != 0 {
+		if f.message {
 			p.attrs = append(p.attrs, a)
 		}
 	}
@@ -671,7 +660,7 @@ func (f *patternFormatter) parts(r slog.Record) recordParts {
 // logger, which logback names ROOT.
 func (f *patternFormatter) Format(r slog.Record, logger string) []byte {
 	var p recordParts
-	if f.needs != 0 {
+	if f.scan {
 		p = f.parts(r)
 	}
 	b := make([]byte, 0, 256)
@@ -745,19 +734,21 @@ func prefixLines(text string) string {
 // Sentinels for the built-in attributes attrText drops from slog.TextHandler's output: no
 // attribute of a record can hold them by chance.
 const (
-	sentinelLevel   = slog.Level(math.MinInt32 + 0x12)
+	sentinelLevel   = slog.Level(-0x7fff_ffee)
 	sentinelMessage = "\x00logging.pattern.message\x00"
 )
 
 var attrTextOptions = &slog.HandlerOptions{
 	Level: slog.Level(math.MinInt32),
 	ReplaceAttr: func(groups []string, a slog.Attr) slog.Attr {
-		if len(groups) == 0 {
-			switch {
-			case a.Key == slog.LevelKey && a.Value.Kind() == slog.KindAny && a.Value.Any() == sentinelLevel,
-				a.Key == slog.MessageKey && a.Value.Kind() == slog.KindString && a.Value.String() == sentinelMessage:
-				return slog.Attr{}
-			}
+		if len(groups) > 0 {
+			return a
+		}
+		if a.Key == slog.LevelKey && a.Value.Kind() == slog.KindAny && a.Value.Any() == sentinelLevel {
+			return slog.Attr{}
+		}
+		if a.Key == slog.MessageKey && a.Value.Kind() == slog.KindString && a.Value.String() == sentinelMessage {
+			return slog.Attr{}
 		}
 		return a
 	},

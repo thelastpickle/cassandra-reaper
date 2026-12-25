@@ -101,13 +101,9 @@ func parseDatePattern(p string) ([]dateElem, error) {
 			i = next
 		case c == '[' || c == ']' || c == '{' || c == '}' || c == '#':
 			return nil, fmt.Errorf("%%d pattern %q uses '%c', which Go Reaper does not support", p, c)
-		default:
-			j := i + 1
-			for j < len(p) && p[j] >= 0x80 { // keep a multi-byte rune whole
-				j++
-			}
-			lit(p[i:j])
-			i = j
+		default: // byte by byte: lit joins them, so a multi-byte rune stays whole
+			lit(p[i : i+1])
+			i++
 		}
 	}
 	return elems, nil
@@ -222,7 +218,7 @@ func appendYear(b []byte, year, count int) []byte {
 	if count == 2 {
 		return appendPadded(b, (year%100+100)%100, 2)
 	}
-	if count >= 4 && year > 0 && len(strconv.Itoa(year)) > count {
+	if count >= 4 && len(strconv.Itoa(year)) > count {
 		b = append(b, '+')
 	}
 	return appendPadded(b, year, count)
@@ -278,22 +274,22 @@ func appendOffset(b []byte, letter byte, count, off int) []byte {
 	st := offsetStyles[letter][count]
 	start := len(b)
 	b = appendPadded(append(b, sign), h, 2)
-	printed := h
+	zero := h == 0 // nothing but zeros printed: Java prints the zero offset's text instead
 	if st.minutes == 'a' || m > 0 {
 		if st.colon {
 			b = append(b, ':')
 		}
 		b = appendPadded(b, m, 2)
-		printed += m
+		zero = zero && m == 0
 		if st.seconds == 'a' || st.seconds == 'o' && s > 0 {
 			if st.colon {
 				b = append(b, ':')
 			}
 			b = appendPadded(b, s, 2)
-			printed += s
+			zero = zero && s == 0
 		}
 	}
-	if printed == 0 {
+	if zero {
 		b = append(b[:start], st.zero...)
 	}
 	return b
@@ -338,7 +334,8 @@ func javaZoneID(id string, sys systemZone) (*time.Location, error) {
 		}
 		break
 	}
-	if !regionName(id) || javaUnknownRegions[id] || !capitalized(id) || id == "Local" {
+	// ZoneRegion.checkName's characters are left to LoadLocation, which refuses the others.
+	if javaUnknownRegions[id] || !capitalized(id) || id == "Local" {
 		return nil, bad("is not a java.time zone ID")
 	}
 	loc, err := time.LoadLocation(id)
@@ -398,21 +395,6 @@ func zoneOffset(id string) (int, bool) {
 		off = -off
 	}
 	return off, true
-}
-
-// regionName is ZoneRegion.checkName: [A-Za-z][A-Za-z0-9~/._+-]+.
-func regionName(id string) bool {
-	if len(id) < 2 {
-		return false
-	}
-	for i := 0; i < len(id); i++ {
-		c := id[i]
-		letter := c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z'
-		if i == 0 && !letter || i > 0 && !letter && !(c >= '0' && c <= '9') && !strings.ContainsRune("~/._+-", rune(c)) {
-			return false
-		}
-	}
-	return true
 }
 
 // capitalized: zone database IDs start each part with a capital letter (Europe/Paris, Etc/UTC);

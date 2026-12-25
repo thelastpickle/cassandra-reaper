@@ -429,6 +429,18 @@ func TestParsePattern_refused(t *testing.T) {
 		"%d{yyyy-MM-dd #}": `%d pattern "yyyy-MM-dd #" uses '#'`,
 		"%d{HH 'x}":        `%d pattern "HH 'x" ends inside a quoted literal`,
 		"%d{SSSSSSSSSS}":   `%d pattern "SSSSSSSSSS" has too many 'S' letters`,
+		"%d{'a\\}":         "the pattern ends inside a conversion's {options}",
+		"%4097level":       `the format modifier "%4097" is too wide`,
+		"%.2147483648m":    `the format modifier "%.2147483648" is not a number`,
+		"%-2147483649m":    `the format modifier "%-2147483649" is not a number`,
+		// Java identifier parts (Character.isIdentifierIgnorable included) continue the word.
+		"%m\x08":   "%m\x08 is not supported",
+		"%m\x0e":   "%m\x0e is not supported",
+		"%m\x1b":   "%m\x1b is not supported",
+		"%m\x7f":   "%m\x7f is not supported",
+		"%m\u009f": "%m\u009f is not supported",
+		"%m\u00e9": "%mé is not supported",
+		"%m\u200b": "%m\u200b is not supported",
 	} {
 		_, err := parsePattern(pattern, time.UTC, time.UTC)
 		if err == nil || !strings.Contains(err.Error(), want) {
@@ -469,6 +481,16 @@ func TestParsePattern_accepted(t *testing.T) {
 		"[%d{yyyy, UTC, }]": "[2025]",
 		"[%d{a, UTC, EN}]":  "[AM]",
 		"[%d{a,UTC,en-us}]": "[AM]",
+		"[%d{HH@mm`}]":      "[00@00`]",
+		"[%d{HHÀ}]":         "[00À]",
+		"%m\U00010000":      "m\U00010000", // a rune outside the BMP ends a word, even a letter
+		"%m\t":              "m\t",
+		"%m\r":              "m\r",
+		"%m\x1c":            "m\x1c",
+		"%m~":               "m~",
+		"%m\u00a0":          "m\u00a0",
+		"[%4096msg]":        "[" + strings.Repeat(" ", 4095) + "m]",
+		"[%.2147483647m]":   "[m]",
 	} {
 		f := mustParse(t, pattern, time.UTC)
 		got := formatAttrs(f, "a.b.C", slog.LevelInfo)
@@ -610,6 +632,7 @@ func TestJavaZoneID(t *testing.T) {
 		"Z": 0, "UTC": 0, "GMT": 0, "UT": 0, "GMT0": 0, "Etc/GMT+0": 0, "UTC+0": 0, "UTC-0": 0, "GMT-00": 0,
 		"+1": 3600, "-1": -3600, "+18": 18 * 3600, "-18:00": -18 * 3600, "+1800": 18 * 3600, "+00:00:00": 0,
 		"+01:02:03": 3723, "-010203": -3723, "UT+1": 3600, "UTC+01:30": 5400, "GMT-0530": -19800,
+		"Zulu": 0, "+18:00:00": 18 * 3600, "-17:59:59": -64799, "+00:00:59": 59, "+0059": 3540,
 		"Etc/GMT-2": 7200, "Asia/Kolkata": 19800,
 	} {
 		loc, err := javaZoneID(id, systemZone{loc: time.UTC})
@@ -623,6 +646,7 @@ func TestJavaZoneID(t *testing.T) {
 	}
 	for _, id := range []string{"", "z", "+", "-", "+5:30", "UTC+5:30", "+123", "GMT+123", "+19", "+18:01", "+05:60",
 		"+05:00:60", "+0500:00", "+05:0000", "+05x00", "+ab", "+0a", "UTC0", "UT0", "utc", "EST", "MST", "HST", "ROC",
+		"+1:", "+/1", "+0:00", "+00:/0", "+18:00:01", "+18:01:00", "@Paris", "[Paris",
 		"Factory", "europe/paris", "Europe/../Paris", "1abc", "a", "Ab cd", "Local", "GMT+", "UTCx", "#Paris", "Europe//Paris"} {
 		if loc, err := javaZoneID(id, systemZone{loc: time.UTC}); err == nil {
 			t.Errorf("%q: got %v, want an error", id, loc)
@@ -642,6 +666,13 @@ func TestJavaZoneID(t *testing.T) {
 
 // Offsets and fields beyond the captures: years past 9999, negative offsets, 12-hour clocks.
 func TestDateFormat_fields(t *testing.T) {
+	for hour, want := range map[int]string{0: "12 AM", 11: "11 AM", 12: "12 PM", 23: "11 PM"} {
+		elems, _ := parseDatePattern("hh a")
+		at := time.Date(2025, 1, 1, hour, 0, 0, 0, time.UTC)
+		if got := string((&dateFormat{elems: elems, loc: time.UTC}).format(nil, at)); got != want {
+			t.Errorf("hh a at %d: got %q, want %q", hour, got, want)
+		}
+	}
 	at := time.Date(12345, 3, 4, 13, 5, 6, 789_012_345, time.UTC)
 	for pattern, want := range map[string]string{
 		"yyyy": "+12345", "yyyyy": "12345", "yyyyyy": "012345", "yy": "45", "y": "12345", "yyy": "12345",
@@ -665,6 +696,7 @@ func TestDateFormat_fields(t *testing.T) {
 		{'X', 4, 3661, "+010101"}, {'x', 4, 3661, "+010101"}, {'X', 5, 3661, "+01:01:01"},
 		{'x', 5, -3600, "-01:00"}, {'Z', 1, -3661, "-0101"}, {'Z', 4, -3661, "GMT-01:01:01"}, {'Z', 4, 3600, "GMT+01:00"},
 		{'Z', 5, 0, "Z"}, {'x', 1, 0, "+00"}, {'X', 4, 0, "Z"}, {'x', 3, 59, "+00:00"}, {'x', 4, 59, "+000059"},
+		{'X', 3, -59, "Z"}, {'X', 5, 60, "+00:01"}, {'X', 1, 3540, "+0059"},
 	} {
 		if got := string(appendOffset(nil, c.letter, c.count, c.off)); got != c.want {
 			t.Errorf("%c×%d at %d: got %q, want %q", c.letter, c.count, c.off, got, c.want)
