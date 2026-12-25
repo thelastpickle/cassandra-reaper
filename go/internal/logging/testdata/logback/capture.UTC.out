@@ -4885,42 +4885,42 @@ started: true
 16	null leading dot\n
 === refused-r
 started: true
-0	-62529926840 Repair run started\n
-1	-46891525846 quoted "x" and 'y' = z\n
-2	-62529926840 multi\nline\n
-3	-46891525846 unicode é 😀 end\n
-4	-62529926840 root message\n
-5	-46891525846 trailing dot\n
-6	-62529926840 failed\njava.lang.IllegalStateException: outer\n\tat io.cassandrareaper.service.RepairRunner.run(RepairRunner.java:42)\nCaused by: java.io.IOException: inner\n\t... 1 common frames omitted\n
-7	-46891525846 no cause\njava.lang.RuntimeException: boom\n\tat io.cassandrareaper.service.RepairRunner.run(RepairRunner.java:42)\n
-8	-46833927722 afternoon\n
-9	-62526326845 on the hour\n
-10	-46891525846 four segments\n
-11	-62529926840 five segments\n
-12	-46891525846 six segments\n
-13	-62529926840 😀😀\n
-14	-46891525846 \n
-15	-62529926840 tab\there and back\\slash\n
-16	-46833927722 leading dot\n
+0	-62530448441 Repair run started\n
+1	-46892047447 quoted "x" and 'y' = z\n
+2	-62530448441 multi\nline\n
+3	-46892047447 unicode é 😀 end\n
+4	-62530448441 root message\n
+5	-46892047447 trailing dot\n
+6	-62530448441 failed\njava.lang.IllegalStateException: outer\n\tat io.cassandrareaper.service.RepairRunner.run(RepairRunner.java:42)\nCaused by: java.io.IOException: inner\n\t... 1 common frames omitted\n
+7	-46892047447 no cause\njava.lang.RuntimeException: boom\n\tat io.cassandrareaper.service.RepairRunner.run(RepairRunner.java:42)\n
+8	-46834449323 afternoon\n
+9	-62526848446 on the hour\n
+10	-46892047447 four segments\n
+11	-62530448441 five segments\n
+12	-46892047447 six segments\n
+13	-62530448441 😀😀\n
+14	-46892047447 \n
+15	-62530448441 tab\there and back\\slash\n
+16	-46834449323 leading dot\n
 === refused-relative
 started: true
-0	-62529926840 Repair run started\n
-1	-46891525846 quoted "x" and 'y' = z\n
-2	-62529926840 multi\nline\n
-3	-46891525846 unicode é 😀 end\n
-4	-62529926840 root message\n
-5	-46891525846 trailing dot\n
-6	-62529926840 failed\njava.lang.IllegalStateException: outer\n\tat io.cassandrareaper.service.RepairRunner.run(RepairRunner.java:42)\nCaused by: java.io.IOException: inner\n\t... 1 common frames omitted\n
-7	-46891525846 no cause\njava.lang.RuntimeException: boom\n\tat io.cassandrareaper.service.RepairRunner.run(RepairRunner.java:42)\n
-8	-46833927722 afternoon\n
-9	-62526326845 on the hour\n
-10	-46891525846 four segments\n
-11	-62529926840 five segments\n
-12	-46891525846 six segments\n
-13	-62529926840 😀😀\n
-14	-46891525846 \n
-15	-62529926840 tab\there and back\\slash\n
-16	-46833927722 leading dot\n
+0	-62530448441 Repair run started\n
+1	-46892047447 quoted "x" and 'y' = z\n
+2	-62530448441 multi\nline\n
+3	-46892047447 unicode é 😀 end\n
+4	-62530448441 root message\n
+5	-46892047447 trailing dot\n
+6	-62530448441 failed\njava.lang.IllegalStateException: outer\n\tat io.cassandrareaper.service.RepairRunner.run(RepairRunner.java:42)\nCaused by: java.io.IOException: inner\n\t... 1 common frames omitted\n
+7	-46892047447 no cause\njava.lang.RuntimeException: boom\n\tat io.cassandrareaper.service.RepairRunner.run(RepairRunner.java:42)\n
+8	-46834449323 afternoon\n
+9	-62526848446 on the hour\n
+10	-46892047447 four segments\n
+11	-62530448441 five segments\n
+12	-46892047447 six segments\n
+13	-62530448441 😀😀\n
+14	-46892047447 \n
+15	-62530448441 tab\there and back\\slash\n
+16	-46834449323 leading dot\n
 === refused-ms
 started: true
 0	000 Repair run started\n
@@ -5075,23 +5075,23 @@ started: true
 16	/Users/alexanderdejanovski leading dot\n
 === refused-lsn
 started: true
-0	1798219527154 Repair run started\n
-1	1798219527155 quoted "x" and 'y' = z\n
-2	1798219527156 multi\nline\n
-3	1798219527157 unicode é 😀 end\n
-4	1798219527158 root message\n
-5	1798219527159 trailing dot\n
-6	1798219527160 failed\njava.lang.IllegalStateException: outer\n\tat io.cassandrareaper.service.RepairRunner.run(RepairRunner.java:42)\nCaused by: java.io.IOException: inner\n\t... 1 common frames omitted\n
-7	1798219527161 no cause\njava.lang.RuntimeException: boom\n\tat io.cassandrareaper.service.RepairRunner.run(RepairRunner.java:42)\n
-8	1798219527162 afternoon\n
-9	1798219527163 on the hour\n
-10	1798219527164 four segments\n
-11	1798219527165 five segments\n
-12	1798219527166 six segments\n
-13	1798219527167 😀😀\n
-14	1798219527168 \n
-15	1798219527169 tab\there and back\\slash\n
-16	1798219527170 leading dot\n
+0	1798220048781 Repair run started\n
+1	1798220048782 quoted "x" and 'y' = z\n
+2	1798220048783 multi\nline\n
+3	1798220048784 unicode é 😀 end\n
+4	1798220048785 root message\n
+5	1798220048786 trailing dot\n
+6	1798220048787 failed\njava.lang.IllegalStateException: outer\n\tat io.cassandrareaper.service.RepairRunner.run(RepairRunner.java:42)\nCaused by: java.io.IOException: inner\n\t... 1 common frames omitted\n
+7	1798220048788 no cause\njava.lang.RuntimeException: boom\n\tat io.cassandrareaper.service.RepairRunner.run(RepairRunner.java:42)\n
+8	1798220048789 afternoon\n
+9	1798220048790 on the hour\n
+10	1798220048791 four segments\n
+11	1798220048792 five segments\n
+12	1798220048793 six segments\n
+13	1798220048794 😀😀\n
+14	1798220048795 \n
+15	1798220048796 tab\there and back\\slash\n
+16	1798220048797 leading dot\n
 === refused-sn
 status WARN: It looks like no <sequenceNumberGenerator> was defined in Logback configuration.
 started: true
@@ -6887,4 +6887,242 @@ start threw: java.time.DateTimeException: Zone offset minutes not in valid range
 started: false
 === date-zone-single-letter
 start threw: java.time.DateTimeException: Invalid ID for ZoneOffset, invalid format: z
+started: false
+=== option-quoted-escape-end
+status ERROR: Failed to parse pattern "[%d{'a\\'}]". (ch.qos.logback.core.spi.ScanException: Unexpected end of pattern string in OptionTokenizer)
+started: false
+=== option-double-quoted-escape
+started: true
+0	[00\\"00]
+1	[00\\"00]
+2	[00\\"00]
+3	[00\\"00]
+4	[00\\"00]
+5	[00\\"00]
+6	[00\\"00]java.lang.IllegalStateException: outer\n\tat io.cassandrareaper.service.RepairRunner.run(RepairRunner.java:42)\nCaused by: java.io.IOException: inner\n\t... 1 common frames omitted\n
+7	[00\\"00]java.lang.RuntimeException: boom\n\tat io.cassandrareaper.service.RepairRunner.run(RepairRunner.java:42)\n
+8	[15\\"59]
+9	[01\\"00]
+10	[00\\"00]
+11	[00\\"00]
+12	[00\\"00]
+13	[00\\"00]
+14	[00\\"00]
+15	[00\\"00]
+16	[15\\"59]
+=== option-quoted-then-raw
+start threw: java.time.DateTimeException: Invalid ID for ZoneOffset, invalid format: x
+started: false
+=== option-on-level
+started: true
+0	[INFO] [Repair run started] [main] [\n]
+1	[WARN] [quoted "x" and 'y' = z] [main] [\n]
+2	[ERROR] [multi\nline] [main] [\n]
+3	[DEBUG] [unicode é 😀 end] [main] [\n]
+4	[TRACE] [root message] [main] [\n]
+5	[INFO] [trailing dot] [main] [\n]
+6	[ERROR] [failed] [main] [\n]java.lang.IllegalStateException: outer\n\tat io.cassandrareaper.service.RepairRunner.run(RepairRunner.java:42)\nCaused by: java.io.IOException: inner\n\t... 1 common frames omitted\n
+7	[WARN] [no cause] [main] [\n]java.lang.RuntimeException: boom\n\tat io.cassandrareaper.service.RepairRunner.run(RepairRunner.java:42)\n
+8	[INFO] [afternoon] [main] [\n]
+9	[DEBUG] [on the hour] [main] [\n]
+10	[INFO] [four segments] [main] [\n]
+11	[WARN] [five segments] [main] [\n]
+12	[ERROR] [six segments] [main] [\n]
+13	[INFO] [😀😀] [main] [\n]
+14	[INFO] [] [main] [\n]
+15	[TRACE] [tab\there and back\\slash] [main] [\n]
+16	[INFO] [leading dot] [main] [\n]
+=== ex-padded
+started: true
+0	Repair run started|     |\n
+1	quoted "x" and 'y' = z|     |\n
+2	multi\nline|     |\n
+3	unicode é 😀 end|     |\n
+4	root message|     |\n
+5	trailing dot|     |\n
+6	failed|java.lang.IllegalStateException: outer\n\tat io.cassandrareaper.service.RepairRunner.run(RepairRunner.java:42)\nCaused by: java.io.IOException: inner\n\t... 1 common frames omitted\n|\n
+7	no cause|java.lang.RuntimeException: boom\n\tat io.cassandrareaper.service.RepairRunner.run(RepairRunner.java:42)\n|\n
+8	afternoon|     |\n
+9	on the hour|     |\n
+10	four segments|     |\n
+11	five segments|     |\n
+12	six segments|     |\n
+13	😀😀|     |\n
+14	|     |\n
+15	tab\there and back\\slash|     |\n
+16	leading dot|     |\n
+=== ex-option-number
+started: true
+0	Repair run started\n
+1	quoted "x" and 'y' = z\n
+2	multi\nline\n
+3	unicode é 😀 end\n
+4	root message\n
+5	trailing dot\n
+6	failed\njava.lang.IllegalStateException: outer\n\tat io.cassandrareaper.service.RepairRunner.run(RepairRunner.java:42)\nCaused by: java.io.IOException: inner\n\t... 1 common frames omitted\n
+7	no cause\njava.lang.RuntimeException: boom\n\tat io.cassandrareaper.service.RepairRunner.run(RepairRunner.java:42)\n
+8	afternoon\n
+9	on the hour\n
+10	four segments\n
+11	five segments\n
+12	six segments\n
+13	😀😀\n
+14	\n
+15	tab\there and back\\slash\n
+16	leading dot\n
+=== ex-option-bad
+status ERROR: Could not parse [abc] as an integer
+started: true
+0	Repair run started\n
+1	quoted "x" and 'y' = z\n
+2	multi\nline\n
+3	unicode é 😀 end\n
+4	root message\n
+5	trailing dot\n
+6	failed\njava.lang.IllegalStateException: outer\n\tat io.cassandrareaper.service.RepairRunner.run(RepairRunner.java:42)\nCaused by: java.io.IOException: inner\n\t... 1 common frames omitted\n
+7	no cause\njava.lang.RuntimeException: boom\n\tat io.cassandrareaper.service.RepairRunner.run(RepairRunner.java:42)\n
+8	afternoon\n
+9	on the hour\n
+10	four segments\n
+11	five segments\n
+12	six segments\n
+13	😀😀\n
+14	\n
+15	tab\there and back\\slash\n
+16	leading dot\n
+=== thread-padded
+started: true
+0	[main ] [2]
+1	[main ] [2]
+2	[main ] [2]
+3	[main ] [2]
+4	[main ] [2]
+5	[main ] [2]
+6	[main ] [2]java.lang.IllegalStateException: outer\n\tat io.cassandrareaper.service.RepairRunner.run(RepairRunner.java:42)\nCaused by: java.io.IOException: inner\n\t... 1 common frames omitted\n
+7	[main ] [2]java.lang.RuntimeException: boom\n\tat io.cassandrareaper.service.RepairRunner.run(RepairRunner.java:42)\n
+8	[main ] [2]
+9	[main ] [2]
+10	[main ] [2]
+11	[main ] [2]
+12	[main ] [2]
+13	[main ] [2]
+14	[main ] [2]
+15	[main ] [2]
+16	[main ] [2]
+=== date-short-fields
+started: true
+0	[25-1-1 12:0:0 AM]
+1	[25-7-1 12:0:0 AM]
+2	[25-1-1 12:0:0 AM]
+3	[25-7-1 12:0:0 AM]
+4	[25-1-1 12:0:0 AM]
+5	[25-7-1 12:0:0 AM]
+6	[25-1-1 12:0:0 AM]java.lang.IllegalStateException: outer\n\tat io.cassandrareaper.service.RepairRunner.run(RepairRunner.java:42)\nCaused by: java.io.IOException: inner\n\t... 1 common frames omitted\n
+7	[25-7-1 12:0:0 AM]java.lang.RuntimeException: boom\n\tat io.cassandrareaper.service.RepairRunner.run(RepairRunner.java:42)\n
+8	[25-7-1 3:59:59 PM]
+9	[25-1-1 1:0:0 AM]
+10	[25-7-1 12:0:0 AM]
+11	[25-1-1 12:0:0 AM]
+12	[25-7-1 12:0:0 AM]
+13	[25-1-1 12:0:0 AM]
+14	[25-7-1 12:0:0 AM]
+15	[25-1-1 12:0:0 AM]
+16	[25-7-1 3:59:59 PM]
+=== message-twice
+started: true
+0	Repair run started|Repair run started\n
+1	quoted "x" and 'y' = z|quoted "x" and 'y' = z\n
+2	multi\nline|multi\nline\n
+3	unicode é 😀 end|unicode é 😀 end\n
+4	root message|root message\n
+5	trailing dot|trailing dot\n
+6	failed|failed\njava.lang.IllegalStateException: outer\n\tat io.cassandrareaper.service.RepairRunner.run(RepairRunner.java:42)\nCaused by: java.io.IOException: inner\n\t... 1 common frames omitted\n
+7	no cause|no cause\njava.lang.RuntimeException: boom\n\tat io.cassandrareaper.service.RepairRunner.run(RepairRunner.java:42)\n
+8	afternoon|afternoon\n
+9	on the hour|on the hour\n
+10	four segments|four segments\n
+11	five segments|five segments\n
+12	six segments|six segments\n
+13	😀😀|😀😀\n
+14	|\n
+15	tab\there and back\\slash|tab\there and back\\slash\n
+16	leading dot|leading dot\n
+=== keyword-escape-paren
+started: true
+0	Repair run started(x)\n
+1	quoted "x" and 'y' = z(x)\n
+2	multi\nline(x)\n
+3	unicode é 😀 end(x)\n
+4	root message(x)\n
+5	trailing dot(x)\n
+6	failed(x)\njava.lang.IllegalStateException: outer\n\tat io.cassandrareaper.service.RepairRunner.run(RepairRunner.java:42)\nCaused by: java.io.IOException: inner\n\t... 1 common frames omitted\n
+7	no cause(x)\njava.lang.RuntimeException: boom\n\tat io.cassandrareaper.service.RepairRunner.run(RepairRunner.java:42)\n
+8	afternoon(x)\n
+9	on the hour(x)\n
+10	four segments(x)\n
+11	five segments(x)\n
+12	six segments(x)\n
+13	😀😀(x)\n
+14	(x)\n
+15	tab\there and back\\slash(x)\n
+16	leading dot(x)\n
+=== keyword-escape-tab
+started: true
+0	Repair run started\t\n
+1	quoted "x" and 'y' = z\t\n
+2	multi\nline\t\n
+3	unicode é 😀 end\t\n
+4	root message\t\n
+5	trailing dot\t\n
+6	failed\t\njava.lang.IllegalStateException: outer\n\tat io.cassandrareaper.service.RepairRunner.run(RepairRunner.java:42)\nCaused by: java.io.IOException: inner\n\t... 1 common frames omitted\n
+7	no cause\t\njava.lang.RuntimeException: boom\n\tat io.cassandrareaper.service.RepairRunner.run(RepairRunner.java:42)\n
+8	afternoon\t\n
+9	on the hour\t\n
+10	four segments\t\n
+11	five segments\t\n
+12	six segments\t\n
+13	😀😀\t\n
+14	\t\n
+15	tab\there and back\\slash\t\n
+16	leading dot\t\n
+=== keyword-then-space
+started: true
+0	Repair run started \n
+1	quoted "x" and 'y' = z \n
+2	multi\nline \n
+3	unicode é 😀 end \n
+4	root message \n
+5	trailing dot \n
+6	failed \njava.lang.IllegalStateException: outer\n\tat io.cassandrareaper.service.RepairRunner.run(RepairRunner.java:42)\nCaused by: java.io.IOException: inner\n\t... 1 common frames omitted\n
+7	no cause \njava.lang.RuntimeException: boom\n\tat io.cassandrareaper.service.RepairRunner.run(RepairRunner.java:42)\n
+8	afternoon \n
+9	on the hour \n
+10	four segments \n
+11	five segments \n
+12	six segments \n
+13	😀😀 \n
+14	 \n
+15	tab\there and back\\slash \n
+16	leading dot \n
+=== modifier-on-literal-word
+started: true
+0	ner|\n
+1	a         |\n
+2	f         |\n
+3	ver|\n
+4	OOT|\n
+5	          |\n
+6	ner|\njava.lang.IllegalStateException: outer\n\tat io.cassandrareaper.service.RepairRunner.run(RepairRunner.java:42)\nCaused by: java.io.IOException: inner\n\t... 1 common frames omitted\n
+7	ion|\njava.lang.RuntimeException: boom\n\tat io.cassandrareaper.service.RepairRunner.run(RepairRunner.java:42)\n
+8	cd        |\n
+9	ghi       |\n
+10	ddd|\n
+11	e         |\n
+12	ade|\n
+13	ver|\n
+14	ets|\n
+15	oxy|\n
+16	ing|\n
+=== two-percents
+start threw: java.lang.NumberFormatException: For input string: "%"
 started: false

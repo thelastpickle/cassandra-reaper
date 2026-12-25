@@ -392,3 +392,19 @@ date-zone-p18	UTC	[%d{HH:mm Z, +18}]
 date-zone-p1801	UTC	[%d{HH:mm Z, +18:01}]
 date-zone-p0560	UTC	[%d{HH:mm Z, +05:60}]
 date-zone-single-letter	UTC	[%d{HH:mm Z, z}]
+# More syntax
+option-quoted-escape-end	UTC	[%d{'a\'}]
+option-double-quoted-escape	UTC	[%d{"HH\"mm"}]
+option-quoted-then-raw	UTC	[%d{'HH:mm' x}]
+option-on-level	UTC	[%level{x}] [%msg{y}] [%t{z}] [%n{w}]
+ex-padded	UTC	%m|%5ex|%n
+ex-option-number	UTC	%m%n%ex{3}
+ex-option-bad	UTC	%m%n%ex{abc}
+thread-padded	UTC	[%-5thread] [%.-1d]
+date-short-fields	UTC	[%d{yy-M-d h:m:s a}]
+message-twice	UTC	%m|%m%n
+keyword-escape-paren	UTC	%m\(x\)%n
+keyword-escape-tab	UTC	%m\t%n
+keyword-then-space	UTC	%m %n
+modifier-on-literal-word	UTC	%-10.3logger{0}|%n
+two-percents	UTC	%%m%n
