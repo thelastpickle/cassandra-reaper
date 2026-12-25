@@ -1,0 +1,5 @@
+22:16:31,860 |-INFO in LogbackAccessRequestLog - Found logback-access-jetty12 version 2.0.12
+22:16:31,861 |-INFO in LogbackAccessRequestLog - Found logback-core version 1.5.34
+22:16:31,861 |-INFO in LogbackAccessRequestLog - Found logback-access-common version 2.0.12
+22:16:31,861 |-WARN in LogbackAccessRequestLog - For logback-core, expected version 1.5.32 but found 1.5.34
+
