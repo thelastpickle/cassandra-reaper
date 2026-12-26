@@ -1,0 +1,4 @@
+ERROR
+server-port-abc.yml has an error:
+  * Incorrect type of value at: server.applicationConnectors.[0].port; is of type: String, expected: int
+

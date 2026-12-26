@@ -57,7 +57,7 @@ func (a *Auth) LoginHandler() http.Handler {
 		}
 
 		if !a.store.Authenticate(username, password) {
-			a.logger.Warn("Authentication failed for user: " + username)
+			a.login.Warn("Authentication failed for user: " + username)
 			writeErrorJSON(w, http.StatusUnauthorized, "Invalid credentials")
 			return
 		}
@@ -87,12 +87,12 @@ func (a *Auth) LoginHandler() http.Handler {
 			ExpiresAt: jwt.NewNumericDate(expiry),
 		})
 		if err != nil {
-			a.logger.Error("Error signing the JWT", "error", err)
+			a.login.Error("Error signing the JWT", "error", err)
 			writeErrorJSON(w, http.StatusInternalServerError, "HTTP 500 Internal Server Error")
 			return
 		}
 
-		a.logger.Info(fmt.Sprintf("User %s logged in successfully with token expiry: %s", username, javaInstant(expiry)))
+		a.login.Info(fmt.Sprintf("User %s logged in successfully with token expiry: %s", username, javaInstant(expiry)))
 		body, err := marshalJSON(loginResponse{Token: token, Username: user.Name, Roles: user.Roles})
 		if err != nil { // cannot happen: strings only
 			writeErrorJSON(w, http.StatusInternalServerError, "HTTP 500 Internal Server Error")
@@ -118,3 +118,7 @@ func javaInstant(t time.Time) string {
 	}
 	return s + "Z"
 }
+
+// authLoginResourceLogger is the Java logger of AuthLoginResource, its constructor's "JWT token
+// expiration time set to" line included.
+const authLoginResourceLogger = "io.cassandrareaper.auth.AuthLoginResource"

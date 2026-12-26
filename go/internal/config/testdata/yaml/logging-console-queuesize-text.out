@@ -1,0 +1,4 @@
+ERROR
+logging-console-queuesize-text.yml has an error:
+  * Incorrect type of value at: logging.appenders.[0].queueSize; is of type: String, expected: int
+

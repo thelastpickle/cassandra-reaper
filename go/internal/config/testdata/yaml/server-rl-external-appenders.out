@@ -1,0 +1,6 @@
+ERROR
+server-rl-external-appenders.yml has an error:
+  * Unrecognized field at: server.requestLog.appenders
+    Did you mean?:
+      - enabled
+

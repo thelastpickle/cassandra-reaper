@@ -1,0 +1,5 @@
+ERROR
+val_jmxAddressTranslator.yml has an error:
+  * Failed to parse configuration at: jmxAddressTranslator; Cannot construct instance of `com.datastax.oss.driver.api.core.addresstranslation.AddressTranslator` (no Creators, like default constructor, exist): abstract types either need to be mapped to concrete types, have custom deserializer, or contain additional type information
+ at [Source: UNKNOWN; byte offset: #UNKNOWN] (through reference chain: io.cassandrareaper.ReaperApplicationConfiguration["jmxAddressTranslator"])
+

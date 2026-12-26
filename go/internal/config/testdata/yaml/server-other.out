@@ -1,0 +1,6 @@
+OK
+server.registerDefaultExceptionMappers=false
+server.detailedJsonProcessingExceptionMapper=true
+server.responseMeteredLevel=ALL
+server.metricPrefix=reaper
+server.allowedMethods=[POST, GET]

@@ -1,0 +1,9 @@
+# No currentLogFilename: the active file is the period's name.
+# zone: UTC
+set archivedLogFilenamePattern reaper-%d.log
+build
+write 2026-12-23T10:00:00Z day 1
+write 2026-12-24T10:00:00Z day 2
+write 2026-12-24T11:00:00Z day 2 again
+write 2026-12-25T10:00:00Z day 3
+stop

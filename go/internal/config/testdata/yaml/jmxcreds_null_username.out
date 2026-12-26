@@ -1,0 +1,5 @@
+ERROR
+jmxcreds_null_username.yml has an error:
+  * Failed to parse configuration at: jmxCredentials.c1.username; N/A
+ at [Source: UNKNOWN; byte offset: #UNKNOWN] (through reference chain: io.cassandrareaper.ReaperApplicationConfiguration["jmxCredentials"]->java.util.LinkedHashMap["c1"]->io.cassandrareaper.core.JmxCredentials$Builder["username"])
+

@@ -1,0 +1,6 @@
+{
+  "REAPER_LOGGING_APPENDERS_CONSOLE_LOG_FORMAT": "\"%-5level %logger{10}: %msg%n\"",
+  "REAPER_LOGGING_APPENDERS_CONSOLE_THRESHOLD": "WARN",
+  "REAPER_LOGGING_LOGGERS": "{io.cassandrareaper: DEBUG, org.eclipse.jetty: WARN}",
+  "REAPER_LOGGING_ROOT_LEVEL": "DEBUG"
+}

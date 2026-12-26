@@ -1,0 +1,8 @@
+# Size and time without currentLogFilename: the active file carries the index.
+# zone: UTC
+set archivedLogFilenamePattern reaper-%d.%i.log
+set maxFileSize 1KiB
+build
+writen 2026-12-24T10:00:00Z 10 60 300 a
+writen 2026-12-25T10:00:00Z 5 60 300 b
+stop

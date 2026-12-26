@@ -1,0 +1,9 @@
+# probe: server.shutdownGracePeriod
+storageType: memory
+hangingRepairTimeoutMins: 30
+incrementalRepair: false
+repairIntensity: 0.9
+repairParallelism: DATACENTER_AWARE
+repairRunThreadCount: 15
+server:
+  shutdownGracePeriod: 1 MINUTE

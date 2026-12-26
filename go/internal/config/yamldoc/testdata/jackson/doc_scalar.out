@@ -1,0 +1,5 @@
+ERROR
+doc_scalar.yml has an error:
+  * Failed to parse configuration; Cannot construct instance of `io.cassandrareaper.ReaperApplicationConfiguration` (although at least one Creator exists): no String-argument constructor/factory method to deserialize from String value ('hello')
+ at [Source: UNKNOWN; byte offset: #UNKNOWN]
+

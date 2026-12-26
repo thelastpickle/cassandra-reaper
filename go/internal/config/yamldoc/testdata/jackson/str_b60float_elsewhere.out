@@ -1,0 +1,5 @@
+ERROR
+str_b60float_elsewhere.yml has an error:
+  * Malformed YAML at line: 8, column: 31; Malformed numeric value '1:30.5'
+ at [Source: (ByteArrayInputStream); line: 8, column: 31]
+

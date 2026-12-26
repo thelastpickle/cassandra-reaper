@@ -1,0 +1,5 @@
+ERROR
+block_scalar_admin.yml has an error:
+  * Failed to parse configuration at: admin; Cannot construct instance of `io.dropwizard.core.setup.AdminFactory` (although at least one Creator exists): no String-argument constructor/factory method to deserialize from String value ('x')
+ at [Source: UNKNOWN; byte offset: #UNKNOWN] (through reference chain: io.cassandrareaper.ReaperApplicationConfiguration["admin"])
+

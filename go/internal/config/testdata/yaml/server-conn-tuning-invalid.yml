@@ -1,0 +1,23 @@
+# probe: 
+storageType: memory
+hangingRepairTimeoutMins: 30
+incrementalRepair: false
+repairIntensity: 0.9
+repairParallelism: DATACENTER_AWARE
+repairRunThreadCount: 15
+server:
+  applicationConnectors:
+    - type: http
+      port: 8080
+      headerCacheSize: 127 bytes
+      outputBufferSize: 7KiB
+      maxRequestHeaderSize: 1023 bytes
+      maxResponseHeaderSize: 0KiB
+      inputBufferSize: 1000 bytes
+      idleTimeout: 0ms
+      minBufferPoolSize: 0 bytes
+      bufferPoolIncrement: 0 bytes
+      maxBufferPoolSize: 0 bytes
+      acceptorThreads: 0
+      selectorThreads: -1
+      acceptQueueSize: -1

@@ -1,0 +1,2 @@
+OK
+getHealthFactory().healthCheckConfigurations[0].type=ALIVE

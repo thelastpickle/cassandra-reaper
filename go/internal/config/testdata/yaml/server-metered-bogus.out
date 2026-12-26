@@ -1,0 +1,4 @@
+ERROR
+server-metered-bogus.yml has an error:
+  * Incorrect type of value at: server.responseMeteredLevel; is of type: String, expected: ResponseMeteredLevel
+

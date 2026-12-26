@@ -1,0 +1,10 @@
+# probe: jmxCredentials.c1.example.username
+storageType: memory
+hangingRepairTimeoutMins: 30
+incrementalRepair: false
+repairIntensity: 0.9
+repairParallelism: DATACENTER_AWARE
+repairRunThreadCount: 15
+jmxCredentials:
+  c1.example:
+    username: a

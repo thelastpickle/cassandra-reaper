@@ -1,0 +1,35 @@
+# probe: server.applicationConnectors[0].acceptQueueSize, server.applicationConnectors[0].idleTimeout, server.applicationConnectors[0].httpCompliance
+storageType: memory
+hangingRepairTimeoutMins: 30
+incrementalRepair: false
+repairIntensity: 0.9
+repairParallelism: DATACENTER_AWARE
+repairRunThreadCount: 15
+server:
+  applicationConnectors:
+    - type: http
+      port: 8080
+      inheritChannel: false
+      headerCacheSize: 1KiB
+      outputBufferSize: 64KiB
+      maxRequestHeaderSize: 16KiB
+      maxResponseHeaderSize: 16KiB
+      inputBufferSize: 16KiB
+      idleTimeout: 1 minute
+      minResponseDataPerSecond: 1 byte
+      minRequestDataPerSecond: 1 byte
+      minBufferPoolSize: 128 bytes
+      bufferPoolIncrement: 2KiB
+      maxBufferPoolSize: 128KiB
+      acceptorThreads: 2
+      selectorThreads: 4
+      acceptQueueSize: 128
+      reuseAddress: false
+      useServerHeader: true
+      useDateHeader: false
+      useForwardedHeaders: true
+      useProxyProtocol: false
+      httpCompliance: RFC2616
+      uriCompliance: LEGACY
+      requestCookieCompliance: RFC2965
+      responseCookieCompliance: RFC2965

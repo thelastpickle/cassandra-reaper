@@ -24,6 +24,7 @@ make fuzz                  # every fuzz target for 1 minute each (FUZZTIME=2m to
 make race-repeat           # every test 5 times, in one random order, with -race (RACE_COUNT=1 to change it)
 make mutation PKG=internal/core   # mutation testing of one package (needs jq)
 make e2e                   # end-to-end repairs on three Cassandra nodes (needs docker)
+make image-equivalence     # Docker mode's rendered config against the Java image's scripts (needs docker)
 go run ./cmd/reaper        # run without building
 ```
 
@@ -49,7 +50,8 @@ Access control is on by default, as in the image: set `REAPER_AUTH_USER` and
 `REAPER_SERVER_APP_PORT` (8080) and the admin side (`/healthcheck`, `/prometheusMetrics`) on
 `REAPER_SERVER_ADMIN_PORT` (8081). The server logs `Reaper is ready to get things done!` once it
 serves, and stops cleanly on SIGTERM or SIGINT (a second signal exits at once). Logs go to
-stdout; the process zone is UTC whatever `TZ` says, as in Java.
+stdout; the process zone is UTC whatever `TZ` says, as in Java, except for the log lines' date,
+which uses the host's zone as Java's logback does.
 
 Commands, as the Java image's `entrypoint.sh` took them:
 
@@ -61,6 +63,40 @@ Commands, as the Java image's `entrypoint.sh` took them:
 | `--version`, `version` | prints `reaper <version>` |
 
 Any other command prints the usage and exits 2.
+
+### Running with a config file
+
+The server also runs from a Java `cassandra-reaper.yml`, as `ReaperApplication server <file>`
+does:
+
+```sh
+./bin/reaper server cassandra-reaper.yml            # serves until SIGTERM or SIGINT
+./bin/reaper schema-migration cassandra-reaper.yml  # creates or migrates reaper.db, exits 0
+```
+
+- **What Go needs in the file**, besides what Java needs: `httpManagement.enabled: true` (Go has
+  no JMX), `persistenceStoragePath` (the directory of `reaper.db`), and `storageType: memory`
+  (or `sqlite`). Cassandra storage, `EACH` and `SIDECAR` are refused at startup, naming the key.
+- **The environment counts only through `${…}`**, as in Dropwizard: `password:
+  "${REAPER_AUTH_PASSWORD}"` takes the variable, and `REAPER_*` variables the file does not name
+  do nothing. Substitution also runs in comments, so every `${X}` in the file must be set (Java's
+  packaged samples need `REAPER_READ_USER` and `REAPER_READ_USER_PASSWORD` for a commented-out
+  user). An unset variable stops the start with Dropwizard's message; a value from the
+  environment never shows in a message (`${NAME}` does).
+- **Everything a Java file commonly sets is honored**: several application and admin
+  connectors, HTTPS (JKS or PKCS12 stores, `certAlias`, client certificates), `bindHost`, the
+  `users` list and its roles, per-logger levels and appenders, log files with rotation,
+  `logFormat`, and the request log. A key Go does not support is refused at startup (naming its
+  path) or ignored with a warning, never silently dropped. Every key, its treatment and the
+  known differences from Java: [docs/configuration.md](docs/configuration.md).
+- **Errors** print as Dropwizard prints them (`<file> has an error:` and the key's path), and
+  the command exits 1.
+
+In the image, Docker mode renders `/etc/cassandra-reaper/cassandra-reaper.yml` from the
+`REAPER_*` variables, as Java's image does: mount your own template there (readable by uid
+1001) to change what the variables cannot, keeping `${…}` for the values they should set. To
+run the image from a plain file instead, pass the command: `docker run -v
+$PWD/reaper.yml:/etc/reaper.yml:ro <image> server /etc/reaper.yml`.
 
 ## Container image
 
@@ -100,8 +136,9 @@ What differs: the base is `registry.access.redhat.com/ubi10/ubi-micro:latest` in
 `amazoncorretto:17-alpine`: no JVM, no package manager and no `curl`, but `bash` and coreutils for
 debugging. ubi-micro has no CA certificates, so the build copies the builder's bundle to
 `/etc/pki/tls/certs/ca-bundle.crt`. The `latest` tag is not pinned: each build takes Red Hat's
-current image. There is no `entrypoint.sh` or `cassandra-reaper.yml` (the binary
-reads the variables itself), no `/var/log/cassandra-reaper` (logs go to stdout), and only
+current image. There is no `entrypoint.sh` (the binary renders Java's template,
+`/etc/cassandra-reaper/cassandra-reaper.yml`, from the variables itself), no
+`/var/log/cassandra-reaper` (logs go to stdout), and only
 `/var/lib/cassandra-reaper` is a declared `VOLUME` (Java also declares `/etc/cassandra-reaper/shiro`
 and `/etc/cassandra-reaper/config`; they stay as empty directories).
 
@@ -136,7 +173,13 @@ Run by hand on 2026-12-21 (`make image` at `VERSION=dev`, Trivy 0.69.1, `--ignor
 
 - smoke test (`internal/tools/imagecheck/smoke.sh`, also run by CI): `/ping` 204,
   `/webui/js/app.js` 200 (the embedded UI), `:8081/healthcheck` 200, the CA bundle present, system
-  directories root-owned and Reaper's 1001-owned, image user `1001:1001`;
+  directories root-owned and Reaper's 1001-owned, image user `1001:1001`. Since CFG-18 it also
+  runs three more containers: `REAPER_LOGGING_LOGGERS='{io.cassandrareaper.ReaperApplication: DEBUG}'`
+  shows that logger's DEBUG line and no other's (the first container's lines are checked against
+  the image's pattern); `JMX_ADDRESS_TRANSLATOR_TYPE=ec2MultiRegion` starts and warns that it is
+  ignored; and the image's template mounted read-only at `/etc/cassandra-reaper/cassandra-reaper.yml`
+  with its own console `logFormat` serves `/ping` and prints every line in that format (last run
+  by hand on 2026-12-26, Docker 29.9.3: `PASS`);
 - operator-like run (`--read-only --user 1000:1000`, tmpfs on `/tmp`, `/var/tmp/cassandra-reaper`
   and `/etc/cassandra-reaper/config`, a volume group-owned by 1000 as `fsGroup` leaves it, at
   `/var/lib/cassandra-reaper/storage`): passes the smoke test, `reaper.db` written as 1000:1000;
@@ -192,6 +235,16 @@ base, waiting on a distroless rebuild.
 [`.github/workflows/go.yml`](../.github/workflows/go.yml) runs `make lint test build` and
 `make vuln` (govulncheck) on changes under `go/**`, to `.dockerignore`, or to the workflow file
 itself, then builds, tests and scans the image (see [Container image](#container-image)).
+Its `image-equivalence` job runs `make image-equivalence`: for every case of
+`internal/config/testdata/image/` it runs the Java image's own config-writing scripts (master
+copies in `internal/config/testdata/java-image/`) in a `bash:5` container pinned by digest, and
+fails unless `config.RenderImageConfig` writes the same bytes, both files load to the same tree
+(after variable substitution with the container's environment), and the committed capture is
+current. The cases set every variable the scripts and the template read to a non-default value at
+least once (`TestImageCases_coverEveryVariable`, which needs no Docker), and include the
+k8ssandra-operator's environment ([docs/operator-dropin.md](docs/operator-dropin.md)). After a
+master change to those scripts, copy them and recapture with
+`go run ./internal/config/testdata/java-image/capture`.
 
 [`.github/workflows/go-e2e.yml`](../.github/workflows/go-e2e.yml) runs `make e2e` (see
 [e2e/README.md](e2e/README.md)) nightly, by hand, and on pushes to `go` touching `go/e2e/**`.
@@ -205,6 +258,7 @@ other branches.
 |---|---|---|
 | `make lint` | `go.yml` | a linter of [`.golangci.yml`](.golangci.yml) finds something, a production function is above cognitive complexity 30, or production code is duplicated |
 | `make test` | `go.yml` | a test fails under `-race`, or coverage of hand-written code is below 80% |
+| `make image-equivalence` | `go.yml` | Docker mode's rendered config differs from the Java image's for a case, or Docker is missing |
 | `make fuzz FUZZTIME=2m` | `go-quality.yml` | an input crashes a fuzz target |
 | `make race-repeat` | `go-quality.yml` | a test fails or races in one of 5 rounds, which all use the same random order (a new one per run) |
 | `make mutation PKG=...` | `go-quality.yml`, one job per package | test efficacy or mutant coverage is below 90%, or the run is incomplete |

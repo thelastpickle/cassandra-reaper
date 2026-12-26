@@ -1,0 +1,18 @@
+# millis	level	logger	message	[exClass	exMessage	[causeClass	causeMessage]] (see Capture.java)
+1735689600005	INFO	io.cassandrareaper.service.RepairRunner	Repair run started
+1751328000999	WARN	a	quoted "x" and 'y' = z
+1735689600005	ERROR	a.b.c.d.e.f	multi\nline
+1751328000999	DEBUG	org.eclipse.jetty.server.Server	unicode é 😀 end
+1735689600005	TRACE	ROOT	root message
+1751328000999	INFO	a.b.	trailing dot
+1735689600005	ERROR	io.cassandrareaper.service.RepairRunner	failed	java.lang.IllegalStateException	outer	java.io.IOException	inner
+1751328000999	WARN	io.cassandrareaper.ReaperApplication	no cause	java.lang.RuntimeException	boom
+1751385599123	INFO	ab.cd	afternoon
+1735693200000	DEBUG	abc.def.ghi	on the hour
+1751328000999	INFO	a.bb.ccc.dddd	four segments
+1735689600005	WARN	a.b.c.d.e	five segments
+1751328000999	ERROR	io.cassandrareaper.storage.cassandra.CassandraStorageFacade	six segments
+1735689600005	INFO	Server	😀😀
+1751328000999	INFO	x.y.LongClassNameThatExceedsTargets	
+1735689600005	TRACE	io.cassandrareaper.jmx.JmxCassandraManagementProxy	tab\there and back\\slash
+1751385599123	INFO	.leading	leading dot

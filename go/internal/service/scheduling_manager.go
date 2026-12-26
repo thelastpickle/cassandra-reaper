@@ -1,7 +1,7 @@
 package service
 
 // Java member                          | Go member                         | Notes
-// LOG                                  | slog.Default()                    | Java's message texts, rendered with fmt.Sprintf.
+// LOG                                  | logging.For(schedulingManagerLogger) | Java's message texts, rendered with fmt.Sprintf.
 // extends TimerTask                    | Start / Stop                      | One goroutine with a fixed-delay timer; Stop is Go-only (Java's Timer is never cancelled).
 // context                              | appCtx                            |
 // repairRunService                     | repairRunService                  | repairRunRegistrar: the one RepairRunService method used, so tests can stand in for Java's mock.
@@ -28,7 +28,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log/slog"
 	"math/rand/v2"
 	"slices"
 	"strings"
@@ -36,9 +35,13 @@ import (
 	"time"
 
 	"github.com/thelastpickle/cassandra-reaper/go/internal/core"
+	"github.com/thelastpickle/cassandra-reaper/go/internal/logging"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/metrics"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/storage"
 )
+
+// schedulingManagerLogger is the Java logger name of the code ported from SchedulingManager.
+const schedulingManagerLogger = "io.cassandrareaper.service.SchedulingManager"
 
 // repairRunRegistrar is what SchedulingManager needs of RepairRunService.
 type repairRunRegistrar interface {
@@ -122,7 +125,7 @@ func getCauseName(schedule core.RepairSchedule) string {
 //
 // Java: SchedulingManager.start
 func (m *SchedulingManager) Start(ctx context.Context) {
-	slog.Default().Info("Starting new SchedulingManager instance")
+	logging.For(schedulingManagerLogger).Info("Starting new SchedulingManager instance")
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.done != nil {
@@ -210,7 +213,7 @@ func (m *SchedulingManager) Run(ctx context.Context) {
 	if !m.appCtx.IsRunning.Load() {
 		return
 	}
-	slog.Default().Debug("Checking for repair schedules...")
+	logging.For(schedulingManagerLogger).Debug("Checking for repair schedules...")
 	var lastID core.UUID
 	err := func() (err error) {
 		// Java catches Throwable, Errors included: a panic is logged like any other failure.
@@ -237,7 +240,7 @@ func (m *SchedulingManager) Run(ctx context.Context) {
 				anyRunStarted = started || anyRunStarted
 			}
 			if !anyRunStarted && m.nextActivatedSchedule != nil {
-				slog.Default().Debug(fmt.Sprintf(
+				logging.For(schedulingManagerLogger).Debug(fmt.Sprintf(
 					"not scheduling new repairs yet, next activation is '%s' for schedule id '%s'",
 					javaDateTime(m.nextActivatedSchedule.NextActivation), m.nextActivatedSchedule.ID))
 			}
@@ -252,11 +255,11 @@ func (m *SchedulingManager) Run(ctx context.Context) {
 	switch {
 	case errors.As(err, &ise):
 		// Reaper is shutting down and the session is closed already
-		slog.Default().Error("Error while scheduling repairs due to a connection problem with the database", "error", err)
+		logging.For(schedulingManagerLogger).Error("Error while scheduling repairs due to a connection problem with the database", "error", err)
 	case lastID.IsZero():
-		slog.Default().Error("Failed managing repair schedules", "error", err)
+		logging.For(schedulingManagerLogger).Error("Failed managing repair schedules", "error", err)
 	default:
-		slog.Default().Error(fmt.Sprintf("Failed managing repair schedule with id '%s'", lastID), "error", err)
+		logging.For(schedulingManagerLogger).Error(fmt.Sprintf("Failed managing repair schedule with id '%s'", lastID), "error", err)
 	}
 }
 
@@ -316,7 +319,7 @@ func (m *SchedulingManager) ManageSchedule(ctx context.Context, schdle core.Repa
 		return false, nil
 	// Java: case PAUSED
 	case core.ScheduleStatePaused:
-		slog.Default().Info(fmt.Sprintf("Repair schedule '%s' is paused", schdle.ID))
+		logging.For(schedulingManagerLogger).Info(fmt.Sprintf("Repair schedule '%s' is paused", schdle.ID))
 		return false, nil
 	// Java: default: throw new AssertionError(..)
 	default:
@@ -340,7 +343,7 @@ func (m *SchedulingManager) isOverUnrepairedThreshold(unit core.RepairUnit, schd
 			maxRepaired = max(maxRepaired, metric.PercentRepaired)
 		}
 		maxUnrepairedPercent := 100 - maxRepaired
-		slog.Default().Debug(fmt.Sprintf("Current unrepaired percent for schedule %s is %d and threshold is %d",
+		logging.For(schedulingManagerLogger).Debug(fmt.Sprintf("Current unrepaired percent for schedule %s is %d and threshold is %d",
 			schdle.ID, maxUnrepairedPercent, schdle.PercentUnrepairedThreshold))
 		// Java: if (maxUnrepairedPercent >= schdle.getPercentUnrepairedThreshold())
 		return maxUnrepairedPercent >= schdle.PercentUnrepairedThreshold
@@ -370,7 +373,7 @@ func (m *SchedulingManager) startRunUnlessPostponed(ctx context.Context, schdle 
 		return false, err
 	}
 
-	slog.Default().Info(fmt.Sprintf("repair unit '%s' should be repaired based on RepairSchedule with id '%s'",
+	logging.For(schedulingManagerLogger).Info(fmt.Sprintf("repair unit '%s' should be repaired based on RepairSchedule with id '%s'",
 		schedule.RepairUnitID, schedule.ID))
 
 	// Java: if (repairRunAlreadyScheduled(schedule, unit)) return false
@@ -407,7 +410,7 @@ func (m *SchedulingManager) startRunUnlessPostponed(ctx context.Context, schdle 
 	if !errors.As(err, &reaperErr) {
 		return false, err // Java: a RuntimeException propagates to run()
 	}
-	slog.Default().Error(reaperErr.Error(), "error", err)
+	logging.For(schedulingManagerLogger).Error(reaperErr.Error(), "error", err)
 	return false, nil
 }
 
@@ -419,7 +422,7 @@ func (m *SchedulingManager) repairRunAlreadyScheduled(ctx context.Context, sched
 	}
 	for _, repairRun := range repairRuns {
 		if repairRunBlocksSchedule(repairRun, schedule) {
-			slog.Default().Info(fmt.Sprintf("there is repair (id %s) in state '%s' for repair unit '%s', "+
+			logging.For(schedulingManagerLogger).Info(fmt.Sprintf("there is repair (id %s) in state '%s' for repair unit '%s', "+
 				"postponing current schedule trigger until next scheduling",
 				repairRun.ID, repairRun.RunState, repairUnit.ID))
 			return true, nil

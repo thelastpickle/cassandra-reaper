@@ -1,0 +1,13 @@
+# probe: logging@configure, logback:a@level, logback:a@effective, logback:a@additive, logback:a@appenders, logback:ROOT@level, logback:ROOT@effective, logback:ROOT@additive, logback:ROOT@appenders
+storageType: memory
+hangingRepairTimeoutMins: 30
+incrementalRepair: false
+repairIntensity: 0.9
+repairParallelism: DATACENTER_AWARE
+repairRunThreadCount: 15
+logging:
+  loggers:
+    a:
+      level: DEBUG
+      additive: false
+      appenders: [{type: console, threshold: WARN}]

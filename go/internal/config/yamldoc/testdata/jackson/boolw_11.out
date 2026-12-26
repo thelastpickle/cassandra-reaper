@@ -1,0 +1,4 @@
+ERROR
+boolw_11.yml has an error:
+  * Incorrect type of value at: scheduleRetryOnError; is of type: String, expected: Boolean
+

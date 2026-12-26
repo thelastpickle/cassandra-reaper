@@ -1,0 +1,3 @@
+OK
+getHealthFactory().enabled=true
+getHealthFactory().healthCheckUrlPaths=[/health-check]

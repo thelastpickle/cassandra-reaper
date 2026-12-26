@@ -1,0 +1,5 @@
+ERROR
+str_inf_elsewhere.yml has an error:
+  * Malformed YAML at line: 8, column: 30; Malformed numeric value '-.Inf'
+ at [Source: (ByteArrayInputStream); line: 8, column: 30]
+

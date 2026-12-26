@@ -1,0 +1,5 @@
+ERROR
+users_scalar.yml has an error:
+  * Failed to parse configuration at: accessControl.users; Cannot deserialize value of type `java.util.ArrayList<io.cassandrareaper.ReaperApplicationConfiguration$UserConfiguration>` from String value (token `JsonToken.VALUE_STRING`)
+ at [Source: UNKNOWN; byte offset: #UNKNOWN] (through reference chain: io.cassandrareaper.ReaperApplicationConfiguration["accessControl"]->io.cassandrareaper.ReaperApplicationConfiguration$AccessControlConfiguration["users"])
+

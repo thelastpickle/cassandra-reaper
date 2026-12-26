@@ -1,0 +1,87 @@
+INFO  io.dropwizard.core.server.DefaultServerFactory Registering jersey handler with root path prefix: /
+INFO  io.dropwizard.core.server.DefaultServerFactory Registering admin handler with root path prefix: /
+INFO  io.dropwizard.assets.AssetsBundle Registering AssetBundle with name: assets for path /webui/*
+DEBUG io.cassandrareaper.ReaperApplication repairIntensity: 0.9
+DEBUG io.cassandrareaper.ReaperApplication incrementalRepair: false
+DEBUG io.cassandrareaper.ReaperApplication subrangeIncrementalRepair: false
+DEBUG io.cassandrareaper.ReaperApplication repairRunThreadCount: 15
+DEBUG io.cassandrareaper.ReaperApplication segmentCount: 0
+DEBUG io.cassandrareaper.ReaperApplication repairParallelism: dc_parallel
+DEBUG io.cassandrareaper.ReaperApplication hangingRepairTimeoutMins: 30
+DEBUG io.cassandrareaper.ReaperApplication jmxPorts: null
+INFO  io.cassandrareaper.ReaperApplication initializing runner thread pool with 15 threads and 2 repair runners
+INFO  io.cassandrareaper.ReaperApplication initializing storage of type: memory
+INFO  io.cassandrareaper.storage.InitializeStorage Initializing the database and performing schema migrations
+INFO  io.cassandrareaper.storage.MemoryStorageFacade Using memory storage backend with SQLite. Persistence storage path: /tmp/reaper-store
+INFO  io.cassandrareaper.storage.MemoryStorageFacade Created storage directory: /tmp/reaper-store
+INFO  io.cassandrareaper.storage.MemoryStorageFacade Using persistent SQLite mode: /tmp/reaper-store/reaper.db
+INFO  io.cassandrareaper.storage.MemoryStorageFacade SQLite autocommit enabled: true
+INFO  io.cassandrareaper.storage.sqlite.SqliteMigrationManager Initializing new SQLite schema version 1
+INFO  io.cassandrareaper.storage.sqlite.SqliteMigrationManager Running migration: /db/sqlite/001_init_schema.sql
+INFO  io.cassandrareaper.storage.sqlite.SqliteMigrationManager Migration 1 completed successfully
+INFO  io.cassandrareaper.storage.sqlite.SqliteMigrationManager SQLite schema initialization complete
+INFO  io.cassandrareaper.ReaperApplication no management connection factory given in context, creating default
+INFO  io.cassandrareaper.ReaperApplication HTTP management connection config not set, or set disabled. Creating JMX connection factory instead
+INFO  io.cassandrareaper.management.jmx.JmxManagementConnectionFactory Initializing JMX seed list for all clusters...
+INFO  io.cassandrareaper.management.jmx.JmxManagementConnectionFactory Initialized JMX seed list for all clusters.
+INFO  io.cassandrareaper.ReaperApplication creating and registering health checks
+INFO  io.cassandrareaper.ReaperApplication creating resources and registering endpoints
+INFO  io.cassandrareaper.ReaperApplication ACCESS CONTROL: Setting up authentication - accessControl config found
+INFO  io.cassandrareaper.ReaperApplication ACCESS CONTROL: Adding 1 users from configuration
+INFO  io.cassandrareaper.ReaperApplication ACCESS CONTROL: Added user admin with roles [operator]
+INFO  io.cassandrareaper.ReaperApplication ACCESS CONTROL: Using JWT secret: [REDACTED - length: 55]
+INFO  io.cassandrareaper.auth.AuthLoginResource JWT token expiration time set to: PT10M
+INFO  io.cassandrareaper.service.SchedulingManager Starting new SchedulingManager instance
+INFO  io.cassandrareaper.ReaperApplication resuming pending repair runs
+INFO  io.cassandrareaper.ReaperApplication Initialization complete!
+WARN  io.cassandrareaper.ReaperApplication Reaper is ready to get things done!
+INFO  io.cassandrareaper.ReaperApplication Purged 0 repair runs from history
+INFO  io.dropwizard.core.server.ServerFactory Starting cassandra-reaper
+INFO  org.eclipse.jetty.setuid.SetUIDListener Opened application@69a024a0{HTTP/1.1, (http/1.1)}{0.0.0.0:18080}
+INFO  org.eclipse.jetty.setuid.SetUIDListener Opened admin@2ce03e86{HTTP/1.1, (http/1.1)}{0.0.0.0:18081}
+DEBUG io.dropwizard.lifecycle.setup.LifecycleEnvironment managed objects = [io.dropwizard.lifecycle.ExecutorServiceManager@11787b64(TimeBoundHealthCheck-pool-%d), io.cassandrareaper.storage.MemoryStorageFacade@5707f613, io.dropwizard.lifecycle.ExecutorServiceManager@77b3752b(RepairRunner), io.dropwizard.lifecycle.ExecutorServiceManager@6367a688(SnapshotService), io.dropwizard.client.HttpClientBuilder$2@319642db, io.dropwizard.lifecycle.ExecutorServiceManager@59498d94(Diagnostics), io.dropwizard.lifecycle.ExecutorServiceManager@35bfa1bb(ReaperApplication-scheduler)]
+INFO  org.eclipse.jetty.server.Server jetty-12.1.10; built: 2026-05-31T04:45:52.925Z; git: 986024525891c2c20ff08c58ba300dc3b9847586; jvm 17+35-2724
+INFO  org.eclipse.jetty.session.DefaultSessionIdManager Session workerName=node0
+INFO  org.eclipse.jetty.server.handler.ContextHandler Started idj.MutableServletContextHandler@5e7c141d{ROOT,/,b=null,a=AVAILABLE,h=idrl.LogbackAccessRequestLogAwareHandler@2dfeb141{STARTED}}
+WARN  org.eclipse.jetty.util.DeprecationWarning Using @Deprecated Class org.eclipse.jetty.ee10.servlets.CrossOriginFilter
+DEBUG io.dropwizard.jersey.DropwizardResourceConfig resources = org.glassfish.jersey.server.model.Resource, org.glassfish.jersey.server.model.Resource, org.glassfish.jersey.server.model.Resource, org.glassfish.jersey.server.model.Resource, org.glassfish.jersey.server.model.Resource, org.glassfish.jersey.server.model.Resource, org.glassfish.jersey.server.model.Resource, org.glassfish.jersey.server.model.Resource, org.glassfish.jersey.server.model.Resource, org.glassfish.jersey.server.model.Resource, org.glassfish.jersey.server.model.Resource
+DEBUG io.dropwizard.jersey.DropwizardResourceConfig providers = io.dropwizard.jersey.DropwizardResourceConfig$SpecificBinder8d3b30ae-52da-48d2-a4e1-041b6a662416, org.glassfish.jersey.server.validation.ValidationFeature, io.cassandrareaper.resources.ReaperResource, io.dropwizard.core.validation.InjectValidatorFeature, io.dropwizard.jersey.DropwizardResourceConfig.MetricRegistryBinder, null, io.dropwizard.jersey.jackson.JacksonMessageBodyProvider, io.cassandrareaper.resources.DiagEventSseResource, io.dropwizard.jersey.DropwizardResourceConfig$SpecificBinder5a13abc1-821e-492a-a568-66153e03eb64, io.dropwizard.jersey.DropwizardResourceConfig$SpecificBinderff86d87e-39a9-491d-aa84-4104ed4eef7c, org.glassfish.jersey.media.sse.OutboundEventWriter, io.dropwizard.jersey.sessions.SessionFactoryProvider.Binder, io.dropwizard.auth.AuthValueFactoryProvider.Binder, io.dropwizard.jersey.DropwizardResourceConfig$SpecificBindere2705a38-99a7-4ffd-ab99-895a1d287b15, io.dropwizard.jersey.validation.HibernateValidationBinder, org.glassfish.jersey.media.sse.SseFeature, io.cassandrareaper.resources.DiagEventSubscriptionResource, io.dropwizard.auth.AuthDynamicFeature, io.cassandrareaper.resources.PingResource, io.cassandrareaper.resources.CryptoResource, com.codahale.metrics.jersey3.InstrumentedResourceMethodApplicationListener, io.dropwizard.jersey.optional.OptionalLongMessageBodyWriter, io.cassandrareaper.resources.RepairRunResource, io.dropwizard.jersey.DropwizardResourceConfig$SpecificBinderd5757883-7474-47a6-8ec3-0befaeb6e0f1, org.glassfish.jersey.server.wadl.WadlFeature, org.glassfish.jersey.media.sse.internal.SseEventSinkValueParamProvider, io.dropwizard.jersey.params.AbstractParamConverterProvider, io.dropwizard.jersey.DropwizardResourceConfig$SpecificBinder335d6fa0-3f2c-41c2-8bef-74dd55dc7272, org.glassfish.jersey.servlet.WebComponent.WebComponentBinder, io.dropwizard.jersey.optional.OptionalMessageBodyWriter, io.dropwizard.jersey.caching.CacheControlledResponseFeature, org.glassfish.jersey.server.validation.internal.ValidationBinder, org.glassfish.jersey.server.filter.RolesAllowedDynamicFeature, org.glassfish.jersey.media.sse.internal.SseBinder, io.dropwizard.jersey.jackson.JacksonFeature, io.cassandrareaper.resources.RepairScheduleResource, io.cassandrareaper.resources.ClusterResource, io.dropwizard.jersey.DropwizardResourceConfig$SpecificBinderfee3640d-6dc4-48ee-8d15-0440656a57cf, io.dropwizard.jersey.optional.OptionalIntMessageBodyWriter, io.dropwizard.jersey.DropwizardResourceConfig$SpecificBinder7d708d6d-2bcb-4782-b3a0-484e8526371a, io.dropwizard.jersey.guava.OptionalMessageBodyWriter, io.dropwizard.jersey.DropwizardResourceConfig$SpecificBinder9a9edcfa-40c8-4cb5-b2dc-caf32cbec554, io.dropwizard.jersey.validation.FuzzyEnumParamConverterProvider, io.dropwizard.jersey.DropwizardResourceConfig.ComponentLoggingListener, io.dropwizard.core.setup.ExceptionMapperBinder, io.dropwizard.jersey.optional.OptionalDoubleMessageBodyWriter, io.dropwizard.jersey.DropwizardResourceConfig$SpecificBinder66683a5c-4fce-4b52-a21d-82c35103ba04, io.cassandrareaper.resources.SnapshotResource, io.cassandrareaper.resources.NodeStatsResource, io.dropwizard.jersey.guava.OptionalParamBinder, io.cassandrareaper.auth.AuthLoginResource, io.dropwizard.jersey.DropwizardResourceConfig$SpecificBinderc73e036a-30af-42e7-b72e-e8ecbc0c8a88
+INFO  io.dropwizard.jersey.DropwizardResourceConfig The following paths were found for the configured resources:
+INFO  org.eclipse.jetty.ee10.servlet.ServletContextHandler Started idj.MutableServletContextHandler@5e7c141d{ROOT,/,b=null,a=AVAILABLE,h=idrl.LogbackAccessRequestLogAwareHandler@2dfeb141{STARTED}}
+INFO  io.dropwizard.core.setup.AdminEnvironment tasks = 
+DEBUG io.dropwizard.core.setup.AdminEnvironment health checks = [deadlocks, reaper]
+INFO  org.eclipse.jetty.server.handler.ContextHandler Started idj.MutableServletContextHandler@50fb33a{ROOT,/,b=null,a=AVAILABLE,h=oeje10s.ServletHandler@1457fde{STARTED}}
+INFO  org.eclipse.jetty.ee10.servlet.ServletContextHandler Started idj.MutableServletContextHandler@50fb33a{ROOT,/,b=null,a=AVAILABLE,h=oeje10s.ServletHandler@1457fde{STARTED}}
+INFO  org.eclipse.jetty.server.AbstractConnector Started application@69a024a0{HTTP/1.1, (http/1.1)}{0.0.0.0:18080}
+INFO  org.eclipse.jetty.server.AbstractConnector Started admin@2ce03e86{HTTP/1.1, (http/1.1)}{0.0.0.0:18081}
+INFO  org.eclipse.jetty.server.Server Started oejs.Server@6c8fe7a4{STARTING}[12.1.10,sto=30000] @793ms
+DEBUG io.cassandrareaper.service.SchedulingManager Checking for repair schedules...
+DEBUG io.cassandrareaper.service.DiagEventSubscriptionService Checking current event subscriptions
+DEBUG io.cassandrareaper.service.DiagEventSubscriptionService Checking current event subscriptions
+DEBUG io.cassandrareaper.service.DiagEventSubscriptionService Updating event subscriptions for 0 nodes
+DEBUG io.cassandrareaper.service.DiagEventSubscriptionService Updating event subscriptions for 0 nodes
+DEBUG io.cassandrareaper.resources.PingResource ping called
+WARN  io.cassandrareaper.auth.AuthLoginResource Authentication failed for user: admin
+INFO  io.cassandrareaper.auth.AuthLoginResource User admin logged in successfully with token expiry: 2026-12-24T12:23:31.712423Z
+DEBUG io.cassandrareaper.auth.JwtAuthenticator JWT AUTHENTICATOR: authenticate() called with token: [PRESENT]
+DEBUG io.cassandrareaper.auth.JwtAuthenticator JWT AUTHENTICATOR: Successfully parsed JWT for user: admin
+DEBUG io.cassandrareaper.auth.JwtAuthenticator JWT AUTHENTICATOR: User admin found with roles: [operator]
+DEBUG io.cassandrareaper.auth.RoleAuthorizer Authorization check: user=admin, roles=[operator], required_role=user, method=GET, path=cluster
+DEBUG io.cassandrareaper.auth.RoleAuthorizer User admin has operator role - access granted
+DEBUG io.cassandrareaper.resources.ClusterResource get cluster list called
+DEBUG io.cassandrareaper.auth.JwtAuthenticator JWT AUTHENTICATOR: authenticate() called with token: [PRESENT]
+WARN  io.cassandrareaper.auth.JwtAuthenticator Invalid JWT token: Malformed protected header JSON: Unable to deserialize: Unrecognized token 'i': was expecting (JSON String, Number, Array, Object or token 'null', 'true' or 'false')
+DEBUG io.cassandrareaper.auth.WebuiAuthenticationFilter Redirecting unauthenticated request /webui/ to login page
+DEBUG io.cassandrareaper.auth.JwtAuthenticator JWT AUTHENTICATOR: authenticate() called with token: [PRESENT]
+DEBUG io.cassandrareaper.auth.JwtAuthenticator JWT AUTHENTICATOR: Successfully parsed JWT for user: admin
+DEBUG io.cassandrareaper.auth.JwtAuthenticator JWT AUTHENTICATOR: User admin found with roles: [operator]
+DEBUG io.cassandrareaper.auth.RoleAuthorizer Authorization check: user=admin, roles=[operator], required_role=user, method=GET, path=repair_run/7d5d3c30-0000-11ee-0000-000000000000
+DEBUG io.cassandrareaper.auth.RoleAuthorizer User admin has operator role - access granted
+DEBUG io.cassandrareaper.resources.RepairRunResource get repair_run called with: id = 7d5d3c30-0000-11ee-0000-000000000000
+INFO  org.eclipse.jetty.server.Server Stopped oejs.Server@6c8fe7a4{STOPPING}[12.1.10,sto=30000]
+INFO  org.eclipse.jetty.server.Server Shutdown oejs.Server@6c8fe7a4{STOPPING}[12.1.10,sto=30000]
+INFO  org.eclipse.jetty.server.AbstractConnector Stopped application@69a024a0{HTTP/1.1, (http/1.1)}{0.0.0.0:18080}
+INFO  org.eclipse.jetty.server.AbstractConnector Stopped admin@2ce03e86{HTTP/1.1, (http/1.1)}{0.0.0.0:18081}
+INFO  org.eclipse.jetty.ee10.servlet.ServletContextHandler Stopped idj.MutableServletContextHandler@50fb33a{ROOT,/,b=null,a=AVAILABLE,h=oeje10s.ServletHandler@1457fde{STOPPED}}
+INFO  org.eclipse.jetty.ee10.servlet.ServletContextHandler Stopped idj.MutableServletContextHandler@5e7c141d{ROOT,/,b=null,a=AVAILABLE,h=idrl.LogbackAccessRequestLogAwareHandler@2dfeb141{STOPPED}}
+INFO  io.cassandrareaper.storage.MemoryStorageFacade SQLite connection closed

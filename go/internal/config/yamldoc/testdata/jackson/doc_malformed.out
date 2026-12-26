@@ -1,0 +1,9 @@
+ERROR
+doc_malformed.yml has an error:
+  * Malformed YAML at line: 2, column: 6; mapping values are not allowed here
+ in 'reader', line 2, column 6:
+      bad: [
+         ^
+
+ at [Source: (ByteArrayInputStream); line: 2, column: 6]
+

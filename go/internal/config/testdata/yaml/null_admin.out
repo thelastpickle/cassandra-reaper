@@ -1,0 +1,4 @@
+ERROR
+null_admin.yml has an error:
+  * admin must not be null
+

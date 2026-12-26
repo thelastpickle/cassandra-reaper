@@ -1,0 +1,6 @@
+{
+  "REAPER_CASS_AUTH_ENABLED": "true",
+  "REAPER_CASS_AUTH_PASSWORD": "p\"w",
+  "REAPER_CASS_AUTH_USERNAME": "u\"x",
+  "REAPER_STORAGE_TYPE": "cassandra"
+}

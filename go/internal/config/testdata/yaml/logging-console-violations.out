@@ -1,0 +1,7 @@
+ERROR
+logging-console-violations.yml has the following errors:
+  * logging.appenders[0].messageRate must be greater than 0 SECONDS
+  * logging.appenders[0].queueSize must be greater than or equal to 1
+  * logging.appenders[0].target must not be null
+  * logging.appenders[1].queueSize must be greater than or equal to 1
+

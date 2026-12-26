@@ -1,0 +1,5 @@
+ERROR
+float_05.yml has an error:
+  * Malformed YAML at line: 7, column: 22; Malformed numeric value '.nan'
+ at [Source: (ByteArrayInputStream); line: 7, column: 22]
+

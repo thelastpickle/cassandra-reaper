@@ -1,0 +1,4 @@
+{
+  "REAPER_CASS_AUTH_ENABLED": "True",
+  "REAPER_STORAGE_TYPE": "cassandra"
+}

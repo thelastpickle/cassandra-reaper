@@ -1,0 +1,9 @@
+# probe: getMetricsFactory().reporters[0].frequency
+storageType: memory
+hangingRepairTimeoutMins: 30
+incrementalRepair: false
+repairIntensity: 0.9
+repairParallelism: DATACENTER_AWARE
+repairRunThreadCount: 15
+metrics:
+  reporters: [{type: csv, file: /tmp/m, excludes: [a], includes: [b], useRegexFilters: true, useSubstringMatching: true, excludesAttributes: [p50], includesAttributes: [count]}]

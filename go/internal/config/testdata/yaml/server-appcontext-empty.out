@@ -1,0 +1,4 @@
+ERROR
+server-appcontext-empty.yml has an error:
+  * server.applicationContextPath must not be empty
+

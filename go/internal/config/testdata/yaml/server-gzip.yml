@@ -1,0 +1,19 @@
+# probe: server.gzipFilterFactory.enabled
+storageType: memory
+hangingRepairTimeoutMins: 30
+incrementalRepair: false
+repairIntensity: 0.9
+repairParallelism: DATACENTER_AWARE
+repairRunThreadCount: 15
+server:
+  gzip:
+    enabled: false
+    minimumEntitySize: 1KiB
+    bufferSize: 16KiB
+    compressedMimeTypes: [text/plain]
+    excludedMimeTypes: [image/png]
+    includedMethods: [GET]
+    excludedPaths: [/a]
+    includedPaths: [/b]
+    deflateCompressionLevel: 9
+    syncFlush: true

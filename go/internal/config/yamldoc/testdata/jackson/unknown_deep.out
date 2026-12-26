@@ -1,0 +1,11 @@
+ERROR
+unknown_deep.yml has an error:
+  * Unrecognized field at: autoScheduling.fooBar
+    Did you mean?:
+      - enabled
+      - adaptive
+      - incremental
+      - excludedClusters
+      - initialDelayPeriod
+        [6 more]
+

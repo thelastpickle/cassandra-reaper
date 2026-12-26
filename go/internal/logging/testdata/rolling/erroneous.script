@@ -1,0 +1,7 @@
+# A date pattern that changes less often than monthly.
+# zone: UTC
+set currentLogFilename reaper.log
+set archivedLogFilenamePattern reaper-%d{yyyy}.log
+build
+write 2026-12-24T10:00:00Z day 24
+stop

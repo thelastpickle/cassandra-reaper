@@ -1,0 +1,7 @@
+# zone: UTC
+set currentLogFilename reaper.log
+set archivedLogFilenamePattern reaper-%d-%x.log
+build
+write 2026-12-24T10:00:00Z day 24
+write 2026-12-25T10:00:00Z day 25
+stop

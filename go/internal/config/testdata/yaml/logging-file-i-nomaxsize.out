@@ -1,0 +1,4 @@
+ERROR
+logging-file-i-nomaxsize.yml has an error:
+  * when archivedLogFilenamePattern contains %i, maxFileSize must be specified
+

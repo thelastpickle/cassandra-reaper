@@ -1,0 +1,3 @@
+ERROR
+UndefinedEnvironmentVariableException
+Cannot resolve variable ' A ' (enableSubstitutionInVariables=false).

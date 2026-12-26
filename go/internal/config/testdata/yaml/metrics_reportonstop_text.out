@@ -1,0 +1,4 @@
+ERROR
+metrics_reportonstop_text.yml has an error:
+  * Incorrect type of value at: metrics.reportOnStop; is of type: String, expected: boolean
+

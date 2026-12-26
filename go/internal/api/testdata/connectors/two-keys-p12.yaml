@@ -1,0 +1,44 @@
+segmentCountPerNode: 64
+repairParallelism: DATACENTER_AWARE
+repairIntensity: 0.9
+scheduleDaysBetween: 7
+repairRunThreadCount: 15
+hangingRepairTimeoutMins: 30
+storageType: memory
+persistenceStoragePath: /private/tmp/claude-501/s/742683860893/scratchpad/c08/db
+enableCrossOrigin: true
+incrementalRepair: false
+blacklistTwcsTables: true
+enableDynamicSeedList: true
+repairManagerSchedulingIntervalSeconds: 10
+jmxConnectionTimeoutInSeconds: 5
+useAddressTranslator: false
+maxParallelRepairs: 2
+datacenterAvailability: ALL
+logging:
+  level: INFO
+  loggers:
+    org.eclipse.jetty.server.AbstractConnector: INFO
+    org.eclipse.jetty: WARN
+    io.dropwizard: WARN
+  appenders:
+    - type: console
+      logFormat: "%-6level [%t] %logger - %msg %n"
+autoScheduling:
+  enabled: false
+accessControl:
+  enabled: false
+server:
+  type: default
+  applicationConnectors:
+    - type: https
+      port: 18443
+      bindHost: 127.0.0.1
+      keyStorePath: two-keys.p12
+      keyStorePassword: changeit
+  adminConnectors:
+    - type: http
+      port: 18081
+      bindHost: 127.0.0.1
+  requestLog:
+    appenders: []

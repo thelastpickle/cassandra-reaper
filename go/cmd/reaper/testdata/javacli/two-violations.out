@@ -1,0 +1,12 @@
+io.dropwizard.configuration.ConfigurationValidationException: two-violations.yml has the following errors:
+  * repairIntensity must be less than or equal to 1
+  * repairRunThreadCount must not be null
+
+	at io.dropwizard.configuration.BaseConfigurationFactory.validate(BaseConfigurationFactory.java:271)
+	at io.dropwizard.configuration.BaseConfigurationFactory.build(BaseConfigurationFactory.java:149)
+	at io.dropwizard.configuration.BaseConfigurationFactory.build(BaseConfigurationFactory.java:94)
+	at io.dropwizard.core.cli.ConfiguredCommand.parseConfiguration(ConfiguredCommand.java:139)
+	at io.dropwizard.core.cli.ConfiguredCommand.run(ConfiguredCommand.java:85)
+	at io.dropwizard.core.cli.Cli.run(Cli.java:78)
+	at io.dropwizard.core.Application.run(Application.java:94)
+	at io.cassandrareaper.ReaperApplication.main(ReaperApplication.java:110)

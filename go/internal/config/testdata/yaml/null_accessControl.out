@@ -1,0 +1,5 @@
+OK
+accessControl.enabled=null
+accessControl.sessionTimeout=null
+accessControl.jwt=null
+accessControl.users=null

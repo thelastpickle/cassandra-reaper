@@ -1,0 +1,8 @@
+ERROR
+metrics_unknown.yml has an error:
+  * Unrecognized field at: metrics.fooBar
+    Did you mean?:
+      - reporters
+      - frequency
+      - reportOnStop
+

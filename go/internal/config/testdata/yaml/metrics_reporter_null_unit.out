@@ -1,0 +1,4 @@
+ERROR
+metrics_reporter_null_unit.yml has an error:
+  * metrics.reporters[0].durationUnit must not be null
+

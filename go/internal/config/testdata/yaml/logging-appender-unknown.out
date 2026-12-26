@@ -1,0 +1,11 @@
+ERROR
+logging-appender-unknown.yml has an error:
+  * Unrecognized field at: logging.appenders.[0].fooBar
+    Did you mean?:
+      - layout
+      - target
+      - logFormat
+      - timeZone
+      - neverBlock
+        [6 more]
+

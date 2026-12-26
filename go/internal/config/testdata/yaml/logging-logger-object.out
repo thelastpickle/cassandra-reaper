@@ -1,0 +1,10 @@
+OK
+logging@configure=ok
+logback:a@level=DEBUG
+logback:a@effective=DEBUG
+logback:a@additive=false
+logback:a@appenders=1
+logback:ROOT@level=INFO
+logback:ROOT@effective=INFO
+logback:ROOT@additive=true
+logback:ROOT@appenders=1

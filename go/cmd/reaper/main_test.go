@@ -105,3 +105,117 @@ func TestRun_schemaMigrationFailsOnUnwritableDir(t *testing.T) {
 		t.Fatalf("exit code = %d, want 1", code)
 	}
 }
+
+// configFile writes a configuration file Go starts on (ports 0 on 127.0.0.1, storage in a new
+// directory, no access control) with extra appended, and returns its path.
+func configFile(t *testing.T, extra string) string {
+	t.Helper()
+	dir := t.TempDir()
+	content := `segmentCountPerNode: 64
+repairParallelism: DATACENTER_AWARE
+repairIntensity: 0.9
+scheduleDaysBetween: 7
+repairRunThreadCount: 15
+hangingRepairTimeoutMins: 30
+storageType: memory
+persistenceStoragePath: ` + filepath.Join(dir, "storage") + `
+incrementalRepair: false
+datacenterAvailability: ALL
+httpManagement:
+  enabled: true
+server:
+  type: default
+  applicationConnectors:
+    - type: http
+      port: 0
+      bindHost: 127.0.0.1
+  adminConnectors:
+    - type: http
+      port: 0
+      bindHost: 127.0.0.1
+` + extra
+	path := filepath.Join(dir, "reaper.yml")
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+// The commands with and without a file (Task 1's captures: javacli).
+func TestRun_fileCommands(t *testing.T) {
+	missing := filepath.Join(t.TempDir(), "nope.yml")
+	for _, c := range []struct {
+		name   string
+		args   []string
+		code   int
+		stderr string // a line stderr starts with
+	}{
+		// Java: Dropwizard runs on its defaults and fails (NPE), exit 1.
+		{"server without a file", []string{"server"}, 1, "reaper: server needs a configuration file\nUsage:"},
+		// Java: argparse's "unrecognized arguments: 'other.yml'", exit 1.
+		{"server, two files", []string{"server", "a.yml", "b.yml"}, 1, "reaper: unrecognized arguments: 'b.yml'\nUsage:"},
+		{"schema-migration, two files", []string{"schema-migration", "a.yml", "b.yml"}, 1, "reaper: unrecognized arguments: 'b.yml'\nUsage:"},
+		// Java: entrypoint.sh ignores what follows cassandra-reaper; the server starts (here it
+		// reaches the configuration, refused for JMX with no environment).
+		{"cassandra-reaper with an argument", []string{"cassandra-reaper", "x"}, 1, "reaper: REAPER_HTTP_MANAGEMENT_ENABLE:"},
+		// Java: java.io.FileNotFoundException: File <path> not found.
+		{"server, missing file", []string{"server", missing}, 1, "reaper: File " + missing + " not found\n"},
+		{"schema-migration, missing file", []string{"schema-migration", missing}, 1, "reaper: File " + missing + " not found\n"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			var out, errOut bytes.Buffer
+			if code := run(context.Background(), c.args, nil, &out, &errOut); code != c.code {
+				t.Fatalf("exit code = %d, want %d; stderr %q", code, c.code, errOut.String())
+			}
+			if !strings.HasPrefix(errOut.String(), c.stderr) {
+				t.Errorf("stderr = %q, want it to start with %q", errOut.String(), c.stderr)
+			}
+			if out.Len() != 0 {
+				t.Errorf("stdout = %q, want nothing", out.String())
+			}
+		})
+	}
+}
+
+func TestRun_usageListsFileCommands(t *testing.T) {
+	for _, want := range []string{"reaper server <file>", "reaper schema-migration [<file>]", "reaper [cassandra-reaper]"} {
+		if !strings.Contains(usage, want) {
+			t.Errorf("usage lacks %q:\n%s", want, usage)
+		}
+	}
+}
+
+func TestRun_schemaMigrationFromFile(t *testing.T) {
+	path := configFile(t, "")
+	var out, errOut bytes.Buffer
+	// REAPER_* variables do not count with a file.
+	env := []string{"REAPER_MEMORY_STORAGE_DIRECTORY=" + t.TempDir(), "REAPER_STORAGE_TYPE=cassandra"}
+	if code := run(context.Background(), []string{"schema-migration", path}, env, &out, &errOut); code != 0 {
+		t.Fatalf("exit code = %d, want 0; stderr %q; log %s", code, errOut.String(), out.String())
+	}
+	if _, err := os.Stat(filepath.Join(filepath.Dir(path), "storage", "reaper.db")); err != nil {
+		t.Errorf("reaper.db: %v", err)
+	}
+	if !strings.Contains(out.String(), "Reading configuration from "+path) {
+		t.Errorf("log lacks the file: %s", out.String())
+	}
+}
+
+// A refused file prints Dropwizard's header (javacli/one-violation) and exits 1.
+func TestRun_serverRefusedFile(t *testing.T) {
+	path := configFile(t, "")
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(strings.Replace(string(b), "repairRunThreadCount: 15\n", "", 1)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var out, errOut bytes.Buffer
+	if code := run(context.Background(), []string{"server", path}, nil, &out, &errOut); code != 1 {
+		t.Fatalf("exit code = %d, want 1", code)
+	}
+	if want := "reaper: " + path + " has an error:\n  * repairRunThreadCount must not be null\n"; errOut.String() != want {
+		t.Errorf("stderr = %q, want %q", errOut.String(), want)
+	}
+}

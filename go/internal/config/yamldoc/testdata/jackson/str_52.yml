@@ -1,0 +1,8 @@
+# probe: persistenceStoragePath
+storageType: memory
+hangingRepairTimeoutMins: 30
+incrementalRepair: false
+repairIntensity: 0.9
+repairParallelism: DATACENTER_AWARE
+repairRunThreadCount: 15
+persistenceStoragePath: 2.5e-3

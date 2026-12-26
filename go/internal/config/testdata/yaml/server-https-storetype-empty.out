@@ -1,0 +1,4 @@
+ERROR
+server-https-storetype-empty.yml has an error:
+  * server.applicationConnectors[0].keyStoreType must not be empty
+

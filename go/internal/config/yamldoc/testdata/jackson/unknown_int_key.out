@@ -1,0 +1,11 @@
+ERROR
+unknown_int_key.yml has an error:
+  * Unrecognized field at: 1
+    Did you mean?:
+      - admin
+      - health
+      - server
+      - jmxAuth
+      - logging
+        [42 more]
+

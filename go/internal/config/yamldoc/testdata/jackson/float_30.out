@@ -1,0 +1,4 @@
+ERROR
+float_30.yml has an error:
+  * repairIntensity must be less than or equal to 1
+

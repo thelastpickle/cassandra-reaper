@@ -1,0 +1,5 @@
+ERROR
+float_12.yml has an error:
+  * Failed to parse configuration at: repairIntensity; Cannot deserialize value of type `double` from Boolean value (token `JsonToken.VALUE_TRUE`)
+ at [Source: UNKNOWN; byte offset: #UNKNOWN] (through reference chain: io.cassandrareaper.ReaperApplicationConfiguration["repairIntensity"])
+

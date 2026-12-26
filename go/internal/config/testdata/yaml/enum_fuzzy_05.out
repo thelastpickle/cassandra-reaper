@@ -1,0 +1,4 @@
+ERROR
+enum_fuzzy_05.yml has an error:
+  * Incorrect type of value at: repairParallelism; is of type: String, expected: RepairParallelism
+

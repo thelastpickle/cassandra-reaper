@@ -1,0 +1,32 @@
+io.dropwizard.configuration.ConfigurationParsingException: unknown-key.yml has an error:
+  * Unrecognized field at: foo
+    Did you mean?:
+      - admin
+      - logging
+      - server
+      - health
+      - jmxAuth
+        [42 more]
+
+	at io.dropwizard.configuration.ConfigurationParsingException$Builder.build(ConfigurationParsingException.java:277)
+	at io.dropwizard.configuration.BaseConfigurationFactory.build(BaseConfigurationFactory.java:161)
+	at io.dropwizard.configuration.BaseConfigurationFactory.build(BaseConfigurationFactory.java:94)
+	at io.dropwizard.core.cli.ConfiguredCommand.parseConfiguration(ConfiguredCommand.java:139)
+	at io.dropwizard.core.cli.ConfiguredCommand.run(ConfiguredCommand.java:85)
+	at io.dropwizard.core.cli.Cli.run(Cli.java:78)
+	at io.dropwizard.core.Application.run(Application.java:94)
+	at io.cassandrareaper.ReaperApplication.main(ReaperApplication.java:110)
+Caused by: com.fasterxml.jackson.databind.exc.UnrecognizedPropertyException: Unrecognized field "foo" (class io.cassandrareaper.ReaperApplicationConfiguration), not marked as ignorable (47 known properties: "purgeRecordsAfterInDays", "segmentCountPerNode", "hangingRepairTimeoutMins", "repairManagerSchedulingIntervalSeconds", "incrementalRepair", "cassandra", "subrangeIncrementalRepair", "enableDynamicSeedList", "repairParallelism", "storageType", "repairThreadCount", "jmxAddressTranslator", "scheduleDaysBetween", "segmentCount", "jmxAuth", "enableConcurrentMigrations", "persistenceStoragePath", "autoScheduling", "repairIntensity", "useAddressTranslator", "enforcedLocalDatacenter", "httpManagement", "jmxConnectionTimeoutInSeconds", "cryptograph", "scheduleRetryDelay", "blacklistTwcsTables", "numberOfRunsToKeepPerUnit", "datacenterAvailability", "maxPendingCompactions", "jmxPorts", "enableCrossOrigin", "activateQueryLogger", "repairRunThreadCount", "admin", "scheduleRetryOnError", "enforcedLocalClusterName", "logging", "percentRepairedCheckIntervalMinutes", "jmxCredentials", "enforcedLocalNode", "maxParallelRepairs", "clusterTimeoutInDays", "accessControl", "httpClientConfiguration" [truncated])
+ at [Source: UNKNOWN; byte offset: #UNKNOWN] (through reference chain: io.cassandrareaper.ReaperApplicationConfiguration["foo"])
+	at com.fasterxml.jackson.databind.exc.UnrecognizedPropertyException.from(UnrecognizedPropertyException.java:61)
+	at com.fasterxml.jackson.databind.DeserializationContext.handleUnknownProperty(DeserializationContext.java:1200)
+	at com.fasterxml.jackson.databind.deser.std.StdDeserializer.handleUnknownProperty(StdDeserializer.java:2434)
+	at com.fasterxml.jackson.databind.deser.BeanDeserializerBase.handleUnknownProperty(BeanDeserializerBase.java:1826)
+	at com.fasterxml.jackson.databind.deser.BeanDeserializerBase.handleUnknownVanilla(BeanDeserializerBase.java:1804)
+	at com.fasterxml.jackson.databind.deser.BeanDeserializer.deserialize(BeanDeserializer.java:271)
+	at com.fasterxml.jackson.module.blackbird.deser.SuperSonicBeanDeserializer.deserialize(SuperSonicBeanDeserializer.java:155)
+	at com.fasterxml.jackson.databind.deser.DefaultDeserializationContext.readRootValue(DefaultDeserializationContext.java:342)
+	at com.fasterxml.jackson.databind.ObjectMapper._readValue(ObjectMapper.java:5023)
+	at com.fasterxml.jackson.databind.ObjectMapper.readValue(ObjectMapper.java:3104)
+	at io.dropwizard.configuration.BaseConfigurationFactory.build(BaseConfigurationFactory.java:148)
+	... 6 more

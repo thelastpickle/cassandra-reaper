@@ -1,0 +1,5 @@
+ERROR
+iso_30.yml has an error:
+  * Failed to parse configuration at: scheduleRetryDelay; Numeric value (9223372036854775808) out of range of long (-9223372036854775808 - 9223372036854775807)
+ at [Source: UNKNOWN; byte offset: #UNKNOWN] (through reference chain: io.cassandrareaper.ReaperApplicationConfiguration["scheduleRetryDelay"])
+

@@ -1,0 +1,41 @@
+segmentCountPerNode: 64
+repairParallelism: DATACENTER_AWARE
+repairIntensity: 0.9
+scheduleDaysBetween: 7
+repairRunThreadCount: 15
+hangingRepairTimeoutMins: 30
+storageType: memory
+persistenceStoragePath: /private/tmp/claude-501/s/834041572454/scratchpad/requestlog/db
+enableCrossOrigin: true
+incrementalRepair: false
+blacklistTwcsTables: true
+enableDynamicSeedList: true
+repairManagerSchedulingIntervalSeconds: 10
+jmxConnectionTimeoutInSeconds: 5
+useAddressTranslator: false
+maxParallelRepairs: 2
+datacenterAvailability: ALL
+logging:
+  level: INFO
+  loggers:
+    org.eclipse.jetty: WARN
+    io.dropwizard: WARN
+    org.eclipse.jetty.server.RequestLog: INFO
+  appenders:
+    - type: console
+      target: stderr
+      logFormat: "%-6level [%t] %logger - %msg %n"
+autoScheduling:
+  enabled: false
+accessControl:
+  enabled: true
+  sessionTimeout: PT10M
+  jwt:
+    secret: "MySecretKeyForJWTWhichMustBeLongEnoughForHS256Algorithm"
+  users:
+    - username: admin
+      password: secret
+      roles: ["operator"]
+    - username: viewer
+      password: secret
+      roles: ["user"]

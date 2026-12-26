@@ -1,0 +1,4 @@
+ERROR
+null_health_healthChecks.yml has an error:
+  * health.healthChecks must not be null
+

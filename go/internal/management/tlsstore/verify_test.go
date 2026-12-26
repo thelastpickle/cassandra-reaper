@@ -20,6 +20,8 @@ import (
 	"time"
 
 	"github.com/pavlo-v-chernykh/keystore-go/v4"
+
+	"github.com/thelastpickle/cassandra-reaper/go/internal/logging/loggingtest"
 )
 
 // issued is a generated certificate with its key.
@@ -116,6 +118,7 @@ func serve(t *testing.T, c chain, sendIntermediate bool) *httptest.Server {
 	}
 	srv := httptest.NewUnstartedServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
 	srv.TLS = &tls.Config{Certificates: []tls.Certificate{presented}}
+	srv.Config.ErrorLog = loggingtest.ServerErrorLog()
 	srv.StartTLS()
 	t.Cleanup(srv.Close)
 	return srv

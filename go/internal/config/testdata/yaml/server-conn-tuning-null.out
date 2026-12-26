@@ -1,0 +1,6 @@
+ERROR
+server-conn-tuning-null.yml has the following errors:
+  * server.applicationConnectors[0].headerCacheSize must not be null
+  * server.applicationConnectors[0].idleTimeout must not be null
+  * server.applicationConnectors[0].minResponseDataPerSecond must not be null
+

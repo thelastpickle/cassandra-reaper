@@ -30,12 +30,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log/slog"
 	"math"
 	"math/big"
 	"slices"
 
 	"github.com/thelastpickle/cassandra-reaper/go/internal/core"
+	"github.com/thelastpickle/cassandra-reaper/go/internal/logging"
 )
 
 // replicaLookupError marks an error of repairRunService.getDCsByNodeForRepairSegment, the only
@@ -50,7 +50,7 @@ func (e replicaLookupError) Unwrap() error { return e.error }
 //
 // Java: RepairRunner.detectAndHandleTopologyChange
 func (r *RepairRunner) detectAndHandleTopologyChange(ctx context.Context, segmentID core.UUID, segmentTokenRange core.Segment) bool {
-	log := slog.Default()
+	log := logging.For(repairRunnerLogger)
 	log.Info(fmt.Sprintf("Detecting topology change for segment #%s with range %s", segmentID, segmentString(segmentTokenRange)))
 
 	// Incremental (non sub-range) repairs are pinned to a segment's hostID, which replacement
@@ -82,7 +82,7 @@ func (r *RepairRunner) detectAndHandleTopologyChange(ctx context.Context, segmen
 // An error takes one of its catch branches.
 func (r *RepairRunner) detectAndHandleTopologyChangeTry(ctx context.Context, segmentID core.UUID,
 	segmentTokenRange core.Segment) (bool, error) {
-	log := slog.Default()
+	log := logging.For(repairRunnerLogger)
 	segmentDao := r.appCtx.Storage.RepairSegmentDao()
 
 	// Get the original segment from storage
@@ -207,7 +207,7 @@ func (r *RepairRunner) detectAndHandleTopologyChangeTry(ctx context.Context, seg
 // Java: RepairRunner.computeReplacementSegments
 func (r *RepairRunner) computeReplacementSegments(ctx context.Context, originalSegment core.RepairSegment,
 	segmentTokenRange core.Segment) []core.RepairSegment {
-	log := slog.Default()
+	log := logging.For(repairRunnerLogger)
 	log.Info(fmt.Sprintf("Computing replacement segments for original segment #%s", originalSegment.ID))
 
 	replacements := []core.RepairSegment{}
@@ -249,7 +249,7 @@ func (r *RepairRunner) computeReplacementSegments(ctx context.Context, originalS
 // Java: RepairRunner.splitTokenRange
 func (r *RepairRunner) splitTokenRange(originalRange core.RingRange, sortedRingTokens []*big.Int,
 	originalSegment core.RepairSegment) []core.RepairSegment {
-	log := slog.Default()
+	log := logging.For(repairRunnerLogger)
 	replacements := []core.RepairSegment{}
 
 	startToken := originalRange.Start
@@ -413,7 +413,7 @@ func ringDistanceFromStart(token, start *big.Int) *big.Int {
 // Java: RepairRunner.createMissingReplacementSegments
 func (r *RepairRunner) createMissingReplacementSegments(ctx context.Context, replacementSegments []core.RepairSegment,
 	originalSegment core.RepairSegment) ([]core.RepairSegment, error) {
-	log := slog.Default()
+	log := logging.For(repairRunnerLogger)
 	createdSegments := make([]core.RepairSegment, 0, len(replacementSegments))
 
 	for _, replacement := range replacementSegments {
@@ -500,7 +500,7 @@ func (r *RepairRunner) findSegmentByRangeExcluding(ctx context.Context, replacem
 //
 // Java: RepairRunner.verifyCompleteCoverage
 func verifyCompleteCoverage(originalSegment core.RepairSegment, replacementSegments []core.RepairSegment) bool {
-	log := slog.Default()
+	log := logging.For(repairRunnerLogger)
 
 	if len(replacementSegments) == 0 {
 		log.Warn("No replacement segments to verify coverage")
@@ -567,7 +567,7 @@ func topologySegmentID(s core.RepairSegment) string {
 //
 // Java: RepairRunner.verifyRangeCoverage
 func verifyRangeCoverage(originalRange core.RingRange, replacementSegments []core.RepairSegment) bool {
-	log := slog.Default()
+	log := logging.For(repairRunnerLogger)
 
 	if len(replacementSegments) == 0 {
 		log.Warn(fmt.Sprintf("No replacement segments cover original token range [%s, %s)",
@@ -622,7 +622,7 @@ func verifyRangeCoverage(originalRange core.RingRange, replacementSegments []cor
 //
 // Java: RepairRunner.retireOriginalSegment
 func (r *RepairRunner) retireOriginalSegment(ctx context.Context, originalSegment core.RepairSegment) bool {
-	log := slog.Default()
+	log := logging.For(repairRunnerLogger)
 	log.Info(fmt.Sprintf("Retiring original segment #%s", originalSegment.ID))
 
 	// Use conditional update to safely retire the segment

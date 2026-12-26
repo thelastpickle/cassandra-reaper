@@ -1,0 +1,44 @@
+INFO   [main] io.cassandrareaper.ReaperApplication - initializing runner thread pool with 15 threads and 2 repair runners 
+INFO   [main] io.cassandrareaper.ReaperApplication - initializing storage of type: memory 
+INFO   [main] io.cassandrareaper.storage.InitializeStorage - Initializing the database and performing schema migrations 
+INFO   [main] io.cassandrareaper.storage.MemoryStorageFacade - Using memory storage backend with SQLite. Persistence storage path: /private/tmp/claude-501/s/834041572454/scratchpad/requestlog/db 
+INFO   [main] io.cassandrareaper.storage.MemoryStorageFacade - Using persistent SQLite mode: /private/tmp/claude-501/s/834041572454/scratchpad/requestlog/db/reaper.db 
+INFO   [main] io.cassandrareaper.storage.MemoryStorageFacade - SQLite autocommit enabled: true 
+INFO   [main] io.cassandrareaper.ReaperApplication - no management connection factory given in context, creating default 
+INFO   [main] io.cassandrareaper.ReaperApplication - HTTP management connection config not set, or set disabled. Creating JMX connection factory instead 
+INFO   [main] io.cassandrareaper.management.jmx.JmxManagementConnectionFactory - Initializing JMX seed list for all clusters... 
+INFO   [main] io.cassandrareaper.management.jmx.JmxManagementConnectionFactory - Initialized JMX seed list for all clusters. 
+INFO   [main] io.cassandrareaper.ReaperApplication - creating and registering health checks 
+INFO   [main] io.cassandrareaper.ReaperApplication - creating resources and registering endpoints 
+INFO   [main] io.cassandrareaper.ReaperApplication - ACCESS CONTROL: Setting up authentication - accessControl config found 
+INFO   [main] io.cassandrareaper.ReaperApplication - ACCESS CONTROL: Adding 2 users from configuration 
+INFO   [main] io.cassandrareaper.ReaperApplication - ACCESS CONTROL: Added user admin with roles [operator] 
+INFO   [main] io.cassandrareaper.ReaperApplication - ACCESS CONTROL: Added user viewer with roles [user] 
+INFO   [main] io.cassandrareaper.ReaperApplication - ACCESS CONTROL: Using JWT secret: [REDACTED - length: 55] 
+INFO   [main] io.cassandrareaper.auth.AuthLoginResource - JWT token expiration time set to: PT10M 
+INFO   [main] io.cassandrareaper.service.SchedulingManager - Starting new SchedulingManager instance 
+INFO   [main] io.cassandrareaper.ReaperApplication - resuming pending repair runs 
+INFO   [main] io.cassandrareaper.ReaperApplication - Initialization complete! 
+WARN   [main] io.cassandrareaper.ReaperApplication - Reaper is ready to get things done! 
+INFO   [ReaperApplication-scheduler] io.cassandrareaper.ReaperApplication - Purged 0 repair runs from history 
+java.time.zone.ZoneRulesException: Unknown time-zone ID: PST
+	at java.base/java.time.zone.ZoneRulesProvider.getProvider(ZoneRulesProvider.java:280)
+	at java.base/java.time.zone.ZoneRulesProvider.getRules(ZoneRulesProvider.java:235)
+	at java.base/java.time.ZoneRegion.ofId(ZoneRegion.java:121)
+	at java.base/java.time.ZoneId.of(ZoneId.java:410)
+	at java.base/java.time.ZoneId.of(ZoneId.java:358)
+	at ch.qos.logback.access.common.pattern.DateConverter.start(DateConverter.java:47)
+	at ch.qos.logback.core.pattern.ConverterUtil.startConverters(ConverterUtil.java:37)
+	at ch.qos.logback.core.pattern.PatternLayoutBase.start(PatternLayoutBase.java:148)
+	at ch.qos.logback.access.common.PatternLayout.start(PatternLayout.java:217)
+	at io.dropwizard.logging.common.AbstractAppenderFactory.buildLayout(AbstractAppenderFactory.java:294)
+	at io.dropwizard.logging.common.AbstractOutputStreamAppenderFactory.build(AbstractOutputStreamAppenderFactory.java:25)
+	at io.dropwizard.request.logging.LogbackAccessRequestLogFactory.build(LogbackAccessRequestLogFactory.java:80)
+	at io.dropwizard.core.server.AbstractServerFactory.addRequestLog(AbstractServerFactory.java:701)
+	at io.dropwizard.core.server.DefaultServerFactory.build(DefaultServerFactory.java:197)
+	at io.dropwizard.core.cli.ServerCommand.run(ServerCommand.java:48)
+	at io.dropwizard.core.cli.EnvironmentCommand.run(EnvironmentCommand.java:67)
+	at io.dropwizard.core.cli.ConfiguredCommand.run(ConfiguredCommand.java:98)
+	at io.dropwizard.core.cli.Cli.run(Cli.java:78)
+	at io.dropwizard.core.Application.run(Application.java:94)
+	at io.cassandrareaper.ReaperApplication.main(ReaperApplication.java:110)

@@ -1,0 +1,10 @@
+ERROR
+doc_tab.yml has an error:
+  * Malformed YAML at line: 1, column: 12; while scanning for the next token
+found character '\t(TAB)' that cannot start any token. (Do not use \t(TAB) for indentation)
+ in 'reader', line 1, column 13:
+    storageType:	memory
+                ^
+
+ at [Source: (ByteArrayInputStream); line: 1, column: 12]
+

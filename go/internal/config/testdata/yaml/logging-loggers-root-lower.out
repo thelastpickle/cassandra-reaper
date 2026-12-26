@@ -1,0 +1,10 @@
+OK
+logging@configure=ok
+logback:ROOT@level=ERROR
+logback:ROOT@effective=ERROR
+logback:ROOT@additive=true
+logback:ROOT@appenders=1
+logback:root@level=ERROR
+logback:root@effective=ERROR
+logback:root@additive=true
+logback:root@appenders=1

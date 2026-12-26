@@ -1,0 +1,5 @@
+ERROR
+server-conn-size-bare.yml has an error:
+  * Failed to parse configuration at: server.applicationConnectors.[0].headerCacheSize; Cannot construct instance of `io.dropwizard.util.DataSize` (although at least one Creator exists): no int/Int-argument constructor/factory method to deserialize from Number value (512)
+ at [Source: UNKNOWN; byte offset: #UNKNOWN] (through reference chain: io.cassandrareaper.ReaperApplicationConfiguration["server"]->io.dropwizard.core.server.DefaultServerFactory["applicationConnectors"]->java.util.ArrayList[0]->io.dropwizard.jetty.HttpConnectorFactory["headerCacheSize"])
+

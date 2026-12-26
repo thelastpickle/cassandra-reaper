@@ -1,0 +1,5 @@
+ERROR
+server-connectors-scalar.yml has an error:
+  * Failed to parse configuration at: server.applicationConnectors; Cannot deserialize value of type `java.util.ArrayList<io.dropwizard.jetty.ConnectorFactory>` from String value (token `JsonToken.VALUE_STRING`)
+ at [Source: UNKNOWN; byte offset: #UNKNOWN] (through reference chain: io.cassandrareaper.ReaperApplicationConfiguration["server"]->io.dropwizard.core.server.DefaultServerFactory["applicationConnectors"])
+

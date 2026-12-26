@@ -1,0 +1,3 @@
+OK
+logging.level=bogus
+logging.level@level=INFO

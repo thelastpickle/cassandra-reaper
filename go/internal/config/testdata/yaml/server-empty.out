@@ -1,0 +1,9 @@
+OK
+server@class=DefaultServerFactory
+server.shutdownGracePeriod=30 seconds
+server.applicationConnectors[0]@class=HttpConnectorFactory
+server.applicationConnectors[0].port=8080
+server.applicationConnectors[0].bindHost=null
+server.adminConnectors[0]@class=HttpConnectorFactory
+server.adminConnectors[0].port=8081
+server.adminConnectors[0].bindHost=null

@@ -1,0 +1,9 @@
+# archivedFileCount 25 for the fixed window: logback caps the window.
+# zone: UTC
+set currentLogFilename reaper.log
+set archivedLogFilenamePattern reaper-%i.log
+set archivedFileCount 25
+set maxFileSize 100B
+build
+writen 2026-12-25T10:00:00Z 30 1 100 f
+stop

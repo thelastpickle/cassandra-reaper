@@ -1,0 +1,6 @@
+OK
+server.applicationConnectors[0].keyManagerPassword=kmp
+server.applicationConnectors[0].validatePeers=true
+server.applicationConnectors[0].maxCertPathLength=3
+server.applicationConnectors[0].ocspResponderUrl=http://ocsp
+server.applicationConnectors[0].crlPath=/crl

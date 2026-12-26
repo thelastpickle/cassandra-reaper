@@ -1,0 +1,4 @@
+ERROR
+logging-type-external-keys.yml has an error:
+  * Unrecognized field at: logging.level
+

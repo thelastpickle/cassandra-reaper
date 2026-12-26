@@ -1,0 +1,10 @@
+ERROR
+server-tuning-invalid.yml has the following errors:
+  * server.adminMaxThreads must be greater than or equal to 4
+  * server.adminMinThreads must be greater than or equal to 1
+  * server.idleThreadTimeout must be greater than or equal to 1 SECONDS
+  * server.maxThreads must be greater than or equal to 4
+  * server.minThreads must be greater than or equal to 1
+  * server.nofileHardLimit must be greater than or equal to 1
+  * server.nofileSoftLimit must be greater than or equal to 1
+

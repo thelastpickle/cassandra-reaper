@@ -1,0 +1,7 @@
+OK
+logging.appenders[0].currentLogFilename=null
+logging.appenders[0].archive=true
+logging.appenders[0].archivedLogFilenamePattern=/r-%d-%i.log
+logging.appenders[0].archivedFileCount=5
+logging.appenders[0].maxFileSize.toBytes()=1048576
+logging.appenders[0].totalSizeCap.toBytes()=1073741824

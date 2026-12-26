@@ -1,0 +1,10 @@
+ERROR
+tab_25.yml has an error:
+  * Malformed YAML at line: 10, column: 4; while scanning for the next token
+found character '\t(TAB)' that cannot start any token. (Do not use \t(TAB) for indentation)
+ in 'reader', line 10, column 4:
+      -	b
+       ^
+
+ at [Source: (ByteArrayInputStream); line: 10, column: 4]
+

@@ -1,0 +1,5 @@
+ERROR
+str_nan_elsewhere.yml has an error:
+  * Malformed YAML at line: 8, column: 29; Malformed numeric value '.nan'
+ at [Source: (ByteArrayInputStream); line: 8, column: 29]
+

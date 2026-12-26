@@ -1,0 +1,4 @@
+ERROR
+server-admincontext-empty.yml has an error:
+  * server.adminContextPath must not be empty
+

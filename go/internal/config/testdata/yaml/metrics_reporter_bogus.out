@@ -1,0 +1,5 @@
+ERROR
+metrics_reporter_bogus.yml has an error:
+  * Failed to parse configuration at: metrics.reporters.[0]; Could not resolve type id 'bogus' as a subtype of `io.dropwizard.metrics.common.ReporterFactory`: known type ids = [console, csv, graphite, log] (for POJO property 'reporters')
+ at [Source: UNKNOWN; byte offset: #UNKNOWN] (through reference chain: io.cassandrareaper.ReaperApplicationConfiguration["metrics"]->io.dropwizard.metrics.common.MetricsFactory["reporters"]->java.util.ArrayList[0])
+

@@ -1,0 +1,4 @@
+ERROR
+absent_incrementalRepair.yml has an error:
+  * incrementalRepair must not be null
+

@@ -1,0 +1,10 @@
+# probe: getHealthFactory().healthCheckConfigurations[0].type
+storageType: memory
+hangingRepairTimeoutMins: 30
+incrementalRepair: false
+repairIntensity: 0.9
+repairParallelism: DATACENTER_AWARE
+repairRunThreadCount: 15
+health:
+  enabled: false
+  healthChecks: [{name: a, type: alive, initialState: false, schedule: {checkInterval: 1s, downtimeInterval: 2s, initialDelay: 3s, failureAttempts: 1, successAttempts: 1}}]

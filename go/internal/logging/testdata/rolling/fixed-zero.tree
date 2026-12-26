@@ -1,0 +1,7 @@
+== reaper-1.log (100 bytes)
+f-2................................................................................................
+== reaper.log (100 bytes)
+f-3................................................................................................
+started: true
+status WARN: MaxIndex (0) cannot be smaller than MinIndex (1).
+status WARN: Setting maxIndex to equal minIndex.

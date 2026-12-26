@@ -1,0 +1,3 @@
+OK
+getAdminFactory().healthChecks.servletEnabled=true
+getAdminFactory().tasks.printStackTraceOnError=false

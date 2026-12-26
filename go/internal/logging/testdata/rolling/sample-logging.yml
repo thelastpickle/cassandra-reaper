@@ -1,0 +1,16 @@
+# The logging block of src/packaging/resource/cassandra-reaper.yaml (master 86623305), as packaged.
+# The test writes its files under a temporary directory instead of /var/log/cassandra-reaper.
+logging:
+  level: INFO
+  loggers:
+    io.dropwizard: WARN
+    org.eclipse.jetty: WARN
+  appenders:
+    - type: console
+      logFormat: "%-6level [%d] [%t] %logger{5} - %msg %n"
+      threshold: WARN
+    - type: file
+      logFormat: "%-6level [%d] [%t] %logger{5} - %msg %n"
+      currentLogFilename: /var/log/cassandra-reaper/reaper.log
+      archivedLogFilenamePattern: /var/log/cassandra-reaper/reaper-%d.log.gz
+      archivedFileCount: 99

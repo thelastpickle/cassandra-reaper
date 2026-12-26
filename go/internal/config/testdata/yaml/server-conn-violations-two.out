@@ -1,0 +1,8 @@
+ERROR
+server-conn-violations-two.yml has the following errors:
+  * keyStorePassword should not be null or empty
+  * keyStorePath should not be null
+  * server.adminConnectors[0].port must be between 1 and 65535
+  * server.applicationConnectors[0].port must be between 1 and 65535
+  * server.applicationConnectors[1].port must be between 1 and 65535
+

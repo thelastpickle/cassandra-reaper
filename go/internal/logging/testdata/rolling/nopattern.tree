@@ -1,0 +1,4 @@
+started: not built
+exception: build: java.lang.reflect.InvocationTargetException / java.lang.IllegalStateException: The FileNamePattern option must be set before using TimeBasedRollingPolicy. See also https://logback.qos.ch/codes.html#tbr_fnp_not_set
+status WARN: The FileNamePattern option must be set before using TimeBasedRollingPolicy. 
+status WARN: See also https://logback.qos.ch/codes.html#tbr_fnp_not_set

@@ -12,13 +12,16 @@ import (
 	"net/http"
 )
 
+// pingResourceLogger is the Java logger of PingResource.
+const pingResourceLogger = "io.cassandrareaper.resources.PingResource"
+
 // pingHandler answers 204 when the health check is healthy, else 500 with no body. A HEAD
 // answer carries Content-Type: text/plain, as Java's.
 //
 // Java: PingResource.getPing, PingResource.headPing
-func pingHandler(h *HealthCheck) http.Handler {
+func pingHandler(h *HealthCheck, logger *slog.Logger) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		slog.Default().Debug("ping called")
+		logger.Debug("ping called")
 		if r.Method == http.MethodHead {
 			w.Header().Set("Content-Type", "text/plain")
 		}

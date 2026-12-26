@@ -1,0 +1,13 @@
+# probe: server.registerDefaultExceptionMappers, server.detailedJsonProcessingExceptionMapper, server.responseMeteredLevel, server.metricPrefix, server.allowedMethods
+storageType: memory
+hangingRepairTimeoutMins: 30
+incrementalRepair: false
+repairIntensity: 0.9
+repairParallelism: DATACENTER_AWARE
+repairRunThreadCount: 15
+server:
+  registerDefaultExceptionMappers: false
+  detailedJsonProcessingExceptionMapper: true
+  responseMeteredLevel: ALL
+  metricPrefix: reaper
+  allowedMethods: [GET, POST]

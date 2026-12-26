@@ -1,0 +1,4 @@
+ERROR
+server-rl-appenders-null.yml has an error:
+  * server.requestLog.appenders must not be null
+

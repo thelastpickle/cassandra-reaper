@@ -1,0 +1,10 @@
+# probe: server.getRequestLogFactory().appenders
+storageType: memory
+hangingRepairTimeoutMins: 30
+incrementalRepair: false
+repairIntensity: 0.9
+repairParallelism: DATACENTER_AWARE
+repairRunThreadCount: 15
+server:
+  requestLog:
+    appenders: [{type: console, filterFactories: [{type: uri}]}]

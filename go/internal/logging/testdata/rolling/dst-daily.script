@@ -1,0 +1,16 @@
+# Daily rollover across both DST changes of 2026 in Paris (29 March, 25 October).
+# zone: Europe/Paris
+set currentLogFilename reaper.log
+set archivedLogFilenamePattern reaper-%d.log
+set archivedFileCount 0
+build
+write 2026-03-28T12:00:00Z sat 28 March
+write 2026-03-28T22:59:59Z sat 28 March last (23:59:59 CET)
+write 2026-03-28T23:00:00Z sun 29 March first (00:00 CET)
+write 2026-03-29T21:59:59Z sun 29 March last (23:59:59 CEST)
+write 2026-03-29T22:00:00Z mon 30 March first (00:00 CEST)
+write 2026-10-24T21:59:59Z sat 24 October last
+write 2026-10-24T22:00:00Z sun 25 October first (00:00 CEST)
+write 2026-10-25T22:59:59Z sun 25 October last (23:59:59 CET)
+write 2026-10-25T23:00:00Z mon 26 October first
+stop

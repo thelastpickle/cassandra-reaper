@@ -1,0 +1,3 @@
+segmentCountPerNode: ${REAPER_SEGMENT_COUNT_PER_NODE}
+storageType: ${REAPER_STORAGE_TYPE}
+scheduleRetryDelay: ${REAPER_SCHEDULE_RETRY_DELAY:-PT1H}

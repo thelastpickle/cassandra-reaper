@@ -1,0 +1,4 @@
+ERROR
+server-gzip-invalid-low.yml has an error:
+  * server.gzip.deflateCompressionLevel must be greater than or equal to -1
+

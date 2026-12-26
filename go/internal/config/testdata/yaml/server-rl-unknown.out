@@ -1,0 +1,6 @@
+ERROR
+server-rl-unknown.yml has an error:
+  * Unrecognized field at: server.requestLog.fooBar
+    Did you mean?:
+      - appenders
+

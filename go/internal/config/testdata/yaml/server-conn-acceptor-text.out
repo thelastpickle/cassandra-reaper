@@ -1,0 +1,4 @@
+ERROR
+server-conn-acceptor-text.yml has an error:
+  * Incorrect type of value at: server.applicationConnectors.[0].acceptorThreads; is of type: String, expected: Integer
+

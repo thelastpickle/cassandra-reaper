@@ -1,0 +1,8 @@
+{
+  "JAVA_OPTS": "-Dfoo=bar",
+  "REAPER_DB_PASSWORD": "sa",
+  "REAPER_DB_URL": "jdbc:h2:mem:reaper",
+  "REAPER_DB_USERNAME": "sa",
+  "REAPER_HEAP_SIZE": "2G",
+  "REAPER_TMP_DIRECTORY": "/tmp/reaper"
+}

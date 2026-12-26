@@ -1,0 +1,3 @@
+OK
+httpManagement.enabled=true
+httpManagement.managementApiPort=8080

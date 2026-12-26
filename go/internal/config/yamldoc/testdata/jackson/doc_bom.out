@@ -1,0 +1,8 @@
+ERROR
+doc_bom.yml has the following errors:
+  * hangingRepairTimeoutMins must not be null
+  * incrementalRepair must not be null
+  * repairIntensity must not be null
+  * repairParallelism must not be null
+  * repairRunThreadCount must not be null
+

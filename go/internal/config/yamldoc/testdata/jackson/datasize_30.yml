@@ -1,0 +1,13 @@
+# probe: logging.appenders[0].maxFileSize
+storageType: memory
+hangingRepairTimeoutMins: 30
+incrementalRepair: false
+repairIntensity: 0.9
+repairParallelism: DATACENTER_AWARE
+repairRunThreadCount: 15
+logging:
+  appenders:
+    - type: file
+      currentLogFilename: /tmp/reaper-capture.log
+      archive: false
+      maxFileSize: 1 KIBIBYTE

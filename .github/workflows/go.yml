@@ -80,6 +80,28 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
+  # RenderImageConfig against the Java image's own scripts, run live in a pinned bash:5
+  # container for every case of go/internal/config/testdata/image (CFG-04).
+  image-equivalence:
+    name: Image equivalence (Go)
+    needs: go
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: go
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go/go.mod
+          cache-dependency-path: go/go.mod
+
+      - name: Image equivalence
+        run: make image-equivalence
+
   image:
     name: Image (Go)
     needs: go

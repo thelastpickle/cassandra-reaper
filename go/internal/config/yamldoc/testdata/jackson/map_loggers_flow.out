@@ -1,0 +1,3 @@
+OK
+logging.loggers.io.cassandrareaper="DEBUG"
+logging.loggers.org=false

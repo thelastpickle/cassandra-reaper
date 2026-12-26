@@ -1,0 +1,4 @@
+OK
+server@class=DefaultServerFactory
+server.shutdownGracePeriod=30 seconds
+server.applicationConnectors[0]@class=null

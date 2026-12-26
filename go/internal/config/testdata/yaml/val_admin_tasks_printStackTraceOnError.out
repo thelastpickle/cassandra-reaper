@@ -1,0 +1,2 @@
+OK
+getAdminFactory().tasks.printStackTraceOnError=true

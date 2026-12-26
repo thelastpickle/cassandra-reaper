@@ -5,7 +5,7 @@ package service
 // latencies only).
 //
 // Java member                          | Go member                          | Notes
-// LOG                                  | slog.Default()                     | Java's message text.
+// LOG                                  | logging.For(metricsServiceLogger)  | Java's message text.
 // context, repairUnitService           | appCtx, repairUnitService          |
 // clusterFacade (ClusterFacade.create) | appCtx.ClusterFacade               | One facade built at wiring.
 // localClusterName                     | (none)                             | dropped: SIDECAR only (getNode's local node).
@@ -21,12 +21,15 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log/slog"
 	"math"
 	"slices"
 
 	"github.com/thelastpickle/cassandra-reaper/go/internal/core"
+	"github.com/thelastpickle/cassandra-reaper/go/internal/logging"
 )
+
+// metricsServiceLogger is the Java logger name of the code ported from MetricsService.
+const metricsServiceLogger = "io.cassandrareaper.service.MetricsService"
 
 // MetricsService collects and stores percent-repaired metrics for incremental schedules.
 //
@@ -78,7 +81,7 @@ func (s *MetricsService) GrabAndStorePercentRepairedMetrics(ctx context.Context,
 	if err != nil {
 		return asReaperError(err)
 	}
-	slog.Default().Debug(fmt.Sprintf("Grabbed the following percent repaired metrics: %v", metrics))
+	logging.For(metricsServiceLogger).Debug(fmt.Sprintf("Grabbed the following percent repaired metrics: %v", metrics))
 
 	// Metrics are filtered to retain only tables of interest, sorted and reduced to keep the
 	// smallest percent repaired. The first of equal values wins, as Java's stable sort then

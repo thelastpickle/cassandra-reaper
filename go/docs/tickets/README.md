@@ -5,6 +5,9 @@ Breakdown of [the design spec](../specs/2026-12-07-go-rewrite-design.md) into ti
 code to produce, and how to prove it is done. Read this README once before picking up a ticket.
 It holds the conventions every ticket assumes.
 
+Later epics have their own folder and ledger: [`cfg/LEDGER.md`](cfg/LEDGER.md) (Go reads
+`cassandra-reaper.yml`).
+
 ## Conventions shared by every ticket
 
 ### Package layout (fixed in RGO-01, used by every other ticket)
@@ -49,9 +52,10 @@ go/
    `DateTime.now()` / `System.currentTimeMillis()` in the engine, so ported tests can control it.
 5. **Dependencies.** Allowed without discussion: stdlib, `modernc.org/sqlite`,
    `github.com/prometheus/client_golang`, `github.com/golang-jwt/jwt/v5`, a small JKS/PKCS12 library
-   (RGO-14), `gopkg.in/yaml.v3` (optional config file only), and a test-only assertion library if
-   the team wants one. Anything else needs a line in the plan explaining why. No web framework,
-   no ORM, no DI container.
+   (RGO-14), `go.yaml.in/yaml/v3` (the maintained successor of `gopkg.in/yaml.v3`; only
+   `internal/config/yamldoc` imports it, to parse the config file), and a test-only assertion
+   library if the team wants one. Anything else needs a line in the plan explaining why. No web
+   framework, no ORM, no DI container.
 6. **Logging.** `log/slog`, JSON or text handler chosen from `REAPER_LOGGING_*` (RGO-02).
 
 ### Ported tests

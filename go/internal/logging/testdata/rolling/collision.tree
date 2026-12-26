@@ -1,0 +1,6 @@
+started: false
+status ERROR: The date format in FileNamePattern will result in collisions in the names of archived log files.
+status ERROR: For more information, please visit https://logback.qos.ch/codes.html#rfa_collision_in_dateFormat
+status WARN: Subcomponent did not start. TimeBasedRollingPolicy will not start.
+status WARN: TriggeringPolicy has not started. RollingFileAppender will not start
+status WARN: Attempted to append to non started appender [file-appender].

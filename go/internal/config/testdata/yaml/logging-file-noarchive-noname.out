@@ -1,0 +1,4 @@
+ERROR
+logging-file-noarchive-noname.yml has an error:
+  * currentLogFilename can only be null when archiving is enabled
+

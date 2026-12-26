@@ -1,0 +1,8 @@
+# Parent directories of the active file and the archives are created.
+# zone: UTC
+set currentLogFilename a/b/reaper.log
+set archivedLogFilenamePattern c/d/reaper-%d.log
+build
+write 2026-12-24T10:00:00Z day 24
+write 2026-12-25T10:00:00Z day 25
+stop

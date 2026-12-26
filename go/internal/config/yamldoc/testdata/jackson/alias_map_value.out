@@ -1,0 +1,5 @@
+ERROR
+alias_map_value.yml has an error:
+  * Failed to parse configuration at: jmxAuth; Cannot construct instance of `io.cassandrareaper.core.JmxCredentials$Builder` (although at least one Creator exists): no String-argument constructor/factory method to deserialize from String value ('as')
+ at [Source: UNKNOWN; byte offset: #UNKNOWN] (through reference chain: io.cassandrareaper.ReaperApplicationConfiguration["jmxAuth"])
+

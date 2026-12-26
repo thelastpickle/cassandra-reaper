@@ -1,0 +1,3 @@
+OK
+getHealthFactory().enabled=null
+getHealthFactory().healthCheckUrlPaths=null

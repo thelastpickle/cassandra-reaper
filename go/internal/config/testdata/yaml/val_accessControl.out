@@ -1,0 +1,5 @@
+OK
+accessControl.enabled=true
+accessControl.sessionTimeout=PT10M
+accessControl.jwt=null
+accessControl.users=[]

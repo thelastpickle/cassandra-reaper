@@ -1,0 +1,31 @@
+INFO  io.cassandrareaper.ReaperApplication: initializing runner thread pool with 15 threads and 2 repair runners
+INFO  io.cassandrareaper.ReaperApplication: initializing storage of type: memory
+INFO  io.cassandrareaper.storage.InitializeStorage: Initializing the database and performing schema migrations
+INFO  io.cassandrareaper.storage.MemoryStorageFacade: Using memory storage backend with SQLite. Persistence storage path: db
+INFO  io.cassandrareaper.storage.MemoryStorageFacade: Created storage directory: <dir>/db
+INFO  io.cassandrareaper.storage.MemoryStorageFacade: Using persistent SQLite mode: <dir>/db/reaper.db
+INFO  io.cassandrareaper.storage.MemoryStorageFacade: SQLite autocommit enabled: true
+INFO  io.cassandrareaper.storage.sqlite.SqliteMigrationManager: Initializing new SQLite schema version 1
+INFO  io.cassandrareaper.storage.sqlite.SqliteMigrationManager: Running migration: /db/sqlite/001_init_schema.sql
+INFO  io.cassandrareaper.storage.sqlite.SqliteMigrationManager: Migration 1 completed successfully
+INFO  io.cassandrareaper.storage.sqlite.SqliteMigrationManager: SQLite schema initialization complete
+INFO  io.cassandrareaper.ReaperApplication: no management connection factory given in context, creating default
+INFO  io.cassandrareaper.ReaperApplication: creating and registering health checks
+INFO  io.cassandrareaper.ReaperApplication: creating resources and registering endpoints
+INFO  io.cassandrareaper.ReaperApplication: ACCESS CONTROL: Setting up authentication - accessControl config found
+INFO  io.cassandrareaper.ReaperApplication: ACCESS CONTROL: Adding 1 users from configuration
+INFO  io.cassandrareaper.ReaperApplication: ACCESS CONTROL: Added user admin with roles [operator]
+INFO  io.cassandrareaper.ReaperApplication: ACCESS CONTROL: Using JWT secret: [REDACTED - length: 55]
+INFO  io.cassandrareaper.auth.AuthLoginResource: JWT token expiration time set to: PT10M
+INFO  io.cassandrareaper.service.SchedulingManager: Starting new SchedulingManager instance
+INFO  io.cassandrareaper.ReaperApplication: resuming pending repair runs
+INFO  io.cassandrareaper.ReaperApplication: Initialization complete!
+WARN  io.cassandrareaper.ReaperApplication: Reaper is ready to get things done!
+INFO  io.cassandrareaper.ReaperApplication: Purged 0 repair runs from history
+13:43:00,408 |-INFO in LogbackAccessRequestLog - Found logback-access-jetty12 version 2.0.12
+13:43:00,408 |-INFO in LogbackAccessRequestLog - Found logback-core version 1.5.34
+13:43:00,408 |-INFO in LogbackAccessRequestLog - Found logback-access-common version 2.0.12
+13:43:00,408 |-WARN in LogbackAccessRequestLog - For logback-core, expected version 1.5.32 but found 1.5.34
+
+127.0.0.1 - - [26/Dec/2026:12:43:00 +0000] "GET /ping HTTP/1.1" 200 5 "-" "curl/8.7.1" 42
+INFO  io.cassandrareaper.storage.MemoryStorageFacade: SQLite connection closed

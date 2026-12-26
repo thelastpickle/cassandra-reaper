@@ -1,0 +1,5 @@
+ERROR
+level_15.yml has an error:
+  * Failed to parse configuration at: logging.level; Cannot deserialize value of type `java.lang.String` from Array value (token `JsonToken.START_ARRAY`)
+ at [Source: UNKNOWN; byte offset: #UNKNOWN] (through reference chain: io.cassandrareaper.ReaperApplicationConfiguration["logging"]->io.dropwizard.logging.common.DefaultLoggingFactory["level"])
+

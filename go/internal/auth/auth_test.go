@@ -222,3 +222,34 @@ func TestJavaDurationGoExtra(t *testing.T) {
 		}
 	}
 }
+
+// RolesAllowed writes the user it authenticates into the request's user note, whether a role
+// then allows the request or not, as Jetty's classic request log prints it (%u: the logged-in
+// and forbidden requests of internal/api/testdata/requestlog/classic-utc.log); nothing without
+// valid credentials or on an open route.
+func TestNoteUser(t *testing.T) {
+	a, _ := newTestAuth(t, testAccessControl(), testNow)
+	k := mustKey(t, defaultSecret)
+	reader := "Bearer " + mint(t, k, tokenClaims{Subject: "reader"})
+	write := a.RolesAllowed("operator")(okHandler)
+	for _, c := range []struct {
+		name string
+		h    http.Handler
+		r    *http.Request
+		want string
+	}{
+		{"allowed", write, bearer(httptest.NewRequest("GET", "/thing", nil), reader), "reader"},
+		{"forbidden", write, bearer(httptest.NewRequest("POST", "/thing", nil), reader), "reader"},
+		{"no credentials", write, httptest.NewRequest("GET", "/thing", nil), ""},
+		{"bad token", write, bearer(httptest.NewRequest("GET", "/thing", nil), "Bearer garbage"), ""},
+		{"open route", okHandler, bearer(httptest.NewRequest("GET", "/thing", nil), reader), ""},
+	} {
+		ctx, user := NoteUser(c.r.Context())
+		serve(c.h, c.r.WithContext(ctx))
+		if got := user(); got != c.want {
+			t.Errorf("%s: %q, want %q", c.name, got, c.want)
+		}
+	}
+	// Without a note, RolesAllowed works as before.
+	checkOK(t, "no note", serve(write, bearer(httptest.NewRequest("GET", "/thing", nil), reader)), "reader")
+}
