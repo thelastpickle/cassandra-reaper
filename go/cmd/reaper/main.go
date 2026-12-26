@@ -48,11 +48,8 @@ func run(ctx context.Context, args, environ []string, stdout, stderr io.Writer) 
 	}
 	switch cmd {
 	case "", "cassandra-reaper":
-		if len(args) > 1 {
-			// Go only: the image's entrypoint.sh ignores the rest.
-			fmt.Fprintf(stderr, "reaper: unexpected argument %q after %s\n%s", args[1], cmd, usage)
-			return 2
-		}
+		// Java: the image's entrypoint.sh tests only "$1" and ignores the rest, so extra
+		// arguments are ignored here too: Docker mode must not change (spec anti-goal).
 		return runServer(ctx, "", environ, stdout, stderr, appDeps{})
 	case "server":
 		if len(args) < 2 {

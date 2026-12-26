@@ -73,7 +73,7 @@ See [configuration.md](configuration.md), "Commands and file mode".
   `reaper schema-migration <file>` migrates from it and exits 0.
 - `REAPER_*` variables count only where the file references them through `${…}`.
 - `reaper server` needs a file (exit 1, as Java fails without one); extra arguments after the
-  file exit 1, an argument after `cassandra-reaper` exits 2.
+  file exit 1. Arguments after `cassandra-reaper` are ignored, as the image's `entrypoint.sh` ignores them.
 - `clusterTimeoutInDays: 0` (or `~`) means 7 days, where Java uses a zero-day timeout.
 - The directory of a file appender's log file must be creatable: Go refuses to start where Java
   starts and drops the appender's lines (the packaged sample's `/var/log/cassandra-reaper`).

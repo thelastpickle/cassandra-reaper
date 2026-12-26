@@ -53,8 +53,8 @@ behavior behind each row is captured in `go/internal/config/testdata/yaml/`.
   them, except where logback uses the JVM's default zone: a `%d` without a zone in a
   `logFormat`, archive names, and `timeZone: system`. Go uses the host's zone there (`TZ`, else
   `/etc/localtime`), in both modes; in the image it is UTC unless `TZ` is set.
-- `reaper server` without a file and a second file argument exit 1, as Java's do; an argument
-  after `cassandra-reaper` exits 2.
+- `reaper server` without a file and a second file argument exit 1, as Java's do; arguments
+  after `cassandra-reaper` are ignored, as the image's `entrypoint.sh` ignores them.
 
 ## Reaper's keys
 

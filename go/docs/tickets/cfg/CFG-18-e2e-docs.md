@@ -92,7 +92,7 @@ Docker-mode checks worth an e2e case, now that Docker mode reads the image templ
   `runBinary(t, args, env, ready)` and `freePort(t)`. Reuse them for the in-process and binary
   cases.
 - **Commands:** `server <file>`, `schema-migration [<file>]`. `server` alone and extra file
-  arguments exit 1 (as Java's Dropwizard does, `testdata/javacli`); `cassandra-reaper x` exits 2.
+  arguments exit 1 (as Java's Dropwizard does, `testdata/javacli`); `cassandra-reaper x` ignores `x`, as `entrypoint.sh` does (orchestrator fix, Docker mode unchanged).
 - **System zone (decided in CFG-16, both modes):** `%d` without a zone, archive names and
   `timeZone: system` use the host's zone (read before `time.Local` is forced to UTC). An e2e or
   image case with `TZ` set shows it; the docs and release notes already say so.

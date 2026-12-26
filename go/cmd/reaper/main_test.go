@@ -155,7 +155,9 @@ func TestRun_fileCommands(t *testing.T) {
 		// Java: argparse's "unrecognized arguments: 'other.yml'", exit 1.
 		{"server, two files", []string{"server", "a.yml", "b.yml"}, 1, "reaper: unrecognized arguments: 'b.yml'\nUsage:"},
 		{"schema-migration, two files", []string{"schema-migration", "a.yml", "b.yml"}, 1, "reaper: unrecognized arguments: 'b.yml'\nUsage:"},
-		{"cassandra-reaper with an argument", []string{"cassandra-reaper", "x"}, 2, "reaper: unexpected argument \"x\" after cassandra-reaper\nUsage:"},
+		// Java: entrypoint.sh ignores what follows cassandra-reaper; the server starts (here it
+		// reaches the configuration, refused for JMX with no environment).
+		{"cassandra-reaper with an argument", []string{"cassandra-reaper", "x"}, 1, "reaper: REAPER_HTTP_MANAGEMENT_ENABLE:"},
 		// Java: java.io.FileNotFoundException: File <path> not found.
 		{"server, missing file", []string{"server", missing}, 1, "reaper: File " + missing + " not found\n"},
 		{"schema-migration, missing file", []string{"schema-migration", missing}, 1, "reaper: File " + missing + " not found\n"},
