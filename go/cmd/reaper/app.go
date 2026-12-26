@@ -37,6 +37,8 @@ type appDeps struct {
 	clock   service.Clock                // nil: the wall clock
 	// ready, when set, is called with the bound addresses once the servers listen.
 	ready func(app, admin net.Addr)
+	// logClock is the log files' clock (config.StartupOptions.LogClock); nil: the wall clock.
+	logClock func() time.Time
 }
 
 // wallClock is the process clock, shared by every component.
@@ -72,7 +74,7 @@ type app struct {
 //
 // Java: ReaperApplication.run, then Dropwizard's lifecycle at shutdown
 func runServer(ctx context.Context, file string, environ []string, stdout, stderr io.Writer, deps appDeps) int {
-	cfg, root, requestLog, closer := startup(file, environ, stdout, stderr)
+	cfg, root, requestLog, closer := startup(file, environ, stdout, stderr, deps.logClock)
 	if cfg == nil {
 		return 1
 	}

@@ -749,7 +749,7 @@ func TestNewHandlersIn_systemZone(t *testing.T) {
 		{Type: "console", Threshold: LevelAll, TimeZone: time.Local, Target: "stdout"},
 	}}
 	before := time.Now()
-	h, requestLog, closer, err := NewHandlersIn(cfg, rl, &console, &console, paris)
+	h, requestLog, closer, err := NewHandlersIn(cfg, rl, &console, &console, paris, nil)
 	after := time.Now()
 	if err != nil {
 		t.Fatal(err)
@@ -771,7 +771,7 @@ func TestNewHandlersIn_systemZone(t *testing.T) {
 	}
 	var classic bytes.Buffer
 	_, classicLog, classicCloser, err := NewHandlersIn(Config{Level: slog.LevelInfo}, RequestLogConfig{Type: RequestLogClassic,
-		TimeZone: time.Local, Appenders: []Appender{{Type: "console", Threshold: LevelAll, Target: "stdout"}}}, &classic, &classic, paris)
+		TimeZone: time.Local, Appenders: []Appender{{Type: "console", Threshold: LevelAll, Target: "stdout"}}}, &classic, &classic, paris, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

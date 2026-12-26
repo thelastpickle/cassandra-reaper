@@ -16,6 +16,9 @@ type StartupOptions struct {
 	// SystemZone is the JVM's default zone, the one logback prints a %d without a zone and names
 	// archives in (logging.NewHandlersIn); nil is time.Local.
 	SystemZone *time.Location
+	// LogClock is the log files' clock, which decides their rollovers (logging.NewHandlersIn);
+	// nil is time.Now. Only tests set it.
+	LogClock func() time.Time
 }
 
 // Startup is the single entry point for every reaper command (RGO-43's schema-migration
@@ -58,7 +61,7 @@ func Startup(opts StartupOptions, environ []string, logOut io.Writer) (*Config, 
 	if system == nil {
 		system = time.Local
 	}
-	h, requestLog, closer, err := logging.NewHandlersIn(cfg.Logging, cfg.Server.RequestLog, logOut, logOut, system)
+	h, requestLog, closer, err := logging.NewHandlersIn(cfg.Logging, cfg.Server.RequestLog, logOut, logOut, system, opts.LogClock)
 	if err != nil {
 		return nil, nil, nil, nil, err
 	}

@@ -101,7 +101,7 @@ func fileArgs(args []string, stderr io.Writer) bool {
 // records, and commands name theirs with logging.Named. The request log is nil when there is none. The closer closes
 // the log files (the request log's too): the command closes it last, once nothing logs any more.
 // On error it prints the error to stderr and returns nil.
-func startup(file string, environ []string, stdout, stderr io.Writer) (*config.Config, *slog.Logger, *logging.RequestLog, io.Closer) {
+func startup(file string, environ []string, stdout, stderr io.Writer, logClock func() time.Time) (*config.Config, *slog.Logger, *logging.RequestLog, io.Closer) {
 	// The JVM's default zone, read before it is forced to UTC: logback's %d without a zone and
 	// archive names use it, since DateTimeZone.setDefault changes Joda's zone only (CFG-16).
 	system := time.Local
@@ -114,7 +114,7 @@ func startup(file string, environ []string, stdout, stderr io.Writer) (*config.C
 		time.Local = time.UTC
 	}
 	// Java: checkConfiguration(config), plus RGO-03's guards.
-	cfg, logger, requestLog, closer, err := config.Startup(config.StartupOptions{File: file, SystemZone: system}, environ, stdout)
+	cfg, logger, requestLog, closer, err := config.Startup(config.StartupOptions{File: file, SystemZone: system, LogClock: logClock}, environ, stdout)
 	if err != nil {
 		fmt.Fprintf(stderr, "reaper: %v\n", err)
 		return nil, nil, nil, nil
@@ -130,7 +130,7 @@ func startup(file string, environ []string, stdout, stderr io.Writer) (*config.C
 // Java: ReaperDbMigrationCommand.run (InitializeStorage...initializeStorageBackend, then
 // System.exit(0))
 func runSchemaMigration(file string, environ []string, stdout, stderr io.Writer) int {
-	cfg, logger, _, closer := startup(file, environ, stdout, stderr)
+	cfg, logger, _, closer := startup(file, environ, stdout, stderr, nil)
 	if cfg == nil {
 		return 1
 	}

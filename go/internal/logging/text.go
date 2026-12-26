@@ -23,14 +23,17 @@ func NewHandler(cfg Config, stdout, stderr io.Writer) (slog.Handler, io.Closer, 
 // serialized. The *RequestLog is nil when the request log writes nothing. Its errors are at the
 // appender's path (server.requestLog.appenders.[i]). The closer closes the sinks of both.
 func NewHandlers(cfg Config, requestLog RequestLogConfig, stdout, stderr io.Writer) (slog.Handler, *RequestLog, io.Closer, error) {
-	return NewHandlersIn(cfg, requestLog, stdout, stderr, time.Local)
+	return NewHandlersIn(cfg, requestLog, stdout, stderr, time.Local, nil)
 }
 
 // NewHandlersIn is NewHandlers with the JVM's system zone given: logback prints a %d without a
 // zone, names archives and reads timeZone: system (time.Local in a Config) in the JVM's default
 // zone, which DateTimeZone.setDefault(UTC) leaves alone. cmd/reaper reads it before it sets
-// time.Local to UTC.
-func NewHandlersIn(cfg Config, requestLog RequestLogConfig, stdout, stderr io.Writer, system *time.Location) (slog.Handler, *RequestLog, io.Closer, error) {
+// time.Local to UTC. clock is the file appenders' clock, which decides their rollovers (nil:
+// time.Now; tests give a fake one).
+func NewHandlersIn(cfg Config, requestLog RequestLogConfig, stdout, stderr io.Writer, system *time.Location,
+	clock func() time.Time,
+) (slog.Handler, *RequestLog, io.Closer, error) {
 	formatter := func(a Appender) (Formatter, error) {
 		f, err := parsePattern(a.LogFormat, a.TimeZone, system)
 		if err != nil {
@@ -38,7 +41,10 @@ func NewHandlersIn(cfg Config, requestLog RequestLogConfig, stdout, stderr io.Wr
 		}
 		return f, nil
 	}
-	return newHandlersAt(cfg, requestLog, stdout, stderr, formatter, time.Now, system)
+	if clock == nil {
+		clock = time.Now
+	}
+	return newHandlersAt(cfg, requestLog, stdout, stderr, formatter, clock, system)
 }
 
 // appenderFormatter is the formatter of a's LogFormat.

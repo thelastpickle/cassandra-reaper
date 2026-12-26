@@ -64,10 +64,11 @@ func fakeCluster() *enginetest.FakeConnectionFactory {
 }
 
 type started struct {
-	app, admin string // base URLs
-	out        *syncBuffer
-	cancel     context.CancelFunc
-	done       chan int // the exit code
+	app, admin         string   // base URLs
+	appAddr, adminAddr net.Addr // the first application and admin addresses
+	out                *syncBuffer
+	cancel             context.CancelFunc
+	done               chan int // the exit code
 }
 
 // startServer runs runServer in-process with environ and the fake cluster, and waits for it
@@ -90,17 +91,25 @@ func startServerOf(t *testing.T, file string, environ []string, stub func(*engin
 	if stub != nil {
 		stub(factory)
 	}
+	return startServerDeps(t, file, environ, appDeps{factory: factory})
+}
+
+// startServerDeps is startServerOf with deps (the fake cluster when deps.factory is nil); it
+// sets deps.ready.
+func startServerDeps(t *testing.T, file string, environ []string, deps appDeps) *started {
+	t.Helper()
+	if deps.factory == nil {
+		deps.factory = fakeCluster()
+	}
 	ctx, cancel := context.WithCancel(context.Background())
 	s := &started{out: &syncBuffer{}, cancel: cancel, done: make(chan int, 1)}
 	ready := make(chan [2]net.Addr, 1)
-	deps := appDeps{
-		factory: factory,
-		ready:   func(app, admin net.Addr) { ready <- [2]net.Addr{app, admin} },
-	}
+	deps.ready = func(app, admin net.Addr) { ready <- [2]net.Addr{app, admin} }
 	var errOut syncBuffer
 	go func() { s.done <- runServer(ctx, file, environ, s.out, &errOut, deps) }()
 	select {
 	case addrs := <-ready:
+		s.appAddr, s.adminAddr = addrs[0], addrs[1]
 		s.app, s.admin = "http://"+addrs[0].String(), "http://"+addrs[1].String()
 	case code := <-s.done:
 		t.Fatalf("runServer returned %d before ready; stderr %q; log %s", code, errOut.String(), s.out)
