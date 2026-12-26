@@ -157,7 +157,7 @@ func TestFromImage_operatorConfig(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			c, _, err := Load(envOf(env))
+			c, _, err := FromImage(envOf(env))
 			if err != nil {
 				t.Fatal(err)
 			}
