@@ -3,6 +3,7 @@ package config
 import (
 	"bytes"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -263,7 +264,7 @@ func TestStartup_fileIgnoresReaperVars(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer closer.Close()
+	closeAtEnd(t, closer)
 	if cfg.StorageType != "memory" || cfg.RepairIntensity != 0.9 {
 		t.Errorf("a REAPER_* variable took effect: %+v", cfg)
 	}
@@ -285,7 +286,7 @@ func TestStartup_fileLogsReading(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer closer.Close()
+	closeAtEnd(t, closer)
 	lines := strings.Split(buf.String(), "\n")
 	if want := "INFO  io.cassandrareaper.ReaperApplication: Reading configuration from reaper.yml"; lines[0] != want {
 		t.Errorf("first line %q, want %q", lines[0], want)
@@ -306,7 +307,7 @@ func TestStartup_fileNeverPrintsValues(t *testing.T) {
 			var buf bytes.Buffer
 			_, _, _, closer, err := Startup(StartupOptions{File: path}, []string{"SECRET_X=" + secret}, &buf)
 			if closer != nil {
-				defer closer.Close()
+				closeAtEnd(t, closer)
 			}
 			if c.name == "loads" && err != nil {
 				t.Fatal(err)
@@ -343,7 +344,7 @@ func TestStartup_systemZone(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer closer.Close()
+	closeAtEnd(t, closer)
 	if !strings.HasPrefix(buf.String(), "+0500 Reading configuration") {
 		t.Errorf("log:\n%s", buf.String())
 	}
@@ -362,4 +363,14 @@ func TestSubstituted_hide(t *testing.T) {
 	if got, want := s.hide(`ab cd "ab" abd 1ab ab_x ab`), `${B} "${A}" abd 1ab ${A}_x ${A}`; got != want {
 		t.Errorf("got %q, want %q", got, want)
 	}
+}
+
+// closeAtEnd closes c when the test ends.
+func closeAtEnd(t *testing.T, c io.Closer) {
+	t.Helper()
+	t.Cleanup(func() {
+		if err := c.Close(); err != nil {
+			t.Error(err)
+		}
+	})
 }

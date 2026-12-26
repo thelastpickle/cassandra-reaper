@@ -108,7 +108,7 @@ func isWordRune(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) 
 // readConfigFile reads path with the JDK's messages: FileConfigurationSourceProvider's "File
 // <path> not found" when it does not exist, FileInputStream's "<path> (<reason>)" otherwise.
 func readConfigFile(path string) ([]byte, error) {
-	b, err := os.ReadFile(path)
+	b, err := os.ReadFile(path) //nolint:gosec // G304: the operator's own configuration file, named on the command line
 	if err == nil {
 		return b, nil
 	}
