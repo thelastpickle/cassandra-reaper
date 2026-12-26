@@ -101,3 +101,26 @@ changes behavior, so every key family must be honored before files are accepted.
   `filepath.Clean` key, equal settings), as CFG-13's note asks.
 - The JWT in an `access_token` query parameter is logged with the query, as in Java (Review
   Focus 5: no Reaper endpoint takes a password in a query string; `/login` reads the form body).
+
+## Note from CFG-15
+
+- **`FromImage` is the model for file mode's entry.** Docker mode reads
+  `LoadImageTemplate` → `RenderImageConfig` → `Substitute(DecodeSource(...), ImageEnv(lookup))`
+  → `yamldoc.Parse` → `FromYAML` → `Validate` (`internal/config/image_entry.go`); `Startup` calls
+  it. File mode is the same chain from `Substitute` on, with `os.LookupEnv` and the file's bytes.
+- **Error naming.** Docker mode names variables where it can: `TemplateVarFor(path)` maps a
+  Jackson path (or a prefix of it) back to the `REAPER_*` variable the template writes there;
+  a `ValidationError`'s Bean Validation paths need `[` → `.[` first. A render that does not parse
+  names the variables whose single removal makes it parse ("rule 2", `nameCulprits`). File mode
+  has no variables to name: keep the paths, and for a `${VAR}` substitution error keep
+  `SubstitutionError{Name}`. `@ValidationMethod` violations have no path (`keyStorePath should not
+  be null`) and stay as Java prints them.
+- **Open question: `[%d]`'s zone.** `startup` forces `time.Local` to UTC (Joda dates), so a
+  pattern's `%d` without a zone prints UTC; Java prints the JVM's default zone (UTC in the image,
+  the host's zone for a jar run from a shell). For the image they agree. For file mode run outside
+  a container they differ unless `TZ` is UTC: decide (and list in the release notes) whether Go
+  prints the host's zone for `%d` there. `time/tzdata` is now embedded in `cmd/reaper`, so zone
+  IDs load without system zone data.
+- `Config.LoggingEnvLoggers`, `HTTPSConnector.GoTLSDefaults`, `config.Load` and the `textFormatter`
+  placeholder are gone: both modes build their config through `FromYAML`, and an empty
+  `Appender.LogFormat` is refused by `logging.NewHandler`.

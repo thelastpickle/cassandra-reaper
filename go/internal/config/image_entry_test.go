@@ -278,3 +278,16 @@ func TestImageVarCandidates_coverScripts(t *testing.T) {
 		t.Errorf("MY_VAR missing from %v", c)
 	}
 }
+
+// A template of one's own (mounted at ImageTemplatePath) names every variable it reads.
+func TestImageVarCandidates_ownTemplate(t *testing.T) {
+	got := imageVarCandidates([]byte("a: ${ZZ_ONE}\nb: ${ZZ_TWO:-x}\nc: ${JMX_ADDRESS_TRANSLATOR_TYPE}\n"))
+	for _, want := range []string{"ZZ_ONE", "ZZ_TWO"} {
+		if !slices.Contains(got, want) {
+			t.Errorf("candidates lack %s", want)
+		}
+	}
+	if slices.Contains(got, "JMX_ADDRESS_TRANSLATOR_TYPE") {
+		t.Error("candidates hold a hidden variable")
+	}
+}

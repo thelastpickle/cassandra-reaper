@@ -18,6 +18,51 @@
   `amazoncorretto:17-alpine`: no JVM and no package manager. The CA bundle sits at
   `/etc/pki/tls/certs/ca-bundle.crt`. Same variables, ports, user (1001:1001) and volume as the
   Java image.
+- The zone database is built into the binary (the image has no `/usr/share/zoneinfo`).
+
+## Configuration (Docker mode)
+
+Docker mode reads the `REAPER_*` variables as the Java image does: it renders the image's
+configuration template with them and reads the result as a configuration file. What changes for
+a container that ran a previous Go build:
+
+1. **Log lines.** They follow the image's pattern, `%-6level [%d] [%t] %logger{5} - %msg %n`
+   (for example `INFO   [2026-12-26 10:37:28,272] [main] i.c.ReaperApplication - reaper 1.0`),
+   instead of Go's `time=... level=... msg=...` lines; an error's text follows its line, as
+   logback prints a stack trace. `REAPER_LOGGING_LOGGERS` now applies (it was warned and
+   ignored), as do `REAPER_LOGGING_ROOT_LEVEL` and `REAPER_LOGGING_APPENDERS_CONSOLE_THRESHOLD`:
+   to see a logger's DEBUG lines, lower the console threshold too, as with Java. Log parsers
+   written for the previous Go lines need the Java pattern again. The date is printed in UTC.
+2. **HTTPS.** With `REAPER_SERVER_TLS_ENABLE`, the application port negotiates what Java's Jetty
+   does: the same protocols and the same TLS 1.2 cipher suites (the CBC suites crypto/tls offered
+   are gone, Jetty's are served). Key and trust stores default to type JKS as in the image (PKCS12
+   files are still read). A key store without a private key now starts and fails each handshake,
+   as Java does, instead of failing at startup; a store error names the connector
+   (`server.applicationConnectors.[0]: ...`).
+3. **`JMX_ADDRESS_TRANSLATOR_*`.** Ignored with a warning (`... is set but ignored by Go Reaper
+   (JMX is not supported)`), and never written into the configuration.
+4. **Values read as Java reads them.** Where the previous Go build read a value differently from
+   Java's image, Go now follows Java. Values that were refused and now start as in Java:
+   booleans `yes`/`no`/`on`/`off`/`1`/`0`; enums in any case (`each`, `dc_parallel`,
+   `datacenter_aware`); numbers Jackson coerces (`1.5` for an integer is `1`, `0x7` is `7`,
+   `9000.0` is `9000`); durations of any size; unknown log levels (`VERBOSE` is INFO). Empty
+   values bind as in Java: an empty number is 0, an empty boolean is false, an empty threshold
+   is INFO, and an empty required value (`REAPER_REPAIR_PARALLELISM`, `REAPER_STORAGE_TYPE`, ...)
+   fails with Java's message. `REAPER_REPAIR_RUN_THREADS` must now be an integer, as in Java (any
+   value is still ignored). `REAPER_ENABLE_CROSS_ORIGIN=yes` enables CORS. A value that breaks
+   the rendered configuration (`REAPER_ADMIN_BIND_HOST=::`, a password ending in `\`) is refused
+   with the variables that cause it. One exception: with `REAPER_STORAGE_TYPE=sqlite` (any case),
+   Go keeps `REAPER_MEMORY_STORAGE_DIRECTORY` (trimmed; the image default when unset), where the
+   Java image ignores it.
+5. **`REAPER_LOGGING_APPENDERS_CONSOLE_LOG_FORMAT`.** It now applies. A pattern Go does not
+   print as logback does (`%X`, `%highlight`, ...) is warned and replaced by the image's default
+   pattern; Reaper still starts.
+6. **Warnings.** A template key Go does not use is warned only when its variable is set to a
+   value other than the image's default, and the warning names the variable
+   (`REAPER_USE_ADDRESS_TRANSLATOR is set but ignored by Go Reaper (JMX is not supported)`). A default container logs no new
+   warning.
+
+Variable by variable, with the k8ssandra-operator's: [operator-dropin.md](operator-dropin.md).
 
 ## Metrics
 

@@ -101,8 +101,7 @@ checked as in Java.
 The connectors, their HTTPS keys, `bindHost` and `shutdownGracePeriod` take effect: Go Reaper
 serves every connector of both lists, each with its own TLS settings, and drains requests within
 the grace period (CFG-08; file mode reaches them with CFG-16). Docker mode's single https
-connector keeps the TLS settings it has always had (crypto/tls's defaults, TLS 1.2 minimum)
-until CFG-15.
+connector is the image template's, read the same way (CFG-15): Java's protocols and suites.
 
 ### The server
 
@@ -194,7 +193,7 @@ responses. `gzip: ~` fails validation.
 
 Dropwizard's request log: one line per request answered by any connector, application or admin
 (`internal/api/testdata/requestlog` holds Java's lines). Docker mode has none (the image writes
-`appenders: []`); env mode has none until CFG-15.
+`appenders: []`).
 
 | Key | Java type | Default | `REAPER_*` | Treatment | Note |
 |---|---|---|---|---|---|
@@ -249,10 +248,11 @@ threshold. The root's level does not filter a child logger's records. `ROOT` (an
 `appenders`.
 
 Each appender prints its own `logFormat` (see "Log patterns" below); file appenders write and
-roll their files as logback does (see "Log files" below; file mode is not on yet). Env mode
-reads only `REAPER_LOGGING_ROOT_LEVEL` and `REAPER_LOGGING_APPENDERS_CONSOLE_THRESHOLD`, and
-prints Go's text format; `REAPER_LOGGING_LOGGERS` and the console log format are warned until
-CFG-15.
+roll their files as logback does (see "Log files" below; file mode is not on yet). Docker mode
+reads the image template's logging block: `REAPER_LOGGING_ROOT_LEVEL`, `REAPER_LOGGING_LOGGERS`,
+`REAPER_LOGGING_APPENDERS_CONSOLE_THRESHOLD` and `REAPER_LOGGING_APPENDERS_CONSOLE_LOG_FORMAT`
+apply (CFG-15). A console log format Go refuses is warned and replaced by the image's default
+pattern, `%-6level [%d] [%t] %logger{5} - %msg %n`, so a container still starts.
 
 Logger objects are bound by Dropwizard only when it configures logging at startup, with a
 mapper of its own: unknown keys are ignored and nothing is validated. What fails there (a value

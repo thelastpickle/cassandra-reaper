@@ -65,3 +65,22 @@ leaves operators a complete reference.
   `internal/api/request_log_test.go`): `/healthcheck`'s timestamps print the JVM's zone
   (`+01:00` in the captures) where Go prints `Z`, and `GET /x/../ping` gets Go's ServeMux 307
   where Jetty answers 404. Decide whether either matters for the docs.
+
+## Note from CFG-15
+
+Docker-mode checks worth an e2e case, now that Docker mode reads the image template:
+
+- **Java log format.** Reaper's container log is in the image's pattern
+  (`%-6level [%d] [%t] %logger{5} - %msg %n`, UTC). `e2e/logcheck.go` and
+  `e2e/operator/check.sh` read both formats (continuation lines belong to the record before);
+  check one line of each of a few loggers byte-for-byte against the Java image's, and that
+  `REAPER_LOGGING_LOGGERS` raises one logger to DEBUG.
+- **TLS suites.** With `REAPER_SERVER_TLS_ENABLE=true`, the app port negotiates the
+  `jetty-default` suites of `internal/api/testdata/connectors/docker-tls-suites.txt` (unit-tested
+  by `TestConnectorTLSConfig_dockerSuites`); an e2e handshake against the image with one
+  `*_CBC_SHA` suite (refused) and one `*_CBC_SHA256` (accepted) would prove it end to end.
+- **Option A changes worth a case:** `REAPER_ENABLE_CROSS_ORIGIN=yes` (CORS on),
+  `REAPER_REPAIR_PARALLELISM=dc_parallel` (loads), `REAPER_LOGGING_APPENDERS_CONSOLE_LOG_FORMAT`
+  with `%highlight` (warned, default pattern, container starts), `JMX_ADDRESS_TRANSLATOR_TYPE`
+  set (warned, starts), and `REAPER_STORAGE_TYPE=sqlite` with `REAPER_MEMORY_STORAGE_DIRECTORY`
+  (the database lands there).

@@ -129,6 +129,7 @@ updates this table in the same commit and adds a forward note to every ticket th
 | `logging.NewHandlers(cfg Config, requestLog RequestLogConfig, stdout, stderr io.Writer) (slog.Handler, *RequestLog, io.Closer, error)` (one builder: shared sinks; `NewHandler` is it without a request log); `logging.RequestLogConfig{Type, TimeZone, Appenders}` (zero value: none), `RequestLogAccess`, `RequestLogClassic`, `RequestLogExternal`, `RequestLogger = "http.request"`; `Appender.DenyURIs` (uri filters); `AccessEvent`; `(*RequestLog).Log(ctx, AccessEvent)` (nil-safe); `config.Server.RequestLog`; `config.decodeAppenderOf(d, n, requestLog)` | 14 | 15, 16, 18 |
 | `api.Options.RequestLog *logging.RequestLog` (both chains; times from `Options.Clock`); `auth.NoteUser(ctx) (context.Context, func() string)` (the user `RolesAllowed` authenticates, for the classic `%u`) | 14 | 16, 18 |
 | `config.TemplateVarFor(path string) (string, bool)` | 15 | 16 |
+| `config.FromImage(lookup func(string) (string, bool)) (*Config, []Warning, error)` (Docker mode's entry: template, render, substitute, `FromYAML`, `Validate`; errors and warnings named after variables); `config.Load`, `LoggingEnvLoggers`, `GoTLSDefaults` removed | 15 | 16, 18 |
 
 ## Decisions
 
@@ -240,6 +241,8 @@ This list is the index.
 | CFG-14 | 15 | `Startup` returns the request log; Docker mode keeps none (`appenders: []`, `TestRenderImageConfig_noRequestLog`); `http.request` non-additive only with a request log |
 | CFG-14 | 16 | Release note: an absent `requestLog` logs every request to the console, as Java; refusals and deviations in `configuration.md`; a `runServer` test of a request-log file appender |
 | CFG-14 | 18 | e2e check of the access line; two API answers that differ outside the request log (`/healthcheck` timestamps' zone, `/x/../ping` 307) |
+| CFG-15 | 16 | `FromImage` and rule-2 error naming as the model for file errors; `TemplateVarFor` needs `[` → `.[` for violation paths; `time.Local` is UTC so `[%d]` prints UTC where Java prints the JVM zone (open question for file mode outside a container); `time/tzdata` embedded |
+| CFG-15 | 18 | Docker-mode e2e checks: Java log format (both formats read by `e2e/logcheck.go`), TLS suites (`jetty-default`), the option A changes worth a case |
 
 ## Batch reports
 
