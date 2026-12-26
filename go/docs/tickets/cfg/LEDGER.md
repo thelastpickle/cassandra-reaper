@@ -72,7 +72,7 @@ Status values: `todo` · `planned` · `in progress` · `merged` (CI pending) · 
 | [CFG-14](CFG-14-request-log.md) | Request log | 1d | 08, 13 | 3 | done | `cfg-14-request-log` | `3eabdc76` | 13 server cases + 14 YAML captures; `external` now supported |
 | [CFG-15](CFG-15-env-cutover.md) | Docker mode moves to the YAML pipeline | 2d | 03, 05, 07, 08, 10, 12 | 3 | done | `cfg-15-docker-yaml-pipeline` | `95e808b3` | Docker mode on `FromImage`; option A; **visible change**: Docker log format, TLS suites and option A; ~70 expectations now Java's |
 | [CFG-16](CFG-16-file-mode.md) | `reaper server <file>`, `schema-migration <file>` | 1.5d | 06, 08, 13, 14, 15 | 4 | done | `cfg-16-file-mode` | `d8311a29` | file mode on; 15 CLI captures; host zone for `%d` (both modes) |
-| [CFG-17](CFG-17-java-samples.md) | Every Java sample and test config loads as expected | 1d | 16 | 4 | todo | | | |
+| [CFG-17](CFG-17-java-samples.md) | Every Java sample and test config loads as expected | 1d | 16 | 4 | merged | `cfg-17-java-samples` | `219df4d8` | 18 files; read layer equals Java's `check` on all; refusals all have ledger reasons |
 | [CFG-18](CFG-18-e2e-docs.md) | End-to-end behavior and documentation | 1.5d | 16, 17 | 4 | todo | | | closes the epic |
 
 ## Batches
@@ -250,6 +250,7 @@ This list is the index.
 | CFG-15 | 16 | `FromImage` and rule-2 error naming as the model for file errors; `TemplateVarFor` needs `[` → `.[` for violation paths; `time.Local` is UTC so `[%d]` prints UTC where Java prints the JVM zone (open question for file mode outside a container); `time/tzdata` embedded |
 | CFG-16 | 17 | `FromFile`/`FileError`; substitution in comments (the packaged sample needs `REAPER_READ_USER*`); refusal reasons (no `persistenceStoragePath`, JMX); substituted values hidden in messages |
 | CFG-16 | 18 | `configFile`, `startServerFile`, `runBinary`, `freePort` helpers; exit codes; system zone decided; docs left to finish |
+| CFG-17 | 18 | `configuration.md` "Java's sample files"; Java's `check` writes log files, Go's read none; a packaged-sample e2e needs the four `REAPER_*` variables |
 | CFG-15 | 18 | Docker-mode e2e checks: Java log format (both formats read by `e2e/logcheck.go`), TLS suites (`jetty-default`), the option A changes worth a case |
 
 ## Batch reports
