@@ -56,12 +56,13 @@ server:
 YML
 }
 
-ALL="missing-file directory empty-file empty-file-check comment-only unknown-key bad-yaml one-violation two-violations undefined-var default-var bom valid migration-valid extra-arg server-no-file"
+ALL="missing-file directory empty-file empty-file-check comment-only unknown-key bad-yaml one-violation two-violations undefined-var default-var bom valid migration-valid extra-arg server-no-file packaged-sample"
 [ $# -eq 0 ] && set -- $ALL
 
 for c in "$@"; do
   file=$c.yml
   args=(server "$file")
+  envs=()
   case $c in
   missing-file) file=; args=(server nope.yml) ;;
   directory) file=; args=(server dir) ;;
@@ -79,11 +80,15 @@ for c in "$@"; do
   migration-valid) base > "$c.yml"; args=(schema-migration "$file") ;;
   extra-arg) file=; base > valid.yml; args=(server valid.yml other.yml) ;;
   server-no-file) file=; args=(server) ;;
+  # the packaged sample as shipped, with the two variables its users need: its comments'
+  # ${REAPER_READ_USER} is substituted too
+  packaged-sample) file=; cp ../cassandra-reaper-memory.yaml "$SCRATCH/"; args=(check cassandra-reaper-memory.yaml)
+    envs=(REAPER_AUTH_USER=u REAPER_AUTH_PASSWORD=p) ;;
   esac
   [ -n "$file" ] && cp "$c.yml" "$SCRATCH/"
   [ "$c" = extra-arg ] && cp valid.yml "$SCRATCH/"
   rm -rf "$SCRATCH/db"
-  ( cd "$SCRATCH" && exec env -u NOPE_X java -jar "$JAR" "${args[@]}" ) > "$c.out" 2>&1 &
+  ( cd "$SCRATCH" && exec env -u NOPE_X -u REAPER_READ_USER -u REAPER_READ_USER_PASSWORD ${envs[@]+"${envs[@]}"} java -jar "$JAR" "${args[@]}" ) > "$c.out" 2>&1 &
   pid=$!
   ready=
   for _ in $(seq 60); do

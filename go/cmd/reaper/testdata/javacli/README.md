@@ -27,5 +27,9 @@ What the captures show (the expected values of `internal/config`'s and `cmd/reap
 - **schema-migration `<file>`** migrates (`reaper.db` created) and exits 0.
 - **Extra argument** (`server valid.yml other.yml`): `unrecognized arguments: 'other.yml'`, the
   command's usage, exit 1.
+- **The packaged sample** (`packaged-sample`: `check` on `../cassandra-reaper-memory.yaml` as
+  shipped, `REAPER_AUTH_USER` and `REAPER_AUTH_PASSWORD` set): refused, `Cannot resolve variable
+  'REAPER_READ_USER'`, because substitution also runs in its commented-out read-only user. It
+  needs `REAPER_READ_USER` and `REAPER_READ_USER_PASSWORD` set (empty is enough) in Java too.
 - **`server` without a file**: Dropwizard builds the default configuration, which fails with a
   NullPointerException on `repairIntensity`, exit 1.

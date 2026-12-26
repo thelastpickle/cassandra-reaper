@@ -66,12 +66,13 @@ type app struct {
 	loops         sync.WaitGroup
 }
 
-// runServer runs the server until ctx ends, then shuts it down. It returns the exit code: 1
-// when the configuration is refused, startup fails, or shutdown overruns shutdownTimeout.
+// runServer runs the server from file (reaper server <file>; "" for Docker mode) until ctx
+// ends, then shuts it down. It returns the exit code: 1 when the configuration is refused,
+// startup fails, or shutdown overruns shutdownTimeout.
 //
 // Java: ReaperApplication.run, then Dropwizard's lifecycle at shutdown
-func runServer(ctx context.Context, environ []string, stdout, stderr io.Writer, deps appDeps) int {
-	cfg, root, requestLog, closer := startup(environ, stdout, stderr)
+func runServer(ctx context.Context, file string, environ []string, stdout, stderr io.Writer, deps appDeps) int {
+	cfg, root, requestLog, closer := startup(file, environ, stdout, stderr)
 	if cfg == nil {
 		return 1
 	}
