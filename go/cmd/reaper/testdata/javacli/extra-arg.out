@@ -1,0 +1,11 @@
+unrecognized arguments: 'other.yml'
+usage: java -jar cassandra-reaper-5.3.0-SNAPSHOT.jar
+       server [-h] [file]
+
+Runs the Dropwizard application as an HTTP server
+
+positional arguments:
+  file                   application configuration file
+
+named arguments:
+  -h, --help             show this help message and exit
