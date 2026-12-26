@@ -144,7 +144,13 @@ Run by hand on 2026-12-21 (`make image` at `VERSION=dev`, Trivy 0.69.1, `--ignor
 
 - smoke test (`internal/tools/imagecheck/smoke.sh`, also run by CI): `/ping` 204,
   `/webui/js/app.js` 200 (the embedded UI), `:8081/healthcheck` 200, the CA bundle present, system
-  directories root-owned and Reaper's 1001-owned, image user `1001:1001`;
+  directories root-owned and Reaper's 1001-owned, image user `1001:1001`. Since CFG-18 it also
+  runs three more containers: `REAPER_LOGGING_LOGGERS='{io.cassandrareaper.ReaperApplication: DEBUG}'`
+  shows that logger's DEBUG line and no other's (the first container's lines are checked against
+  the image's pattern); `JMX_ADDRESS_TRANSLATOR_TYPE=ec2MultiRegion` starts and warns that it is
+  ignored; and the image's template mounted read-only at `/etc/cassandra-reaper/cassandra-reaper.yml`
+  with its own console `logFormat` serves `/ping` and prints every line in that format (last run
+  by hand on 2026-12-26, Docker 29.9.3: `PASS`);
 - operator-like run (`--read-only --user 1000:1000`, tmpfs on `/tmp`, `/var/tmp/cassandra-reaper`
   and `/etc/cassandra-reaper/config`, a volume group-owned by 1000 as `fsGroup` leaves it, at
   `/var/lib/cassandra-reaper/storage`): passes the smoke test, `reaper.db` written as 1000:1000;
