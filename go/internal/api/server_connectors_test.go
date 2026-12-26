@@ -285,7 +285,8 @@ func TestServerConnectors_bindHost(t *testing.T) {
 	}
 }
 
-// File mode's errors name the connector; Docker mode's (GoTLSDefaults) stay tlsstore's own.
+// TLS errors name the connector, in Docker mode too since CFG-15 (GoTLSDefaults kept tlsstore's
+// own).
 func TestServerConnectors_tlsErrors(t *testing.T) {
 	bad := httpsConnector(0)
 	bad.HTTPS.KeyStorePassword = "not-the-password"
@@ -296,8 +297,8 @@ func TestServerConnectors_tlsErrors(t *testing.T) {
 	}
 
 	missing := filepath.Join(t.TempDir(), "missing.jks")
-	_, err = New(Options{Config: tlsConfig(false, missing), Storage: newTestStorage(t)})
-	if err == nil || !strings.HasPrefix(err.Error(), "read keystore "+missing+": ") {
-		t.Errorf("Docker mode: err = %v, want tlsstore's own", err)
+	_, err = New(Options{Config: tlsConfig(t, false, missing), Storage: newTestStorage(t)})
+	if err == nil || !strings.HasPrefix(err.Error(), "server.applicationConnectors.[0]: read keystore "+missing+": ") {
+		t.Errorf("Docker mode: err = %v, want tlsstore's, under the connector's path", err)
 	}
 }

@@ -22,9 +22,10 @@ import (
 //     refusal or a violation at a path TemplateVarFor maps names its variable.
 //   - A REAPER_LOGGING_APPENDERS_CONSOLE_LOG_FORMAT that Go refuses is warned about, and the
 //     image default pattern is used instead.
-//   - A template warning is kept only when env sets the variable its path comes from, under that
-//     variable's name, and not when IgnoredVarWarnings names the variable already. A warning at
-//     a path no placeholder holds (a template of one's own) is kept as it is.
+//   - A template warning is kept only when env sets the variable its path comes from to a value
+//     other than the Dockerfile's, under that variable's name, and not when IgnoredVarWarnings
+//     names the variable already. A warning at a path no placeholder holds (a template of one's
+//     own) is kept as it is.
 //   - REAPER_SERVER_TLS_ENABLE other than true is warned about: any non-empty value enables TLS.
 //   - Storage type sqlite (any case, Go only) keeps REAPER_MEMORY_STORAGE_DIRECTORY, which the
 //     image writes only for memory.
@@ -41,8 +42,6 @@ const jmxTranslatorPrefix = "JMX_ADDRESS_TRANSLATOR_"
 
 // logFormatPath is where the template pastes REAPER_LOGGING_APPENDERS_CONSOLE_LOG_FORMAT.
 const logFormatPath = "logging.appenders.[0].logFormat"
-
-const envLoggingConsoleLogFormat = "REAPER_LOGGING_APPENDERS_CONSOLE_LOG_FORMAT"
 
 func fromImage(template []byte, env func(string) (string, bool)) (*Config, []Warning, error) {
 	hidden := func(name string) (string, bool) {
@@ -186,12 +185,23 @@ func imageWarnings(warnings []Warning, env func(string) (string, bool)) []Warnin
 		switch {
 		case !ok:
 			out = append(out, w)
-		case !isSet(env, name) || ignoredVar(name):
+		case !setOffDefault(env, name) || ignoredVar(name):
 		default:
 			out = append(out, Warning{Var: name, Message: name + strings.TrimPrefix(w.Message, w.Var)})
 		}
 	}
 	return out
+}
+
+// setOffDefault reports whether env sets name to a value other than the Dockerfile's: the image's
+// ENV block sets every variable it lists, so a value equal to it is no setting of the
+// operator's (IgnoredVarWarnings skips such values too).
+func setOffDefault(env func(string) (string, bool), name string) bool {
+	v, ok := env(name)
+	if def, listed := imageEnvDefaults[name]; listed && v == def {
+		return false
+	}
+	return ok
 }
 
 func isSet(env func(string) (string, bool), name string) bool {

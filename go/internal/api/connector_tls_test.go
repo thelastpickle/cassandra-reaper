@@ -320,56 +320,74 @@ func TestConnectorTLSConfig_cipherSuites(t *testing.T) {
 	}
 }
 
-// GoTLSDefaults is the tls.Config Docker mode has always served (the former serverTLSConfig).
-func TestConnectorTLSConfig_goTLSDefaults(t *testing.T) {
-	keystore := serverKeystore(t)
-	trust := filepath.Join(tlsTestdata, "truststore.p12")
-	for _, need := range []bool{false, true} {
-		h := &config.HTTPSConnector{
-			KeyStorePath: keystore, KeyStorePassword: "changeit", TrustStorePath: trust, TrustStorePassword: "changeit",
-			NeedClientAuth: need, GoTLSDefaults: true,
-			// Ignored under GoTLSDefaults:
-			SupportedProtocols: []string{"TLSv1.3"}, CertAlias: "nope", WantClientAuth: true,
-		}
-		tc, err := connectorTLSConfig(h)
-		if err != nil {
-			t.Fatal(err)
-		}
-		ks, err := tlsstore.LoadStore(keystore, "changeit")
-		if err != nil {
-			t.Fatal(err)
-		}
-		ts, err := tlsstore.LoadStore(trust, "changeit")
-		if err != nil {
-			t.Fatal(err)
-		}
-		pool := x509.NewCertPool()
-		for _, c := range ts.Trusted {
-			pool.AddCert(c)
-		}
-		wantAuth := tls.NoClientCert
-		if need {
-			wantAuth = tls.RequireAndVerifyClientCert
-		}
-		want := &tls.Config{Certificates: ks.Certificates, MinVersion: tls.VersionTLS12, ClientAuth: wantAuth, ClientCAs: pool}
-		if !tc.ClientCAs.Equal(want.ClientCAs) || tc.ClientAuth != want.ClientAuth || tc.MinVersion != want.MinVersion ||
-			tc.MaxVersion != 0 || tc.CipherSuites != nil || tc.GetCertificate != nil || len(tc.Certificates) != 1 ||
-			!tc.Certificates[0].Leaf.Equal(want.Certificates[0].Leaf) {
-			t.Errorf("need=%v: got %+v, want %+v", need, tc, want)
+// Docker mode's https connector (config.FromImage of the image's configure-server.sh block)
+// serves Java's TLS 1.2 suites, Jetty's defaults: docker-tls-suites.txt's jetty-default section
+// (CFG-15, decided change 2; Docker mode served go-default before).
+func TestConnectorTLSConfig_dockerSuites(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join("testdata", "connectors", "docker-tls-suites.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	sections := map[string][]string{}
+	var section string
+	for _, line := range strings.Split(string(raw), "\n") {
+		switch {
+		case strings.HasPrefix(line, "["):
+			section = strings.TrimSuffix(strings.TrimPrefix(line, "["), "]")
+		case line != "" && !strings.HasPrefix(line, "#"):
+			sections[section] = append(sections[section], line)
 		}
 	}
-	h := &config.HTTPSConnector{KeyStorePath: keystore, KeyStorePassword: "changeit", GoTLSDefaults: true}
+	h := dockerHTTPS(t, false, serverKeystore(t))
 	tc, err := connectorTLSConfig(h)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if tc.ClientCAs != nil {
-		t.Error("no trust store: ClientCAs set; Docker mode leaves it nil (the key store is not the trust store)")
+	var names []string
+	for _, id := range tc.CipherSuites {
+		names = append(names, tls.CipherSuiteName(id))
 	}
-	h.KeyStorePath = filepath.Join(tlsTestdata, "truststore.p12")
-	if _, err := connectorTLSConfig(h); err == nil || !strings.Contains(err.Error(), "no private key in "+h.KeyStorePath) {
-		t.Errorf("err = %v, want no private key in %s", err, h.KeyStorePath)
+	slices.Sort(names)
+	if want := sections["jetty-default"]; len(want) == 0 || !slices.Equal(names, want) {
+		t.Errorf("Docker mode's suites = %v, want jetty-default %v", names, want)
 	}
+	// What file mode serves for the same keys.
+	file, err := connectorTLSConfig(&config.HTTPSConnector{KeyStorePath: h.KeyStorePath, KeyStorePassword: "changeit",
+		KeyStoreType: "JKS", TrustStorePassword: "changeit", TrustStoreType: "JKS", ExcludedProtocols: h.ExcludedProtocols})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(file.CipherSuites, tc.CipherSuites) || file.MinVersion != tc.MinVersion || file.MaxVersion != tc.MaxVersion {
+		t.Errorf("Docker mode %+v differs from file mode %+v", tc, file)
+	}
+	addr := tlsProbe(t, tc)
+	for _, name := range sections["only in go-default: Docker mode would stop accepting these"] {
+		c := probeClient(t, "", "", "")
+		c.MaxVersion = tls.VersionTLS12
+		c.CipherSuites = []uint16{suiteID(t, name)}
+		if _, err := dialProbe(addr, c); err == nil && strings.Contains(name, "_RSA_") {
+			t.Errorf("%s was negotiated", name)
+		}
+	}
+	for _, name := range sections["only in jetty-default: Docker mode would start accepting these"] {
+		c := probeClient(t, "", "", "")
+		c.MaxVersion = tls.VersionTLS12
+		c.CipherSuites = []uint16{suiteID(t, name)}
+		if _, err := dialProbe(addr, c); err != nil && strings.Contains(name, "_RSA_") {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}
+
+func suiteID(t *testing.T, name string) uint16 {
+	t.Helper()
+	for _, s := range append(tls.CipherSuites(), tls.InsecureCipherSuites()...) {
+		if s.Name == name {
+			return s.ID
+		}
+	}
+	t.Fatalf("no cipher suite %s", name)
+	return 0
 }
 
 func TestJettyX509_matches(t *testing.T) {

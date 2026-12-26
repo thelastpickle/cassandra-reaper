@@ -124,7 +124,7 @@ fi
 k logs "$REAPER_POD" -c reaper >"$WORK/reaper-$MODE.log"
 k logs "$REAPER_POD" -c reaper-schema-init >"$WORK/reaper-schema-init-$MODE.log"
 if [[ "$MODE" == go ]]; then
-  errors=$(grep -hE '^(time=[^ ]+ )?level=ERROR |^panic: |^fatal error: |^reaper: ' "$WORK/reaper-$MODE.log" "$WORK/reaper-schema-init-$MODE.log" || true)
+  errors=$(grep -hE '^(time=[^ ]+ )?level=ERROR |^ERROR +\[|^panic: |^fatal error: |^reaper: ' "$WORK/reaper-$MODE.log" "$WORK/reaper-schema-init-$MODE.log" || true)
   warns=$(grep -h 'is set but ignored by Go Reaper' "$WORK/reaper-$MODE.log" | sed -E 's/.*var=([A-Z_]+).*/\1/' | sort -u | tr '\n' ' ' || true)
   log "ignored-variable warnings (accepted, by design): ${warns:-none}"
 else

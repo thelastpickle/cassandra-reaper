@@ -28,16 +28,16 @@ func TestDockerfileEnv_knownAndDefault(t *testing.T) {
 	}
 
 	lookup := func(name string) (string, bool) { v, ok := env[name]; return v, ok }
-	got, _, err := Load(lookup)
+	got, _, err := FromImage(lookup)
 	if err != nil {
-		t.Fatalf("Load(Dockerfile env): %v", err)
+		t.Fatalf("FromImage(Dockerfile env): %v", err)
 	}
-	want, _, err := Load(func(string) (string, bool) { return "", false })
+	want, _, err := FromImage(func(string) (string, bool) { return "", false })
 	if err != nil {
-		t.Fatalf("Load(empty env): %v", err)
+		t.Fatalf("FromImage(empty env): %v", err)
 	}
 	if !reflect.DeepEqual(got, want) {
-		t.Errorf("Load(Dockerfile env) differs from the defaults:\n got %+v\nwant %+v", got, want)
+		t.Errorf("FromImage(Dockerfile env) differs from the defaults:\n got %+v\nwant %+v", got, want)
 	}
 
 	environ := make([]string, 0, len(env))

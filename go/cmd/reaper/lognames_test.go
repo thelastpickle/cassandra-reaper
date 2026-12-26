@@ -5,6 +5,7 @@ import (
 	"net"
 	"net/http"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strings"
 	"testing"
@@ -13,8 +14,8 @@ import (
 
 const tlsTestdata = "../../internal/management/tlsstore/testdata"
 
-// Every line the server logs, from the first startup warning to the last shutdown line, holds
-// exactly one non-empty logger attribute. The startup warns (REAPER_REPAIR_RUN_THREADS), logs
+// Every record the server logs, from the first startup warning to the last shutdown line, holds
+// exactly one logger name. The startup warns (REAPER_REPAIR_RUN_THREADS), logs
 // at DEBUG, serves HTTPS on the app port, gets a plain-text write there (net/http's error log)
 // and stops.
 func TestServer_everyRecordNamed(t *testing.T) {
@@ -70,19 +71,33 @@ func TestServer_everyRecordNamed(t *testing.T) {
 	}
 	waitGoroutines(t, goroutinesBefore)
 
+	// CFG-15 (decided change 1): Docker mode prints the image's pattern,
+	// "%-6level [%d] [%t] %logger{5} - %msg %n": each record starts with its level, and %logger
+	// prints the name (logback's ROOT when there is none). A message or an error may continue on
+	// lines of their own, which start with no level.
 	log := s.out.String()
-	for _, want := range []string{"REAPER_REPAIR_RUN_THREADS", "level=DEBUG", "http: TLS handshake error", "Reaper stopped"} {
+	for _, want := range []string{"var=REAPER_REPAIR_RUN_THREADS ", "\nDEBUG  [", "http: TLS handshake error", "Reaper stopped"} {
 		if !strings.Contains(log, want) {
 			t.Errorf("log lacks %q", want)
 		}
 	}
+	record := regexp.MustCompile(`^(TRACE|DEBUG|INFO|WARN|ERROR) +\[[^]]+\] \[main\] (\S+) - `)
 	var bad []string
+	records := 0
 	for line := range strings.SplitSeq(strings.TrimSuffix(log, "\n"), "\n") {
-		if strings.Count(line, " logger=") != 1 || strings.Contains(line, " logger= ") || strings.HasSuffix(line, " logger=") {
+		m := record.FindStringSubmatch(line)
+		if m == nil {
+			continue // a continuation line
+		}
+		records++
+		if m[2] == "ROOT" || strings.Contains(line, " logger=") {
 			bad = append(bad, line)
 		}
 	}
+	if records < 20 {
+		t.Errorf("only %d records in the log:\n%s", records, log)
+	}
 	if len(bad) > 0 {
-		t.Errorf("%d of the log lines lack exactly one non-empty logger attribute:\n%s", len(bad), strings.Join(bad, "\n"))
+		t.Errorf("%d of the records lack exactly one logger name:\n%s", len(bad), strings.Join(bad, "\n"))
 	}
 }

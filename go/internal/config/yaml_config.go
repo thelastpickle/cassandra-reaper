@@ -323,7 +323,6 @@ func javaDefaults() *Config {
 		HTTPManagement:                         HTTPManagement{ManagementAPIPort: 8080, MgmtAPIMetricsPort: 9000},
 		AccessControl:                          AccessControl{SessionTimeout: javaTenMinutes, Users: []User{}},
 		Logging:                                logging.DefaultConfig(),
-		LoggingEnvLoggers:                      []FlowEntry{},
 	}
 	defaultServerConnectors(&c.Server)
 	return c

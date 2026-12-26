@@ -7,14 +7,14 @@ import (
 	"github.com/thelastpickle/cassandra-reaper/go/internal/core"
 )
 
-// TestConfig returns a fresh copy of the engine tests' configuration: what config.Load yields
+// TestConfig returns a fresh copy of the engine tests' configuration: what config.FromImage yields
 // for an empty environment, with the values Java's TestRepairConfiguration.defaultConfig sets.
 //
 // Java: TestRepairConfiguration.defaultConfig
 func TestConfig() *config.Config {
-	c, _, err := config.Load(func(string) (string, bool) { return "", false })
+	c, _, err := config.FromImage(func(string) (string, bool) { return "", false })
 	if err != nil {
-		panic("enginetest: config.Load with an empty environment failed: " + err.Error())
+		panic("enginetest: config.FromImage with an empty environment failed: " + err.Error())
 	}
 	c.EnableCrossOrigin = true
 	c.HangingRepairTimeoutMins = 30

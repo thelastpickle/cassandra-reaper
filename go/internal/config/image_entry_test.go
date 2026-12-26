@@ -12,8 +12,8 @@ import (
 	"github.com/thelastpickle/cassandra-reaper/go/internal/config/yamldoc"
 )
 
-// imageLogFormat is the image's REAPER_LOGGING_APPENDERS_CONSOLE_LOG_FORMAT, unquoted.
-const imageLogFormat = "%-6level [%d] [%t] %logger{5} - %msg %n"
+// imagePattern is the image's REAPER_LOGGING_APPENDERS_CONSOLE_LOG_FORMAT, unquoted.
+const imagePattern = "%-6level [%d] [%t] %logger{5} - %msg %n"
 
 func mustFromImage(t *testing.T, env map[string]string) (*Config, []Warning) {
 	t.Helper()
@@ -142,7 +142,7 @@ func TestFromImage_logFormatFallsBack(t *testing.T) {
 	// Quoted, as the image's own default: a plain scalar cannot start with %.
 	for _, format := range []string{`"%X{a} %msg%n"`, `"%highlight(%msg)%n"`} {
 		c, w := mustFromImage(t, map[string]string{"REAPER_LOGGING_APPENDERS_CONSOLE_LOG_FORMAT": format})
-		if got := c.Logging.Appenders[0].LogFormat; got != imageLogFormat {
+		if got := c.Logging.Appenders[0].LogFormat; got != imagePattern {
 			t.Errorf("%q: LogFormat = %q, want the image default", format, got)
 		}
 		if len(w) != 1 || w[0].Var != "REAPER_LOGGING_APPENDERS_CONSOLE_LOG_FORMAT" ||
@@ -179,6 +179,13 @@ func TestFromImage_templateWarnings(t *testing.T) {
 	}
 	if iw := IgnoredVarWarnings(environOf(env), c); len(iw) != 1 || iw[0].Var != "REAPER_JMX_PORTS" {
 		t.Errorf("REAPER_JMX_PORTS: IgnoredVarWarnings %v, want one", iw)
+	}
+	// The image's ENV block sets every variable to its default: a variable at its default is not
+	// set for this rule, or every container would warn.
+	env = dockerfileEnv(t)
+	env["REAPER_HTTP_MANAGEMENT_ENABLE"] = "true"
+	if _, w := mustFromImage(t, env); len(w) != 0 {
+		t.Errorf("Dockerfile ENV: warnings %v, want none", w)
 	}
 	_, w = mustFromImage(t, map[string]string{"REAPER_HTTP_MANAGEMENT_ENABLE": "true", "REAPER_USE_ADDRESS_TRANSLATOR": "true"})
 	want := []Warning{{Var: "REAPER_USE_ADDRESS_TRANSLATOR", Message: "REAPER_USE_ADDRESS_TRANSLATOR is set but ignored by Go Reaper (JMX is not supported)"}}

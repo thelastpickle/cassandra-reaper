@@ -182,24 +182,34 @@ func tlsClient(t *testing.T, withCert bool) *http.Client {
 	return &http.Client{Transport: &http.Transport{TLSClientConfig: cfg}, Timeout: 5 * time.Second}
 }
 
-// tlsConfig is the https application connector Docker mode serves (config.Load's).
-func tlsConfig(clientAuth bool, keystore string) *config.Config {
+// dockerHTTPS is the https application connector Docker mode serves: config.FromImage's, with
+// the test trust store.
+func dockerHTTPS(t *testing.T, clientAuth bool, keystore string) *config.HTTPSConnector {
+	t.Helper()
+	env := map[string]string{
+		"REAPER_SERVER_TLS_ENABLE":          "true",
+		"REAPER_SERVER_TLS_KEYSTORE_PATH":   keystore,
+		"REAPER_SERVER_TLS_TRUSTSTORE_PATH": filepath.Join(tlsTestdata, "truststore.p12"),
+		"REAPER_SERVER_TLS_CLIENT_AUTH":     strconv.FormatBool(clientAuth),
+	}
+	c, _, err := config.FromImage(func(name string) (string, bool) { v, ok := env[name]; return v, ok })
+	if err != nil {
+		t.Fatal(err)
+	}
+	return c.Server.ApplicationConnectors[0].HTTPS
+}
+
+// tlsConfig is testConfig with Docker mode's https application connector.
+func tlsConfig(t *testing.T, clientAuth bool, keystore string) *config.Config {
 	cfg := testConfig()
 	app := &cfg.Server.ApplicationConnectors[0]
 	app.Type = "https"
-	app.HTTPS = &config.HTTPSConnector{
-		KeyStorePath:       keystore,
-		KeyStorePassword:   "changeit",
-		TrustStorePath:     filepath.Join(tlsTestdata, "truststore.p12"),
-		TrustStorePassword: "changeit",
-		NeedClientAuth:     clientAuth,
-		GoTLSDefaults:      true,
-	}
+	app.HTTPS = dockerHTTPS(t, clientAuth, keystore)
 	return cfg
 }
 
 func TestServer_tls(t *testing.T) {
-	s := newTestServer(t, tlsConfig(false, serverKeystore(t)))
+	s := newTestServer(t, tlsConfig(t, false, serverKeystore(t)))
 	startServer(t, s)
 	if got := get(t, tlsClient(t, false), "https://"+s.AppAddr().String()+"/ping"); got.StatusCode != http.StatusNoContent {
 		t.Errorf("https /ping: %d", got.StatusCode)
@@ -210,7 +220,7 @@ func TestServer_tls(t *testing.T) {
 }
 
 func TestServer_tlsClientAuth(t *testing.T) {
-	s := newTestServer(t, tlsConfig(true, serverKeystore(t)))
+	s := newTestServer(t, tlsConfig(t, true, serverKeystore(t)))
 	startServer(t, s)
 	url := "https://" + s.AppAddr().String() + "/ping"
 	if resp, err := tlsClient(t, false).Get(url); err == nil {
@@ -224,22 +234,26 @@ func TestServer_tlsClientAuth(t *testing.T) {
 
 func TestServer_tlsBadKeystore(t *testing.T) {
 	missing := filepath.Join(t.TempDir(), "missing.jks")
-	_, err := New(Options{Config: tlsConfig(false, missing), Storage: newTestStorage(t)})
+	_, err := New(Options{Config: tlsConfig(t, false, missing), Storage: newTestStorage(t)})
 	if err == nil || !strings.Contains(err.Error(), missing) {
 		t.Errorf("err = %v, want one naming %s", err, missing)
 	}
 }
 
+// CFG-15 (decided change 2): Docker mode reads the key store as Java does: one without a usable
+// key starts and fails each handshake (GoTLSDefaults refused it at startup).
 func TestServer_tlsKeystoreWithoutKeyGoExtra(t *testing.T) {
 	trust := filepath.Join(tlsTestdata, "truststore.p12")
-	_, err := New(Options{Config: tlsConfig(false, trust), Storage: newTestStorage(t)})
-	if err == nil || !strings.Contains(err.Error(), "no private key in "+trust) {
-		t.Errorf("err = %v, want no private key in %s", err, trust)
+	s := newTestServer(t, tlsConfig(t, false, trust))
+	startServer(t, s)
+	if resp, err := tlsClient(t, false).Get("https://" + s.AppAddr().String() + "/ping"); err == nil {
+		_ = resp.Body.Close()
+		t.Errorf("a key store without a key served %d, want a TLS failure", resp.StatusCode)
 	}
 }
 
 func TestServer_tlsBadTruststoreGoExtra(t *testing.T) {
-	cfg := tlsConfig(false, serverKeystore(t))
+	cfg := tlsConfig(t, false, serverKeystore(t))
 	h := cfg.Server.ApplicationConnectors[0].HTTPS
 	h.TrustStorePath = filepath.Join(t.TempDir(), "missing-trust.jks")
 	_, err := New(Options{Config: cfg, Storage: newTestStorage(t)})

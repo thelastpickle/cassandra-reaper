@@ -33,11 +33,8 @@ import (
 // Deviation: disableSniHostCheck has nothing to disable. With it false, Jetty answers 400 to a
 // request whose Host does not match the served certificate; Go has no such check and serves it.
 //
-// GoTLSDefaults (Docker mode until CFG-15) keeps the configuration Docker mode has always had.
+// Docker mode's connector (the image's configure-server.sh block) is read the same way (CFG-15).
 func connectorTLSConfig(h *config.HTTPSConnector) (*tls.Config, error) {
-	if h.GoTLSDefaults {
-		return goDefaultsTLSConfig(h)
-	}
 	ks, err := tlsstore.LoadStore(h.KeyStorePath, h.KeyStorePassword)
 	if err != nil {
 		return nil, err
@@ -69,40 +66,6 @@ func connectorTLSConfig(h *config.HTTPSConnector) (*tls.Config, error) {
 		tc.ClientAuth = tls.RequireAndVerifyClientCert
 	case h.WantClientAuth:
 		tc.ClientAuth = tls.VerifyClientCertIfGiven
-	}
-	return tc, nil
-}
-
-// goDefaultsTLSConfig is the https connector configure-server.sh writes, as Docker mode has
-// always served it: every key of the key store (crypto/tls picks one by SNI), the trust store's
-// certificates as client CAs only when a trust store is given, needClientAuth as
-// RequireAndVerifyClientCert, crypto/tls's defaults with TLS 1.2 as the minimum.
-func goDefaultsTLSConfig(h *config.HTTPSConnector) (*tls.Config, error) {
-	ks, err := tlsstore.LoadStore(h.KeyStorePath, h.KeyStorePassword)
-	if err != nil {
-		return nil, err
-	}
-	if len(ks.Certificates) == 0 {
-		return nil, fmt.Errorf("no private key in %s", h.KeyStorePath)
-	}
-	tc := &tls.Config{
-		Certificates: ks.Certificates,
-		MinVersion:   tls.VersionTLS12,
-		ClientAuth:   tls.NoClientCert,
-	}
-	if h.TrustStorePath != "" {
-		ts, err := tlsstore.LoadStore(h.TrustStorePath, h.TrustStorePassword)
-		if err != nil {
-			return nil, err
-		}
-		pool := x509.NewCertPool()
-		for _, cert := range ts.Trusted {
-			pool.AddCert(cert)
-		}
-		tc.ClientCAs = pool
-	}
-	if h.NeedClientAuth {
-		tc.ClientAuth = tls.RequireAndVerifyClientCert
 	}
 	return tc, nil
 }

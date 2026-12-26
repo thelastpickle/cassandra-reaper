@@ -247,7 +247,9 @@ func TestServer_startupErrorExits1(t *testing.T) {
 	if code != 1 {
 		t.Fatalf("exit code = %d, want 1", code)
 	}
-	if !strings.Contains(out.String(), `msg="Reaper failed to start" logger=io.cassandrareaper.ReaperApplication error="ACCESS CONTROL: User configuration missing username.`) {
+	// CFG-15 (decided change 1): the image's pattern; the error's text follows on its own line,
+	// as logback's implicit %ex prints a throwable.
+	if !strings.Contains(out.String(), "] [main] i.c.ReaperApplication - Reaper failed to start \nACCESS CONTROL: User configuration missing username.") {
 		t.Errorf("log lacks auth.New's error: %s", out.String())
 	}
 	if !strings.Contains(out.String(), "SQLite connection closed") {
@@ -324,11 +326,11 @@ func TestServer_stopsWithARunningRepair(t *testing.T) {
 }
 
 // The facade gets clusterTimeoutInDays and datacenterAvailability from the config; in env mode
-// Load gives Java's getter default, 7.
+// FromImage gives Java's getter default, 7.
 //
 // Java: ClusterFacade reads context.config.getClusterTimeoutInDays()
 func TestClusterFacadeConfig_fromConfig(t *testing.T) {
-	cfg, _, err := config.Load(func(string) (string, bool) { return "", false })
+	cfg, _, err := config.FromImage(func(string) (string, bool) { return "", false })
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"strings"
 	"testing"
+
+	"github.com/thelastpickle/cassandra-reaper/go/internal/logging"
 )
 
 func environOf(m map[string]string) []string {
@@ -71,7 +73,8 @@ func TestStartup_operatorLocalStorage(t *testing.T) {
 		t.Fatalf("log =\n%s\nwant %d lines", buf.String(), len(want))
 	}
 	for i, name := range want {
-		if !strings.Contains(lines[i], "level=WARN") || !strings.Contains(lines[i], "var="+name) {
+		// CFG-15 (decided change 1): the image's pattern, "%-6level [%d] [%t] %logger{5} - %msg %n".
+		if !strings.HasPrefix(lines[i], "WARN   [") || !strings.Contains(lines[i], " var="+name+" ") {
 			t.Errorf("line %d = %q, want a WARN with var=%s", i, lines[i], name)
 		}
 	}
@@ -80,18 +83,41 @@ func TestStartup_operatorLocalStorage(t *testing.T) {
 	}
 }
 
+// CFG-15: REAPER_LOGGING_LOGGERS applies (decided change 1), so it is no longer warned about:
+// the per-logger level takes effect instead. Load's warning about it was this test's subject; a
+// FromImage warning (REAPER_SERVER_TLS_ENABLE's) is logged as Load's was.
 func TestStartup_loadWarningsLogged(t *testing.T) {
 	env := map[string]string{
 		"REAPER_HTTP_MANAGEMENT_ENABLE":   "true",
 		"REAPER_MEMORY_STORAGE_DIRECTORY": t.TempDir(),
-		"REAPER_LOGGING_LOGGERS":          "{io.cassandrareaper: DEBUG}",
+		"REAPER_LOGGING_LOGGERS":          "{io.cassandrareaper.service: DEBUG}",
+		// The console's threshold (INFO in the image) drops DEBUG lines, as logback's does.
+		"REAPER_LOGGING_APPENDERS_CONSOLE_THRESHOLD": "ALL",
 	}
 	var buf bytes.Buffer
+	_, log, _, _, err := Startup(environOf(env), &buf)
+	if err != nil {
+		t.Fatalf("Startup: %v", err)
+	}
+	if buf.Len() != 0 {
+		t.Errorf("log = %q, want no warning", buf.String())
+	}
+	logging.Named(log, "io.cassandrareaper.service.RepairRunner").Debug("debug on")
+	logging.Named(log, "io.cassandrareaper.ReaperApplication").Debug("debug off")
+	if got := buf.String(); !strings.HasPrefix(got, "DEBUG  [") || !strings.Contains(got, " i.c.s.RepairRunner - debug on \n") ||
+		strings.Contains(got, "debug off") {
+		t.Errorf("log = %q, want the service logger at DEBUG only", got)
+	}
+
+	env["REAPER_LOGGING_LOGGERS"] = "{}"
+	env["REAPER_SERVER_TLS_ENABLE"] = "yes"
+	env["REAPER_SERVER_TLS_KEYSTORE_PATH"] = "/ks"
+	buf.Reset()
 	if _, _, _, _, err := Startup(environOf(env), &buf); err != nil {
 		t.Fatalf("Startup: %v", err)
 	}
-	if !strings.Contains(buf.String(), "level=WARN") || !strings.Contains(buf.String(), "var=REAPER_LOGGING_LOGGERS") {
-		t.Errorf("log = %q, want the Load warning for REAPER_LOGGING_LOGGERS", buf.String())
+	if got := buf.String(); !strings.HasPrefix(got, "WARN   [") || !strings.Contains(got, " var=REAPER_SERVER_TLS_ENABLE ") {
+		t.Errorf("log = %q, want the FromImage warning for REAPER_SERVER_TLS_ENABLE", got)
 	}
 }
 
@@ -132,19 +158,20 @@ func TestStartup_warningsNamed(t *testing.T) {
 	if len(lines) == 0 || lines[0] == "" {
 		t.Fatal("no warning logged")
 	}
+	// CFG-15 (decided change 1): %logger{5} prints the name abbreviated, as logback does.
 	for _, line := range lines {
-		if strings.Count(line, " logger=") != 1 || !strings.Contains(line, " logger="+reaperApplicationLogger+" ") {
-			t.Errorf("line %q: want one logger=%s", line, reaperApplicationLogger)
+		if strings.Count(line, "ReaperApplication") != 1 || !strings.Contains(line, "] [main] i.c.ReaperApplication - ") {
+			t.Errorf("line %q: want one i.c.ReaperApplication", line)
 		}
 	}
 	buf.Reset()
 	log.Info("x")
-	if strings.Contains(buf.String(), "logger=") {
-		t.Errorf("the returned logger is named: %q", buf.String())
+	if got := buf.String(); strings.Contains(got, "ReaperApplication") || !strings.HasSuffix(got, "] [main] ROOT - x \n") {
+		t.Errorf("the returned logger is named: %q", got)
 	}
 }
 
-// Env mode (Docker) has no request log: Load leaves Server.RequestLog empty (CFG-14).
+// Env mode (Docker) has no request log: the template writes requestLog: appenders: [] (CFG-14).
 func TestStartup_noRequestLog(t *testing.T) {
 	env := dockerfileEnv(t)
 	env["REAPER_HTTP_MANAGEMENT_ENABLE"] = "true"
@@ -156,5 +183,33 @@ func TestStartup_noRequestLog(t *testing.T) {
 	}
 	if requestLog != nil || cfg.Server.RequestLog.Type != "" || len(cfg.Server.RequestLog.Appenders) != 0 {
 		t.Errorf("request log %v, config %+v", requestLog, cfg.Server.RequestLog)
+	}
+}
+
+// JMX_ADDRESS_TRANSLATOR_* (decided change 3): the container starts, the translator is never
+// rendered, and the ignored-variable warning names each variable, never its value.
+func TestStartup_jmxAddressTranslatorIgnored(t *testing.T) {
+	env := map[string]string{
+		"REAPER_HTTP_MANAGEMENT_ENABLE":   "true",
+		"REAPER_MEMORY_STORAGE_DIRECTORY": t.TempDir(),
+		"JMX_ADDRESS_TRANSLATOR_TYPE":     "multiIpPerNode",
+		"JMX_ADDRESS_TRANSLATOR_MAPPING":  "10.0.0.1:192.0.2.1",
+	}
+	var buf bytes.Buffer
+	if _, _, _, _, err := Startup(environOf(env), &buf); err != nil {
+		t.Fatalf("Startup: %v", err)
+	}
+	lines := strings.Split(strings.TrimSuffix(buf.String(), "\n"), "\n")
+	want := []string{"JMX_ADDRESS_TRANSLATOR_MAPPING", "JMX_ADDRESS_TRANSLATOR_TYPE"}
+	if len(lines) != len(want) {
+		t.Fatalf("log =\n%s\nwant %d lines", buf.String(), len(want))
+	}
+	for i, name := range want {
+		if !strings.HasPrefix(lines[i], "WARN   [") || !strings.Contains(lines[i], " - "+name+" is set but ignored by Go Reaper (JMX is not supported) var="+name+" ") {
+			t.Errorf("line %d = %q", i, lines[i])
+		}
+	}
+	if strings.Contains(buf.String(), "192.0.2.1") || strings.Contains(buf.String(), "multiIpPerNode") {
+		t.Errorf("log leaks a value: %s", buf.String())
 	}
 }

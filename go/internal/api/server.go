@@ -107,9 +107,6 @@ func newConnectors(cs []config.Connector, list string, admin bool) ([]connector,
 		if c.Type == "https" {
 			tc, err := connectorTLSConfig(c.HTTPS)
 			if err != nil {
-				if c.HTTPS.GoTLSDefaults { // Docker mode's errors stay as they were
-					return nil, err
-				}
 				return nil, fmt.Errorf("server.%s.[%d]: %w", list, i, err)
 			}
 			k.tls = tc
