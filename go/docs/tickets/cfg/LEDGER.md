@@ -71,7 +71,7 @@ Status values: `todo` · `planned` · `in progress` · `merged` (CI pending) · 
 | [CFG-13](CFG-13-file-appender.md) | File appender with rotation | 2d | 11 | 3 | done | `cfg-13-file-appender` | `33d124b5` | 47 rotation captures; `Startup` returns the log closer |
 | [CFG-14](CFG-14-request-log.md) | Request log | 1d | 08, 13 | 3 | done | `cfg-14-request-log` | `3eabdc76` | 13 server cases + 14 YAML captures; `external` now supported |
 | [CFG-15](CFG-15-env-cutover.md) | Docker mode moves to the YAML pipeline | 2d | 03, 05, 07, 08, 10, 12 | 3 | done | `cfg-15-docker-yaml-pipeline` | `95e808b3` | Docker mode on `FromImage`; option A; **visible change**: Docker log format, TLS suites and option A; ~70 expectations now Java's |
-| [CFG-16](CFG-16-file-mode.md) | `reaper server <file>`, `schema-migration <file>` | 1.5d | 06, 08, 13, 14, 15 | 4 | merged | `cfg-16-file-mode` | `d8311a29` | file mode on; 15 CLI captures; host zone for `%d` (both modes) |
+| [CFG-16](CFG-16-file-mode.md) | `reaper server <file>`, `schema-migration <file>` | 1.5d | 06, 08, 13, 14, 15 | 4 | done | `cfg-16-file-mode` | `d8311a29` | file mode on; 15 CLI captures; host zone for `%d` (both modes) |
 | [CFG-17](CFG-17-java-samples.md) | Every Java sample and test config loads as expected | 1d | 16 | 4 | todo | | | |
 | [CFG-18](CFG-18-e2e-docs.md) | End-to-end behavior and documentation | 1.5d | 16, 17 | 4 | todo | | | closes the epic |
 
