@@ -50,7 +50,8 @@ Access control is on by default, as in the image: set `REAPER_AUTH_USER` and
 `REAPER_SERVER_APP_PORT` (8080) and the admin side (`/healthcheck`, `/prometheusMetrics`) on
 `REAPER_SERVER_ADMIN_PORT` (8081). The server logs `Reaper is ready to get things done!` once it
 serves, and stops cleanly on SIGTERM or SIGINT (a second signal exits at once). Logs go to
-stdout; the process zone is UTC whatever `TZ` says, as in Java.
+stdout; the process zone is UTC whatever `TZ` says, as in Java, except for the log lines' date,
+which uses the host's zone as Java's logback does.
 
 Commands, as the Java image's `entrypoint.sh` took them:
 
@@ -62,6 +63,12 @@ Commands, as the Java image's `entrypoint.sh` took them:
 | `--version`, `version` | prints `reaper <version>` |
 
 Any other command prints the usage and exits 2.
+
+The server also runs from a Java `cassandra-reaper.yml`, as `ReaperApplication server <file>`
+does: `./bin/reaper server cassandra-reaper.yml` (and `schema-migration <file>`). The file needs
+`persistenceStoragePath` and `httpManagement.enabled: true`; the environment counts only through
+its `${…}`. See [docs/configuration.md](docs/configuration.md), "Commands and file mode" (CFG-18
+completes this section).
 
 ## Container image
 

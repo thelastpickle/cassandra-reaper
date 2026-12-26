@@ -84,3 +84,21 @@ Docker-mode checks worth an e2e case, now that Docker mode reads the image templ
   with `%highlight` (warned, default pattern, container starts), `JMX_ADDRESS_TRANSLATOR_TYPE`
   set (warned, starts), and `REAPER_STORAGE_TYPE=sqlite` with `REAPER_MEMORY_STORAGE_DIRECTORY`
   (the database lands there).
+
+## Note from CFG-16
+
+- **Helpers:** `cmd/reaper` has `configFile(t, extra)` (a file Go starts on: ports 0 on
+  127.0.0.1, storage in a temp dir; `extra` appended), `startServerFile(t, file, environ)`,
+  `runBinary(t, args, env, ready)` and `freePort(t)`. Reuse them for the in-process and binary
+  cases.
+- **Commands:** `server <file>`, `schema-migration [<file>]`. `server` alone and extra file
+  arguments exit 1 (as Java's Dropwizard does, `testdata/javacli`); `cassandra-reaper x` exits 2.
+- **System zone (decided in CFG-16, both modes):** `%d` without a zone, archive names and
+  `timeZone: system` use the host's zone (read before `time.Local` is forced to UTC). An e2e or
+  image case with `TZ` set shows it; the docs and release notes already say so.
+- **Docs left to finish:** `configuration.md` has "Commands and file mode" (commands, error form,
+  `${…}` only, relative paths, system zone); README has one paragraph on running with a file,
+  to complete; release notes have a "Configuration (file mode)" section.
+- **Packaged sample:** needs `REAPER_READ_USER`/`REAPER_READ_USER_PASSWORD` set (comment
+  substitution, as in Java), `persistenceStoragePath`, `httpManagement.enabled: true` and a
+  creatable log directory; `TestServer_javaPackagedMemorySample` does it in-process.

@@ -21,6 +21,41 @@ Docker image's variable that sets the key, or "—" if there is none.
 Source: master `86623305`, `ReaperApplicationConfiguration` and Dropwizard 5.0.2. The Java
 behavior behind each row is captured in `go/internal/config/testdata/yaml/`.
 
+## Commands and file mode
+
+| Command | Configuration |
+|---|---|
+| `reaper server <file>` | the file (Java: `ReaperApplication server <file>`) |
+| `reaper schema-migration <file>` | the file; migrates `reaper.db` in `persistenceStoragePath` and exits 0 |
+| `reaper`, `reaper cassandra-reaper`, `reaper schema-migration` | Docker mode: the image's template rendered from the `REAPER_*` variables |
+
+- **`${…}` is the only way the environment counts.** With a file, `REAPER_*` variables do
+  nothing unless the file references them (`password: "${REAPER_AUTH_PASSWORD}"`), and the
+  ignored-variable warnings of Docker mode are not given. Substitution is Dropwizard's: it runs
+  over the whole text, comments included, so an undefined `${X}` in a comment stops startup, as
+  in Java. Java's packaged `cassandra-reaper-memory.yaml`, for example, needs
+  `REAPER_READ_USER` and `REAPER_READ_USER_PASSWORD` set (empty is enough) for its commented-out
+  read-only user, besides `REAPER_AUTH_USER` and `REAPER_AUTH_PASSWORD`. Go Reaper also needs
+  `persistenceStoragePath` and `httpManagement.enabled: true` in it (no JMX).
+- **Errors** print as Dropwizard prints them, then exit 1: `<file> has an error:` and
+  `  * <error>`, or `<file> has the following errors:` and one line per violation. An unknown key
+  is `Unrecognized field at: <path>` (without Jackson's "Did you mean" list); Go's own refusals
+  are `<path>: <message>`. A missing file is `File <path> not found`, an unreadable one
+  `<path> (<reason>)`, an undefined variable `Cannot resolve variable 'X'
+  (enableSubstitutionInVariables=false).`, all without the header. Malformed YAML is reported
+  with the YAML parser's own text (Java prints SnakeYAML's). Where a message would quote a value
+  that came from the environment, it shows `${NAME}` instead.
+- **Relative paths**, the file's own and those inside it (`persistenceStoragePath`,
+  `currentLogFilename`), are relative to the working directory, as in Java.
+- **Startup** logs `Reading configuration from <file>` (Go only), then the file's warnings, named
+  after their YAML paths.
+- **The system zone.** Times are UTC everywhere, as Java's `DateTimeZone.setDefault(UTC)` makes
+  them, except where logback uses the JVM's default zone: a `%d` without a zone in a
+  `logFormat`, archive names, and `timeZone: system`. Go uses the host's zone there (`TZ`, else
+  `/etc/localtime`), in both modes; in the image it is UTC unless `TZ` is set.
+- `reaper server` without a file and a second file argument exit 1, as Java's do; an argument
+  after `cassandra-reaper` exits 2.
+
 ## Reaper's keys
 
 | Key | Java type | Default | `REAPER_*` | Treatment | Note |
@@ -100,7 +135,7 @@ checked as in Java.
 
 The connectors, their HTTPS keys, `bindHost` and `shutdownGracePeriod` take effect: Go Reaper
 serves every connector of both lists, each with its own TLS settings, and drains requests within
-the grace period (CFG-08; file mode reaches them with CFG-16). Docker mode's single https
+the grace period (CFG-08). Docker mode's single https
 connector is the image template's, read the same way (CFG-15): Java's protocols and suites.
 
 ### The server
@@ -248,7 +283,7 @@ threshold. The root's level does not filter a child logger's records. `ROOT` (an
 `appenders`.
 
 Each appender prints its own `logFormat` (see "Log patterns" below); file appenders write and
-roll their files as logback does (see "Log files" below; file mode is not on yet). Docker mode
+roll their files as logback does (see "Log files" below). Docker mode
 reads the image template's logging block: `REAPER_LOGGING_ROOT_LEVEL`, `REAPER_LOGGING_LOGGERS`,
 `REAPER_LOGGING_APPENDERS_CONSOLE_THRESHOLD` and `REAPER_LOGGING_APPENDERS_CONSOLE_LOG_FORMAT`
 apply (CFG-15). A console log format Go refuses is warned and replaced by the image's default

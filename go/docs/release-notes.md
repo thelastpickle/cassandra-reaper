@@ -32,7 +32,8 @@ a container that ran a previous Go build:
    logback prints a stack trace. `REAPER_LOGGING_LOGGERS` now applies (it was warned and
    ignored), as do `REAPER_LOGGING_ROOT_LEVEL` and `REAPER_LOGGING_APPENDERS_CONSOLE_THRESHOLD`:
    to see a logger's DEBUG lines, lower the console threshold too, as with Java. Log parsers
-   written for the previous Go lines need the Java pattern again. The date is printed in UTC.
+   written for the previous Go lines need the Java pattern again. The date is printed in the
+   container's zone, UTC unless `TZ` is set, as Java prints it.
 2. **HTTPS.** With `REAPER_SERVER_TLS_ENABLE`, the application port negotiates what Java's Jetty
    does: the same protocols and the same TLS 1.2 cipher suites (the CBC suites crypto/tls offered
    are gone, Jetty's are served). Key and trust stores default to type JKS as in the image (PKCS12
@@ -63,6 +64,25 @@ a container that ran a previous Go build:
    warning.
 
 Variable by variable, with the k8ssandra-operator's: [operator-dropin.md](operator-dropin.md).
+
+## Configuration (file mode)
+
+See [configuration.md](configuration.md), "Commands and file mode".
+
+- `reaper server <file>` runs the server from a Java `cassandra-reaper.yml`, and
+  `reaper schema-migration <file>` migrates from it and exits 0.
+- `REAPER_*` variables count only where the file references them through `${…}`.
+- `reaper server` needs a file (exit 1, as Java fails without one); extra arguments after the
+  file exit 1, an argument after `cassandra-reaper` exits 2.
+- `clusterTimeoutInDays: 0` (or `~`) means 7 days, where Java uses a zero-day timeout.
+- The directory of a file appender's log file must be creatable: Go refuses to start where Java
+  starts and drops the appender's lines (the packaged sample's `/var/log/cassandra-reaper`).
+- A file without `server.requestLog` logs every request to the console, as Java does;
+  `requestLog: {appenders: []}` turns it off.
+- `%d` without a zone, archive names and `timeZone: system` use the host's zone (`TZ`, else
+  `/etc/localtime`), as Java's JVM does, in both modes: in the image, setting `TZ` now changes
+  the log lines' zone, as in Java.
+- Malformed YAML is reported with Go's YAML parser's text, not SnakeYAML's.
 
 ## Metrics
 
