@@ -30,7 +30,7 @@ type LoggerConfig struct {
 type Appender struct {
 	Type      string         // "console" or "file"
 	Threshold slog.Level     // records below it are dropped
-	LogFormat string         // logback pattern; "" prints Go's text format (env mode, until CFG-15)
+	LogFormat string         // logback pattern; never "" for NewHandler (DefaultLogFormat is Dropwizard's)
 	TimeZone  *time.Location // the zone of the pattern's dates
 	Target    string         // console: "stdout" or "stderr"
 	File      *FileAppender  // file: its settings
