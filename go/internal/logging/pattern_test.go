@@ -724,3 +724,77 @@ func TestParsePattern_concurrent(t *testing.T) {
 		}
 	}
 }
+
+// The system zone NewHandlersIn is given is the JVM's default zone: %d without a zone, archive
+// names and appenders with timeZone: system print in it, whatever time.Local is (CFG-16).
+func TestNewHandlersIn_systemZone(t *testing.T) {
+	paris, err := time.LoadLocation("Europe/Paris")
+	if err != nil {
+		t.Fatal(err)
+	}
+	saved := time.Local
+	time.Local = time.UTC
+	t.Cleanup(func() { time.Local = saved })
+
+	dir := t.TempDir()
+	var console bytes.Buffer
+	cfg := Config{Level: slog.LevelInfo, Appenders: []Appender{
+		{Type: "console", Threshold: LevelAll, LogFormat: "%d{HH:mm} %d{HH:mm,UTC} %msg%n", TimeZone: time.UTC, Target: "stdout"},
+		{Type: "console", Threshold: LevelAll, LogFormat: "system %d{HH:mm,%dwTimeZone}%n", TimeZone: time.Local, Target: "stdout"},
+		{Type: "file", Threshold: LevelAll, LogFormat: "%msg%n", TimeZone: time.UTC, File: &FileAppender{
+			Archive: true, ArchivedLogFilenamePattern: filepath.Join(dir, "r-%d{yyyy-MM-dd_HH}.log"), ArchivedFileCount: 1,
+		}},
+	}}
+	rl := RequestLogConfig{Type: RequestLogAccess, Appenders: []Appender{
+		{Type: "console", Threshold: LevelAll, TimeZone: time.Local, Target: "stdout"},
+	}}
+	before := time.Now()
+	h, requestLog, closer, err := NewHandlersIn(cfg, rl, &console, &console, paris)
+	after := time.Now()
+	if err != nil {
+		t.Fatal(err)
+	}
+	at := time.Date(2026, 1, 2, 10, 0, 0, 0, time.UTC)
+	if err := h.Handle(t.Context(), slog.NewRecord(at, slog.LevelInfo, "hello", 0)); err != nil {
+		t.Fatal(err)
+	}
+	requestLog.Log(t.Context(), AccessEvent{Start: at, End: at, RemoteAddr: "127.0.0.1:1", Method: "GET", Path: "/ping",
+		Protocol: "HTTP/1.1", Status: 200})
+	if err := closer.Close(); err != nil {
+		t.Fatal(err)
+	}
+	out := console.String()
+	for _, want := range []string{"11:00 10:00 hello\n", "system 11:00\n", "02/Jan/2026:11:00:00 +0100"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("console lacks %q:\n%s", want, out)
+		}
+	}
+	var classic bytes.Buffer
+	_, classicLog, classicCloser, err := NewHandlersIn(Config{Level: slog.LevelInfo}, RequestLogConfig{Type: RequestLogClassic,
+		TimeZone: time.Local, Appenders: []Appender{{Type: "console", Threshold: LevelAll, Target: "stdout"}}}, &classic, &classic, paris)
+	if err != nil {
+		t.Fatal(err)
+	}
+	classicLog.Log(t.Context(), AccessEvent{Start: at, End: at, RemoteAddr: "127.0.0.1:1", Method: "GET", Path: "/ping",
+		Protocol: "HTTP/1.1", Status: 200})
+	if err := classicCloser.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(classic.String(), "02/Jan/2026:11:00:00 +0100") {
+		t.Errorf("classic timeZone: system not in Paris time: %s", classic.String())
+	}
+	names := map[string]bool{}
+	for _, at := range []time.Time{before, after} {
+		names[filepath.Join(dir, "r-"+at.In(paris).Format("2006-01-02_15")+".log")] = true
+	}
+	found := false
+	for name := range names {
+		if _, err := os.Stat(name); err == nil {
+			found = true
+		}
+	}
+	if !found {
+		entries, _ := os.ReadDir(dir)
+		t.Errorf("no archive named in Paris time (%v) in %v", names, entries)
+	}
+}

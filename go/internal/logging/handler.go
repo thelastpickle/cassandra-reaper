@@ -115,6 +115,14 @@ func newHandlersAt(cfg Config, rl RequestLogConfig, stdout, stderr io.Writer, fo
 	return h, l, b.core, nil
 }
 
+// system is zone, with time.Local (timeZone: system) read as the system zone b.local.
+func (b *builder) system(zone *time.Location) *time.Location {
+	if zone == time.Local {
+		return b.local
+	}
+	return zone
+}
+
 // build builds the handler of cfg and the request log of rl (nil when rl writes nothing).
 func (b *builder) build(cfg Config, rl RequestLogConfig) (slog.Handler, *RequestLog, error) {
 	c := b.core
@@ -187,9 +195,9 @@ func (b *builder) requestLog(rl RequestLogConfig) (*RequestLog, error) {
 		default:
 			return nil, fmt.Errorf("%s: unknown appender type %q", at, a.Type)
 		}
-		out := &accessAppender{out: s, format: accessFormat(a.TimeZone)}
+		out := &accessAppender{out: s, format: accessFormat(b.system(a.TimeZone))}
 		if rl.Type == RequestLogClassic {
-			out.format = classicFormat(rl.TimeZone)
+			out.format = classicFormat(b.system(rl.TimeZone))
 		}
 		out.deny = make(map[string]bool, len(a.DenyURIs))
 		for _, u := range a.DenyURIs {
