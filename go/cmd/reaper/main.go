@@ -55,7 +55,7 @@ func run(ctx context.Context, args, environ []string, stdout, stderr io.Writer) 
 		}
 		return runServer(ctx, "", environ, stdout, stderr, appDeps{})
 	case "server":
-		if len(args) == 1 {
+		if len(args) < 2 {
 			// Java: Dropwizard builds the default configuration, which Reaper fails on (exit 1).
 			fmt.Fprintf(stderr, "reaper: server needs a configuration file\n%s", usage)
 			return 1
