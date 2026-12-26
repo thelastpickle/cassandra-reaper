@@ -212,3 +212,26 @@ template read like any other file.
   `FromYAML`: an absent `requestLog` would log every request to the console, as Java does.
 - `http.request` (the Go-only "HTTP request" debug line) is made non-additive only when a
   request log is on, so Docker mode's routing of that line does not change.
+
+## Decisions before the plan (orchestrator, 2026-12-26)
+
+- **Docker mode follows Java's image everywhere (user, option A).** Running every `TestLoad_*`
+  case and every `testdata/image/*.json` environment through `Load` and through the new pipeline
+  found about 70 disagreements; the master jar (`Capture.java`) agreed with the new pipeline in
+  every one checked. So the ported tests keep their names and cases, and their expected values
+  move to Java's where `Load` differed. Each changed expectation is listed in the report. Groups:
+  values Go refused that Java reads (YAML 1.1 booleans such as `yes`/`on`/`1`/`2`, fuzzy enums
+  such as `datacenter_aware`, `1.5` → 1, `0x7` → 7, `9000.0`, `PT9999999999H`, unknown log
+  levels); empty variables giving 0/false/null instead of the image default (and empty ports and
+  durations now loading); containers refused as Java refuses them (values that break the
+  rendered YAML, `$NAME` in pasted values, TLS without a key store, an empty
+  `REAPER_AUTH_ENABLED`, `REAPER_AUTO_SCHEDULING_ENABLED`, `REAPER_LOGGING_ROOT_LEVEL` or
+  `REAPER_LOGGING_LOGGERS`, storage `Memory` or `memory `); the read-only user through the
+  script's `echo`. **Exception:** `REAPER_STORAGE_TYPE=sqlite` (any case, Go-only, RGO-03) keeps
+  the storage directory.
+- **`REAPER_LOGGING_APPENDERS_CONSOLE_LOG_FORMAT` that `ParsePattern` refuses (user, option b):**
+  warn naming the variable and use the image default pattern; the container keeps starting.
+  File mode still refuses.
+- **Template warnings (Claude, option a):** a "set but ignored" warning from the rendered
+  template is logged only when the environment sets the variable its path comes from, named
+  after it, and dropped when `IgnoredVarWarnings` already names that variable.
