@@ -99,9 +99,9 @@ func fileArgs(args []string, stderr io.Writer) bool {
 }
 
 // startup is what every command that reads the configuration does first: UTC as the process
-// zone, then the configuration of file ("" for Docker mode) and its guards, then the logger as slog's default. It returns
-// the root logger, without a logger name: components name their own records, and commands
-// name theirs with logging.Named. The request log is nil when there is none. The closer closes
+// zone, then the configuration of file ("" for Docker mode) and its guards, then the logger as
+// slog's default. It returns the root logger, without a logger name: components name their own
+// records, and commands name theirs with logging.Named. The request log is nil when there is none. The closer closes
 // the log files (the request log's too): the command closes it last, once nothing logs any more.
 // On error it prints the error to stderr and returns nil.
 func startup(file string, environ []string, stdout, stderr io.Writer) (*config.Config, *slog.Logger, *logging.RequestLog, io.Closer) {
