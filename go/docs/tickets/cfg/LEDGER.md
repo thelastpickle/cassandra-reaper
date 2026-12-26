@@ -70,7 +70,7 @@ Status values: `todo` · `planned` · `in progress` · `merged` (CI pending) · 
 | [CFG-12](CFG-12-logformat.md) | logback `logFormat` patterns | 2d | 11 | 3 | done | `cfg-12-logformat` | `c2553848` | 384 captures × 2 zones; patterns checked at decode |
 | [CFG-13](CFG-13-file-appender.md) | File appender with rotation | 2d | 11 | 3 | done | `cfg-13-file-appender` | `33d124b5` | 47 rotation captures; `Startup` returns the log closer |
 | [CFG-14](CFG-14-request-log.md) | Request log | 1d | 08, 13 | 3 | done | `cfg-14-request-log` | `3eabdc76` | 13 server cases + 14 YAML captures; `external` now supported |
-| [CFG-15](CFG-15-env-cutover.md) | Docker mode moves to the YAML pipeline | 2d | 03, 05, 07, 08, 10, 12 | 3 | merged | `cfg-15-docker-yaml-pipeline` | `95e808b3` | Docker mode on `FromImage`; option A; **visible change**: Docker log format, TLS suites and option A; ~70 expectations now Java's |
+| [CFG-15](CFG-15-env-cutover.md) | Docker mode moves to the YAML pipeline | 2d | 03, 05, 07, 08, 10, 12 | 3 | done | `cfg-15-docker-yaml-pipeline` | `95e808b3` | Docker mode on `FromImage`; option A; **visible change**: Docker log format, TLS suites and option A; ~70 expectations now Java's |
 | [CFG-16](CFG-16-file-mode.md) | `reaper server <file>`, `schema-migration <file>` | 1.5d | 06, 08, 13, 14, 15 | 4 | todo | | | turns file mode on |
 | [CFG-17](CFG-17-java-samples.md) | Every Java sample and test config loads as expected | 1d | 16 | 4 | todo | | | |
 | [CFG-18](CFG-18-e2e-docs.md) | End-to-end behavior and documentation | 1.5d | 16, 17 | 4 | todo | | | closes the epic |
@@ -379,3 +379,95 @@ scratch worktree (`mvn -pl src/server package -DskipTests -Denforcer.skip=true`)
 - Agents' final reviews were self-reviews.
 - **Cleanup:** the scratch worktree `/private/tmp/claude-501/s/742683860893/scratchpad/master` (from
   `git worktree add`) can be removed with `git worktree remove`.
+
+### Batch 3 (2026-12-25 to 2026-12-26): CFG-12, 13, 04, 14, 15
+
+**Done:** all five tickets, merged into `go-config-file` and green on PR #1777 (`Go`, `Go quality`,
+and the new "Image equivalence (Go)" job). `go` did not move during the batch. Java oracle: master
+`86623305` (unchanged on `origin/master`), the same scratch build as batch 2.
+
+**Decisions taken in the batch** (all in "Decisions"):
+- **User:**
+  - Option (b): in Docker mode, a refused `REAPER_LOGGING_APPENDERS_CONSOLE_LOG_FORMAT` is warned
+    about and replaced by the image default pattern.
+  - **Option A: Docker mode follows Java's image everywhere.** Before CFG-15, the orchestrator ran
+    every `TestLoad_*` case and every image test environment through `Load` and through the new
+    pipeline. They disagreed in about 70 cases. The master jar agreed with the new pipeline in
+    every case checked. The one exception kept is the Go-only `REAPER_STORAGE_TYPE=sqlite`.
+- **Claude, for you to confirm or overturn:**
+  - Option (a): a "set but ignored" warning from the template is logged only when the
+    environment sets its variable to something other than the Dockerfile default. A default
+    operator start logs no new WARN line. You said to keep going without choosing between (a)
+    and (b).
+  - CFG-14 reverses CFG-07: an enabled `external` request log is now supported. The captures show
+    it is the classic line in UTC, logged at INFO through the logging block.
+  - **CFG-15 refuses a non-integer `REAPER_REPAIR_RUN_THREADS`** (`x`), as Java does. This reverses
+    the 2026-12-15 concurrency-caps wording that any value is accepted. It was not in the
+    comparison shown to you. A container with a junk value would now exit 1.
+
+**For the user to review:**
+- **Docker-visible changes for the release notes** (written in `release-notes.md`,
+  "Configuration (Docker mode)"):
+  - log lines in the image pattern, and `REAPER_LOGGING_LOGGERS` applies;
+  - Java's TLS suites;
+  - `JMX_ADDRESS_TRANSLATOR_*` ignored;
+  - option A's list: values Go refused that now load, empty variables giving 0/false, containers
+    that now refuse to start as Java's do, and the read-only user going through `echo`.
+- **Deviations from Java** (file mode unless noted):
+  - **CFG-12 (log patterns):**
+    - Go refuses at decode time patterns Java warns about or falls back from.
+    - `%t` is always `main`.
+    - Exceptions print as the error's text, not a stack trace.
+    - `%dwTimeZone` prints `Local`, and short zone IDs print their target zone.
+  - **CFG-13 (file appender):**
+    - the 60 s rollover gate and the 21-archive cap follow logback;
+    - `.xz` archives are written as `.gz`, with a warning;
+    - Go refuses settings where logback silently drops lines;
+    - the size check runs on every write.
+  - **CFG-14 (request log):**
+    - refused where Java fails to start or writes nothing: a custom logback-access
+      `logFormat`, short zone IDs, a null appender item, a `uri` filter on a `classic`
+      appender, `uris: ~`;
+    - warned where Java ignores them: `threshold`, a `classic` `logFormat`;
+    - lines are written synchronously;
+    - the external line's thread is `main`.
+- **Captures that overrode plan text:**
+  - CFG-14: `classic` lines are not wrapped by the appender's layout. `%u`, `%t` and `%b` differ
+    between the two formats as captured. `uri` filters sit on each appender.
+  - CFG-15: an unknown root level reads as INFO, not DEBUG.
+  - CFG-04: CFG-03's renderer had no bugs, so `RenderImageConfig` equals the scripts for all 69
+    cases.
+
+**Judgment calls by agents:**
+- **CFG-13:** `Startup` returns the log closer, and `cmd/reaper` defers it.
+- **CFG-04:** the scripts run in a pinned `bash` image. A new CI job runs `make image-equivalence`
+  (about 33 s).
+- **CFG-14:**
+  - `NewHandlers` builds the logger and the request log together, sharing file sinks.
+  - `http.request` stops being additive only when a request log is on.
+  - `Appender` gained `DenyURIs`.
+  - HEAD counts 0 bytes on the whole application chain. The web UI's assets were not captured.
+- **CFG-15:**
+  - `TemplateVarFor` maps a template branch variable (`REAPER_SERVER_TLS_ENABLE`) from the
+    connector's `type`.
+  - A render error names every variable whose removal alone fixes it, never a value.
+  - "keyStorePath should not be null" has no path, so it can't name a variable.
+  - `flow.go` was deleted.
+  - `time/tzdata` is embedded (about 450 KB): the UBI micro image has no zone data.
+  - The e2e log checks read both formats.
+
+**Follow-ups:**
+- **CFG-16 open question:** startup sets `time.Local = UTC`, so archive names and `[%d]` print in
+  UTC, where Java uses the JVM's zone. It matters for file mode outside a container.
+- **For CFG-18:**
+  - **API differences found by CFG-14** (they don't involve the request log): `GET /x/../ping` is
+    a 307 redirect in Go, where Jetty answers 404. `/healthcheck` timestamps print in the JVM's
+    zone in Java, `Z` in Go.
+- **Operator drop-in browser check:** the run-list check failed again in CFG-15's run, as in
+  CFG-08's, while every REST check passed. Look at it before CFG-18.
+- **The ledger's "How tickets run" wording:** it says to start `go-e2e.yml` for CFG-04, which is
+  not needed (CFG-04 added its own job).
+- **Agents' final reviews were self-reviews** (no subagent tool).
+- **Cleanup:**
+  - the scratch worktree `/private/tmp/claude-501/s/742683860893/scratchpad/master` (`git worktree remove`);
+  - the `.superpowers/` workspace, if any is left.
