@@ -226,6 +226,7 @@ func TestFileE2E_clientAuth(t *testing.T) {
 		{"wantClientAuth", true, true},
 	} {
 		t.Run(c.key, func(t *testing.T) {
+			goroutinesBefore := runtime.NumGoroutine()
 			path := fileWithServer(t, fmt.Sprintf(`  type: default
   applicationConnectors:
     - type: https
@@ -258,6 +259,7 @@ func TestFileE2E_clientAuth(t *testing.T) {
 			if code := s.stop(t, 5*time.Second); code != 0 {
 				t.Errorf("exit code = %d, want 0", code)
 			}
+			waitGoroutines(t, goroutinesBefore)
 		})
 	}
 }
@@ -265,6 +267,7 @@ func TestFileE2E_clientAuth(t *testing.T) {
 // TestFileE2E_bindHost: bindHost 127.0.0.1 listens on loopback only; without bindHost the
 // connector listens on every address (Java's multi capture: 0.0.0.0).
 func TestFileE2E_bindHost(t *testing.T) {
+	goroutinesBefore := runtime.NumGoroutine()
 	path := configFile(t, "")
 	s := startServerFile(t, path, nil)
 	ip := s.appAddr.(*net.TCPAddr).IP
@@ -297,6 +300,7 @@ func TestFileE2E_bindHost(t *testing.T) {
 	if code := s.stop(t, 5*time.Second); code != 0 {
 		t.Errorf("exit code = %d, want 0", code)
 	}
+	waitGoroutines(t, goroutinesBefore)
 }
 
 // otherLocalIPv4 is an address of this host that is not loopback, or "".
@@ -318,6 +322,7 @@ func otherLocalIPv4() string {
 // operator may do everything, user only reads, and a user holding both is an operator. An
 // unknown user gets 401 at login and without a token.
 func TestFileE2E_usersAndRoles(t *testing.T) {
+	goroutinesBefore := runtime.NumGoroutine()
 	path := configFile(t, `accessControl:
   enabled: true
   sessionTimeout: PT10M
@@ -390,6 +395,7 @@ func TestFileE2E_usersAndRoles(t *testing.T) {
 	if code := s.stop(t, 5*time.Second); code != 0 {
 		t.Errorf("exit code = %d, want 0", code)
 	}
+	waitGoroutines(t, goroutinesBefore)
 	for _, pw := range []string{"ops-pw", "reader-pw", "both-pw"} {
 		if strings.Contains(s.out.String(), pw) {
 			t.Errorf("the log shows a password")
@@ -401,6 +407,7 @@ func TestFileE2E_usersAndRoles(t *testing.T) {
 // DEBUG lines and no other's. The same requests at root DEBUG show the others' (the control).
 func TestFileE2E_perLoggerDebug(t *testing.T) {
 	const logger = "io.cassandrareaper.resources.ClusterResource"
+	goroutinesBefore := runtime.NumGoroutine()
 	debugLoggers := func(logging string) map[string]int {
 		t.Helper()
 		s := startServerFile(t, configFile(t, logging), nil)
@@ -411,6 +418,7 @@ func TestFileE2E_perLoggerDebug(t *testing.T) {
 		if code := s.stop(t, 5*time.Second); code != 0 {
 			t.Errorf("exit code = %d, want 0", code)
 		}
+		waitGoroutines(t, goroutinesBefore)
 		seen := map[string]int{}
 		for line := range strings.SplitSeq(s.out.String(), "\n") {
 			if f := strings.Fields(line); len(f) > 1 && f[0] == "DEBUG" {
@@ -569,6 +577,7 @@ func gunzip(t *testing.T, path string) string {
 // access-utc capture writes it but for the time and the duration (and /healthcheck's length:
 // apiDifferences in internal/api). Docker mode (appenders: []) writes none.
 func TestFileE2E_requestLog(t *testing.T) {
+	goroutinesBefore := runtime.NumGoroutine()
 	java := map[string]string{}
 	raw, err := os.ReadFile("../../internal/api/testdata/requestlog/access-utc.log")
 	if err != nil {
@@ -628,6 +637,7 @@ func TestFileE2E_requestLog(t *testing.T) {
 	if code := d.stop(t, 5*time.Second); code != 0 {
 		t.Errorf("Docker mode: exit code = %d, want 0", code)
 	}
+	waitGoroutines(t, goroutinesBefore)
 	if got := access.FindAllString(d.out.String(), -1); len(got) != 0 {
 		t.Errorf("Docker mode wrote access lines: %q", got)
 	}
@@ -637,6 +647,7 @@ func TestFileE2E_requestLog(t *testing.T) {
 // Java's suites (docker-tls-suites.txt): TLS 1.2 with TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA is
 // refused, with TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA256 accepted (the store's key is RSA).
 func TestDockerE2E_tlsSuites(t *testing.T) {
+	goroutinesBefore := runtime.NumGoroutine()
 	raw, err := os.ReadFile(filepath.Join(connectorTestdata, "docker-tls-suites.txt"))
 	if err != nil {
 		t.Fatal(err)
@@ -687,4 +698,5 @@ func TestDockerE2E_tlsSuites(t *testing.T) {
 	if code := s.stop(t, 5*time.Second); code != 0 {
 		t.Errorf("exit code = %d, want 0", code)
 	}
+	waitGoroutines(t, goroutinesBefore)
 }
