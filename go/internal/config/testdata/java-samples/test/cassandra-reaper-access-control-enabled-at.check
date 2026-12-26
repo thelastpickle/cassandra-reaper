@@ -1,0 +1,2 @@
+INFO  [<time>] io.dropwizard.core.cli.CheckCommand: Configuration is OK
+exit 0
