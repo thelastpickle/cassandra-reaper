@@ -28,6 +28,19 @@ behavior behind each row is captured in `go/internal/config/testdata/yaml/`.
 | `reaper server <file>` | the file (Java: `ReaperApplication server <file>`) |
 | `reaper schema-migration <file>` | the file; migrates `reaper.db` in `persistenceStoragePath` and exits 0 |
 | `reaper`, `reaper cassandra-reaper`, `reaper schema-migration` | Docker mode: the image's template rendered from the `REAPER_*` variables |
+| `reaper register-clusters <host:port,...> <reaperHost> [reaperPort]` | none: the image's helper, a client of a running Reaper |
+| `reaper version`, `reaper --version` | none: prints `reaper <version>` (Go only) |
+
+Exit codes: 0 after a clean stop (SIGTERM or SIGINT) or a finished `schema-migration`; 1 when
+the configuration is refused, the startup fails (a port in use, a key store that cannot be
+read), or the shutdown overruns 30 s; 2 for an unknown command, which prints the usage (the
+image's `entrypoint.sh` ran any command; use `docker run --entrypoint` for that).
+
+**The image's template.** Docker mode reads `/etc/cassandra-reaper/cassandra-reaper.yml`, as
+Java's image does: Go's image ships Java's template there, and a file mounted in its place is
+rendered from the `REAPER_*` variables instead (the image smoke test mounts one). Without a file
+there, the built-in copy of Java's template is used. It is a template, not a file for `server`:
+its `${…}` are the image's variables.
 
 - **`${…}` is the only way the environment counts.** With a file, `REAPER_*` variables do
   nothing unless the file references them (`password: "${REAPER_AUTH_PASSWORD}"`), and the
@@ -128,6 +141,7 @@ when `httpManagement.enabled` is true, and the sidecar keys `enforcedLocal*`.
 | `autoScheduling.excludedKeyspaces`, `excludedClusters` | list of strings | `[]` | `REAPER_AUTO_SCHEDULING_EXCLUDED_KEYSPACES`, `…_CLUSTERS` | supported | `~` is `[]` |
 | `autoScheduling.adaptive`, `incremental`, `subrangeIncrementalRepair` | Boolean | false | `REAPER_AUTO_SCHEDULING_ADAPTIVE`, `…_INCREMENTAL`, — | supported | `subrangeIncrementalRepair: true` makes auto-scheduled units subrange incremental, and so incremental, even with `incremental: false` |
 | `autoScheduling.percentUnrepairedThreshold` | Integer | -1 | `REAPER_AUTO_SCHEDULING_PERCENT_UNREPAIRED_THRESHOLD` | supported | |
+| `httpManagement` | object | defaults (JMX) | — | supported | `~` keeps the defaults, which Validate refuses (JMX); Java fails to start with it |
 | `httpManagement.enabled` | Boolean | false | `REAPER_HTTP_MANAGEMENT_ENABLE` | supported | false means JMX, which Validate refuses |
 | `httpManagement.managementApiPort` | Integer | 8080 | `REAPER_HTTP_MANAGEMENT_PORT` | supported | |
 | `httpManagement.mgmtApiMetricsPort` | Integer (int setter) | 9000 | `REAPER_MGMT_API_METRICS_PORT` | supported | `~` is 0 |
@@ -136,10 +150,12 @@ when `httpManagement.enabled` is true, and the sidecar keys `enforcedLocal*`.
 | `accessControl` | object | null (authentication off) | `REAPER_AUTH_ENABLED` | supported | null or absent turns authentication off, as in Java |
 | `accessControl.enabled` | Boolean | true | `REAPER_AUTH_ENABLED` | supported | an explicit `~` is refused, because Java fails to start with it |
 | `accessControl.sessionTimeout` | ISO-8601 duration | `PT10M` | — | supported | |
+| `accessControl.jwt` | object | null | — | supported | holds `secret` |
 | `accessControl.jwt.secret` | String | null | `JWT_SECRET` | supported | |
-| `accessControl.users[].username`, `password`, `roles` | strings, list | — | `REAPER_AUTH_USER`, `REAPER_READ_USER`, … | supported | users are checked at startup as Java does (name, password and roles required) |
+| `accessControl.users` | list of users | `[]` | — | supported | `~` is `[]`. Each user logs in at `POST /login` and gets its roles: `operator` may call every endpoint, `user` only reads (`GET`, `OPTIONS`); a user with both is an operator |
+| `accessControl.users[].username`, `password`, `roles` | strings, list | — | `REAPER_AUTH_USER`, `REAPER_READ_USER`, … | supported | users are checked at startup as Java does (name, password and roles required). A null user is refused at startup (Java: a NullPointerException) |
 | `jmxPorts`, `jmxCredentials`, `jmxAuth`, `jmxConnectionTimeoutInSeconds`, `useAddressTranslator`, `cryptograph` | various | — | `REAPER_JMX_*`, `REAPER_USE_ADDRESS_TRANSLATOR` | warned | warned when `httpManagement.enabled` is true. Otherwise Validate refuses JMX |
-| `jmxAddressTranslator` | `Optional<AddressTranslator>` | empty | — | — | any value other than null fails in Java, because the type is abstract. Go refuses it at the same path |
+| `jmxAddressTranslator` | `Optional<AddressTranslator>` | empty | — | refused unless null | any value other than null fails in Java, because the type is abstract. Go refuses it at the same path. Docker mode ignores `JMX_ADDRESS_TRANSLATOR_*` with a warning and never writes the key |
 | `enforcedLocalNode`, `enforcedLocalClusterName`, `enforcedLocalDatacenter` | Optional String | empty | — | warned | only used in sidecar mode, which is refused |
 | `cassandra` | `CassandraFactory` | basic | `REAPER_CASS_*` | warned | warned when storage is SQLite. Accepted in any shape until Cassandra storage is built (Java checks it) |
 | `activateQueryLogger`, `enableConcurrentMigrations` | Boolean | false, true | — | warned | warned when storage is SQLite |
@@ -254,11 +270,18 @@ HTTPS keys (`type: https` only):
 
 ### `gzip`
 
-`enabled` (true), `minimumEntitySize` (256 bytes), `bufferSize` (8 KiB), `compressedMimeTypes`,
-`excludedMimeTypes`, `includedMethods`, `excludedPaths`, `includedPaths`,
-`deflateCompressionLevel` (-1, `@Min(-1)` `@Max(9)`), `syncFlush` (false): checked as in Java (a
-null size fails to bind) and warned once at `server.gzip`, because Go Reaper does not compress
-responses. `gzip: ~` fails validation.
+The block is checked as in Java (a null size fails to bind) and warned once at `server.gzip`,
+because Go Reaper does not compress responses. `gzip: ~` fails validation.
+
+| Key | Java type | Default | Treatment | Note |
+|---|---|---|---|---|
+| `enabled` | boolean | true | warned | |
+| `minimumEntitySize` | DataSize, `@NotNull` | 256 bytes | warned | |
+| `bufferSize` | DataSize, `@NotNull` | 8 KiB | warned | |
+| `compressedMimeTypes`, `excludedMimeTypes` | set of strings | Jetty's | warned | |
+| `includedMethods`, `excludedPaths`, `includedPaths` | set of strings | Jetty's | warned | |
+| `deflateCompressionLevel` | int, `@Min(-1)` `@Max(9)` | -1 | warned | |
+| `syncFlush` | boolean | false | warned | |
 
 ### `requestLog`
 
@@ -467,3 +490,66 @@ image's default (`%-6level [%d] [%t] %logger{5} - %msg %n`) and Dropwizard's def
   `%replace(...)`, `%highlight(...)`, the colours, `%prefix(...)`), and words logback does not
   know (Java prints `%PARSER_ERROR[word]`). Where logback reports an error or warning for a
   pattern and goes on, Go refuses it; where it is silent, Go prints what it prints.
+
+## `%t` prints `main`
+
+Go has no threads to name. `%t` and `%thread` print a record's `thread` attribute when it has
+one, and `main` otherwise; no Go code sets `thread`, so every line says `main` (decided in
+CFG-09 and CFG-12). Java prints the logging thread's name (`main` at startup, `dw-…` for
+requests, pool names for the repair runners). Patterns that use `%t` print, and parsers that
+expect a thread column still find one. The request log's `classic` and `external` lines have no
+`%t` thread; the `external` line goes through `logging` with the thread `main` (CFG-14).
+
+## Known differences from Java
+
+Every difference accepted while porting, one line each, with the ticket that decided it (the
+ledger, `go/docs/tickets/cfg/LEDGER.md`, "Decisions", has the reasons). Each is either refused
+by name or documented in the row of its key above.
+
+- **YAML (CFG-01).** An alias to an anchor that does not exist (`*nope`) is refused, where Java
+  reads the string `nope`. A null item in a list of strings reads as `""`. ISO and Dropwizard
+  durations are capped at about 292 years.
+- **Substitution (CFG-02, CFG-16).** A substitution cycle's error omits Java's " of <text>",
+  which could hold a secret. Messages show `${NAME}` where a word came from the environment
+  (an equal word elsewhere in the message is hidden too). Malformed YAML is reported with Go's
+  parser text under Dropwizard's header, without the exception class, the stack trace or the
+  "Did you mean" list.
+- **Reaper's keys (CFG-05, CFG-06).** `cassandra:` is accepted in any shape. A null user is
+  refused at startup (Java: a NullPointerException). A metrics reporter's own `frequency`
+  minimum is not checked. `clusterTimeoutInDays: 0` (or `~`) means 7 days, where Java uses a
+  zero-day timeout (file mode).
+- **The server block (CFG-07).** A null connector item and `shutdownGracePeriod: ~` are refused
+  at load time, where Java loads them and fails at startup; `keyStoreType: ~` is refused with
+  another message; a request-log appender's content is refused before it is checked.
+- **TLS (CFG-07, CFG-08).** Go serves TLS 1.2 and 1.3 only and resolves Jetty's protocol and
+  suite patterns over the names Go knows: RC4, 3DES, `TLS_DHE_*` and unknown suites are refused
+  by name, and excluding only some TLS 1.3 suites is warned (Go enables all three). A PKCS12 key
+  store holding several keys is refused (Java serves it). There is no SNI host check:
+  `disableSniHostCheck: false` serves a request Jetty answers 400. A PKCS12 trust store without
+  a password trusts nothing; IP SNI names with leading zeros, mixed RSA and EC keys, and ties
+  in Java's `HashMap` order of aliases approximate the JDK.
+- **Log patterns (CFG-12).** Go refuses at startup patterns Java warns about or falls back from;
+  `%t` is `main` (above); an exception prints as the error's text, not a stack trace;
+  `%dwTimeZone` with `timeZone: system` prints `Local`, and a short zone ID prints its target
+  zone's ID.
+- **Log files (CFG-13).** `.xz` archives are written as `.gz`, with a warning; a fixed window
+  checks the size on every write; where logback silently drops lines (an unwritable directory,
+  a logger's file appender that fails validation, `currentLogFilename` matching the pattern),
+  Go refuses to start; compression and clean-up run one after the other.
+- **Request log (CFG-14).** Refused where Java fails to start or writes nothing: a custom
+  logback-access `logFormat`, a short zone ID, a null appender item, a `uri` filter on a
+  `classic` appender, `uris: ~`. Warned where Java ignores them: `threshold` and a `classic`
+  `logFormat`. Lines are written synchronously; logback's status lines are not printed; the
+  `external` line's thread is `main`.
+- **API answers (CFG-14).** `/healthcheck`'s timestamps print in UTC with `Z`, where Java
+  prints the JVM's zone (`+01:00` in the captures). `GET /x/../ping` gets a 307 redirect to the
+  clean path from Go's router, where Jetty answers 404.
+- **Docker mode (CFG-15).** `JMX_ADDRESS_TRANSLATOR_*` is ignored with a warning; Java's image
+  fails to start whenever the type is set. A `REAPER_LOGGING_APPENDERS_CONSOLE_LOG_FORMAT` Go
+  cannot print is warned and replaced by the image's default pattern. A template key Go does not
+  use is warned, naming its variable, when the variable is set to a value other than the image's
+  default (Go only). `REAPER_STORAGE_TYPE=sqlite` (Go only) keeps
+  `REAPER_MEMORY_STORAGE_DIRECTORY`.
+- **Commands (CFG-16, CFG-17).** An unknown command exits 2 with the usage (the image's
+  `entrypoint.sh` runs it). Go has no `check` command; reading a file touches no other file,
+  where Java's `check` configures logging and creates the log files.

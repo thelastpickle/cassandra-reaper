@@ -26,7 +26,8 @@ its "Lessons" sections. What differs for this epic:
   `go-config-file`, so open the PR (draft) before the first ticket merges. Wait for the PR's
   checks to be green on the pushed commit before the next ticket starts.
   - `Go e2e` does not run on pull requests: start it with
-    `gh workflow run go-e2e.yml --ref go-config-file` for tickets that need it (CFG-04, CFG-18).
+    `gh workflow run go-e2e.yml --ref go-config-file` for tickets that need it (CFG-18). CFG-04
+    needs none: its image-equivalence job runs in `go.yml`, on pull requests.
   - CFG-04 adds the image-equivalence job to a workflow that also runs on pull requests.
 - **Keeping up with `go`.** Merge `go` into `go-config-file` when `go` moves (never rebase the
   published branch), and record it in the batch report.

@@ -20,7 +20,44 @@
   Java image.
 - The zone database is built into the binary (the image has no `/usr/share/zoneinfo`).
 
-## Configuration (Docker mode)
+## Configuration
+
+Go Reaper reads Java's `cassandra-reaper.yml` (epic CFG): Dropwizard's `server` and `logging`
+blocks and Reaper's own keys, bound and validated as Java binds them. A key Go does not support
+stops the startup, naming its path, or is ignored with a warning; none is silently dropped. Both
+modes go through the same reading of the file.
+
+### File mode
+
+See [configuration.md](configuration.md), "Commands and file mode".
+
+- `reaper server <file>` runs the server from a Java `cassandra-reaper.yml`, and
+  `reaper schema-migration <file>` migrates from it and exits 0.
+- `REAPER_*` variables count only where the file references them through `${…}`.
+- `reaper server` needs a file (exit 1, as Java fails without one); extra arguments after the
+  file exit 1. Arguments after `cassandra-reaper` are ignored, as the image's `entrypoint.sh` ignores them.
+- `clusterTimeoutInDays: 0` (or `~`) means 7 days, where Java uses a zero-day timeout.
+- The directory of a file appender's log file must be creatable: Go refuses to start where Java
+  starts and drops the appender's lines (the packaged sample's `/var/log/cassandra-reaper`).
+- A file without `server.requestLog` logs every request to the console, as Java does;
+  `requestLog: {appenders: []}` turns it off.
+- `%d` without a zone, archive names and `timeZone: system` use the host's zone (`TZ`, else
+  `/etc/localtime`), as Java's JVM does, in both modes: in the image, setting `TZ` now changes
+  the log lines' zone, as in Java.
+- Malformed YAML is reported with Go's YAML parser's text, not SnakeYAML's.
+- Every connector of `applicationConnectors` and `adminConnectors` is served, each with its own
+  `bindHost` and TLS settings. Two differences from Java's Jetty: a PKCS12 key store holding
+  several keys is refused at startup (Java serves it; JKS stores with several keys are served,
+  choosing the key as Jetty does), and there is no SNI host check, so with
+  `disableSniHostCheck: false` Go serves a request whose Host the served certificate does not
+  name, where Jetty answers 400.
+- Java's 18 sample and test configurations read in Go as Java's `check` reads them; none starts
+  in Go as shipped (Cassandra storage, JMX, several instances, no storage directory): the table
+  is in [configuration.md](configuration.md), "Java's sample files".
+- Every key, its treatment (supported, warned or refused) and the full list of known
+  differences from Java: [configuration.md](configuration.md).
+
+### Docker mode
 
 Docker mode reads the `REAPER_*` variables as the Java image does: it renders the image's
 configuration template with them and reads the result as a configuration file. What changes for
@@ -64,25 +101,6 @@ a container that ran a previous Go build:
    warning.
 
 Variable by variable, with the k8ssandra-operator's: [operator-dropin.md](operator-dropin.md).
-
-## Configuration (file mode)
-
-See [configuration.md](configuration.md), "Commands and file mode".
-
-- `reaper server <file>` runs the server from a Java `cassandra-reaper.yml`, and
-  `reaper schema-migration <file>` migrates from it and exits 0.
-- `REAPER_*` variables count only where the file references them through `${…}`.
-- `reaper server` needs a file (exit 1, as Java fails without one); extra arguments after the
-  file exit 1. Arguments after `cassandra-reaper` are ignored, as the image's `entrypoint.sh` ignores them.
-- `clusterTimeoutInDays: 0` (or `~`) means 7 days, where Java uses a zero-day timeout.
-- The directory of a file appender's log file must be creatable: Go refuses to start where Java
-  starts and drops the appender's lines (the packaged sample's `/var/log/cassandra-reaper`).
-- A file without `server.requestLog` logs every request to the console, as Java does;
-  `requestLog: {appenders: []}` turns it off.
-- `%d` without a zone, archive names and `timeZone: system` use the host's zone (`TZ`, else
-  `/etc/localtime`), as Java's JVM does, in both modes: in the image, setting `TZ` now changes
-  the log lines' zone, as in Java.
-- Malformed YAML is reported with Go's YAML parser's text, not SnakeYAML's.
 
 ## Metrics
 

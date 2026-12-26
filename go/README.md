@@ -64,11 +64,39 @@ Commands, as the Java image's `entrypoint.sh` took them:
 
 Any other command prints the usage and exits 2.
 
+### Running with a config file
+
 The server also runs from a Java `cassandra-reaper.yml`, as `ReaperApplication server <file>`
-does: `./bin/reaper server cassandra-reaper.yml` (and `schema-migration <file>`). The file needs
-`persistenceStoragePath` and `httpManagement.enabled: true`; the environment counts only through
-its `${…}`. See [docs/configuration.md](docs/configuration.md), "Commands and file mode" (CFG-18
-completes this section).
+does:
+
+```sh
+./bin/reaper server cassandra-reaper.yml            # serves until SIGTERM or SIGINT
+./bin/reaper schema-migration cassandra-reaper.yml  # creates or migrates reaper.db, exits 0
+```
+
+- **What Go needs in the file**, besides what Java needs: `httpManagement.enabled: true` (Go has
+  no JMX), `persistenceStoragePath` (the directory of `reaper.db`), and `storageType: memory`
+  (or `sqlite`). Cassandra storage, `EACH` and `SIDECAR` are refused at startup, naming the key.
+- **The environment counts only through `${…}`**, as in Dropwizard: `password:
+  "${REAPER_AUTH_PASSWORD}"` takes the variable, and `REAPER_*` variables the file does not name
+  do nothing. Substitution also runs in comments, so every `${X}` in the file must be set (Java's
+  packaged samples need `REAPER_READ_USER` and `REAPER_READ_USER_PASSWORD` for a commented-out
+  user). An unset variable stops the start with Dropwizard's message; a value from the
+  environment never shows in a message (`${NAME}` does).
+- **Everything a Java file commonly sets is honored**: several application and admin
+  connectors, HTTPS (JKS or PKCS12 stores, `certAlias`, client certificates), `bindHost`, the
+  `users` list and its roles, per-logger levels and appenders, log files with rotation,
+  `logFormat`, and the request log. A key Go does not support is refused at startup (naming its
+  path) or ignored with a warning, never silently dropped. Every key, its treatment and the
+  known differences from Java: [docs/configuration.md](docs/configuration.md).
+- **Errors** print as Dropwizard prints them (`<file> has an error:` and the key's path), and
+  the command exits 1.
+
+In the image, Docker mode renders `/etc/cassandra-reaper/cassandra-reaper.yml` from the
+`REAPER_*` variables, as Java's image does: mount your own template there (readable by uid
+1001) to change what the variables cannot, keeping `${…}` for the values they should set. To
+run the image from a plain file instead, pass the command: `docker run -v
+$PWD/reaper.yml:/etc/reaper.yml:ro <image> server /etc/reaper.yml`.
 
 ## Container image
 
@@ -108,8 +136,9 @@ What differs: the base is `registry.access.redhat.com/ubi10/ubi-micro:latest` in
 `amazoncorretto:17-alpine`: no JVM, no package manager and no `curl`, but `bash` and coreutils for
 debugging. ubi-micro has no CA certificates, so the build copies the builder's bundle to
 `/etc/pki/tls/certs/ca-bundle.crt`. The `latest` tag is not pinned: each build takes Red Hat's
-current image. There is no `entrypoint.sh` or `cassandra-reaper.yml` (the binary
-reads the variables itself), no `/var/log/cassandra-reaper` (logs go to stdout), and only
+current image. There is no `entrypoint.sh` (the binary renders Java's template,
+`/etc/cassandra-reaper/cassandra-reaper.yml`, from the variables itself), no
+`/var/log/cassandra-reaper` (logs go to stdout), and only
 `/var/lib/cassandra-reaper` is a declared `VOLUME` (Java also declares `/etc/cassandra-reaper/shiro`
 and `/etc/cassandra-reaper/config`; they stay as empty directories).
 
