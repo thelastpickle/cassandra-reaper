@@ -21,7 +21,7 @@ func TestStartup_imageDefaultsClean(t *testing.T) {
 	env["REAPER_HTTP_MANAGEMENT_ENABLE"] = "true"
 	env["REAPER_MEMORY_STORAGE_DIRECTORY"] = t.TempDir()
 	var buf bytes.Buffer
-	cfg, log, _, _, err := Startup(environOf(env), &buf)
+	cfg, log, _, _, err := Startup(StartupOptions{}, environOf(env), &buf)
 	if err != nil {
 		t.Fatalf("Startup: %v", err)
 	}
@@ -37,7 +37,7 @@ func TestStartup_imageDefaultsClean(t *testing.T) {
 func TestStartup_returnsCloser(t *testing.T) {
 	env := map[string]string{"REAPER_HTTP_MANAGEMENT_ENABLE": "true", "REAPER_MEMORY_STORAGE_DIRECTORY": t.TempDir()}
 	var buf bytes.Buffer
-	_, log, _, closer, err := Startup(environOf(env), &buf)
+	_, log, _, closer, err := Startup(StartupOptions{}, environOf(env), &buf)
 	if err != nil || closer == nil {
 		t.Fatalf("Startup: closer %v, %v", closer, err)
 	}
@@ -64,7 +64,7 @@ func TestStartup_operatorLocalStorage(t *testing.T) {
 		"REAPER_SKIP_SCHEMA_MIGRATION":    "true",
 	}
 	var buf bytes.Buffer
-	if _, _, _, _, err := Startup(environOf(env), &buf); err != nil {
+	if _, _, _, _, err := Startup(StartupOptions{}, environOf(env), &buf); err != nil {
 		t.Fatalf("Startup: %v", err)
 	}
 	lines := strings.Split(strings.TrimSuffix(buf.String(), "\n"), "\n")
@@ -95,7 +95,7 @@ func TestStartup_loadWarningsLogged(t *testing.T) {
 		"REAPER_LOGGING_APPENDERS_CONSOLE_THRESHOLD": "ALL",
 	}
 	var buf bytes.Buffer
-	_, log, _, _, err := Startup(environOf(env), &buf)
+	_, log, _, _, err := Startup(StartupOptions{}, environOf(env), &buf)
 	if err != nil {
 		t.Fatalf("Startup: %v", err)
 	}
@@ -113,7 +113,7 @@ func TestStartup_loadWarningsLogged(t *testing.T) {
 	env["REAPER_SERVER_TLS_ENABLE"] = "yes"
 	env["REAPER_SERVER_TLS_KEYSTORE_PATH"] = "/ks"
 	buf.Reset()
-	if _, _, _, _, err := Startup(environOf(env), &buf); err != nil {
+	if _, _, _, _, err := Startup(StartupOptions{}, environOf(env), &buf); err != nil {
 		t.Fatalf("Startup: %v", err)
 	}
 	if got := buf.String(); !strings.HasPrefix(got, "WARN   [") || !strings.Contains(got, " var=REAPER_SERVER_TLS_ENABLE ") {
@@ -131,7 +131,7 @@ func TestStartup_loadErrorAndRefusal(t *testing.T) {
 	}
 	for _, tc := range cases {
 		var buf bytes.Buffer
-		cfg, log, _, closer, err := Startup(environOf(tc.env), &buf)
+		cfg, log, _, closer, err := Startup(StartupOptions{}, environOf(tc.env), &buf)
 		if err == nil || !strings.HasPrefix(err.Error(), tc.wantVar) {
 			t.Errorf("%v: err = %v, want one naming %s", tc.env, err, tc.wantVar)
 		}
@@ -150,7 +150,7 @@ func TestStartup_warningsNamed(t *testing.T) {
 		"REAPER_REPAIR_RUN_THREADS":       "7",
 	}
 	var buf bytes.Buffer
-	_, log, _, _, err := Startup(environOf(env), &buf)
+	_, log, _, _, err := Startup(StartupOptions{}, environOf(env), &buf)
 	if err != nil {
 		t.Fatalf("Startup: %v", err)
 	}
@@ -177,7 +177,7 @@ func TestStartup_noRequestLog(t *testing.T) {
 	env["REAPER_HTTP_MANAGEMENT_ENABLE"] = "true"
 	env["REAPER_MEMORY_STORAGE_DIRECTORY"] = t.TempDir()
 	var buf bytes.Buffer
-	cfg, _, requestLog, _, err := Startup(environOf(env), &buf)
+	cfg, _, requestLog, _, err := Startup(StartupOptions{}, environOf(env), &buf)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -196,7 +196,7 @@ func TestStartup_jmxAddressTranslatorIgnored(t *testing.T) {
 		"JMX_ADDRESS_TRANSLATOR_MAPPING":  "10.0.0.1:192.0.2.1",
 	}
 	var buf bytes.Buffer
-	if _, _, _, _, err := Startup(environOf(env), &buf); err != nil {
+	if _, _, _, _, err := Startup(StartupOptions{}, environOf(env), &buf); err != nil {
 		t.Fatalf("Startup: %v", err)
 	}
 	lines := strings.Split(strings.TrimSuffix(buf.String(), "\n"), "\n")

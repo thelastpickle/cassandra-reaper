@@ -20,37 +20,65 @@ const dbFileName = "reaper.db"
 const eclipseStorePrefix = "channel_"
 
 // Validate refuses configurations Go Reaper cannot serve faithfully. The first failing check
-// wins; the error is a *StartupError. It reads the storage directory but never writes to it.
-func Validate(cfg *Config) error {
+// wins; the error is a *StartupError naming the REAPER_* variable to change (Docker mode). It
+// reads the storage directory but never writes to it.
+func Validate(cfg *Config) error { return validate(cfg, envNames) }
+
+// validateFile is Validate in file mode: its errors name YAML paths and file keys.
+func validateFile(cfg *Config) error { return validate(cfg, fileNames) }
+
+// validateNames are what Validate's refusals name in one mode: where each check's setting is
+// (a variable or a YAML path), and the end of the messages that say what to set.
+type validateNames struct {
+	storageType, httpManagement, datacenter, storageDir, truststores string
+	storageHint, jmxHint, dirHint                                    string
+}
+
+var envNames = validateNames{
+	storageType: envStorageType, httpManagement: envHTTPManagementEnable, datacenter: envDatacenterAvailability,
+	storageDir: envMemoryStorageDirectory, truststores: envHTTPManagementTruststoresDir,
+	storageHint: "Set REAPER_STORAGE_TYPE=memory (or sqlite) and point REAPER_MEMORY_STORAGE_DIRECTORY at a persistent volume.",
+	jmxHint:     "REAPER_HTTP_MANAGEMENT_ENABLE=true (k8ssandra-operator: set spec.reaper.httpManagement.enabled).",
+	dirHint: "Set REAPER_STORAGE_TYPE=memory " +
+		"(lower case: the image writes the directory only then) and REAPER_MEMORY_STORAGE_DIRECTORY to a persistent directory.",
+}
+
+var fileNames = validateNames{
+	storageType: "storageType", httpManagement: "httpManagement.enabled", datacenter: "datacenterAvailability",
+	storageDir: "persistenceStoragePath", truststores: "httpManagement.truststoresDir",
+	storageHint: "Set storageType: memory and persistenceStoragePath to a persistent directory.",
+	jmxHint:     "httpManagement.enabled: true.",
+	dirHint:     "Set persistenceStoragePath to a persistent directory.",
+}
+
+func validate(cfg *Config, n validateNames) error {
 	if !isSQLiteStorage(cfg.StorageType) {
-		return &StartupError{envStorageType, fmt.Sprintf("storage type %q is not supported: Go Reaper supports only local SQLite storage. "+
-			"Set REAPER_STORAGE_TYPE=memory (or sqlite) and point REAPER_MEMORY_STORAGE_DIRECTORY at a persistent volume.", cfg.StorageType)}
+		return &StartupError{n.storageType, fmt.Sprintf("storage type %q is not supported: Go Reaper supports only local SQLite storage. ",
+			cfg.StorageType) + n.storageHint}
 	}
 	if !cfg.HTTPManagement.Enabled {
-		return &StartupError{envHTTPManagementEnable, "JMX is not supported by Go Reaper. Enable the Management API with " +
-			"REAPER_HTTP_MANAGEMENT_ENABLE=true (k8ssandra-operator: set spec.reaper.httpManagement.enabled)."}
+		return &StartupError{n.httpManagement, "JMX is not supported by Go Reaper. Enable the Management API with " + n.jmxHint}
 	}
 	switch dc := cfg.DatacenterAvailability; dc {
 	case DatacenterAvailabilityEach, DatacenterAvailabilitySidecar:
-		return &StartupError{envDatacenterAvailability, fmt.Sprintf("datacenter availability %s needs several Reaper instances, "+
+		return &StartupError{n.datacenter, fmt.Sprintf("datacenter availability %s needs several Reaper instances, "+
 			"which Go Reaper does not support. Use ALL or LOCAL.", dc)}
 	}
 	// Java parity: InitializeStorage refuses memory storage without persistenceStoragePath.
 	dir := cfg.PersistenceStoragePath
 	if dir == "" {
-		return &StartupError{envMemoryStorageDirectory, `no storage directory is configured; Java refuses this too ` +
-			`("persistenceStoragePath is required for memory storage type"). Set REAPER_STORAGE_TYPE=memory ` +
-			`(lower case: the image writes the directory only then) and REAPER_MEMORY_STORAGE_DIRECTORY to a persistent directory.`}
+		return &StartupError{n.storageDir, `no storage directory is configured; Java refuses this too ` +
+			`("persistenceStoragePath is required for memory storage type"). ` + n.dirHint}
 	}
 	if hasEclipseStoreOnly(dir) {
-		return &StartupError{envMemoryStorageDirectory, dir + " holds EclipseStore data and no reaper.db. Go Reaper cannot read " +
+		return &StartupError{n.storageDir, dir + " holds EclipseStore data and no reaper.db. Go Reaper cannot read " +
 			"EclipseStore. Start Java Reaper 4.2.0 or later once on this volume: it converts the data to SQLite (reaper.db). " +
 			"Then switch to Go Reaper."}
 	}
 	// Java parity: ReaperApplication.checkConfiguration.
 	if td := cfg.HTTPManagement.TruststoresDir; td != "" {
 		if _, err := os.Stat(td); err != nil {
-			return &StartupError{envHTTPManagementTruststoresDir,
+			return &StartupError{n.truststores,
 				"HttpManagement truststores directory is configured as " + td + " but it does not exist"}
 		}
 	}

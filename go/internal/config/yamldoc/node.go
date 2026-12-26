@@ -77,6 +77,14 @@ func (unrecognizedError) Error() string { return "Unrecognized field" }
 
 var errUnrecognized error = unrecognizedError{}
 
+// IsUnrecognized reports whether err is the "Unrecognized field" error of a key the Java class
+// does not declare (Dropwizard prints it "Unrecognized field at: <path>").
+func IsUnrecognized(err error) bool { return errors.Is(err, errUnrecognized) }
+
+// ErrEmpty is Parse's error for a source with no document (empty, or comments only), which
+// Dropwizard prints "Configuration at <file> must not be empty".
+var ErrEmpty = errors.New("configuration must not be empty")
+
 // Parse reads the first YAML document of src. The root must be a mapping.
 func Parse(src []byte) (*Node, error) {
 	if err := checkTabs(src); err != nil {
@@ -85,7 +93,7 @@ func Parse(src []byte) (*Node, error) {
 	var doc yaml.Node
 	if err := yaml.NewDecoder(bytes.NewReader(src)).Decode(&doc); err != nil {
 		if errors.Is(err, io.EOF) {
-			return nil, &PathError{Err: errors.New("configuration must not be empty")}
+			return nil, &PathError{Err: ErrEmpty}
 		}
 		return nil, &PathError{Err: fmt.Errorf("malformed YAML: %w", err)}
 	}

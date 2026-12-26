@@ -79,7 +79,7 @@ func startup(environ []string, stdout, stderr io.Writer) (*config.Config, *slog.
 		time.Local = time.UTC
 	}
 	// Java: checkConfiguration(config), plus RGO-03's guards.
-	cfg, logger, requestLog, closer, err := config.Startup(environ, stdout)
+	cfg, logger, requestLog, closer, err := config.Startup(config.StartupOptions{}, environ, stdout)
 	if err != nil {
 		fmt.Fprintf(stderr, "reaper: %v\n", err)
 		return nil, nil, nil, nil
