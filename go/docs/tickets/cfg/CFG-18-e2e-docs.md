@@ -102,3 +102,18 @@ Docker-mode checks worth an e2e case, now that Docker mode reads the image templ
 - **Packaged sample:** needs `REAPER_READ_USER`/`REAPER_READ_USER_PASSWORD` set (comment
   substitution, as in Java), `persistenceStoragePath`, `httpManagement.enabled: true` and a
   creatable log directory; `TestServer_javaPackagedMemorySample` does it in-process.
+
+## Note from CFG-17
+
+- **Java's samples:** all 18 (`internal/config/testdata/java-samples`, master `86623305`) read in
+  Go as `check` reads them in Java; the two Java refuses (unknown keys) print Java's message.
+  None starts in Go as shipped: Cassandra storage, JMX (`httpManagement.enabled` false),
+  `EACH`/`SIDECAR`, and `persistenceStoragePath` absent or `""` (the last is refused by Java's
+  storage init, not by `check`). `configuration.md` has the per-file table ("Java's sample
+  files"); the release notes can point to it.
+- **`check` configures logging**: Java's `check` on `test/cassandra-reaper-https-at.yaml` creates
+  `/tmp/log/reaper.log`; Go has no `check` command (out of the epic's scope), and its read
+  touches no file (`TestJavaSamples_readLeavesNoFile`).
+- An e2e case on a packaged sample needs the four `REAPER_AUTH_*`/`REAPER_READ_*` variables, a
+  `persistenceStoragePath`, `httpManagement.enabled: true` and a creatable log directory, as
+  `TestServer_javaPackagedMemorySample` does (CFG-16).

@@ -56,6 +56,42 @@ behavior behind each row is captured in `go/internal/config/testdata/yaml/`.
 - `reaper server` without a file and a second file argument exit 1, as Java's do; arguments
   after `cassandra-reaper` are ignored, as the image's `entrypoint.sh` ignores them.
 
+## Java's sample files
+
+Every YAML file in Java Reaper's master (`86623305`), the five packaged samples and the thirteen
+acceptance-test configurations, goes through Go's file mode in
+`internal/config/java_samples_test.go`, beside Java's own `check` result
+(`internal/config/testdata/java-samples`). Go reads each file as Java does: the two Java refuses
+(an unknown key), Go refuses with the same message; the sixteen it accepts, Go reads too. None
+starts in Go as shipped, for the reasons below; `check` does not show the last one, since Java
+refuses it only when the storage starts.
+
+- **Cassandra storage**: not supported (project 2).
+- **JMX**: `httpManagement.enabled` is false or absent; Go Reaper needs the Management API.
+- **Several instances**: `datacenterAvailability` `EACH` or `SIDECAR`.
+- **No storage directory**: `persistenceStoragePath` absent or `""`, which Java's memory storage
+  also refuses at startup.
+
+| File | Java `check` | Go: refused at, in order |
+|---|---|---|
+| `packaging/cassandra-reaper.yaml` | OK | `httpManagement.enabled` (JMX), `persistenceStoragePath` |
+| `packaging/cassandra-reaper-memory.yaml` | OK | `httpManagement.enabled` (JMX), `persistenceStoragePath` |
+| `packaging/cassandra-reaper-cassandra.yaml` | Unrecognized field at: `accessControl.jwt.tokenExpirationTime` | the same error |
+| `packaging/cassandra-reaper-cassandra-ssl.yaml` | OK | `storageType` (Cassandra), `httpManagement.enabled`, `persistenceStoragePath` |
+| `packaging/cassandra-reaper-cassandra-sidecar.yaml` | OK | `storageType` (Cassandra), `httpManagement.enabled`, `datacenterAvailability` (`SIDECAR`), `persistenceStoragePath` |
+| `test/cassandra-reaper.yaml`, `cassandra-reaper-at.yaml`, `cassandra-reaper-access-control-enabled-at.yaml`, `cassandra-reaper-metrics-test.yaml` | OK | `httpManagement.enabled` (JMX), `persistenceStoragePath` (`""`) |
+| `test/cassandra-reaper-cassandra-at.yaml` | OK | `storageType` (Cassandra), `httpManagement.enabled`, `persistenceStoragePath` |
+| `test/cassandra-reaper-http-at.yaml`, `cassandra-reaper-https-at.yaml` | OK | `storageType` (Cassandra), `persistenceStoragePath` |
+| `test/reaper-cassandra-each1-at.yaml`, `each2-at.yaml` | OK | `storageType` (Cassandra), `httpManagement.enabled`, `datacenterAvailability` (`EACH`), `persistenceStoragePath` |
+| `test/reaper-cassandra-sidecar1-at.yaml`, `sidecar2-at.yaml`, `sidecar4-at.yaml` | OK | `storageType` (Cassandra), `httpManagement.enabled`, `datacenterAvailability` (`SIDECAR`), `persistenceStoragePath` |
+| `test/reaper-cassandra-sidecar3-at.yaml` | Unrecognized field at: `ccassandra` | the same error |
+
+Go only prints the first refusal; the others show once it is fixed. The packaged files'
+`${REAPER_AUTH_USER}`, `${REAPER_AUTH_PASSWORD}`, and, in a comment, `${REAPER_READ_USER}` and
+`${REAPER_READ_USER_PASSWORD}` must be set, in Java as in Go. Warnings given on the way:
+`activateQueryLogger` (packaged `cassandra-reaper.yaml`), `metrics.reporters`, the JMX keys
+when `httpManagement.enabled` is true, and the sidecar keys `enforcedLocal*`.
+
 ## Reaper's keys
 
 | Key | Java type | Default | `REAPER_*` | Treatment | Note |

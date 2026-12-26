@@ -206,6 +206,7 @@ Re-check them whenever `master` is merged.
 | `internal/config/testdata/java-image/*` (Dockerfile, template, entrypoint and configure scripts, byte-identical) and `testdata/image/*.out` | `src/server/src/main/docker/*`, run by `render.sh` in `bash:5` (bash 5.3, busybox sh and sed) | `86623305` | CFG-03 |
 | `internal/config/testdata/image/{matrix_*,operator_*}.out`; `bash:5` pinned as `imagetest.Image` (`bash@sha256:86e6fc84…66fd1`, bash 5.3.20); checked live on every PR by `make image-equivalence` | the same scripts, rechecked byte-identical (`cmp`) | `86623305` | CFG-04 |
 | `internal/config/yamldoc/testdata/jackson/dq_col0_*` | CFG-01's `Capture.java` on the master jar (a double-quoted value continued at column 0) | `86623305` | CFG-04 |
+| `internal/config/testdata/java-samples/{packaging,test}/*.yaml` (byte copies, 18) and `*.check` | `src/packaging/resource/*.yaml`, `src/server/src/test/resources/*.yaml`; `check` on the master jar by `capture.sh` (Dropwizard 5.0.2, JDK 17 on macOS, fixed environment in its README) | `86623305` | CFG-17 |
 
 ## Forward notes
 
