@@ -315,6 +315,3 @@ the changed lines is SKIPPED, so the ones listed are the PR's.
 `go` is the integration branch. Branch off it and open the PR against `go`, not `master`. CI runs
 the same `make lint test build` as above.
 
-[docs/tickets/README.md](docs/tickets/README.md) records how the rewrite was split and run (on
-the former `go-rewrite` branch); its package layout, porting rules and allowed dependencies still
-describe the code.

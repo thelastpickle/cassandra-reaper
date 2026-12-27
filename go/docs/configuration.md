@@ -502,8 +502,7 @@ expect a thread column still find one. The request log's `classic` and `external
 
 ## Known differences from Java
 
-Every difference accepted while porting, one line each, with the ticket that decided it (the
-ledger, `go/docs/tickets/cfg/LEDGER.md`, "Decisions", has the reasons). Each is either refused
+Every difference accepted while porting, one line each, with the ticket that decided it. Each is either refused
 by name or documented in the row of its key above.
 
 - **YAML (CFG-01).** An alias to an anchor that does not exist (`*nope`) is refused, where Java

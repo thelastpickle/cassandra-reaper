@@ -9,3 +9,7 @@
 !go/**/testdata/**/*.log
 
 .superpowers/
+
+# Planning notes (implementation plans, tickets, ledgers): kept locally, not in the repo.
+go/docs/plans/
+go/docs/tickets/
