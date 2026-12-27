@@ -74,7 +74,7 @@ Status values: `todo` · `planned` · `in progress` · `merged` (CI pending) · 
 | [CFG-15](CFG-15-env-cutover.md) | Docker mode moves to the YAML pipeline | 2d | 03, 05, 07, 08, 10, 12 | 3 | done | `cfg-15-docker-yaml-pipeline` | `95e808b3` | Docker mode on `FromImage`; option A; **visible change**: Docker log format, TLS suites and option A; ~70 expectations now Java's |
 | [CFG-16](CFG-16-file-mode.md) | `reaper server <file>`, `schema-migration <file>` | 1.5d | 06, 08, 13, 14, 15 | 4 | done | `cfg-16-file-mode` | `d8311a29` | file mode on; 15 CLI captures; host zone for `%d` (both modes) |
 | [CFG-17](CFG-17-java-samples.md) | Every Java sample and test config loads as expected | 1d | 16 | 4 | done | `cfg-17-java-samples` | `219df4d8` | 18 files; read layer equals Java's `check` on all; refusals all have ledger reasons |
-| [CFG-18](CFG-18-e2e-docs.md) | End-to-end behavior and documentation | 1.5d | 16, 17 | 4 | merged | `cfg-18-e2e-docs` | `d664a490` | closes the epic; log-clock seam; smoke mounts a template; operator run-list check fixed |
+| [CFG-18](CFG-18-e2e-docs.md) | End-to-end behavior and documentation | 1.5d | 16, 17 | 4 | done | `cfg-18-e2e-docs` | `d664a490` | closes the epic; log-clock seam; smoke mounts a template; operator run-list check fixed |
 
 ## Batches
 
@@ -480,3 +480,60 @@ and the new "Image equivalence (Go)" job). `go` did not move during the batch. J
 - **Cleanup:**
   - the scratch worktree `/private/tmp/claude-501/s/742683860893/scratchpad/master` (`git worktree remove`);
   - the `.superpowers/` workspace, if any is left.
+
+### Batch 4 (2026-12-26 to 2026-12-27): CFG-16, 17, 18 (the epic is complete)
+
+**Done:** all three tickets, merged into `go-config-file` and green on PR #1777 (`Go`, `Go quality`),
+plus `Go e2e` started by hand on the CFG-18 merge (green). `go` did not move. Java oracle: master
+`86623305`, the same scratch build as batches 2 and 3.
+
+**For the user to confirm or overturn** (all in "Decisions"):
+- **System zone, both modes (CFG-16 plan):** `%d` without a zone, archive names and
+  `timeZone: system` use the host's zone, as Java's JVM does. Unchanged in the image unless `TZ`
+  is set; a container with `TZ` now logs in that zone, as Java's does.
+- **Command line (captures):** `reaper server` without a file and a second file argument exit 1,
+  as Java does (the ticket said 2); an empty file is refused with Dropwizard's text. The CFG-16
+  agent made `cassandra-reaper x` exit 2; the orchestrator reverted it to ignoring `x`, as
+  `entrypoint.sh` does (Docker-mode anti-goal).
+- **Secrets in file-mode messages (CFG-16 agent):** any whole-word occurrence of a value that
+  came from `${…}` is shown as `${NAME}` in errors and warnings, which can also hide an equal word.
+
+**For the user to review:**
+- **Java's own samples (CFG-17):** Go's read gives Java's `check` outcome for all 18 files. Two are
+  refused by Java itself: the packaged `cassandra-reaper-cassandra.yaml`
+  (`accessControl.jwt.tokenExpirationTime` is unknown to Java) and the test file
+  `reaper-cassandra-sidecar3-at.yaml` (`ccassandra`). Both look like Java bugs, outside this epic.
+  Every other sample is refused at startup by Go for a ledger reason (JMX, no
+  `persistenceStoragePath`, Cassandra storage, EACH/SIDECAR). The packaged samples need
+  `REAPER_READ_USER*` set because substitution runs in comments, in Java too.
+- **Deviations (CFG-16):** Go's YAML parser text for malformed files; no "Did you mean" list,
+  exception class or stack trace.
+- **Docs to read before the PR leaves draft:** `configuration.md` ("Commands and file mode",
+  "Known differences from Java", "`%t` prints `main`", "Java's sample files"), the README's
+  "Running with a config file", and the "Configuration" section of `release-notes.md`.
+
+**Judgment calls by agents:**
+- **CFG-16:** Dropwizard's texts for an unknown key and an empty file (`yamldoc.IsUnrecognized`,
+  `ErrEmpty`); `timeZone: system` follows the host zone; `/ping` is 204 in tests.
+- **CFG-17:** the validation column lists every refusal (each refused setting patched to reach
+  the next); reasons keyed by refusal path; captures normalized; Java's `check` wrote
+  `/tmp/log/reaper.log` during capture, removed.
+- **CFG-18:** a separate `appDeps.logClock` (a fake `service.Clock` would move storage and JWT
+  time too); the rotation test names archives in UTC; `certAlias` proven with Java's
+  wrong-alias case; the doc test requires each key's strongest treatment; "Known differences"
+  also lists CFG-12/13 deviations.
+
+**Follow-ups closed:**
+- **Operator drop-in browser check:** the run list starts with "Done" collapsed. The check now
+  opens it; `make operator-dropin` passed 31/31 checks locally (Java, upgrade, Go).
+- **Ledger wording:** CFG-04 needs no `go-e2e.yml` run (fixed in "How tickets run").
+- **Docs gaps** found by the new doc test: `gzip`, `httpManagement`, `accessControl.jwt`,
+  `accessControl.users`, `jmxAddressTranslator`.
+
+**Follow-ups left:**
+- Agents' final reviews were self-reviews (no subagent tool).
+- **Cleanup:** the scratch worktree `/private/tmp/claude-501/s/742683860893/scratchpad/master`
+  (`git worktree remove`); the ignored `.superpowers/` workspace; local images
+  `cassandra-reaper:dev-go` and `cassandra-reaper:dropin-go`.
+- The epic PR #1777 is still a draft: the user merges it into `go`.
+
