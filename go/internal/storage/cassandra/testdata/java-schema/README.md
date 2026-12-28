@@ -23,7 +23,7 @@ The keyspace was created first with `cqlsh`:
 | `schema_migration_leader.jsonl` | `schema_migration_leader` rows: none (Java releases its lead with `DELETE … IF leader = ?`) |
 | `init.log` | Java's log of the init, driver lines left out |
 | `already-at-34.log` | Java's log line when `schema-migration` runs again on the initialised keyspace |
-| `missing-keyspace.log` | Java's error when `sessionKeyspaceName` names a keyspace that does not exist (`reaper_java_missing`): the main session fails before any migration code runs; the command exits 1 |
+| `missing-keyspace.log` | Java's error when `sessionKeyspaceName` names a keyspace that does not exist (`reaper_java_missing`, then `Missing_KS`: the driver names it case-folded): the main session fails before any migration code runs; the command exits 1 |
 
 To capture again: build the jar at the commit above
 (`mvn -pl src/server package -DskipTests -Denforcer.skip=true`), start the node, create the
