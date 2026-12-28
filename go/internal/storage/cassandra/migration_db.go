@@ -187,7 +187,7 @@ func (db *migrationDatabase) countSchemaTables(ctx context.Context) (int, error)
 	var n int
 	err := db.session.Query(
 		"SELECT count(*) FROM system_schema.tables WHERE keyspace_name = ? AND table_name IN (?, ?)",
-		db.ks, schemaCF, schemaLeaderCF).WithContext(ctx).Consistency(gocql.One).Scan(&n)
+		db.ks, schemaCF, schemaLeaderCF).Consistency(gocql.One).ScanContext(ctx, &n)
 	return n, err
 }
 
@@ -195,7 +195,7 @@ func (db *migrationDatabase) countSchemaTables(ctx context.Context) (int, error)
 //
 // Java: Database.executeStatement(String)
 func (db *migrationDatabase) executeStatement(ctx context.Context, statement string, values ...any) error {
-	return db.session.Query(statement, values...).WithContext(ctx).Consistency(gocql.Quorum).Exec()
+	return db.session.Query(statement, values...).Consistency(gocql.Quorum).ExecContext(ctx)
 }
 
 // getVersion returns the highest successful version, 0 when none.
@@ -208,7 +208,7 @@ func (db *migrationDatabase) getVersion(ctx context.Context) (int, error) {
 // readSchemaVersion runs Database.VERSION_QUERY on table.
 func readSchemaVersion(ctx context.Context, session *gocql.Session, table string) (int, error) {
 	var version int
-	err := session.Query(fmt.Sprintf(versionQuery, table)).WithContext(ctx).Consistency(gocql.Quorum).Scan(&version)
+	err := session.Query(fmt.Sprintf(versionQuery, table)).Consistency(gocql.Quorum).ScanContext(ctx, &version)
 	if errors.Is(err, gocql.ErrNotFound) {
 		return 0, nil
 	}
@@ -232,7 +232,7 @@ func (db *migrationDatabase) takeLeadOnMigrations(ctx context.Context, repositor
 		log.Debug("Trying to take lead on schema migrations")
 		applied, err := db.session.Query(fmt.Sprintf(takeLeadQuery, db.leaderTable, leadTTL),
 			db.ks, db.instanceID, db.instanceAddress).
-			WithContext(ctx).Consistency(gocql.Quorum).MapScanCAS(map[string]any{})
+			Consistency(gocql.Quorum).MapScanCASContext(ctx, map[string]any{})
 		var invalid *gocql.RequestErrInvalid
 		switch {
 		case errors.As(err, &invalid):
@@ -277,7 +277,7 @@ func (db *migrationDatabase) removeLeadOnMigrations(ctx context.Context) error {
 	log := logging.For(databaseLogger)
 	log.Debug("Trying to release lead on schema migrations")
 	applied, err := db.session.Query(fmt.Sprintf(releaseLead, db.leaderTable), db.ks, db.instanceID).
-		WithContext(ctx).Consistency(gocql.Quorum).MapScanCAS(map[string]any{})
+		Consistency(gocql.Quorum).MapScanCASContext(ctx, map[string]any{})
 	if err != nil {
 		return err
 	}
@@ -505,13 +505,13 @@ func (c agreementChecker) schemaVersions(ctx context.Context) ([]string, error) 
 	}
 	var local gocql.UUID
 	err := c.session.Query("SELECT schema_version FROM system.local WHERE key='local'").
-		SetHostID(node).WithContext(ctx).Consistency(gocql.One).Scan(&local)
+		SetHostID(node).Consistency(gocql.One).ScanContext(ctx, &local)
 	if err != nil {
 		return nil, err
 	}
 	add(local.String())
 	iter := c.session.Query("SELECT host_id, schema_version FROM system.peers").
-		SetHostID(node).WithContext(ctx).Consistency(gocql.One).Iter()
+		SetHostID(node).Consistency(gocql.One).IterContext(ctx)
 	var hostID, version gocql.UUID
 	for iter.Scan(&hostID, &version) {
 		up, known := live[hostID.String()]

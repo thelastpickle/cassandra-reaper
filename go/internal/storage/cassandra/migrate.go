@@ -164,9 +164,9 @@ func checkCassandraVersion(session *gocql.Session) error {
 func checkKeyspaceExists(ctx context.Context, session *gocql.Session, ks string) error {
 	var name string
 	err := session.Query("SELECT keyspace_name FROM system_schema.keyspaces WHERE keyspace_name = ?", ks).
-		WithContext(ctx).Consistency(gocql.One).Scan(&name)
+		Consistency(gocql.One).ScanContext(ctx, &name)
 	if errors.Is(err, gocql.ErrNotFound) {
-		return errors.New("Invalid keyspace " + ks) //lint:ignore ST1005 the Java driver's InvalidKeyspaceException text
+		return errors.New("Invalid keyspace " + ks) // the Java driver's InvalidKeyspaceException text
 	}
 	return err
 }
@@ -176,7 +176,7 @@ func checkKeyspaceExists(ctx context.Context, session *gocql.Session, ks string)
 func checkSkippedVersion(ctx context.Context, session *gocql.Session, ks string) error {
 	var tables int
 	if err := session.Query("SELECT count(*) FROM system_schema.tables WHERE keyspace_name = ? AND table_name = ?",
-		ks, schemaCF).WithContext(ctx).Consistency(gocql.One).Scan(&tables); err != nil {
+		ks, schemaCF).Consistency(gocql.One).ScanContext(ctx, &tables); err != nil {
 		return err
 	}
 	version := 0

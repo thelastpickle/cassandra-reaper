@@ -5,6 +5,7 @@ package cassandra
 // MigrationRepository.readResourceFileAsString             | migrationScript    | Lines matching SINGLE_LINE_COMMENT_PATTERN dropped, the rest joined with "\n" (System.lineSeparator() on Linux and macOS). This is also the script column of schema_migration.
 // MigrationRepository.isLineComment                       | lineComment        |
 // cql.SimpleCQLLexer.getCqlQueries                        | splitStatements    | Same states and order. Works on bytes: every delimiter is ASCII, and UTF-8 never puts an ASCII byte inside a multi-byte character. A NUL ends the text, as Java's getChar() returning 0 does.
+// cql.SimpleCQLLexer.getChar / peekAhead / advance       | cqlLexer.getChar / peekAhead / pos++ | The DEFAULT and quote branches are cqlLexer.inDefault and inQuote.
 // String.trim()                                           | javaTrim           | Strips bytes <= ' ' at both ends.
 
 import (
@@ -71,75 +72,93 @@ const (
 //
 // Java: SimpleCQLLexer.getCqlQueries
 func splitStatements(script string) []string {
-	statements := []string{}
-	var b strings.Builder
-	state := lexDefault
-	pos := 0
-	getChar := func() byte {
-		if pos < len(script) {
-			pos++
-			return script[pos-1]
-		}
-		return 0
-	}
-	peekAhead := func() byte {
-		if pos < len(script) {
-			return script[pos]
-		}
-		return 0
-	}
-	for c := getChar(); c != 0; c = getChar() {
-		switch state {
+	l := &cqlLexer{text: script, statements: []string{}}
+	for c := l.getChar(); c != 0; c = l.getChar() {
+		switch l.state {
 		case lexDefault:
-			switch {
-			case c == '/' && peekAhead() == '/', c == '-' && peekAhead() == '-':
-				state = lexInSingleLineComment
-				pos++
-			case c == '/' && peekAhead() == '*':
-				state = lexInMultiLineComment
-				pos++
-			case c == '\n':
-				b.WriteByte(' ')
-			default:
-				b.WriteByte(c)
-				switch c {
-				case '"':
-					state = lexInQuoteString
-				case '\'':
-					state = lexInSQuoteString
-				case ';':
-					statements = append(statements, javaTrim(b.String()))
-					b.Reset()
-				}
-			}
+			l.inDefault(c)
 		case lexInSingleLineComment:
 			if c == '\n' {
-				state = lexDefault
+				l.state = lexDefault
 			}
 		case lexInMultiLineComment:
-			if c == '*' && peekAhead() == '/' {
-				state = lexDefault
-				pos++
+			if c == '*' && l.peekAhead() == '/' {
+				l.state = lexDefault
+				l.pos++
 			}
-		case lexInQuoteString, lexInSQuoteString:
-			quote := byte('"')
-			if state == lexInSQuoteString {
-				quote = '\''
-			}
-			b.WriteByte(c)
-			if c == quote {
-				if peekAhead() == quote {
-					b.WriteByte(getChar())
-				} else {
-					state = lexDefault
-				}
-			}
+		case lexInQuoteString:
+			l.inQuote(c, '"')
+		case lexInSQuoteString:
+			l.inQuote(c, '\'')
 		}
 	}
-	if rest := javaTrim(b.String()); rest != "" {
-		statements = append(statements, rest)
+	if rest := javaTrim(l.b.String()); rest != "" {
+		l.statements = append(l.statements, rest)
 	}
-	return statements
+	return l.statements
+}
+
+// cqlLexer is SimpleCQLLexer's state.
+type cqlLexer struct {
+	text       string
+	pos        int
+	state      lexState
+	b          strings.Builder // statementUnderConstruction
+	statements []string
+}
+
+// getChar returns the next byte, 0 at the end.
+func (l *cqlLexer) getChar() byte {
+	if l.pos < len(l.text) {
+		l.pos++
+		return l.text[l.pos-1]
+	}
+	return 0
+}
+
+// peekAhead returns the next byte without moving, 0 at the end.
+func (l *cqlLexer) peekAhead() byte {
+	if l.pos < len(l.text) {
+		return l.text[l.pos]
+	}
+	return 0
+}
+
+// inDefault handles c outside comments and quotes.
+func (l *cqlLexer) inDefault(c byte) {
+	switch {
+	case c == '/' && l.peekAhead() == '/', c == '-' && l.peekAhead() == '-':
+		l.state = lexInSingleLineComment
+		l.pos++
+	case c == '/' && l.peekAhead() == '*':
+		l.state = lexInMultiLineComment
+		l.pos++
+	case c == '\n':
+		l.b.WriteByte(' ')
+	default:
+		l.b.WriteByte(c)
+		switch c {
+		case '"':
+			l.state = lexInQuoteString
+		case '\'':
+			l.state = lexInSQuoteString
+		case ';':
+			l.statements = append(l.statements, javaTrim(l.b.String()))
+			l.b.Reset()
+		}
+	}
+}
+
+// inQuote handles c inside a string quoted with quote; a doubled quote is an escaped one.
+func (l *cqlLexer) inQuote(c, quote byte) {
+	l.b.WriteByte(c)
+	if c == quote {
+		if l.peekAhead() == quote {
+			l.b.WriteByte(l.getChar())
+		} else {
+			l.state = lexDefault
+		}
+	}
 }
 
 // javaTrim is Java's String.trim(): it strips every character <= ' ' from both ends.
