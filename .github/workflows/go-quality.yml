@@ -76,6 +76,24 @@ jobs:
     name: Race repetition
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    # The Cassandra node of the storage tests (internal/testutil/cassandratest).
+    services:
+      cassandra:
+        # keep in step with CASSANDRA_TEST_IMAGE in go/Makefile
+        image: cassandra:4.1.12@sha256:14f47a2ca3accdf9732342c5da22b53ca083830fcb56b6f5a5ceaec49453b789
+        ports:
+          - 9042:9042
+        env:
+          MAX_HEAP_SIZE: 1G
+          HEAP_NEWSIZE: 256M
+          JVM_EXTRA_OPTS: '-Dcassandra.skip_wait_for_gossip_to_settle=0'
+          CASSANDRA_DC: dc1
+          CASSANDRA_ENDPOINT_SNITCH: GossipingPropertyFileSnitch
+        options: >-
+          --health-cmd "cqlsh -e 'SELECT release_version FROM system.local'"
+          --health-interval 5s --health-timeout 10s --health-retries 40
+    env:
+      REAPER_TEST_CASSANDRA: 127.0.0.1:9042
     defaults:
       run:
         working-directory: go
@@ -107,6 +125,25 @@ jobs:
           - internal/service
           - internal/storage
           - internal/management/httpproxy
+    # The Cassandra node, only for internal/storage (Cassandra storage lives under it): without it
+    # those mutants count as not covered. An empty image skips the service.
+    services:
+      cassandra:
+        # keep in step with CASSANDRA_TEST_IMAGE in go/Makefile
+        image: ${{ matrix.pkg == 'internal/storage' && 'cassandra:4.1.12@sha256:14f47a2ca3accdf9732342c5da22b53ca083830fcb56b6f5a5ceaec49453b789' || '' }}
+        ports:
+          - 9042:9042
+        env:
+          MAX_HEAP_SIZE: 1G
+          HEAP_NEWSIZE: 256M
+          JVM_EXTRA_OPTS: '-Dcassandra.skip_wait_for_gossip_to_settle=0'
+          CASSANDRA_DC: dc1
+          CASSANDRA_ENDPOINT_SNITCH: GossipingPropertyFileSnitch
+        options: >-
+          --health-cmd "cqlsh -e 'SELECT release_version FROM system.local'"
+          --health-interval 5s --health-timeout 10s --health-retries 40
+    env:
+      REAPER_TEST_CASSANDRA: ${{ matrix.pkg == 'internal/storage' && '127.0.0.1:9042' || '' }}
     defaults:
       run:
         working-directory: go
