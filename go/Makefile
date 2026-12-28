@@ -20,7 +20,7 @@ FUZZTIME ?= 1m
 # How many times `make race-repeat` runs each test.
 RACE_COUNT ?= 5
 
-.PHONY: build test lint vuln image image-equivalence mgmtapi mgmtapi-check e2e operator-dropin mutation mutation-header complexity fuzz race-repeat
+.PHONY: build test lint vuln image image-equivalence mgmtapi mgmtapi-check e2e operator-dropin mutation mutation-header complexity fuzz race-repeat cassandra-up cassandra-down
 
 build:
 	go build -ldflags "-X main.version=$(VERSION)" -o bin/reaper ./cmd/reaper
@@ -28,6 +28,38 @@ build:
 test:
 	go test -race -coverprofile=coverage.out ./...
 	@go run ./internal/tools/covergate -profile coverage.out -owned coverage.owned.out -min $(COVER_MIN)
+
+# The Cassandra node for the storage tests (internal/testutil/cassandratest): one Cassandra 4.1
+# node on 127.0.0.1:9042, then `REAPER_TEST_CASSANDRA=127.0.0.1:9042 make test`. The Docker official
+# image, not the e2e Management API one: the tests only need CQL, and it starts Cassandra by itself.
+# Keep in step with the cassandra service image in .github/workflows/go.yml and go-quality.yml.
+CASSANDRA_TEST_IMAGE ?= cassandra:4.1.12@sha256:14f47a2ca3accdf9732342c5da22b53ca083830fcb56b6f5a5ceaec49453b789
+CASSANDRA_TEST_CONTAINER = reaper-test-cassandra
+CASSANDRA_TEST_CQL = docker exec $(CASSANDRA_TEST_CONTAINER) cqlsh -e 'SELECT release_version FROM system.local'
+
+# Starts the node unless it is running, then waits up to 180 s for CQL to answer.
+cassandra-up:
+	@if [ "$$(docker inspect -f '{{.State.Running}}' $(CASSANDRA_TEST_CONTAINER) 2>/dev/null)" != true ]; then \
+		docker run -d --rm --name $(CASSANDRA_TEST_CONTAINER) -p 127.0.0.1:9042:9042 \
+			-e MAX_HEAP_SIZE=1G -e HEAP_NEWSIZE=256M \
+			-e JVM_EXTRA_OPTS=-Dcassandra.skip_wait_for_gossip_to_settle=0 \
+			-e CASSANDRA_DC=dc1 -e CASSANDRA_ENDPOINT_SNITCH=GossipingPropertyFileSnitch \
+			$(CASSANDRA_TEST_IMAGE) >/dev/null || exit 1; \
+	fi; \
+	echo "waiting for CQL on 127.0.0.1:9042"; \
+	deadline=$$(( $$(date +%s) + 180 )); \
+	until $(CASSANDRA_TEST_CQL) >/dev/null 2>&1; do \
+		if [ $$(date +%s) -ge $$deadline ]; then \
+			echo "cassandra-up: no CQL after 180 s; last log lines:"; \
+			docker logs --tail 50 $(CASSANDRA_TEST_CONTAINER); \
+			exit 1; \
+		fi; \
+		sleep 3; \
+	done; \
+	echo "Cassandra is up: REAPER_TEST_CASSANDRA=127.0.0.1:9042"
+
+cassandra-down:
+	@docker rm -f $(CASSANDRA_TEST_CONTAINER) >/dev/null 2>&1 || true
 
 # Every test RACE_COUNT times under the race detector, to catch flaky tests and rare races. The order
 # is random, but Go shuffles once per test binary, so all RACE_COUNT rounds of a run use the same one
