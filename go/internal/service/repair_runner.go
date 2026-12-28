@@ -25,7 +25,7 @@ package service
 // endRepairRun, maybeScheduleRetryOnError, maybeAdaptRepairSchedule, tuneAdaptiveRepair | same |
 // reduceSegmentsPerNodeToScheduleForUnit, raiseTimeoutOfUnit, addSegmentsPerNodeToScheduleForUnit, getScheduleForRun | same |
 // updateRunSegmentCount                | updateRunSegmentCount             | Ported here: endRepairRun needs it.
-// handleResult, updateLastEvent, killAndCleanupRunner, updateScheduleMetricsIfScheduled | handleResult, UpdateLastEvent, killAndCleanupRunner, updateScheduleMetricsIfScheduled |
+// handleResult, updateLastEvent, killAndCleanupRunner, updateScheduleMetricsIfScheduled | handleResult, UpdateLastEvent, killAndCleanupRunner, updateScheduleMetricsIfScheduled | UpdateLastEvent writes only last_event (deviation, decision 2026-12-16: the lost-abort race).
 // (Thread.currentThread().setName)     | (none)                            | Logs carry repairRun and cluster attributes instead.
 // startNextSegment, getNodeMetrics, nodesReadyForNewRepair, getNodesInvolvedInSegment, repairSegment | same | getNodeMetrics returns (node, func); its error is Java's absent result.
 // failRepairDueToOutdatedSegment, filterPotentialCoordinatorsByDatacenters, getNodeDatacenterPair, fixMissingRepairRunTables | same |
@@ -1317,12 +1317,18 @@ func (r *RepairRunner) UpdateLastEvent(newEvent string) {
 			newEvent))
 		return
 	}
-	updated, err := repairRun.With().WithLastEvent(newEvent).Build(r.repairRunID)
-	if err == nil {
-		_, err = r.repairRunDao.UpdateRepairRun(ctx, updated)
-	}
+	// Deviation (decision 2026-12-16): Java writes the whole run it read
+	// (updateRepairRun(run.with().lastEvent(newEvent))), which overwrote an abort or pause made
+	// by RepairManager between the read and the write. Only last_event is written, and not on a
+	// run that terminated meanwhile.
+	updated, err := r.repairRunDao.UpdateRepairRunLastEvent(ctx, r.repairRunID, newEvent)
 	if err != nil {
 		log.Error(fmt.Sprintf("Failed to update lastEvent of repair run %s", r.repairRunID), "error", err)
+		return
+	}
+	if !updated {
+		log.Warn(fmt.Sprintf("Will not update lastEvent of run that has already terminated. The message was: \"%s\"",
+			newEvent))
 		return
 	}
 	log.Info(newEvent)

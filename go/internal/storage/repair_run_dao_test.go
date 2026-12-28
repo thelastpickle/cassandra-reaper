@@ -571,3 +571,56 @@ func TestRepairUnitDAO_unlockedGetMatchesLocked(t *testing.T) {
 		}
 	})
 }
+
+// UpdateRepairRunLastEvent writes only last_event, so a state change written between a
+// caller's read and this write survives (the lost-abort race of RepairRunner.updateLastEvent).
+func TestRepairRunDAO_updateLastEventKeepsOtherColumns(t *testing.T) {
+	forEachStore(t, func(t *testing.T, db *DB) {
+		ctx := context.Background()
+		e := newRunEnv(t, db)
+		run := e.mustAddRun(t, e.javaRunBuilder("test"))
+		e.mustUpdateRun(t, mustBuildRun(t, run.With().WithRunState(core.RunStatePaused).
+			WithStartTime(time.Now()).WithPauseTime(time.Now()).WithLastEvent("paused"), run.ID))
+		before, _, err := e.runs.GetRepairRun(ctx, run.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ok, err := e.runs.UpdateRepairRunLastEvent(ctx, run.ID, "postponed")
+		if err != nil || !ok {
+			t.Fatalf("UpdateRepairRunLastEvent = %v, %v; want true, nil", ok, err)
+		}
+		got, _, err := e.runs.GetRepairRun(ctx, run.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := mustBuildRun(t, before.With().WithLastEvent("postponed"), run.ID)
+		wantRun(t, got, want)
+	})
+}
+
+// A terminated run keeps its last event, as RepairRunner.updateLastEvent's isTerminated check.
+func TestRepairRunDAO_updateLastEventSkipsTerminated(t *testing.T) {
+	forEachStore(t, func(t *testing.T, db *DB) {
+		ctx := context.Background()
+		e := newRunEnv(t, db)
+		for _, state := range []core.RunState{core.RunStateDone, core.RunStateError, core.RunStateAborted, core.RunStateDeleted} {
+			run := e.mustAddRun(t, e.javaRunBuilder("test"))
+			e.mustUpdateRun(t, mustBuildRun(t, run.With().WithRunState(state).WithStartTime(time.Now()).
+				WithEndTime(time.Now()).WithLastEvent("final"), run.ID))
+			ok, err := e.runs.UpdateRepairRunLastEvent(ctx, run.ID, "late")
+			if err != nil || ok {
+				t.Errorf("%s: UpdateRepairRunLastEvent = %v, %v; want false, nil", state, ok, err)
+			}
+			got, _, err := e.runs.GetRepairRun(ctx, run.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got.LastEvent != "final" || got.RunState != state {
+				t.Errorf("%s: got %s %q, want %s \"final\"", state, got.RunState, got.LastEvent, state)
+			}
+		}
+		if ok, err := e.runs.UpdateRepairRunLastEvent(ctx, core.NewTimeUUID(), "x"); err != nil || ok {
+			t.Errorf("missing run: = %v, %v; want false, nil", ok, err)
+		}
+	})
+}

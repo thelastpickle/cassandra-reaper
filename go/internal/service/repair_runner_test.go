@@ -2441,3 +2441,43 @@ func TestRepairRunner_startNextSegmentEndsRunWithCancelledContextGoExtra(t *test
 		"DEBUG Repair run RUN segment count already correct (1), no update needed",
 	}, f.run.ID.String(), "RUN")
 }
+
+// abortAfterRead aborts the run right after the runner reads it, as a user's abort landing
+// between UpdateLastEvent's read and write.
+type abortAfterRead struct {
+	storage.RepairRunDAO
+	fired bool
+}
+
+func (d *abortAfterRead) GetRepairRun(ctx context.Context, id core.UUID) (core.RepairRun, bool, error) {
+	run, ok, err := d.RepairRunDAO.GetRepairRun(ctx, id)
+	if ok && err == nil && !d.fired {
+		d.fired = true
+		aborted, berr := run.With().WithRunState(core.RunStateAborted).WithEndTime(time.Now()).Build(id)
+		if berr != nil {
+			panic(berr) // the test's own setup: fail loudly, never skip the abort
+		}
+		if written, uerr := d.RepairRunDAO.UpdateRepairRun(ctx, aborted); uerr != nil || !written {
+			panic(fmt.Sprintf("abort not written: %v, %v", written, uerr))
+		}
+	}
+	return run, ok, err
+}
+
+// Deviation (decision 2026-12-16): Java's updateLastEvent writes the whole run it read, so an
+// abort landing between the read and the write was lost (Race repetition, CAS-05). The abort
+// must survive.
+func TestRepairRunner_updateLastEventKeepsConcurrentAbort(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	ctx, run := segmentsResumeFixture(t, 100)
+	segmentsSetRunning(t, ctx, run)
+	r, err := NewRepairRunner(context.Background(), ctx, run.ID, ctx.ClusterFacade, ctx.Storage.RepairRunDao())
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.repairRunDao = &abortAfterRead{RepairRunDAO: ctx.Storage.RepairRunDao()}
+	r.UpdateLastEvent("postponed")
+	if got := segmentsRunState(t, ctx, run.ID); got.RunState != core.RunStateAborted {
+		t.Errorf("state = %s, want ABORTED: the abort was overwritten", got.RunState)
+	}
+}

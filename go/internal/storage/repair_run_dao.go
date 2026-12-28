@@ -6,6 +6,7 @@ package storage
 // MemoryRepairRunDao.addRepairRun                      | SQLRepairRunDAO.AddRepairRun                     | Insert, then segments.AddRepairSegments, under db.mu. No transaction, as in Java.
 // MemoryRepairRunDao.updateRepairRun(run)              | SQLRepairRunDAO.UpdateRepairRun                  | Missing id: false, nothing written.
 // MemoryRepairRunDao.updateRepairRun(run, Optional)    | SQLRepairRunDAO.UpdateRepairRun                  | The Memory implementation ignores the flag (plan decision 3).
+// (none)                                                | SQLRepairRunDAO.UpdateRepairRunLastEvent         | Deviation (decision 2026-12-16): RepairRunner.updateLastEvent's whole-row write lost a concurrent abort or pause.
 // MemoryRepairRunDao.getRepairRun                      | SQLRepairRunDAO.GetRepairRun                     | Optional becomes (run, found, err).
 // MemoryRepairRunDao.getRepairRunsForCluster           | SQLRepairRunDAO.GetRepairRunsForCluster          | Cluster name lower-cased (Locale.ROOT). limit <= 0 is Optional.empty(): 1000.
 // MemoryRepairRunDao.getRepairRunsForClusterPrioritiseRunning | SQLRepairRunDAO.GetRepairRunsForClusterPrioritiseRunning | Four queries, concatenated, then cut to the limit (<= 0: 1000).
@@ -29,6 +30,8 @@ import (
 type RepairRunDAO interface {
 	AddRepairRun(ctx context.Context, b core.RepairRunBuilder, segments []core.RepairSegmentBuilder) (core.RepairRun, error)
 	UpdateRepairRun(ctx context.Context, run core.RepairRun) (bool, error)
+	// UpdateRepairRunLastEvent writes only the last event of a run that is not terminated.
+	UpdateRepairRunLastEvent(ctx context.Context, id core.UUID, lastEvent string) (bool, error)
 	GetRepairRun(ctx context.Context, id core.UUID) (core.RepairRun, bool, error)
 	// GetRepairRunsForCluster: limit <= 0 means Java's Optional.empty() (1000).
 	GetRepairRunsForCluster(ctx context.Context, clusterName string, limit int) ([]core.RepairRun, error)
@@ -94,6 +97,9 @@ const (
 		"creation_time = ?, start_time = ?, end_time = ?, pause_time = ?, intensity = ?, " +
 		"last_event = ?, segment_count = ?, repair_parallelism = ?, tables = ?, adaptive_schedule = ? " +
 		"WHERE id = ?"
+	// updateRepairRunLastEventSQL skips terminated runs (core.RunState.IsTerminated).
+	updateRepairRunLastEventSQL = "UPDATE repair_run SET last_event = ? " +
+		"WHERE id = ? AND state NOT IN ('DONE', 'ERROR', 'ABORTED', 'DELETED')"
 	getRepairRunByIDSQL          = "SELECT * FROM repair_run WHERE id = ?"
 	getRepairRunsForClusterSQL   = "SELECT * FROM repair_run WHERE cluster_name = ? ORDER BY creation_time DESC LIMIT ?"
 	getRepairRunsForUnitSQL      = "SELECT * FROM repair_run WHERE repair_unit_id = ?"
@@ -210,6 +216,26 @@ func (d *SQLRepairRunDAO) UpdateRepairRun(ctx context.Context, run core.RepairRu
 		boolToInt(run.AdaptiveSchedule),
 		uuidToBlob(run.ID),
 	)
+	if err != nil {
+		return false, sqlError("Failed to update repair run", err)
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return false, sqlError("Failed to update repair run", err)
+	}
+	return n > 0, nil
+}
+
+// UpdateRepairRunLastEvent stores lastEvent on the run with id, unless the run is missing or
+// terminated, and reports whether it did. Only last_event is written, so a state change made
+// since the caller read the run is kept.
+//
+// Deviation (decision 2026-12-16): Java's RepairRunner.updateLastEvent reads the run and writes
+// the whole row back, which overwrites an abort or pause landing in between.
+func (d *SQLRepairRunDAO) UpdateRepairRunLastEvent(ctx context.Context, id core.UUID, lastEvent string) (bool, error) {
+	d.db.mu.Lock()
+	defer d.db.mu.Unlock()
+	res, err := d.db.SQL.ExecContext(ctx, updateRepairRunLastEventSQL, lastEvent, uuidToBlob(id))
 	if err != nil {
 		return false, sqlError("Failed to update repair run", err)
 	}
