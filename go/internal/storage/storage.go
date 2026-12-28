@@ -1,7 +1,8 @@
 package storage
 
 // Java member                                       | Go member                                  | Notes
-// IStorageDao / MemoryStorageFacade                 | Storage                                    | The only persistence type the engine and API use.
+// IStorageDao                                       | Store (store.go)                           | The interface the engine, API and app hold; methods as callers use them.
+// IStorageDao / MemoryStorageFacade                 | Storage                                    | The SQLite Store.
 // MemoryStorageFacade.DEFAULT_LEAD_TTL              | DefaultLeadTTL                             | 90 000 ms.
 // MemoryStorageFacade(path, leadTime) and overloads | NewStorage(dir, Options)                   | Options.LeadTTL 0 is DEFAULT_LEAD_TTL; Options.Clock nil is the wall clock. Opens through Open; the EclipseStore migration is dropped (RGO-07).
 // ReplicaLockManagerWithTtl's scheduler thread      | Storage.cleanupLoop                        | A 1s ticker goroutine, stopped by Close (Java's pool never stops).
@@ -16,8 +17,11 @@ package storage
 // MemoryStorageFacade.clearDatabase                 | Storage.ClearDatabase                      | Holds db.mu (Java synchronized (connection)). Returns the error Java throws.
 // IStorageDao.getEventsDao                          | (dropped: diagnostic events)               | The diag_event_subscription table stays; ClearDatabase still empties it.
 // IStorageDao.getSnapshotDao                        | (dropped: snapshots)                       |
-// IDistributedStorage (all members)                 | (dropped: distributed-only)                |
-// IOperationsDao (all members)                      | (dropped: distributed-only)                |
+// IDistributedStorage (all members)                 | Distributed (store.go)                     | Declared in store.go; implemented by the Cassandra storage, not by SQLite.
+// storage instanceof IDistributedStorage            | AsDistributed (store.go)                   |
+// IDistributedMetrics.getMetrics / storeMetrics     | (dropped: no caller in Go; spec Goal 3)    |
+// IOperationsDao (all members)                      | OperationsDAO (store.go)                   | Declared in store.go; implemented by the Cassandra storage, not by SQLite.
+// OpType                                            | OpType (store.go)                          | Values are Java's getName(): "streaming", "compaction".
 // MemoryStorageFacade.getRepairRunDao               | Storage.RepairRunDao                       |
 // MemoryStorageFacade.getRepairSegmentDao           | Storage.RepairSegmentDao                   |
 // MemoryStorageFacade.getRepairUnitDao              | Storage.RepairUnitDao                      |
