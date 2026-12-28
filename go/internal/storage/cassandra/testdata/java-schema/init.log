@@ -1,0 +1,86 @@
+INFO  [2026-12-28 18:40:27,616] io.cassandrareaper.storage.InitializeStorage: Initializing the database and performing schema migrations
+INFO  [2026-12-28 18:40:29,292] org.cognitor.cassandra.migration.Database: Changing keyspace of the session to 'reaper_java_init'
+INFO  [2026-12-28 18:40:31,995] org.cognitor.cassandra.migration.MigrationRepository: Found 1 migration scripts
+WARN  [2026-12-28 18:40:31,995] io.cassandrareaper.storage.cassandra.MigrationManager: Starting db migration from 0 to 34…
+INFO  [2026-12-28 18:40:32,157] org.cognitor.cassandra.migration.MigrationRepository: Found 1 migration scripts
+INFO  [2026-12-28 18:40:32,157] org.cognitor.cassandra.migration.Database: Changing keyspace of the session to 'reaper_java_init'
+INFO  [2026-12-28 18:40:53,620] org.cognitor.cassandra.migration.MigrationTask: Migrated keyspace reaper_java_init to version 34
+INFO  [2026-12-28 18:40:55,703] io.cassandrareaper.storage.cassandra.MigrationManager: Migrated keyspace reaper_java_init to version 16
+INFO  [2026-12-28 18:40:55,807] org.cognitor.cassandra.migration.MigrationRepository: Found 1 migration scripts
+INFO  [2026-12-28 18:40:55,807] org.cognitor.cassandra.migration.Database: Changing keyspace of the session to 'reaper_java_init'
+INFO  [2026-12-28 18:40:55,826] org.cognitor.cassandra.migration.MigrationTask: Keyspace reaper_java_init is already up to date at version 34
+INFO  [2026-12-28 18:40:57,898] io.cassandrareaper.storage.cassandra.MigrationManager: Migrated keyspace reaper_java_init to version 17
+INFO  [2026-12-28 18:40:58,014] org.cognitor.cassandra.migration.MigrationRepository: Found 1 migration scripts
+INFO  [2026-12-28 18:40:58,015] org.cognitor.cassandra.migration.Database: Changing keyspace of the session to 'reaper_java_init'
+INFO  [2026-12-28 18:40:58,032] org.cognitor.cassandra.migration.MigrationTask: Keyspace reaper_java_init is already up to date at version 34
+INFO  [2026-12-28 18:41:00,100] io.cassandrareaper.storage.cassandra.MigrationManager: Migrated keyspace reaper_java_init to version 18
+INFO  [2026-12-28 18:41:00,206] org.cognitor.cassandra.migration.MigrationRepository: Found 1 migration scripts
+INFO  [2026-12-28 18:41:00,206] org.cognitor.cassandra.migration.Database: Changing keyspace of the session to 'reaper_java_init'
+INFO  [2026-12-28 18:41:00,224] org.cognitor.cassandra.migration.MigrationTask: Keyspace reaper_java_init is already up to date at version 34
+INFO  [2026-12-28 18:41:02,278] io.cassandrareaper.storage.cassandra.MigrationManager: Migrated keyspace reaper_java_init to version 19
+INFO  [2026-12-28 18:41:02,386] org.cognitor.cassandra.migration.MigrationRepository: Found 1 migration scripts
+INFO  [2026-12-28 18:41:02,387] org.cognitor.cassandra.migration.Database: Changing keyspace of the session to 'reaper_java_init'
+INFO  [2026-12-28 18:41:02,408] org.cognitor.cassandra.migration.MigrationTask: Keyspace reaper_java_init is already up to date at version 34
+INFO  [2026-12-28 18:41:04,467] io.cassandrareaper.storage.cassandra.MigrationManager: Migrated keyspace reaper_java_init to version 20
+INFO  [2026-12-28 18:41:04,570] org.cognitor.cassandra.migration.MigrationRepository: Found 1 migration scripts
+INFO  [2026-12-28 18:41:04,570] org.cognitor.cassandra.migration.Database: Changing keyspace of the session to 'reaper_java_init'
+INFO  [2026-12-28 18:41:04,589] org.cognitor.cassandra.migration.MigrationTask: Keyspace reaper_java_init is already up to date at version 34
+INFO  [2026-12-28 18:41:06,657] io.cassandrareaper.storage.cassandra.MigrationManager: Migrated keyspace reaper_java_init to version 21
+INFO  [2026-12-28 18:41:06,751] org.cognitor.cassandra.migration.MigrationRepository: Found 1 migration scripts
+INFO  [2026-12-28 18:41:06,751] org.cognitor.cassandra.migration.Database: Changing keyspace of the session to 'reaper_java_init'
+INFO  [2026-12-28 18:41:06,771] org.cognitor.cassandra.migration.MigrationTask: Keyspace reaper_java_init is already up to date at version 34
+INFO  [2026-12-28 18:41:08,826] io.cassandrareaper.storage.cassandra.MigrationManager: Migrated keyspace reaper_java_init to version 22
+INFO  [2026-12-28 18:41:08,920] org.cognitor.cassandra.migration.MigrationRepository: Found 1 migration scripts
+INFO  [2026-12-28 18:41:08,920] org.cognitor.cassandra.migration.Database: Changing keyspace of the session to 'reaper_java_init'
+INFO  [2026-12-28 18:41:08,938] org.cognitor.cassandra.migration.MigrationTask: Keyspace reaper_java_init is already up to date at version 34
+INFO  [2026-12-28 18:41:10,995] io.cassandrareaper.storage.cassandra.MigrationManager: Migrated keyspace reaper_java_init to version 23
+INFO  [2026-12-28 18:41:11,085] org.cognitor.cassandra.migration.MigrationRepository: Found 1 migration scripts
+INFO  [2026-12-28 18:41:11,085] org.cognitor.cassandra.migration.Database: Changing keyspace of the session to 'reaper_java_init'
+INFO  [2026-12-28 18:41:11,099] org.cognitor.cassandra.migration.MigrationTask: Keyspace reaper_java_init is already up to date at version 34
+INFO  [2026-12-28 18:41:13,157] io.cassandrareaper.storage.cassandra.MigrationManager: Migrated keyspace reaper_java_init to version 24
+INFO  [2026-12-28 18:41:13,244] org.cognitor.cassandra.migration.MigrationRepository: Found 1 migration scripts
+INFO  [2026-12-28 18:41:13,244] org.cognitor.cassandra.migration.Database: Changing keyspace of the session to 'reaper_java_init'
+INFO  [2026-12-28 18:41:13,259] org.cognitor.cassandra.migration.MigrationTask: Keyspace reaper_java_init is already up to date at version 34
+INFO  [2026-12-28 18:41:15,328] io.cassandrareaper.storage.cassandra.MigrationManager: Migrated keyspace reaper_java_init to version 25
+INFO  [2026-12-28 18:41:15,418] org.cognitor.cassandra.migration.MigrationRepository: Found 1 migration scripts
+INFO  [2026-12-28 18:41:15,418] org.cognitor.cassandra.migration.Database: Changing keyspace of the session to 'reaper_java_init'
+INFO  [2026-12-28 18:41:15,435] org.cognitor.cassandra.migration.MigrationTask: Keyspace reaper_java_init is already up to date at version 34
+INFO  [2026-12-28 18:41:17,508] io.cassandrareaper.storage.cassandra.MigrationManager: Migrated keyspace reaper_java_init to version 26
+INFO  [2026-12-28 18:41:17,602] org.cognitor.cassandra.migration.MigrationRepository: Found 1 migration scripts
+INFO  [2026-12-28 18:41:17,602] org.cognitor.cassandra.migration.Database: Changing keyspace of the session to 'reaper_java_init'
+INFO  [2026-12-28 18:41:17,617] org.cognitor.cassandra.migration.MigrationTask: Keyspace reaper_java_init is already up to date at version 34
+INFO  [2026-12-28 18:41:19,680] io.cassandrareaper.storage.cassandra.MigrationManager: Migrated keyspace reaper_java_init to version 27
+INFO  [2026-12-28 18:41:19,786] org.cognitor.cassandra.migration.MigrationRepository: Found 1 migration scripts
+INFO  [2026-12-28 18:41:19,786] org.cognitor.cassandra.migration.Database: Changing keyspace of the session to 'reaper_java_init'
+INFO  [2026-12-28 18:41:19,801] org.cognitor.cassandra.migration.MigrationTask: Keyspace reaper_java_init is already up to date at version 34
+INFO  [2026-12-28 18:41:21,858] io.cassandrareaper.storage.cassandra.MigrationManager: Migrated keyspace reaper_java_init to version 28
+INFO  [2026-12-28 18:41:21,956] org.cognitor.cassandra.migration.MigrationRepository: Found 1 migration scripts
+INFO  [2026-12-28 18:41:21,956] org.cognitor.cassandra.migration.Database: Changing keyspace of the session to 'reaper_java_init'
+INFO  [2026-12-28 18:41:21,976] org.cognitor.cassandra.migration.MigrationTask: Keyspace reaper_java_init is already up to date at version 34
+INFO  [2026-12-28 18:41:24,037] io.cassandrareaper.storage.cassandra.MigrationManager: Migrated keyspace reaper_java_init to version 29
+INFO  [2026-12-28 18:41:24,136] org.cognitor.cassandra.migration.MigrationRepository: Found 1 migration scripts
+INFO  [2026-12-28 18:41:24,136] org.cognitor.cassandra.migration.Database: Changing keyspace of the session to 'reaper_java_init'
+INFO  [2026-12-28 18:41:24,150] org.cognitor.cassandra.migration.MigrationTask: Keyspace reaper_java_init is already up to date at version 34
+INFO  [2026-12-28 18:41:26,199] io.cassandrareaper.storage.cassandra.MigrationManager: Migrated keyspace reaper_java_init to version 30
+INFO  [2026-12-28 18:41:26,284] org.cognitor.cassandra.migration.MigrationRepository: Found 1 migration scripts
+INFO  [2026-12-28 18:41:26,284] org.cognitor.cassandra.migration.Database: Changing keyspace of the session to 'reaper_java_init'
+INFO  [2026-12-28 18:41:26,298] org.cognitor.cassandra.migration.MigrationTask: Keyspace reaper_java_init is already up to date at version 34
+INFO  [2026-12-28 18:41:28,346] io.cassandrareaper.storage.cassandra.MigrationManager: Migrated keyspace reaper_java_init to version 31
+INFO  [2026-12-28 18:41:28,435] org.cognitor.cassandra.migration.MigrationRepository: Found 1 migration scripts
+INFO  [2026-12-28 18:41:28,435] org.cognitor.cassandra.migration.Database: Changing keyspace of the session to 'reaper_java_init'
+INFO  [2026-12-28 18:41:28,453] org.cognitor.cassandra.migration.MigrationTask: Keyspace reaper_java_init is already up to date at version 34
+INFO  [2026-12-28 18:41:30,512] io.cassandrareaper.storage.cassandra.MigrationManager: Migrated keyspace reaper_java_init to version 32
+INFO  [2026-12-28 18:41:30,609] org.cognitor.cassandra.migration.MigrationRepository: Found 1 migration scripts
+INFO  [2026-12-28 18:41:30,609] org.cognitor.cassandra.migration.Database: Changing keyspace of the session to 'reaper_java_init'
+INFO  [2026-12-28 18:41:30,624] org.cognitor.cassandra.migration.MigrationTask: Keyspace reaper_java_init is already up to date at version 34
+INFO  [2026-12-28 18:41:32,686] io.cassandrareaper.storage.cassandra.MigrationManager: Migrated keyspace reaper_java_init to version 33
+INFO  [2026-12-28 18:41:32,774] org.cognitor.cassandra.migration.MigrationRepository: Found 1 migration scripts
+INFO  [2026-12-28 18:41:32,774] org.cognitor.cassandra.migration.Database: Changing keyspace of the session to 'reaper_java_init'
+INFO  [2026-12-28 18:41:32,791] org.cognitor.cassandra.migration.MigrationTask: Keyspace reaper_java_init is already up to date at version 34
+INFO  [2026-12-28 18:41:34,843] io.cassandrareaper.storage.cassandra.MigrationManager: Migrated keyspace reaper_java_init to version 34
+INFO  [2026-12-28 18:41:34,846] io.cassandrareaper.storage.cassandra.migrations.Migration021: Altering node_metrics_v1 to use TWCS...
+INFO  [2026-12-28 18:41:34,855] io.cassandrareaper.storage.cassandra.migrations.Migration021: Altering node_operations to use TWCS...
+INFO  [2026-12-28 18:41:34,858] io.cassandrareaper.storage.cassandra.migrations.Migration021: node_operations was successfully altered to use TWCS.
+INFO  [2026-12-28 18:41:34,859] io.cassandrareaper.storage.cassandra.migrations.Migration024: Altering node_metrics_v3 to use TWCS...
+INFO  [2026-12-28 18:41:34,862] io.cassandrareaper.storage.cassandra.migrations.Migration024: node_metrics_v3 was successfully altered to use TWCS.
+INFO  [2026-12-28 18:41:34,870] io.cassandrareaper.storage.cassandra.migrations.Migration024: repair_unit_v1 already has the subrange_incremental field.
