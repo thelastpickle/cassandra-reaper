@@ -226,6 +226,7 @@ func TestIgnoredVarWarnings(t *testing.T) {
 		{"RUN_THREADS at default", []string{"REAPER_REPAIR_RUN_THREADS=15"}, memory},
 		{"empty with no default", []string{"REAPER_HEAP_SIZE=", "REAPER_CASS_LOCAL_DC="}, memory},
 		{"CASS with cassandra storage", []string{"REAPER_CASS_KEYSPACE=other"}, cassandra},
+		{"SKIP_SCHEMA_MIGRATION with cassandra storage", []string{"REAPER_SKIP_SCHEMA_MIGRATION=true"}, cassandra},
 		{"supported variable", []string{"REAPER_SEGMENT_COUNT_PER_NODE=10"}, memory},
 		{"log format applies", []string{"REAPER_LOGGING_APPENDERS_CONSOLE_LOG_FORMAT=%msg"}, memory},
 		{"JMX translator empty", []string{"JMX_ADDRESS_TRANSLATOR_TYPE="}, memory},

@@ -141,8 +141,8 @@ var ignoredReasons = map[string]string{
 
 // IgnoredVarWarnings returns one Warning, in name order, for each variable in environ
 // ("NAME=value" entries) that Go Reaper ignores and that differs from its image default.
-// REAPER_CASS_* is skipped when cfg's storage is not SQLite: Cassandra storage reads them, and
-// Validate refuses other storage types.
+// REAPER_CASS_* and REAPER_SKIP_SCHEMA_MIGRATION are skipped when cfg's storage is not SQLite:
+// Cassandra storage reads them, and Validate refuses other storage types.
 // Values never appear in the messages: they may hold passwords.
 func IgnoredVarWarnings(environ []string, cfg *Config) []Warning {
 	env := environMap(environ)
@@ -157,7 +157,7 @@ func IgnoredVarWarnings(environ []string, cfg *Config) []Warning {
 		if !ok {
 			continue
 		}
-		if spec.Name == "REAPER_CASS_" && !isSQLiteStorage(cfg.StorageType) {
+		if (spec.Name == "REAPER_CASS_" || spec.Name == "REAPER_SKIP_SCHEMA_MIGRATION") && !isSQLiteStorage(cfg.StorageType) {
 			continue
 		}
 		if env[name] == ImageDefault(name) {
