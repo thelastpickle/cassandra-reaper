@@ -48,6 +48,7 @@ func defaultConfig() *Config {
 		PercentRepairedCheckIntervalMinutes:    30,
 		DatacenterAvailability:                 DatacenterAvailabilityAll,
 		PersistenceStoragePath:                 "/var/lib/cassandra-reaper/storage",
+		EnableConcurrentMigrations:             true, // CAS-03: getter default (absent_all), not in the image's YAML
 		AutoScheduling: AutoScheduling{
 			Enabled:                    false,
 			InitialDelayPeriod:         15 * time.Second,

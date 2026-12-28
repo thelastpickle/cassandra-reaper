@@ -15,8 +15,11 @@ import (
 // *StartupError), never dropped in silence. Warning.Var holds the key's YAML path.
 //
 // Absent keys take the Java getter's default; an explicit null takes what Java makes of it.
-func FromYAML(root *yamldoc.Node) (*Config, []Warning, error) {
-	d := &decoder{}
+func FromYAML(root *yamldoc.Node) (*Config, []Warning, error) { return fromYAML(root, false) }
+
+// fromYAML is FromYAML; skipCassandra leaves the cassandra block undecoded (Docker mode).
+func fromYAML(root *yamldoc.Node, skipCassandra bool) (*Config, []Warning, error) {
+	d := &decoder{skipCassandra: skipCassandra}
 	cfg := javaDefaults()
 	decodeReaper(d, root, cfg)
 	if d.err != nil {
@@ -41,6 +44,9 @@ type decoder struct {
 	// lenient binds as Dropwizard's own mapper binds logging.loggers objects at startup:
 	// unknown keys are skipped and nothing is validated (logging_keys.go).
 	lenient bool
+	// skipCassandra leaves the cassandra block undecoded, in any shape (Docker mode, whose
+	// render of REAPER_CASS_* is not ported yet).
+	skipCassandra bool
 }
 
 // fail keeps the first error only.
@@ -317,6 +323,7 @@ func javaDefaults() *Config {
 		RepairThreadCount:                      1,
 		PurgeRecordsAfterInDays:                30,
 		NumberOfRunsToKeepPerUnit:              50,
+		EnableConcurrentMigrations:             true,
 		PercentRepairedCheckIntervalMinutes:    30,
 		ScheduleRetryDelay:                     javaHour,
 		AutoScheduling:                         AutoScheduling{PercentUnrepairedThreshold: -1, ExcludedKeyspaces: []string{}, ExcludedClusters: []string{}},

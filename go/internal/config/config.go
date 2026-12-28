@@ -52,6 +52,55 @@ type Config struct {
 	AccessControl                          AccessControl          // accessControl
 	Server                                 Server                 // server (Dropwizard)
 	Logging                                logging.Config         // logging (Dropwizard)
+	// Cassandra is the decoded cassandra block. It is nil unless storageType is cassandra in
+	// file mode (Docker mode leaves it nil until it renders REAPER_CASS_*).
+	Cassandra                  *Cassandra
+	ActivateQueryLogger        bool   // activateQueryLogger; getter default false
+	EnableConcurrentMigrations bool   // enableConcurrentMigrations; getter default true
+	EnforcedLocalNode          string // enforcedLocalNode; "" is Optional.empty()
+	EnforcedLocalClusterName   string // enforcedLocalClusterName; "" is Optional.empty()
+	EnforcedLocalDatacenter    string // enforcedLocalDatacenter; "" is Optional.empty()
+}
+
+// Cassandra is the decoded cassandra block: dropwizard-cassandra 4.0.0's BasicCassandraFactory
+// and what Reaper reads of it (cassandra_keys.go lists every field and how Go treats it).
+type Cassandra struct {
+	Type                      string               // type: always "basic"
+	SessionKeyspaceName       string               // sessionKeyspaceName; never "" (Java fails to start without one)
+	ContactPoints             []ContactPoint       // contactPoints; empty: the driver's default, 127.0.0.1:9042
+	LocalDataCenter           string               // loadBalancingPolicy.localDataCenter; "" only without contact points, or written ''
+	Schema                    SchemaOptions        // schemaOptions; the driver's defaults when absent
+	RequestTimeout            time.Duration        // requestOptionsFactory.requestTimeout; 0: not set (the driver's default)
+	RequestDefaultIdempotence *bool                // requestOptionsFactory.requestDefaultIdempotence; nil: not set
+	Auth                      *PlainTextAuth       // authProvider (plain-text); nil: none
+	SSL                       bool                 // ssl: {type: jdk}
+	AddressTranslations       []AddressTranslation // always nil: Java cannot bind addressTranslator type multiIpPerNode
+}
+
+// ContactPoint is dropwizard-cassandra's ContactPoint.
+type ContactPoint struct {
+	Host string // host
+	Port int    // port, 0 to 65535
+}
+
+// SchemaOptions are SchemaOptionsFactory's values as Reaper passes them to the driver (master
+// #1757): agreementTimeoutSeconds in seconds, agreementIntervalMilliseconds in milliseconds.
+type SchemaOptions struct {
+	AgreementTimeout       time.Duration // agreementTimeoutSeconds; default 10 s
+	AgreementInterval      time.Duration // agreementIntervalMilliseconds; default 200 ms
+	AgreementWarnOnFailure bool          // agreementWarnOnFailure; default true
+}
+
+// PlainTextAuth is PlainTextAuthProviderFactory. Password is a secret: Redacted hides it.
+type PlainTextAuth struct {
+	Username string // username; "" when null
+	Password string // password; "" when null
+}
+
+// AddressTranslation is MultiIpPerNodeAddressTranslatorFactory.AddressTranslation.
+type AddressTranslation struct {
+	From string // from
+	To   string // to
 }
 
 // AutoScheduling mirrors ReaperApplicationConfiguration.AutoSchedulingConfiguration.

@@ -37,8 +37,9 @@ type validateNames struct {
 var envNames = validateNames{
 	storageType: envStorageType, httpManagement: envHTTPManagementEnable, datacenter: envDatacenterAvailability,
 	storageDir: envMemoryStorageDirectory, truststores: envHTTPManagementTruststoresDir,
-	storageHint: "Set REAPER_STORAGE_TYPE=memory (or sqlite) and point REAPER_MEMORY_STORAGE_DIRECTORY at a persistent volume.",
-	jmxHint:     "REAPER_HTTP_MANAGEMENT_ENABLE=true (k8ssandra-operator: set spec.reaper.httpManagement.enabled).",
+	storageHint: "Set REAPER_STORAGE_TYPE=memory (or sqlite) and point REAPER_MEMORY_STORAGE_DIRECTORY at a persistent volume, " +
+		"or set REAPER_STORAGE_TYPE=cassandra.",
+	jmxHint: "REAPER_HTTP_MANAGEMENT_ENABLE=true (k8ssandra-operator: set spec.reaper.httpManagement.enabled).",
 	dirHint: "Set REAPER_STORAGE_TYPE=memory " +
 		"(lower case: the image writes the directory only then) and REAPER_MEMORY_STORAGE_DIRECTORY to a persistent directory.",
 }
@@ -46,24 +47,46 @@ var envNames = validateNames{
 var fileNames = validateNames{
 	storageType: "storageType", httpManagement: "httpManagement.enabled", datacenter: "datacenterAvailability",
 	storageDir: "persistenceStoragePath", truststores: "httpManagement.truststoresDir",
-	storageHint: "Set storageType: memory and persistenceStoragePath to a persistent directory.",
+	storageHint: "Set storageType: memory and persistenceStoragePath to a persistent directory, or storageType: cassandra.",
 	jmxHint:     "httpManagement.enabled: true.",
 	dirHint:     "Set persistenceStoragePath to a persistent directory.",
 }
 
 func validate(cfg *Config, n validateNames) error {
-	if !isSQLiteStorage(cfg.StorageType) {
-		return &StartupError{n.storageType, fmt.Sprintf("storage type %q is not supported: Go Reaper supports only local SQLite storage. ",
-			cfg.StorageType) + n.storageHint}
+	cassandra := isCassandraStorage(cfg.StorageType)
+	if !cassandra && !isSQLiteStorage(cfg.StorageType) {
+		// Java: InitializeStorage.initializeStorageBackend ("invalid storage type: ...")
+		return &StartupError{n.storageType, fmt.Sprintf("storage type %q is not supported: Go Reaper supports memory (SQLite) "+
+			"and cassandra storage. ", cfg.StorageType) + n.storageHint}
 	}
 	if !cfg.HTTPManagement.Enabled {
 		return &StartupError{n.httpManagement, "JMX is not supported by Go Reaper. Enable the Management API with " + n.jmxHint}
 	}
 	switch dc := cfg.DatacenterAvailability; dc {
 	case DatacenterAvailabilityEach, DatacenterAvailabilitySidecar:
-		return &StartupError{n.datacenter, fmt.Sprintf("datacenter availability %s needs several Reaper instances, "+
-			"which Go Reaper does not support. Use ALL or LOCAL.", dc)}
+		if !cassandra {
+			// Java: ReaperApplication.run's preconditions (testdata/yaml/cassandra-dc-*-memory.log)
+			return &StartupError{n.datacenter, fmt.Sprintf("Cassandra backend storage is the only one allowing %s "+
+				"datacenter availability modes.", dc)}
+		}
 	}
+	if !cassandra {
+		if err := validateSQLite(cfg, n); err != nil {
+			return err
+		}
+	}
+	// Java parity: ReaperApplication.checkConfiguration.
+	if td := cfg.HTTPManagement.TruststoresDir; td != "" {
+		if _, err := os.Stat(td); err != nil {
+			return &StartupError{n.truststores,
+				"HttpManagement truststores directory is configured as " + td + " but it does not exist"}
+		}
+	}
+	return nil
+}
+
+// validateSQLite refuses SQLite storage without a usable storage directory.
+func validateSQLite(cfg *Config, n validateNames) error {
 	// Java parity: InitializeStorage refuses memory storage without persistenceStoragePath.
 	dir := cfg.PersistenceStoragePath
 	if dir == "" {
@@ -74,13 +97,6 @@ func validate(cfg *Config, n validateNames) error {
 		return &StartupError{n.storageDir, dir + " holds EclipseStore data and no reaper.db. Go Reaper cannot read " +
 			"EclipseStore. Start Java Reaper 4.2.0 or later once on this volume: it converts the data to SQLite (reaper.db). " +
 			"Then switch to Go Reaper."}
-	}
-	// Java parity: ReaperApplication.checkConfiguration.
-	if td := cfg.HTTPManagement.TruststoresDir; td != "" {
-		if _, err := os.Stat(td); err != nil {
-			return &StartupError{n.truststores,
-				"HttpManagement truststores directory is configured as " + td + " but it does not exist"}
-		}
 	}
 	return nil
 }
@@ -125,7 +141,8 @@ var ignoredReasons = map[string]string{
 
 // IgnoredVarWarnings returns one Warning, in name order, for each variable in environ
 // ("NAME=value" entries) that Go Reaper ignores and that differs from its image default.
-// REAPER_CASS_* is skipped when cfg's storage is not SQLite, since Validate refuses that.
+// REAPER_CASS_* is skipped when cfg's storage is not SQLite: Cassandra storage reads them, and
+// Validate refuses other storage types.
 // Values never appear in the messages: they may hold passwords.
 func IgnoredVarWarnings(environ []string, cfg *Config) []Warning {
 	env := environMap(environ)

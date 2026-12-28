@@ -121,17 +121,18 @@ func TestFromYAML_jmxWithoutManagementAPI(t *testing.T) {
 	}
 }
 
-// With Cassandra storage, the Cassandra keys are not warned about: Validate refuses the storage.
+// With Cassandra storage, the Cassandra and sidecar keys are read, not warned about (CAS-03).
 func TestFromYAML_cassandraKeysWithCassandraStorage(t *testing.T) {
 	src := strings.Replace(baseYAML, "storageType: memory", "storageType: cassandra", 1) + mgmtOn +
-		"cassandra: {type: basic}\nactivateQueryLogger: true\nenableConcurrentMigrations: true"
+		"cassandra: {type: basic, sessionKeyspaceName: ks, contactPoints: [{host: h, port: 9042}], " +
+		"loadBalancingPolicy: {type: default, localDataCenter: dc1}}\nactivateQueryLogger: true\nenableConcurrentMigrations: true\n" +
+		"enforcedLocalNode: n1\nenforcedLocalClusterName: c1\nenforcedLocalDatacenter: dc1"
 	cfg, warnings, err := fromYAMLText(t, src)
 	if err != nil || len(warnings) != 0 {
 		t.Fatalf("FromYAML = %v, %v", warnings, err)
 	}
-	var se *StartupError
-	if err := Validate(cfg); !errors.As(err, &se) || se.Var != envStorageType {
-		t.Errorf("Validate = %v, want the storage refusal", err)
+	if err := Validate(cfg); err != nil {
+		t.Errorf("Validate = %v", err)
 	}
 }
 

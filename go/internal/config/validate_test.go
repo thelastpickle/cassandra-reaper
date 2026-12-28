@@ -50,16 +50,16 @@ func TestValidate_refusals(t *testing.T) {
 		wantVar string
 		phrase  string
 	}{
-		{"cassandra storage", map[string]string{"REAPER_STORAGE_TYPE": "cassandra"}, "REAPER_STORAGE_TYPE", "only local SQLite"},
+		{"unknown storage", map[string]string{"REAPER_STORAGE_TYPE": "postgres"}, "REAPER_STORAGE_TYPE", "supports memory (SQLite) and cassandra storage"},
 		{"management disabled", map[string]string{"REAPER_HTTP_MANAGEMENT_ENABLE": "false"}, "REAPER_HTTP_MANAGEMENT_ENABLE", "JMX is not supported"},
 		{"management unset", map[string]string{"REAPER_HTTP_MANAGEMENT_ENABLE": ""}, "REAPER_HTTP_MANAGEMENT_ENABLE", "JMX is not supported"},
-		{"EACH", map[string]string{"REAPER_DATACENTER_AVAILABILITY": "EACH"}, "REAPER_DATACENTER_AVAILABILITY", "several Reaper instances"},
-		{"SIDECAR", map[string]string{"REAPER_DATACENTER_AVAILABILITY": "SIDECAR"}, "REAPER_DATACENTER_AVAILABILITY", "several Reaper instances"},
+		{"EACH", map[string]string{"REAPER_DATACENTER_AVAILABILITY": "EACH"}, "REAPER_DATACENTER_AVAILABILITY", "Cassandra backend storage is the only one"},
+		{"SIDECAR", map[string]string{"REAPER_DATACENTER_AVAILABILITY": "SIDECAR"}, "REAPER_DATACENTER_AVAILABILITY", "Cassandra backend storage is the only one"},
 		{"no storage directory", map[string]string{"REAPER_MEMORY_STORAGE_DIRECTORY": ""}, "REAPER_MEMORY_STORAGE_DIRECTORY", "required for memory storage type"},
 		{"MEMORY upper case", map[string]string{"REAPER_STORAGE_TYPE": "MEMORY"}, "REAPER_MEMORY_STORAGE_DIRECTORY", "required for memory storage type"},
 		{"EclipseStore data", map[string]string{"REAPER_MEMORY_STORAGE_DIRECTORY": eclipseDir}, "REAPER_MEMORY_STORAGE_DIRECTORY", "Java Reaper 4.2.0"},
 		{"truststores dir missing", map[string]string{"REAPER_HTTP_MANAGEMENT_TRUSTSTORES_DIR": filepath.Join(eclipseDir, "nope")}, "REAPER_HTTP_MANAGEMENT_TRUSTSTORES_DIR", "does not exist"},
-		{"first check wins", map[string]string{"REAPER_STORAGE_TYPE": "cassandra", "REAPER_HTTP_MANAGEMENT_ENABLE": "false"}, "REAPER_STORAGE_TYPE", "only local SQLite"},
+		{"first check wins", map[string]string{"REAPER_STORAGE_TYPE": "postgres", "REAPER_HTTP_MANAGEMENT_ENABLE": "false"}, "REAPER_STORAGE_TYPE", "supports memory (SQLite) and cassandra storage"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -86,8 +86,8 @@ func TestValidate_refusals(t *testing.T) {
 }
 
 func TestValidate_messages(t *testing.T) {
-	c, _ := mustLoad(t, validEnv(t, map[string]string{"REAPER_STORAGE_TYPE": "cassandra"}))
-	if got, want := Validate(c).Error(), `REAPER_STORAGE_TYPE: storage type "cassandra" is not supported: Go Reaper supports only local SQLite storage. Set REAPER_STORAGE_TYPE=memory (or sqlite) and point REAPER_MEMORY_STORAGE_DIRECTORY at a persistent volume.`; got != want {
+	c, _ := mustLoad(t, validEnv(t, map[string]string{"REAPER_STORAGE_TYPE": "postgres"}))
+	if got, want := Validate(c).Error(), `REAPER_STORAGE_TYPE: storage type "postgres" is not supported: Go Reaper supports memory (SQLite) and cassandra storage. Set REAPER_STORAGE_TYPE=memory (or sqlite) and point REAPER_MEMORY_STORAGE_DIRECTORY at a persistent volume, or set REAPER_STORAGE_TYPE=cassandra.`; got != want {
 		t.Errorf("got  %s\nwant %s", got, want)
 	}
 	c, _ = mustLoad(t, validEnv(t, map[string]string{"REAPER_HTTP_MANAGEMENT_TRUSTSTORES_DIR": "/no/such/dir"}))

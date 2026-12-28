@@ -122,6 +122,97 @@ var probes = map[string]probe{
 	"accessControl.users[1].roles":    {get: user(1, func(u User) string { return "[" + strings.Join(u.Roles, ", ") + "]" })},
 }
 
+// cassProbes are the probes of the cassandra block's honored keys (getCassandraFactory()...).
+// Java's null is Go's zero value or "null" as get renders it.
+var cassProbes = map[string]probe{
+	"@class":                                       {get: cass(func(*Cassandra) string { return "BasicCassandraFactory" })},
+	".sessionKeyspaceName":                         {get: cass(func(c *Cassandra) string { return c.SessionKeyspaceName })},
+	".contactPoints":                               {get: cass(func(c *Cassandra) string { return fmt.Sprintf("%v", c.ContactPoints) })},
+	".contactPoints[0].host":                       {get: contactPoint(0, true)},
+	".contactPoints[0].port":                       {get: contactPoint(0, false)},
+	".contactPoints[1].host":                       {get: contactPoint(1, true)},
+	".contactPoints[1].port":                       {get: contactPoint(1, false)},
+	".contactPoints[2].host":                       {get: contactPoint(2, true)},
+	".loadBalancingPolicy@class":                   {get: cass(func(*Cassandra) string { return "DefaultPolicyFactory" })}, // absent: the driver's default, the same policy
+	".loadBalancingPolicy.localDataCenter":         {get: cass(func(c *Cassandra) string { return c.LocalDataCenter }), nullAs: ""},
+	".schemaOptions.agreementIntervalMilliseconds": {get: cass(func(c *Cassandra) string { return strconv.FormatInt(c.Schema.AgreementInterval.Milliseconds(), 10) }), nullAs: "200"},
+	".schemaOptions.agreementTimeoutSeconds": {get: cass(func(c *Cassandra) string {
+		return strconv.FormatFloat(c.Schema.AgreementTimeout.Seconds(), 'f', -1, 64)
+	}), nullAs: "10"},
+	".schemaOptions.agreementWarnOnFailure": {get: cass(func(c *Cassandra) string { return strconv.FormatBool(c.Schema.AgreementWarnOnFailure) }), nullAs: "true"},
+	".requestOptionsFactory.requestTimeout": {get: cass(func(c *Cassandra) string { return c.RequestTimeout.String() }), nullAs: "0s"},
+	".requestOptionsFactory.requestDefaultIdempotence": {get: cass(func(c *Cassandra) string {
+		if c.RequestDefaultIdempotence == nil {
+			return "null"
+		}
+		return strconv.FormatBool(*c.RequestDefaultIdempotence)
+	})},
+	".authProvider":            {get: cass(func(c *Cassandra) string { return nullOr(c.Auth != nil, "set") })},
+	".authProvider@class":      {get: cass(func(c *Cassandra) string { return nullOr(c.Auth != nil, "PlainTextAuthProviderFactory") })},
+	".authProvider.username":   {get: cass(func(c *Cassandra) string { return authField(c, func(a *PlainTextAuth) string { return a.Username }) }), nullAs: ""},
+	".authProvider.password":   {get: cass(func(c *Cassandra) string { return authField(c, func(a *PlainTextAuth) string { return a.Password }) }), nullAs: ""},
+	".ssl":                     {get: cass(func(c *Cassandra) string { return nullOr(c.SSL, "set") })},
+	".ssl@class":               {get: cass(func(c *Cassandra) string { return nullOr(c.SSL, "JdkSslFactory") })},
+	".addressTranslator":       {get: cass(func(*Cassandra) string { return "null" })},
+	".addressTranslator@class": {get: cass(func(*Cassandra) string { return "null" })},
+}
+
+func init() {
+	for k, p := range cassProbes {
+		probes["getCassandraFactory()"+k] = p
+	}
+	probes["activateQueryLogger"] = probe{get: btoa(func(c *Config) bool { return c.ActivateQueryLogger })}
+	probes["enableConcurrentMigrations"] = probe{get: btoa(func(c *Config) bool { return c.EnableConcurrentMigrations })}
+	probes["enforcedLocalNode"] = probe{get: stoa(func(c *Config) string { return c.EnforcedLocalNode }), nullAs: ""}
+	probes["enforcedLocalClusterName"] = probe{get: stoa(func(c *Config) string { return c.EnforcedLocalClusterName }), nullAs: ""}
+	probes["enforcedLocalDatacenter"] = probe{get: stoa(func(c *Config) string { return c.EnforcedLocalDatacenter }), nullAs: ""}
+}
+
+// cass reads the decoded cassandra block; a probe of it with no block is a test error.
+func cass(f func(*Cassandra) string) func(*Config) string {
+	return func(c *Config) string {
+		if c.Cassandra == nil {
+			return "<no cassandra block>"
+		}
+		return f(c.Cassandra)
+	}
+}
+
+func contactPoint(i int, host bool) func(*Config) string {
+	return cass(func(c *Cassandra) string {
+		switch {
+		case i >= len(c.ContactPoints):
+			return "null"
+		case host:
+			return c.ContactPoints[i].Host
+		}
+		return strconv.Itoa(c.ContactPoints[i].Port)
+	})
+}
+
+func nullOr(set bool, v string) string {
+	if set {
+		return v
+	}
+	return "null"
+}
+
+func authField(c *Cassandra, f func(*PlainTextAuth) string) string {
+	if c.Auth == nil {
+		return "null"
+	}
+	return f(c.Auth)
+}
+
+// dwEquivalent: Java prints a Dropwizard Duration ("10 seconds"), Go a time.Duration.
+func dwEquivalent(probe, got, java string) bool {
+	if !strings.HasSuffix(probe, ".requestTimeout") {
+		return false
+	}
+	d, err := yamldoc.ParseDWDuration(java)
+	return err == nil && d.String() == got
+}
+
 // users renders a user list as the capture's probe of accessControl.users only sees it: empty.
 func users(us []User) string {
 	if len(us) == 0 {
@@ -131,15 +222,22 @@ func users(us []User) string {
 }
 
 // dropped are probes of keys Go reads for shape, then drops (warned or refused by name).
-var dropped = regexp.MustCompile(`^(jmx|enforcedLocal|activateQueryLogger|enableConcurrentMigrations|cryptograph|enableCrossOrigin$|` +
-	`get(CassandraFactory|HttpClientConfiguration|MetricsFactory|AdminFactory|HealthFactory)\(\))`)
+var dropped = regexp.MustCompile(`^(jmx|cryptograph|enableCrossOrigin$|` +
+	`get(HttpClientConfiguration|MetricsFactory|AdminFactory|HealthFactory)\(\)|` +
+	`getCassandraFactory\(\)(\.(sessionName|retryPolicy|metricsEnabled|validationQuery|compression|protocolVersion|` +
+	`shutdownGracePeriod|healthCheckTimeout|timestampGenerator|reconnectionPolicyFactory|speculativeExecutionPolicy|` +
+	`poolingOptions|cassandraOptions|sessionMetrics|nodeMetrics|schemaOptions$|requestOptionsFactory$|` +
+	`requestOptionsFactory\.request(Consistency|PageSize|SerialConsistency)|` +
+	`loadBalancingPolicy\.(slowAvoidance|dataCenterFailoverAllowLocalConsistencyLevels|dcFailoverMaxNodesPerRemoteDc))|$))`)
 
 // yamlDeviations are the captures where Go knowingly differs from Java, with Go's outcome.
 var yamlDeviations = map[string]string{
-	// The ticket: the cassandra block is accepted in any shape until project 2 decodes it.
+	// CFG-05, kept by CAS-03: with SQLite storage the cassandra block is accepted in any shape
+	// (and warned about), so that a SQLite user's file still loads.
 	"cassandra_nonsense":    "OK",
 	"cassandra_scalar":      "OK",
 	"cassandra_unknown_key": "OK",
+	"cassandra-memory-list": "OK",
 	// Go's user list has no null: a null user is a user with no name, which access control
 	// refuses at startup as Java does (Java: NullPointerException).
 	"users_item_null": "OK",
@@ -229,7 +327,7 @@ func replayYAML(t *testing.T, name, file string) {
 		if strings.HasSuffix(p, "StoreType") && strings.EqualFold(got, want) {
 			continue // Go upper-cases store types (CFG-07); Java keeps them as written
 		}
-		if loggingEquivalent(p, got, values[i]) {
+		if loggingEquivalent(p, got, values[i]) || dwEquivalent(p, got, values[i]) {
 			continue
 		}
 		if got != want && got != values[i] {

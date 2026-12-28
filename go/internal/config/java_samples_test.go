@@ -38,9 +38,9 @@ var javaSampleSecrets = []string{"admin-pw", "reader-pw"}
 // Reasons Go may refuse a file Java's check accepts (ledger, "Decisions"; plan's Global
 // Constraints), by the path validateFile names.
 var javaSampleReasons = map[string]string{
-	"storageType":            "Cassandra storage is not supported (project 2, spec non-goal)",
+	"storageType":            "a storage type other than memory, sqlite and cassandra (Java's InitializeStorage refuses it at startup)",
 	"httpManagement.enabled": "JMX is not supported: httpManagement.enabled is false (RGO-03)",
-	"datacenterAvailability": "EACH and SIDECAR need several Reaper instances (spec non-goal)",
+	"datacenterAvailability": "EACH and SIDECAR need Cassandra storage (ReaperApplication.run's preconditions, which check does not run)",
 	"persistenceStoragePath": "persistenceStoragePath missing or empty: Java's InitializeStorage refuses it at startup, which check does not run",
 }
 
@@ -82,11 +82,10 @@ var (
 		"cryptograph: cryptograph is set but ignored by Go Reaper (JMX",
 	}
 	reporterWarning = "metrics.reporters: metrics.reporters is set but ignored"
-	sidecarWarnings = []string{
-		"enforcedLocalNode: enforcedLocalNode is set but ignored by Go Reaper (sidecar mode",
-		"enforcedLocalClusterName: enforcedLocalClusterName is set but ignored by Go Reaper (sidecar mode",
-		"enforcedLocalDatacenter: enforcedLocalDatacenter is set but ignored by Go Reaper (sidecar mode",
-	}
+	// CAS-03: Cassandra storage decodes the cassandra block; Java replaces these two keys.
+	sessionNameWarning = "cassandra.sessionName: cassandra.sessionName is set but ignored by Go Reaper (Java Reaper names its sessions itself"
+	retryWarning       = "cassandra.retryPolicy: cassandra.retryPolicy is set but ignored by Go Reaper (customization of cassandra's retry policy"
+	cassandraWarnings  = []string{sessionNameWarning, retryWarning}
 )
 
 // Key fields shared by several samples.
@@ -96,8 +95,8 @@ var (
 	queryLogAppender  = "com.datastax.driver.core.QueryLogger.NORMAL: file TRACE /var/log/cassandra-reaper/query-logger.log"
 	loopbackHTTP      = func(port int) []string { return []string{fmt.Sprintf("http %d 127.0.0.1", port)} }
 	anyHost           = func(port int) []string { return []string{fmt.Sprintf("http %d 0.0.0.0", port)} }
-	consoleOnly       = []string{"console TRACE"} // ALL prints as TRACE: no record is below it
-	cassandraAll      = []string{"storageType", "httpManagement.enabled", "datacenterAvailability", "persistenceStoragePath"}
+	consoleOnly       = []string{"console TRACE"}          // ALL prints as TRACE: no record is below it
+	cassandraJMX      = []string{"httpManagement.enabled"} // CAS-03: Cassandra storage needs no storage directory, allows EACH and SIDECAR
 	memoryJMX         = []string{"httpManagement.enabled", "persistenceStoragePath"}
 )
 
@@ -118,7 +117,8 @@ var javaSamples = []javaSample{
 			App: anyHost(8080), Admin: anyHost(8081), AccessControl: true, Users: packagedUsers,
 			Appenders: append(slices.Clone(packagedAppenders), queryLogAppender),
 		},
-		refused: cassandraAll,
+		warnings: cassandraWarnings,
+		refused:  cassandraJMX,
 	},
 	{
 		file: "packaging/cassandra-reaper-cassandra-ssl.yaml", javaCheck: "ok",
@@ -127,7 +127,8 @@ var javaSamples = []javaSample{
 			App: anyHost(8080), Admin: anyHost(8082), AccessControl: true, Users: packagedUsers,
 			Appenders: append(slices.Clone(packagedAppenders), queryLogAppender),
 		},
-		refused: []string{"storageType", "httpManagement.enabled", "persistenceStoragePath"},
+		warnings: cassandraWarnings,
+		refused:  cassandraJMX,
 	},
 	{
 		// Java and Go refuse alike: jwt has no tokenExpirationTime.
@@ -166,14 +167,15 @@ var javaSamples = []javaSample{
 	},
 	{
 		file: "test/cassandra-reaper-cassandra-at.yaml", javaCheck: "ok",
-		read:    testSample("cassandra", false, DatacenterAvailabilityLocal, 8083, 8084),
-		refused: []string{"storageType", "httpManagement.enabled", "persistenceStoragePath"},
+		read:     testSample("cassandra", false, DatacenterAvailabilityLocal, 8083, 8084),
+		warnings: []string{sessionNameWarning},
+		refused:  cassandraJMX,
 	},
 	{
 		file: "test/cassandra-reaper-http-at.yaml", javaCheck: "ok",
 		read:     testSample("cassandra", true, DatacenterAvailabilityLocal, 8083, 8084),
-		warnings: jmxWarnings,
-		refused:  []string{"storageType", "persistenceStoragePath"},
+		warnings: append([]string{sessionNameWarning}, jmxWarnings...),
+		refused:  nil, // CAS-03: Go loads it; cmd/reaper refuses Cassandra storage until it is wired
 	},
 	{
 		// Plain HTTP connectors despite the name; a log file under /tmp/log.
@@ -183,8 +185,8 @@ var javaSamples = []javaSample{
 			r.Appenders = []string{"console TRACE", "file TRACE /tmp/log/reaper.log"}
 			return r
 		}(),
-		warnings: jmxWarnings,
-		refused:  []string{"storageType", "persistenceStoragePath"},
+		warnings: append([]string{sessionNameWarning}, jmxWarnings...),
+		refused:  nil, // CAS-03: Go loads it; cmd/reaper refuses Cassandra storage until it is wired
 	},
 	{
 		file: "test/cassandra-reaper-metrics-test.yaml", javaCheck: "ok",
@@ -201,26 +203,26 @@ var javaSamples = []javaSample{
 	{
 		file: "test/reaper-cassandra-each1-at.yaml", javaCheck: "ok",
 		read:     testSample("cassandra", false, DatacenterAvailabilityEach, 8083, 8084),
-		warnings: []string{reporterWarning},
-		refused:  cassandraAll,
+		warnings: append(slices.Clone(cassandraWarnings), reporterWarning),
+		refused:  cassandraJMX,
 	},
 	{
 		file: "test/reaper-cassandra-each2-at.yaml", javaCheck: "ok",
 		read:     testSample("cassandra", false, DatacenterAvailabilityEach, 8085, 8086),
-		warnings: []string{reporterWarning},
-		refused:  cassandraAll,
+		warnings: append(slices.Clone(cassandraWarnings), reporterWarning),
+		refused:  cassandraJMX,
 	},
 	{
 		file: "test/reaper-cassandra-sidecar1-at.yaml", javaCheck: "ok",
 		read:     testSample("cassandra", false, DatacenterAvailabilitySidecar, 8083, 8084),
-		warnings: append(slices.Clone(sidecarWarnings), reporterWarning),
-		refused:  cassandraAll,
+		warnings: []string{sessionNameWarning, reporterWarning},
+		refused:  cassandraJMX,
 	},
 	{
 		file: "test/reaper-cassandra-sidecar2-at.yaml", javaCheck: "ok",
 		read:     testSample("cassandra", false, DatacenterAvailabilitySidecar, 8085, 8086),
-		warnings: append(slices.Clone(sidecarWarnings), reporterWarning),
-		refused:  cassandraAll,
+		warnings: []string{sessionNameWarning, reporterWarning},
+		refused:  cassandraJMX,
 	},
 	{
 		// Java and Go refuse alike: the key ccassandra (cassandra misspelt).
@@ -231,8 +233,8 @@ var javaSamples = []javaSample{
 	{
 		file: "test/reaper-cassandra-sidecar4-at.yaml", javaCheck: "ok",
 		read:     testSample("cassandra", false, DatacenterAvailabilitySidecar, 8089, 8090),
-		warnings: append(slices.Clone(sidecarWarnings), reporterWarning),
-		refused:  cassandraAll,
+		warnings: append(slices.Clone(cassandraWarnings), reporterWarning),
+		refused:  cassandraJMX,
 	},
 }
 
@@ -394,8 +396,8 @@ func TestJavaSamples(t *testing.T) {
 			if got := validateAll(t, cfg); !slices.Equal(got, s.refused) {
 				t.Errorf("validateFile refuses at %v, want %v", got, s.refused)
 			}
-			if len(s.refused) > 0 && s.refused[0] == "storageType" && !strings.EqualFold(s.read.StorageType, "cassandra") {
-				t.Errorf("storageType %q refused: the ledger's reason covers Cassandra only", s.read.StorageType)
+			if slices.Contains(s.refused, "storageType") && (isSQLiteStorage(s.read.StorageType) || isCassandraStorage(s.read.StorageType)) {
+				t.Errorf("storageType %q refused: Go supports it", s.read.StorageType)
 			}
 		})
 	}
@@ -409,7 +411,7 @@ func TestJavaSamples_fromFile(t *testing.T) {
 			name := inSampleDir(t, s.file)
 			_, _, err := FromFile(name, envOf(javaSampleEnv))
 			var fe *FileError
-			if !errors.As(err, &fe) {
+			if len(s.refused) > 0 && !errors.As(err, &fe) {
 				t.Fatalf("got %T %v, want a *FileError", err, err)
 			}
 			if s.read == nil {
@@ -418,8 +420,14 @@ func TestJavaSamples_fromFile(t *testing.T) {
 				}
 				return
 			}
+			if len(s.refused) == 0 {
+				if err != nil {
+					t.Errorf("got %v, want no refusal", err)
+				}
+				return
+			}
 			var se *StartupError
-			if !errors.As(err, &se) || len(s.refused) == 0 || se.Var != s.refused[0] {
+			if !errors.As(err, &se) || se.Var != s.refused[0] {
 				t.Errorf("got %v, want a refusal at %v", err, s.refused)
 			}
 		})

@@ -22,7 +22,7 @@ var jmxKeys = map[string]bool{
 	"jmxConnectionTimeoutInSeconds": true, "useAddressTranslator": true, "cryptograph": true,
 }
 
-// cassandraKeys only matter with Cassandra storage, which Validate refuses.
+// cassandraKeys only matter with Cassandra storage.
 var cassandraKeys = map[string]bool{"cassandra": true, "activateQueryLogger": true, "enableConcurrentMigrations": true}
 
 var sidecarKeys = map[string]bool{"enforcedLocalNode": true, "enforcedLocalClusterName": true, "enforcedLocalDatacenter": true}
@@ -41,9 +41,11 @@ func classify(d *decoder, root *yamldoc.Node, c *Config) {
 				d.warn(key, ignoredReasons[reasonKeyJMX])
 			}
 		case sidecarKeys[key]:
-			d.warn(key, reasonSidecar)
+			if isSQLiteStorage(c.StorageType) { // Cassandra storage reads them; Validate refuses other types
+				d.warn(key, reasonSidecar)
+			}
 		case cassandraKeys[key]:
-			if isSQLiteStorage(c.StorageType) { // otherwise Validate refuses the storage
+			if isSQLiteStorage(c.StorageType) { // Cassandra storage reads them; Validate refuses other types
 				d.warn(key, ignoredReasons[reasonKeyCassandra])
 			}
 		case key == "httpClientConfiguration":

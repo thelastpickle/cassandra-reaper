@@ -54,7 +54,7 @@ func fromImage(template []byte, env func(string) (string, bool)) (*Config, []War
 	if err != nil {
 		return nil, nil, nameCulprits(template, hidden, err)
 	}
-	cfg, warnings, err := FromYAML(root)
+	cfg, warnings, err := fromYAML(root, true)
 	var refusal *StartupError
 	if errors.As(err, &refusal) && refusal.Var == logFormatPath && isSet(env, envLoggingConsoleLogFormat) {
 		cfg, warnings, err = fromImage(template, without(env, envLoggingConsoleLogFormat))
