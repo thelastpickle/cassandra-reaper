@@ -221,7 +221,8 @@ func TestRun_serverRefusedFile(t *testing.T) {
 }
 
 // Cassandra storage passes the configuration's validation and is refused at startup until it
-// is wired, in file mode (server and schema-migration) and Docker mode.
+// is wired: by the server in file mode, and in Docker mode, which decodes no cassandra block yet
+// (CAS-04). schema-migration runs on it in file mode (TestRun_schemaMigrationCassandra).
 func TestRun_cassandraStorageNotWired(t *testing.T) {
 	path := configFile(t, `cassandra:
   type: basic
@@ -237,7 +238,7 @@ func TestRun_cassandraStorageNotWired(t *testing.T) {
 		t.Fatal(err)
 	}
 	const message = `storage type "Cassandra" is not wired yet in Go Reaper: use memory (SQLite) storage until a release supports Cassandra storage.`
-	for _, cmd := range []string{"server", "schema-migration"} {
+	for _, cmd := range []string{"server"} {
 		var out, errOut bytes.Buffer
 		if code := run(context.Background(), []string{cmd, path}, nil, &out, &errOut); code != 1 {
 			t.Fatalf("%s: exit code = %d, want 1; stderr %q", cmd, code, errOut.String())

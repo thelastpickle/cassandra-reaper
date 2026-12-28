@@ -74,7 +74,7 @@ type app struct {
 //
 // Java: ReaperApplication.run, then Dropwizard's lifecycle at shutdown
 func runServer(ctx context.Context, file string, environ []string, stdout, stderr io.Writer, deps appDeps) int {
-	cfg, root, requestLog, closer := startup(file, environ, stdout, stderr, deps.logClock)
+	cfg, root, requestLog, closer := startup(file, environ, stdout, stderr, deps.logClock, false)
 	if cfg == nil {
 		return 1
 	}

@@ -1,8 +1,9 @@
 // Command reaper is the Go rewrite of Cassandra Reaper. It mirrors io.cassandrareaper.ReaperApplication
 // and the image's entrypoint.sh: with no argument (or cassandra-reaper) it runs the server from
 // the REAPER_* variables (Docker mode), server <file> runs it from a cassandra-reaper.yml (file
-// mode, as ReaperApplication server <file>), schema-migration [<file>] migrates the SQLite
-// storage and exits, and register-clusters registers clusters with a running Reaper.
+// mode, as ReaperApplication server <file>), schema-migration [<file>] migrates the storage
+// (SQLite, or Cassandra in file mode) and exits, and register-clusters registers clusters with a
+// running Reaper.
 package main
 
 import (
@@ -17,9 +18,12 @@ import (
 	"time"
 	_ "time/tzdata" // the image has no /usr/share/zoneinfo: zone IDs in timeZone and %d load (CFG-15)
 
+	gocql "github.com/apache/cassandra-gocql-driver/v2"
+
 	"github.com/thelastpickle/cassandra-reaper/go/internal/config"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/logging"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/storage"
+	"github.com/thelastpickle/cassandra-reaper/go/internal/storage/cassandra"
 )
 
 // reaperApplicationLogger is the Java logger of ReaperApplication: the startup, purge and
@@ -102,7 +106,9 @@ func fileArgs(args []string, stderr io.Writer) bool {
 // records, and commands name theirs with logging.Named. The request log is nil when there is none. The closer closes
 // the log files (the request log's too): the command closes it last, once nothing logs any more.
 // On error it prints the error to stderr and returns nil.
-func startup(file string, environ []string, stdout, stderr io.Writer, logClock func() time.Time) (*config.Config, *slog.Logger, *logging.RequestLog, io.Closer) {
+//
+// migration says the caller is schema-migration, which runs on Cassandra storage.
+func startup(file string, environ []string, stdout, stderr io.Writer, logClock func() time.Time, migration bool) (*config.Config, *slog.Logger, *logging.RequestLog, io.Closer) {
 	// The JVM's default zone, read before it is forced to UTC: logback's %d without a zone and
 	// archive names use it, since DateTimeZone.setDefault changes Joda's zone only (CFG-16).
 	system := time.Local
@@ -120,7 +126,7 @@ func startup(file string, environ []string, stdout, stderr io.Writer, logClock f
 		fmt.Fprintf(stderr, "reaper: %v\n", err)
 		return nil, nil, nil, nil
 	}
-	if err := refuseUnwiredStorage(cfg, file); err != nil {
+	if err := refuseUnwiredStorage(cfg, file, migration); err != nil {
 		fmt.Fprintf(stderr, "reaper: %v\n", err)
 		closeLogs(closer, stderr)
 		return nil, nil, nil, nil
@@ -130,10 +136,11 @@ func startup(file string, environ []string, stdout, stderr io.Writer, logClock f
 	return cfg, logger, requestLog, closer
 }
 
-// refuseUnwiredStorage refuses Cassandra storage, which the configuration accepts and nothing
-// serves yet: StorageType names the setting of file ("" for Docker mode).
-func refuseUnwiredStorage(cfg *config.Config, file string) error {
-	if !strings.EqualFold(cfg.StorageType, "cassandra") {
+// refuseUnwiredStorage refuses Cassandra storage, which the configuration accepts and the server
+// does not serve yet: StorageType names the setting of file ("" for Docker mode). schema-migration
+// (migration) runs on it once a cassandra block is decoded (file mode; Docker mode from CAS-04).
+func refuseUnwiredStorage(cfg *config.Config, file string, migration bool) error {
+	if !strings.EqualFold(cfg.StorageType, "cassandra") || (migration && cfg.Cassandra != nil) {
 		return nil
 	}
 	name := "storageType"
@@ -150,11 +157,18 @@ func refuseUnwiredStorage(cfg *config.Config, file string) error {
 // Java: ReaperDbMigrationCommand.run (InitializeStorage...initializeStorageBackend, then
 // System.exit(0))
 func runSchemaMigration(file string, environ []string, stdout, stderr io.Writer) int {
-	cfg, logger, _, closer := startup(file, environ, stdout, stderr, nil)
+	cfg, logger, _, closer := startup(file, environ, stdout, stderr, nil, true)
 	if cfg == nil {
 		return 1
 	}
 	defer closeLogs(closer, stderr)
+	if strings.EqualFold(cfg.StorageType, "cassandra") {
+		if err := migrateCassandra(*cfg.Cassandra, environ); err != nil {
+			logging.Named(logger, reaperDbMigrationCommandLogger).Error("Schema migration failed", "error", err)
+			return 1
+		}
+		return 0
+	}
 	store, err := storage.NewStorage(cfg.PersistenceStoragePath, storage.Options{})
 	if err != nil {
 		logging.Named(logger, reaperDbMigrationCommandLogger).Error("Schema migration failed", "error", err)
@@ -164,6 +178,36 @@ func runSchemaMigration(file string, environ []string, stdout, stderr io.Writer)
 		return 1
 	}
 	return 0
+}
+
+// migrateCassandra opens Java's "migration-" session, without a keyspace, and brings the
+// keyspace to the schema Go uses.
+//
+// Java: CassandraStorageFacade(...) (REAPER_SKIP_SCHEMA_MIGRATION, MigrationManager)
+func migrateCassandra(cfg config.Cassandra, environ []string) error {
+	uuid, err := gocql.RandomUUID()
+	if err != nil {
+		return err
+	}
+	session, err := cassandra.NewSession(cfg, cassandra.SessionOptions{SessionName: "migration-" + uuid.String(), NoKeyspace: true})
+	if err != nil {
+		return err
+	}
+	defer session.Close()
+	return cassandra.Migrate(context.Background(), session, cfg, cfg.SessionKeyspaceName,
+		cassandra.MigrateOptions{SkipMigration: skipSchemaMigration(environ)})
+}
+
+// skipSchemaMigration reads REAPER_SKIP_SCHEMA_MIGRATION as Java's Boolean.parseBoolean: only
+// "true", in any case, is true. The variable is read in both modes, as Java reads System.getenv.
+func skipSchemaMigration(environ []string) bool {
+	value := ""
+	for _, kv := range environ {
+		if v, ok := strings.CutPrefix(kv, "REAPER_SKIP_SCHEMA_MIGRATION="); ok {
+			value = v
+		}
+	}
+	return strings.EqualFold(value, "true")
 }
 
 // closeLogs closes the log files, last; an error goes to stderr, the logger being gone.
