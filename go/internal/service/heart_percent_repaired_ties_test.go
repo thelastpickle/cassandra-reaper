@@ -50,7 +50,7 @@ func TestHeart_percentRepairedStorageFailureLogGoExtra(t *testing.T) {
 			want := 0
 			if failing {
 				want = 2
-				storage.WithFaults(ctx.Storage, storage.Faults{RepairScheduleDao: func(real storage.RepairScheduleDAO) storage.RepairScheduleDAO {
+				storage.WithFaults(testStorage(t, ctx), storage.Faults{RepairScheduleDao: func(real storage.RepairScheduleDAO) storage.RepairScheduleDAO {
 					return heartFailingScheduleDao{real}
 				}})
 			}

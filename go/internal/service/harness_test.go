@@ -48,6 +48,16 @@ func newTestContext(t *testing.T) *AppContext {
 	return ctx
 }
 
+// testStorage returns ctx's SQLite storage, which WithFaults takes.
+func testStorage(t *testing.T, ctx *AppContext) *storage.Storage {
+	t.Helper()
+	s, ok := ctx.Storage.(*storage.Storage)
+	if !ok {
+		t.Fatalf("Storage is %T, not the SQLite storage", ctx.Storage)
+	}
+	return s
+}
+
 // testFactory returns ctx's FakeConnectionFactory.
 func testFactory(t *testing.T, ctx *AppContext) *enginetest.FakeConnectionFactory {
 	t.Helper()

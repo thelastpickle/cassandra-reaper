@@ -732,7 +732,7 @@ func repairRunnerAdaptiveFixture(t *testing.T, segmentCount int, adaptive bool,
 	schedule := repairRunnerAddSchedule(t, f, f.ctx.Clock.Now())
 	if segments != nil {
 		done := segments(f.unit.ID)
-		storage.WithFaults(f.ctx.Storage, storage.Faults{
+		storage.WithFaults(testStorage(t, f.ctx), storage.Faults{
 			RepairSegmentDao: func(real storage.RepairSegmentDAO) storage.RepairSegmentDAO {
 				return repairRunnerDoneSegmentsDao{real, done}
 			},
@@ -2084,8 +2084,8 @@ func (d *tracedSegmentDao) GetSegmentAmountForRepairRunWithState(ctx context.Con
 	return d.RepairSegmentDAO.GetSegmentAmountForRepairRunWithState(ctx, runID, state)
 }
 
-func (d *tracedSegmentDao) install(f *repairRunnerFixture) {
-	storage.WithFaults(f.ctx.Storage, storage.Faults{RepairSegmentDao: func(real storage.RepairSegmentDAO) storage.RepairSegmentDAO {
+func (d *tracedSegmentDao) install(t *testing.T, f *repairRunnerFixture) {
+	storage.WithFaults(testStorage(t, f.ctx), storage.Faults{RepairSegmentDao: func(real storage.RepairSegmentDAO) storage.RepairSegmentDAO {
 		return &tracedSegmentDao{RepairSegmentDAO: real, trace: d.trace, fail: d.fail, afterFree: d.afterFree}
 	}})
 }
@@ -2149,7 +2149,7 @@ func TestRepairRunner_startNextSegmentSecondCandidateGoExtra(t *testing.T) {
 	trace := traceEvents(t)
 	service := &tracedReplicaService{trace: trace}
 	r := f.tracedRunner(t, trace, service, 2)
-	(&tracedSegmentDao{trace: trace}).install(f)
+	(&tracedSegmentDao{trace: trace}).install(t, f)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	submits := &segmentsSubmitRecorder{}
@@ -2352,7 +2352,7 @@ func TestRepairRunner_startNextSegmentFailuresGoExtra(t *testing.T) {
 			}
 			trace := traceEvents(t)
 			r := f.tracedRunner(t, trace, &tracedReplicaService{trace: trace, err: c.replicasErr}, c.ready)
-			(&tracedSegmentDao{trace: trace, fail: c.failDao}).install(f)
+			(&tracedSegmentDao{trace: trace, fail: c.failDao}).install(t, f)
 			testFacade(t, f.ctx).GetEndpointToHostIDFn = func(context.Context, core.Cluster) (map[string]string, error) {
 				trace.add("GetEndpointToHostID")
 				return map[string]string{}, c.hostIDsErr
@@ -2414,7 +2414,7 @@ func TestRepairRunner_startNextSegmentEndsRunWithCancelledContextGoExtra(t *test
 	r := f.tracedRunner(t, trace, &tracedReplicaService{trace: trace}, 1)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	(&tracedSegmentDao{trace: trace, afterFree: cancel}).install(f)
+	(&tracedSegmentDao{trace: trace, afterFree: cancel}).install(t, f)
 
 	if err := r.startNextSegment(ctx); err != nil {
 		t.Fatal(err)

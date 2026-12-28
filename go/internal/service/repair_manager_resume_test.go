@@ -95,7 +95,7 @@ func TestRepairManager_abortFailureGoExtra(t *testing.T) {
 		f := newRepairRunnerFixture(t, "reaper", 1)
 		segmentsBusyCluster(t, f.ctx)
 		run, _ := managerAddStuckRun(t, f, core.RunStateRunning, 2, running)
-		storage.WithFaults(f.ctx.Storage, storage.Faults{RepairSegmentDao: func(real storage.RepairSegmentDAO) storage.RepairSegmentDAO {
+		storage.WithFaults(testStorage(t, f.ctx), storage.Faults{RepairSegmentDao: func(real storage.RepairSegmentDAO) storage.RepairSegmentDAO {
 			return managerFailingSegmentDao{real}
 		}})
 

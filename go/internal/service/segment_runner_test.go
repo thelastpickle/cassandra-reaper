@@ -926,7 +926,7 @@ func (c segmentNotificationCase) run(t *testing.T, failOutside bool) {
 	resetSegmentRunners(t)
 	f := newSegmentRunnerFixture(t)
 	trace := traceEvents(t)
-	f.injectSegmentFaults(nil, func(s core.RepairSegment) error {
+	f.injectSegmentFaults(t, nil, func(s core.RepairSegment) error {
 		trace.add("UpdateRepairSegment " + s.State.String())
 		return c.updateErr
 	})

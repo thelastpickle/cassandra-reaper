@@ -980,7 +980,7 @@ func TestSchedulingManager_manageScheduleSideEffectsGoExtra(t *testing.T) {
 			f.sm = newSchedulingManagerWith(f.ctx, tracedSchedulingRegistrar{trace, run, c.registerErr}, runDao)
 			f.manager.repairRunDao = runDao
 			f.ctx.Clock = tracedSchedulingClock{f.ctx.Clock, trace}
-			storage.WithFaults(f.ctx.Storage, storage.Faults{
+			storage.WithFaults(testStorage(t, f.ctx), storage.Faults{
 				RepairUnitDao: func(real storage.RepairUnitDAO) storage.RepairUnitDAO {
 					return tracedSchedulingUnitDao{real, trace}
 				},

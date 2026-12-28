@@ -56,7 +56,7 @@ type app struct {
 	requestLog *logging.RequestLog
 	deps       appDeps
 
-	store         *storage.Storage
+	store         storage.Store
 	stopFactory   context.CancelFunc // ends the Management API factory's TLS watcher and job pollers
 	appCtx        *service.AppContext
 	repairManager *service.RepairManager
@@ -128,10 +128,11 @@ func (a *app) start() (err error) {
 	// Java: tryInitializeStorage. SQLite opens at once or fails; there is no retry loop for a
 	// remote backend to come up. NewStorage migrates.
 	logger.Info("initializing storage of type: " + cfg.StorageType)
-	a.store, err = storage.NewStorage(cfg.PersistenceStoragePath, storage.Options{Clock: clock})
+	sqlite, err := storage.NewStorage(cfg.PersistenceStoragePath, storage.Options{Clock: clock})
 	if err != nil {
 		return err
 	}
+	a.store = sqlite // assigned only on success: a nil *Storage in the interface is not nil
 	a.appCtx = service.NewAppContext()
 	a.appCtx.Config = cfg
 	a.appCtx.Storage = a.store

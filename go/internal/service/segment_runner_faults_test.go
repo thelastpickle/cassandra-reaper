@@ -43,8 +43,8 @@ func (d *segmentFaultDao) UpdateRepairSegment(ctx context.Context, s core.Repair
 	return d.RepairSegmentDAO.UpdateRepairSegment(ctx, s)
 }
 
-func (f *segmentRunnerFixture) injectSegmentFaults(get func(core.RepairSegment, bool) error, update func(core.RepairSegment) error) {
-	storage.WithFaults(f.ctx.Storage, storage.Faults{RepairSegmentDao: func(real storage.RepairSegmentDAO) storage.RepairSegmentDAO {
+func (f *segmentRunnerFixture) injectSegmentFaults(t *testing.T, get func(core.RepairSegment, bool) error, update func(core.RepairSegment) error) {
+	storage.WithFaults(testStorage(t, f.ctx), storage.Faults{RepairSegmentDao: func(real storage.RepairSegmentDAO) storage.RepairSegmentDAO {
 		return &segmentFaultDao{RepairSegmentDAO: real, get: get, update: update}
 	}})
 }
@@ -82,7 +82,7 @@ func TestSegmentRunner_startNotificationGoExtra(t *testing.T) {
 				return b.WithState(c.state).WithStartTime(f.ctx.Clock.Now())
 			})
 			if c.updateErr != nil {
-				f.injectSegmentFaults(nil, func(core.RepairSegment) error { return c.updateErr })
+				f.injectSegmentFaults(t, nil, func(core.RepairSegment) error { return c.updateErr })
 			}
 			sr := f.newRunner(t, time.Second, 0.5)
 			seg := f.segment(t)
@@ -124,7 +124,7 @@ func TestSegmentRunner_nothingToRepairResultGoExtra(t *testing.T) {
 				return 0, nil
 			}
 			if fail {
-				f.injectSegmentFaults(nil, func(s core.RepairSegment) error {
+				f.injectSegmentFaults(t, nil, func(s core.RepairSegment) error {
 					if s.State == core.SegmentStateDone {
 						return errSegmentFault
 					}
@@ -162,7 +162,7 @@ func TestSegmentRunner_unreachableCoordinatorPostponeLogGoExtra(t *testing.T) {
 			}
 			var reads atomic.Int32
 			if postponeFails {
-				f.injectSegmentFaults(func(core.RepairSegment, bool) error {
+				f.injectSegmentFaults(t, func(core.RepairSegment, bool) error {
 					if reads.Add(1) > 1 {
 						return errSegmentFault
 					}
@@ -197,7 +197,7 @@ func TestSegmentRunner_postponeCurrentSegmentErrorGoExtra(t *testing.T) {
 	}
 	f.assertState(t, core.SegmentStateNotStarted, 1)
 
-	f.injectSegmentFaults(func(core.RepairSegment, bool) error { return errSegmentFault }, nil)
+	f.injectSegmentFaults(t, func(core.RepairSegment, bool) error { return errSegmentFault }, nil)
 	if err := sr.postponeCurrentSegment(context.Background()); !errors.Is(err, errSegmentFault) {
 		t.Fatalf("postponeCurrentSegment = %v, want the injected error", err)
 	}
@@ -262,7 +262,7 @@ func TestSegmentRunner_waitStorageErrorGoExtra(t *testing.T) {
 	logs := repairRunnerLogs(t)
 	f := newSegmentRunnerFixture(t)
 	var failed atomic.Bool
-	f.injectSegmentFaults(func(s core.RepairSegment, ok bool) error {
+	f.injectSegmentFaults(t, func(s core.RepairSegment, ok bool) error {
 		if ok && s.State == core.SegmentStateRunning && failed.CompareAndSwap(false, true) {
 			return errSegmentFault
 		}
@@ -324,7 +324,7 @@ func TestSegmentRunner_abortFailureGoExtra(t *testing.T) {
 			shortSleeps(t)
 			logs := repairRunnerLogs(t)
 			f := newSegmentRunnerFixture(t)
-			f.injectSegmentFaults(nil, func(s core.RepairSegment) error {
+			f.injectSegmentFaults(t, nil, func(s core.RepairSegment) error {
 				if s.State == core.SegmentStateNotStarted {
 					return errSegmentFault
 				}
@@ -428,7 +428,7 @@ func TestSegmentRunner_errorSnapshotCleanupLogGoExtra(t *testing.T) {
 			logs := repairRunnerLogs(t)
 			f := newSegmentRunnerFixture(t)
 			if fail {
-				storage.WithFaults(f.ctx.Storage, storage.Faults{ClusterDao: func(real storage.ClusterDAO) storage.ClusterDAO {
+				storage.WithFaults(testStorage(t, f.ctx), storage.Faults{ClusterDao: func(real storage.ClusterDAO) storage.ClusterDAO {
 					return failingClusterDao{real}
 				}})
 			}

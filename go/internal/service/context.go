@@ -6,7 +6,7 @@ package service
 // reaperInstanceId (Uuids.timeBased()) | ReaperInstanceID             | core.NewTimeUUID().
 // isRunning (AtomicBoolean, true)      | IsRunning                    | atomic.Bool, set true by NewAppContext.
 // isDistributed                        | (none)                       | dropped: distributed-only.
-// storage                              | Storage                      | *storage.Storage.
+// storage                              | Storage                      | storage.Store.
 // repairManager                        | RepairManager                | *RepairManager; RGO-25 ports the part RepairRunner calls, RGO-30 the rest.
 // schedulingManager                    | SchedulingManager            | RepairRunCompletionListener, what the engine calls; *SchedulingManager satisfies it. Nil: calls skipped.
 // managementConnectionFactory          | ManagementConnectionFactory  |
@@ -49,7 +49,7 @@ type AppContext struct {
 	ReaperInstanceID            core.UUID
 	IsRunning                   atomic.Bool
 	Config                      *config.Config
-	Storage                     *storage.Storage
+	Storage                     storage.Store
 	ManagementConnectionFactory management.ConnectionFactory
 	ClusterFacade               ClusterFacade
 	Metrics                     metrics.Registry

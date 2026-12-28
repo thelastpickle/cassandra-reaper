@@ -47,7 +47,7 @@ func TestClusterRepairScheduler_deleteFailureGoExtra(t *testing.T) {
 	f.addCluster(t)
 	f.addOneRepairSchedule(t, "keyspace1", f.twoHoursAgo())
 	f.stub(nil, nil)
-	storage.WithFaults(f.ctx.Storage, storage.Faults{RepairScheduleDao: func(real storage.RepairScheduleDAO) storage.RepairScheduleDAO {
+	storage.WithFaults(testStorage(t, f.ctx), storage.Faults{RepairScheduleDao: func(real storage.RepairScheduleDAO) storage.RepairScheduleDAO {
 		return autoSchedFailingScheduleDao{real}
 	}})
 
