@@ -170,7 +170,6 @@ func TestRetryPolicy_retryType(t *testing.T) {
 		{"bootstrapping", requestErr{gocql.ErrCodeBootstrapping}, gocql.RetryNextHost},
 		{"connection closed", gocql.ErrConnectionClosed, gocql.RetryNextHost},
 		{"no streams", gocql.ErrNoStreams, gocql.RetryNextHost},
-		{"too many timeouts", gocql.ErrTooManyTimeouts, gocql.RetryNextHost},
 		{"socket error", &net.OpError{Op: "read", Err: errors.New("reset")}, gocql.RetryNextHost},
 		{"eof", io.EOF, gocql.RetryNextHost},
 		{"wrapped connection closed", fmt.Errorf("x: %w", gocql.ErrConnectionClosed), gocql.RetryNextHost},

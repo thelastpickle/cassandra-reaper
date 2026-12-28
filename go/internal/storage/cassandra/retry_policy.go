@@ -13,7 +13,7 @@ package cassandra
 // RetryPolicyImpl.onWriteTimeout               | GetRetryType: *RequestErrWriteTimeout → RetryNextHost |
 // RetryPolicyImpl.onUnavailable                | GetRetryType: *RequestErrUnavailable → RetryNextHost |
 // RetryPolicyImpl.onErrorResponse              | GetRetryType: overloaded, server error, truncate, read/write/CDC failure, CAS write unknown → RetryNextHost | The errors driver 4.17's CqlRequestHandler.processErrorResponse hands to onErrorResponse; bootstrapping, which Java sends to the next node without the policy, too. Query validation, function failure and protocol errors are rethrown, as in Java.
-// RetryPolicyImpl.onRequestAborted             | GetRetryType: connection errors → RetryNextHost | ErrConnectionClosed, ErrNoStreams, ErrTooManyTimeouts, net and I/O errors. gocql's ErrTimeoutNoResponse is rethrown: Java's request timeout ends the request (DriverTimeoutException) and is never retried.
+// RetryPolicyImpl.onRequestAborted             | GetRetryType: connection errors → RetryNextHost | ErrConnectionClosed, ErrNoStreams, net and I/O errors. gocql's ErrTimeoutNoResponse is rethrown: Java's request timeout ends the request (DriverTimeoutException) and is never retried.
 // RetryPolicyImpl.close                        | dropped: nothing to close         |
 //
 // The {method} of Java's "Max retries" warning: gocql calls Attempt before GetRetryType and hands
@@ -152,7 +152,7 @@ func javaMethod(err error) string {
 		errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):
 		return ""
 	case errors.Is(err, gocql.ErrConnectionClosed), errors.Is(err, gocql.ErrNoStreams),
-		errors.Is(err, gocql.ErrTooManyTimeouts), errors.Is(err, io.EOF),
+		errors.Is(err, io.EOF),
 		errors.Is(err, io.ErrUnexpectedEOF), errors.Is(err, syscall.ECONNRESET),
 		errors.Is(err, syscall.EPIPE):
 		return "onRequestAborted"

@@ -42,6 +42,7 @@ func NewMultiIPPerNodeTranslator(translations []config.AddressTranslation) (*Mul
 		t.translations[tr.From] = tr.To
 	}
 	if len(t.translations) != len(translations) {
+		//lint:ignore ST1005 Java's exception message, verbatim
 		return nil, errors.New("Invalid mapping specified - some mappings are defined multiple times")
 	}
 	keys := make([]string, 0, len(t.translations))
