@@ -1,0 +1,4 @@
+OK
+getCassandraFactory().cassandraOptions[0]@class=StringCassandraOption
+getCassandraFactory().cassandraOptions[0].name=basic.request.consistency
+getCassandraFactory().cassandraOptions[0].value=ONE

@@ -1,0 +1,3 @@
+OK
+getCassandraFactory().reconnectionPolicyFactory@class=ConstantReconnectionPolicyFactory
+getCassandraFactory().reconnectionPolicyFactory.delay=1 second

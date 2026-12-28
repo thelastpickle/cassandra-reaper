@@ -1,0 +1,3 @@
+OK
+storageType=CASSANDRA
+getCassandraFactory().sessionName=s

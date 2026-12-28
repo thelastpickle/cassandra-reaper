@@ -1,0 +1,2 @@
+OK
+getCassandraFactory().nodeMetrics=[pool.open-connections]

@@ -1,0 +1,3 @@
+OK
+getCassandraFactory().protocolVersion@class=DefaultProtocolVersionFactory
+getCassandraFactory().protocolVersion.version=V4

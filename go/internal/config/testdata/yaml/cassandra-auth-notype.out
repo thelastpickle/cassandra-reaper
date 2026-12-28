@@ -1,0 +1,5 @@
+ERROR
+cassandra-auth-notype.yml has an error:
+  * Failed to parse configuration at: cassandra.authProvider; Could not resolve subtype of [simple type, class io.dropwizard.cassandra.auth.AuthProviderFactory]: missing type id property 'type' (for POJO property 'authProvider')
+ at [Source: UNKNOWN; byte offset: #UNKNOWN] (through reference chain: io.cassandrareaper.ReaperApplicationConfiguration["cassandra"]->io.dropwizard.cassandra.BasicCassandraFactory["authProvider"])
+

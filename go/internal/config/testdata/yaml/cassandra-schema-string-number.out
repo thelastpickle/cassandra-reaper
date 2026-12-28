@@ -1,0 +1,4 @@
+OK
+getCassandraFactory().schemaOptions.agreementIntervalMilliseconds=300
+getCassandraFactory().schemaOptions.agreementTimeoutSeconds=15
+getCassandraFactory().schemaOptions.agreementWarnOnFailure=false

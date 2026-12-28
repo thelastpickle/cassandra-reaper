@@ -1,0 +1,6 @@
+OK
+activateQueryLogger=false
+enableConcurrentMigrations=false
+enforcedLocalNode=null
+enforcedLocalClusterName=null
+enforcedLocalDatacenter=null

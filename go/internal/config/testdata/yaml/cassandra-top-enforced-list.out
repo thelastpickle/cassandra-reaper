@@ -1,0 +1,5 @@
+ERROR
+cassandra-top-enforced-list.yml has an error:
+  * Failed to parse configuration at: enforcedLocalNode; Cannot deserialize value of type `java.lang.String` from Array value (token `JsonToken.START_ARRAY`)
+ at [Source: UNKNOWN; byte offset: #UNKNOWN] (through reference chain: io.cassandrareaper.ReaperApplicationConfiguration["enforcedLocalNode"])
+

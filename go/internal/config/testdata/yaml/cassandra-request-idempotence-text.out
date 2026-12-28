@@ -1,0 +1,4 @@
+ERROR
+cassandra-request-idempotence-text.yml has an error:
+  * Incorrect type of value at: cassandra.requestOptionsFactory.requestDefaultIdempotence; is of type: String, expected: Boolean
+

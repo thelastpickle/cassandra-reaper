@@ -1,0 +1,2 @@
+OK
+getCassandraFactory().addressTranslator@class=EC2MultiRegionAddressTranslatorFactory

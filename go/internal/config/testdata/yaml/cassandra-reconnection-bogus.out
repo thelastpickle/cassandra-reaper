@@ -1,0 +1,5 @@
+ERROR
+cassandra-reconnection-bogus.yml has an error:
+  * Failed to parse configuration at: cassandra.reconnectionPolicyFactory; Could not resolve type id 'bogus' as a subtype of `io.dropwizard.cassandra.reconnection.ReconnectionPolicyFactory`: known type ids = [constant, exponential] (for POJO property 'reconnectionPolicyFactory')
+ at [Source: UNKNOWN; byte offset: #UNKNOWN] (through reference chain: io.cassandrareaper.ReaperApplicationConfiguration["cassandra"]->io.dropwizard.cassandra.BasicCassandraFactory["reconnectionPolicyFactory"])
+

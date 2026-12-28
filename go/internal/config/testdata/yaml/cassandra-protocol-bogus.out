@@ -1,0 +1,5 @@
+ERROR
+cassandra-protocol-bogus.yml has an error:
+  * Failed to parse configuration at: cassandra.protocolVersion; Could not resolve type id 'bogus' as a subtype of `io.dropwizard.cassandra.protocolVersion.ProtocolVersionFactory`: known type ids = [default, dse] (for POJO property 'protocolVersion')
+ at [Source: UNKNOWN; byte offset: #UNKNOWN] (through reference chain: io.cassandrareaper.ReaperApplicationConfiguration["cassandra"]->io.dropwizard.cassandra.BasicCassandraFactory["protocolVersion"])
+

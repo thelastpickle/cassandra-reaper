@@ -1,0 +1,7 @@
+ERROR
+cassandra-auth-unknown.yml has an error:
+  * Unrecognized field at: cassandra.authProvider.fooBar
+    Did you mean?:
+      - password
+      - username
+

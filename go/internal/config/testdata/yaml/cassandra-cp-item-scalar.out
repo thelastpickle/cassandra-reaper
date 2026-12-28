@@ -1,0 +1,5 @@
+ERROR
+cassandra-cp-item-scalar.yml has an error:
+  * Failed to parse configuration at: cassandra.contactPoints.[0]; Cannot construct instance of `io.dropwizard.cassandra.ContactPoint` (although at least one Creator exists): no String-argument constructor/factory method to deserialize from String value ('h')
+ at [Source: UNKNOWN; byte offset: #UNKNOWN] (through reference chain: io.cassandrareaper.ReaperApplicationConfiguration["cassandra"]->io.dropwizard.cassandra.BasicCassandraFactory["contactPoints"]->java.util.ArrayList[0])
+

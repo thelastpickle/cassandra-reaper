@@ -1,0 +1,17 @@
+# probe: getCassandraFactory().addressTranslator@class, getCassandraFactory().addressTranslator.addressTranslations
+hangingRepairTimeoutMins: 30
+incrementalRepair: false
+repairIntensity: 0.9
+repairParallelism: DATACENTER_AWARE
+repairRunThreadCount: 15
+storageType: cassandra
+cassandra:
+  type: basic
+  addressTranslator:
+    type: multiIpPerNode
+    ipTranslations:
+      - {from: 10.0.0.1, to: h1}
+      - {from: 10.0.0.2, to: h2}
+  sessionKeyspaceName: reaper_db
+  contactPoints: [{host: 127.0.0.1, port: 9042}]
+  loadBalancingPolicy: {type: default, localDataCenter: dc1}

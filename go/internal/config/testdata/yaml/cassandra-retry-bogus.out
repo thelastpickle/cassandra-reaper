@@ -1,0 +1,5 @@
+ERROR
+cassandra-retry-bogus.yml has an error:
+  * Failed to parse configuration at: cassandra.retryPolicy; Could not resolve type id 'bogus' as a subtype of `io.dropwizard.cassandra.retry.RetryPolicyFactory`: known type ids = [consistency-downgrading, default] (for POJO property 'retryPolicy')
+ at [Source: UNKNOWN; byte offset: #UNKNOWN] (through reference chain: io.cassandrareaper.ReaperApplicationConfiguration["cassandra"]->io.dropwizard.cassandra.BasicCassandraFactory["retryPolicy"])
+

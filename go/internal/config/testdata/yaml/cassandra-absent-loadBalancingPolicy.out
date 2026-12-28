@@ -1,0 +1,22 @@
+OK
+getCassandraFactory()@class=BasicCassandraFactory
+getCassandraFactory().sessionName=s
+getCassandraFactory().sessionKeyspaceName=reaper_db
+getCassandraFactory().contactPoints[0].host=h1
+getCassandraFactory().contactPoints[0].port=9042
+getCassandraFactory().contactPoints[1].host=h2
+getCassandraFactory().contactPoints[1].port=9043
+getCassandraFactory().contactPoints[2].host=null
+getCassandraFactory().loadBalancingPolicy@class=null
+getCassandraFactory().loadBalancingPolicy.localDataCenter=null
+getCassandraFactory().retryPolicy@class=DefaultRetryPolicyFactory
+getCassandraFactory().schemaOptions.agreementIntervalMilliseconds=2000
+getCassandraFactory().schemaOptions.agreementTimeoutSeconds=20
+getCassandraFactory().schemaOptions.agreementWarnOnFailure=false
+getCassandraFactory().requestOptionsFactory.requestTimeout=10 seconds
+getCassandraFactory().requestOptionsFactory.requestDefaultIdempotence=true
+getCassandraFactory().authProvider@class=PlainTextAuthProviderFactory
+getCassandraFactory().authProvider.username=u
+getCassandraFactory().authProvider.password=p
+getCassandraFactory().ssl@class=JdkSslFactory
+getCassandraFactory().addressTranslator@class=null

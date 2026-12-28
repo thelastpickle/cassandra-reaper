@@ -1,0 +1,4 @@
+ERROR
+cassandra-schema-duration.yml has an error:
+  * Incorrect type of value at: cassandra.schemaOptions.agreementTimeoutSeconds; is of type: String, expected: Integer
+

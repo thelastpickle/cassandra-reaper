@@ -1,0 +1,5 @@
+ERROR
+cassandra-at-empty.yml has an error:
+  * Failed to parse configuration at: cassandra.addressTranslator; Could not resolve subtype of [simple type, class io.dropwizard.cassandra.network.AddressTranslatorFactory]: missing type id property 'type' (for POJO property 'addressTranslator')
+ at [Source: UNKNOWN; byte offset: #UNKNOWN] (through reference chain: io.cassandrareaper.ReaperApplicationConfiguration["cassandra"]->io.dropwizard.cassandra.BasicCassandraFactory["addressTranslator"])
+

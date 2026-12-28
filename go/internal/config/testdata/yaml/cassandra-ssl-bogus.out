@@ -1,0 +1,5 @@
+ERROR
+cassandra-ssl-bogus.yml has an error:
+  * Failed to parse configuration at: cassandra.ssl; Could not resolve type id 'bogus' as a subtype of `io.dropwizard.cassandra.ssl.SSLOptionsFactory`: known type ids = [default, jdk, sni] (for POJO property 'ssl')
+ at [Source: UNKNOWN; byte offset: #UNKNOWN] (through reference chain: io.cassandrareaper.ReaperApplicationConfiguration["cassandra"]->io.dropwizard.cassandra.BasicCassandraFactory["ssl"])
+

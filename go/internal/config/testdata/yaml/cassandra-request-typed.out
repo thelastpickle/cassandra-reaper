@@ -1,0 +1,10 @@
+ERROR
+cassandra-request-typed.yml has an error:
+  * Unrecognized field at: cassandra.requestOptionsFactory.type
+    Did you mean?:
+      - requestTimeout
+      - requestPageSize
+      - requestConsistency
+      - requestDefaultIdempotence
+      - requestSerialConsistency
+

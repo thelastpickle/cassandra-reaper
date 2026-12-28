@@ -1,0 +1,10 @@
+ERROR
+cassandra-pooling-unknown.yml has an error:
+  * Unrecognized field at: cassandra.poolingOptions.fooBar
+    Did you mean?:
+      - heartbeatInterval
+      - maxLocalConnections
+      - maxRemoteConnections
+      - connectionConnectTimeout
+      - maxRequestsPerConnection
+

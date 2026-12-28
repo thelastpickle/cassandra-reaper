@@ -1,0 +1,5 @@
+ERROR
+cassandra-request-timeout-iso.yml has an error:
+  * Failed to parse configuration at: cassandra.requestOptionsFactory.requestTimeout; Cannot construct instance of `io.dropwizard.util.Duration`, problem: Invalid duration: PT10S
+ at [Source: UNKNOWN; byte offset: #UNKNOWN] (through reference chain: io.cassandrareaper.ReaperApplicationConfiguration["cassandra"]->io.dropwizard.cassandra.BasicCassandraFactory["requestOptionsFactory"]->io.dropwizard.cassandra.request.RequestOptionsFactory["requestTimeout"])
+

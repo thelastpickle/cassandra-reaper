@@ -1,0 +1,3 @@
+OK
+getCassandraFactory().cassandraOptions[0]@class=DurationCassandraOption
+getCassandraFactory().cassandraOptions[0].value=PT5S

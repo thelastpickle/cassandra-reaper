@@ -1,0 +1,4 @@
+OK
+getCassandraFactory().contactPoints=[]
+getCassandraFactory().contactPoints[0].host=null
+getCassandraFactory().contactPoints[0].port=null

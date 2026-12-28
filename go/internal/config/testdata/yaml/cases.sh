@@ -918,3 +918,386 @@ lg file-max-cap "$FA" "  appenders: [{type: file, archivedLogFilenamePattern: /r
 for z in GMT+10 GMT+:30 GMT++2 GMT+2a GMT+123:00 /UTC Europe/ Europe//Paris GMT+1:5a; do
   n=$(printf '%s' "$z" | tr '/+:' 'spc'); lg "console-timezone-x-$n" "$CA" "  appenders: [{type: console, timeZone: '$z'}]"
 done
+
+# cassandra-* (CAS-03): the cassandra block, read as dropwizard-cassandra 4.0.0 binds it, with
+# storageType: cassandra. ReaperApplicationConfiguration has no @Valid on it: Java checks no
+# constraint inside the block, so these record Jackson's binding and the bound values.
+G="getCassandraFactory()"
+# cs name probes block-lines: a case with Cassandra storage and the given cassandra block body.
+# The block gets what Java needs to start (a keyspace, a contact point, a local datacenter)
+# unless the body sets that key itself.
+cs() {
+  local body=$3 k
+  for k in "sessionKeyspaceName: reaper_db" "contactPoints: [{host: 127.0.0.1, port: 9042}]" \
+    "loadBalancingPolicy: {type: default, localDataCenter: dc1}"; do
+    case $'\n'"$body" in *$'\n'"  ${k%%:*}:"*) ;; *) body+=$'\n'"  $k";; esac
+  done
+  mk "cassandra-$1" "$2" storageType "storageType: cassandra
+cassandra:
+$body"
+}
+# The block with every honored key set; cfull omits the key $1 and adds the lines $2.
+FULL_KEYS="type sessionName sessionKeyspaceName contactPoints loadBalancingPolicy retryPolicy schemaOptions requestOptionsFactory authProvider ssl"
+full_line() {
+  case $1 in
+    type) echo "  type: basic";;
+    sessionName) echo "  sessionName: s";;
+    sessionKeyspaceName) echo "  sessionKeyspaceName: reaper_db";;
+    contactPoints) echo "  contactPoints: [{host: h1, port: 9042}, {host: h2, port: 9043}]";;
+    loadBalancingPolicy) echo "  loadBalancingPolicy: {type: default, localDataCenter: dc1}";;
+    retryPolicy) echo "  retryPolicy: {type: default}";;
+    schemaOptions) echo "  schemaOptions: {agreementIntervalMilliseconds: 2000, agreementTimeoutSeconds: 20, agreementWarnOnFailure: false}";;
+    requestOptionsFactory) echo "  requestOptionsFactory: {requestTimeout: 10s, requestDefaultIdempotence: true}";;
+    authProvider) echo "  authProvider: {type: plain-text, username: u, password: p}";;
+    ssl) echo "  ssl: {type: jdk}";;
+  esac
+}
+cfull() { for k in $FULL_KEYS; do [ "$k" = "${1:-}" ] || full_line "$k"; done; [ -z "${2:-}" ] || printf '%s\n' "$2"; }
+FP="$G@class, $G.sessionName, $G.sessionKeyspaceName, $G.contactPoints[0].host, $G.contactPoints[0].port, $G.contactPoints[1].host, $G.contactPoints[1].port, $G.contactPoints[2].host, $G.loadBalancingPolicy@class, $G.loadBalancingPolicy.localDataCenter, $G.retryPolicy@class, $G.schemaOptions.agreementIntervalMilliseconds, $G.schemaOptions.agreementTimeoutSeconds, $G.schemaOptions.agreementWarnOnFailure, $G.requestOptionsFactory.requestTimeout, $G.requestOptionsFactory.requestDefaultIdempotence, $G.authProvider@class, $G.authProvider.username, $G.authProvider.password, $G.ssl@class, $G.addressTranslator@class"
+cs full "$FP" "$(cfull)"
+for k in $FULL_KEYS; do
+  cs "null-$k" "$FP" "$(cfull "$k" "  $k: ~")"
+  mk "cassandra-absent-$k" "$FP" storageType "storageType: cassandra
+cassandra:
+$(cfull "$k")"
+done
+# Java's defaults: no block, an empty one, type only.
+DP="$G@class, $G.sessionName, $G.sessionKeyspaceName, $G.contactPoints[0].host, $G.loadBalancingPolicy@class, $G.retryPolicy, $G.schemaOptions, $G.requestOptionsFactory, $G.authProvider, $G.ssl, $G.addressTranslator, $G.metricsEnabled, $G.validationQuery, $G.compression, $G.protocolVersion, $G.shutdownGracePeriod, $G.healthCheckTimeout, $G.timestampGenerator@class, $G.reconnectionPolicyFactory@class, $G.reconnectionPolicyFactory.baseConnectionDelay, $G.reconnectionPolicyFactory.maxReconnectionDelay, $G.speculativeExecutionPolicy, $G.poolingOptions, $G.cassandraOptions, $G.sessionMetrics, $G.nodeMetrics"
+mk cassandra-block-absent "$DP" storageType "storageType: cassandra"
+mk cassandra-block-null "$G" storageType "storageType: cassandra
+cassandra: ~"
+mk cassandra-block-empty "" storageType "storageType: cassandra
+cassandra: {}"
+mk cassandra-block-scalar "" storageType "storageType: cassandra
+cassandra: x"
+mk cassandra-block-list "" storageType "storageType: cassandra
+cassandra: [1, 2]"
+cs type-only "$DP" "  type: basic"
+cs type-bogus "" "  type: bogus"
+cs type-null "" "  type: ~
+  contactPoints: [{host: h, port: 9042}]"
+cs type-upper "" "  type: Basic"
+cs type-last "$G@class, $G.sessionName" "  sessionName: s
+  type: basic"
+cs unknown-key "" "  type: basic
+  fooBar: 1"
+# Honored scalars, typed wrong.
+cs sessionname-number "$G.sessionName" "  type: basic
+  sessionName: 5"
+cs sessionname-list "" "  type: basic
+  sessionName: [a]"
+cs keyspace-empty "$G.sessionKeyspaceName" "  type: basic
+  sessionKeyspaceName: ''"
+# contactPoints.
+CP="$G.contactPoints[0].host, $G.contactPoints[0].port"
+cs cp-empty "$G.contactPoints, $CP" "  type: basic
+  contactPoints: []"
+cs cp-no-port "$CP" "  type: basic
+  contactPoints: [{host: h}]"
+cs cp-no-host "$CP" "  type: basic
+  contactPoints: [{port: 9042}]"
+cs cp-port-string "$CP" "  type: basic
+  contactPoints: [{host: h, port: '9042'}]"
+cs cp-port-text "" "  type: basic
+  contactPoints: [{host: h, port: abc}]"
+cs cp-port-range "$CP" "  type: basic
+  contactPoints: [{host: h, port: 70000}]"
+cs cp-port-zero "$CP" "  type: basic
+  contactPoints: [{host: h, port: 0}]"
+cs cp-port-null "$CP" "  type: basic
+  contactPoints: [{host: h, port: ~}]"
+cs cp-port-float "$CP" "  type: basic
+  contactPoints: [{host: h, port: 9042.0}]"
+cs cp-host-null "$CP" "  type: basic
+  contactPoints: [{host: ~, port: 9042}]"
+cs cp-host-empty "$CP" "  type: basic
+  contactPoints: [{host: '', port: 9042}]"
+cs cp-host-number "$CP" "  type: basic
+  contactPoints: [{host: 10, port: 9042}]"
+cs cp-item-null "$CP" "  type: basic
+  contactPoints: [~]"
+cs cp-scalar "" "  type: basic
+  contactPoints: h"
+cs cp-item-scalar "" "  type: basic
+  contactPoints: [h]"
+cs cp-mapping "" "  type: basic
+  contactPoints: {host: h, port: 9042}"
+cs cp-unknown "" "  type: basic
+  contactPoints: [{host: h, port: 9042, fooBar: 1}]"
+# loadBalancingPolicy.
+LB="$G.loadBalancingPolicy@class, $G.loadBalancingPolicy.localDataCenter, $G.loadBalancingPolicy.slowAvoidance, $G.loadBalancingPolicy.dataCenterFailoverAllowLocalConsistencyLevels, $G.loadBalancingPolicy.dcFailoverMaxNodesPerRemoteDc"
+cs lb-default-nodc "$LB" "  type: basic
+  loadBalancingPolicy: {type: default}"
+cs lb-basic "$LB" "  type: basic
+  loadBalancingPolicy: {type: basic, localDataCenter: dc1}"
+cs lb-inferring "$LB" "  type: basic
+  loadBalancingPolicy: {type: data-center-inferring, localDataCenter: dc1}"
+cs lb-bogus "" "  type: basic
+  loadBalancingPolicy: {type: bogus}"
+cs lb-notype "" "  type: basic
+  loadBalancingPolicy: {localDataCenter: dc1}"
+cs lb-dc-null "$LB" "  type: basic
+  loadBalancingPolicy: {type: default, localDataCenter: ~}"
+cs lb-dc-empty "$LB" "  type: basic
+  loadBalancingPolicy: {type: default, localDataCenter: ''}"
+cs lb-slow "$LB" "  type: basic
+  loadBalancingPolicy: {type: default, slowAvoidance: false}"
+cs lb-failover-local "$LB" "  type: basic
+  loadBalancingPolicy: {type: default, dataCenterFailoverAllowLocalConsistencyLevels: true}"
+cs lb-failover-nodes "$LB" "  type: basic
+  loadBalancingPolicy: {type: default, dcFailoverMaxNodesPerRemoteDc: 2}"
+cs lb-unknown "" "  type: basic
+  loadBalancingPolicy: {type: default, fooBar: 1}"
+cs lb-scalar "" "  type: basic
+  loadBalancingPolicy: default"
+# retryPolicy.
+cs retry-default "$G.retryPolicy@class" "  type: basic
+  retryPolicy: {type: default}"
+cs retry-downgrading "$G.retryPolicy@class" "  type: basic
+  retryPolicy: {type: consistency-downgrading}"
+cs retry-bogus "" "  type: basic
+  retryPolicy: {type: bogus}"
+cs retry-empty "" "  type: basic
+  retryPolicy: {}"
+cs retry-unknown "" "  type: basic
+  retryPolicy: {type: default, fooBar: 1}"
+# schemaOptions.
+SO="$G.schemaOptions.agreementIntervalMilliseconds, $G.schemaOptions.agreementTimeoutSeconds, $G.schemaOptions.agreementWarnOnFailure"
+cs schema-empty "$SO" "  type: basic
+  schemaOptions: {}"
+cs schema-nulls "$SO" "  type: basic
+  schemaOptions: {agreementIntervalMilliseconds: ~, agreementTimeoutSeconds: ~, agreementWarnOnFailure: ~}"
+cs schema-text "" "  type: basic
+  schemaOptions: {agreementTimeoutSeconds: abc}"
+cs schema-string-number "$SO" "  type: basic
+  schemaOptions: {agreementTimeoutSeconds: '15', agreementIntervalMilliseconds: '300', agreementWarnOnFailure: 'false'}"
+cs schema-negative "$SO" "  type: basic
+  schemaOptions: {agreementTimeoutSeconds: -1, agreementIntervalMilliseconds: 0}"
+cs schema-duration "" "  type: basic
+  schemaOptions: {agreementTimeoutSeconds: 10s}"
+cs schema-unknown "" "  type: basic
+  schemaOptions: {fooBar: 1}"
+cs schema-scalar "" "  type: basic
+  schemaOptions: x"
+# requestOptionsFactory.
+RO="$G.requestOptionsFactory.requestTimeout, $G.requestOptionsFactory.requestDefaultIdempotence, $G.requestOptionsFactory.requestConsistency, $G.requestOptionsFactory.requestPageSize, $G.requestOptionsFactory.requestSerialConsistency"
+cs request-empty "$RO" "  type: basic
+  requestOptionsFactory: {}"
+cs request-nulls "$RO" "  type: basic
+  requestOptionsFactory: {requestTimeout: ~, requestDefaultIdempotence: ~}"
+cs request-timeout-bare "" "  type: basic
+  requestOptionsFactory: {requestTimeout: 10}"
+cs request-timeout-ms "$RO" "  type: basic
+  requestOptionsFactory: {requestTimeout: 1500ms}"
+cs request-timeout-minutes "$RO" "  type: basic
+  requestOptionsFactory: {requestTimeout: 2 minutes}"
+cs request-timeout-iso "" "  type: basic
+  requestOptionsFactory: {requestTimeout: PT10S}"
+cs request-timeout-zero "$RO" "  type: basic
+  requestOptionsFactory: {requestTimeout: 0s}"
+cs request-idempotence-false "$RO" "  type: basic
+  requestOptionsFactory: {requestDefaultIdempotence: false}"
+cs request-idempotence-text "" "  type: basic
+  requestOptionsFactory: {requestDefaultIdempotence: maybe}"
+cs request-consistency "$RO" "  type: basic
+  requestOptionsFactory: {requestConsistency: QUORUM}"
+cs request-serial "$RO" "  type: basic
+  requestOptionsFactory: {requestSerialConsistency: SERIAL}"
+cs request-pagesize "$RO" "  type: basic
+  requestOptionsFactory: {requestPageSize: 100}"
+cs request-unknown "" "  type: basic
+  requestOptionsFactory: {fooBar: 1}"
+cs request-typed "" "  type: basic
+  requestOptionsFactory: {type: default}"
+# authProvider (the password is a sentinel: it must never be printed by Go).
+AP="$G.authProvider@class, $G.authProvider.username, $G.authProvider.password"
+cs auth-no-password "$AP" "  type: basic
+  authProvider: {type: plain-text, username: u}"
+cs auth-no-username "$AP" "  type: basic
+  authProvider: {type: plain-text, password: s3cr3t-sentinel}"
+cs auth-nulls "$AP" "  type: basic
+  authProvider: {type: plain-text, username: ~, password: ~}"
+cs auth-bogus "" "  type: basic
+  authProvider: {type: bogus, username: u, password: s3cr3t-sentinel}"
+cs auth-notype "" "  type: basic
+  authProvider: {username: u, password: s3cr3t-sentinel}"
+cs auth-unknown "" "  type: basic
+  authProvider: {type: plain-text, username: u, password: s3cr3t-sentinel, fooBar: 1}"
+cs auth-password-list "" "  type: basic
+  authProvider: {type: plain-text, username: u, password: [s3cr3t-sentinel]}"
+cs auth-password-number "$AP" "  type: basic
+  authProvider: {type: plain-text, username: u, password: 12345}"
+# ssl.
+cs ssl-default "$G.ssl@class" "  type: basic
+  ssl: {type: default, keyStorePath: /ks, keyStorePassword: s3cr3t-sentinel, trustStorePath: /ts, trustStorePassword: s3cr3t-sentinel, hostValidation: true, cipherSuites: [a]}"
+cs ssl-sni "$G.ssl@class" "  type: basic
+  ssl: {type: sni}"
+cs ssl-bogus "" "  type: basic
+  ssl: {type: bogus}"
+cs ssl-empty "" "  type: basic
+  ssl: {}"
+cs ssl-unknown "" "  type: basic
+  ssl: {type: jdk, fooBar: 1}"
+cs ssl-scalar "" "  type: basic
+  ssl: jdk"
+# addressTranslator (multiIpPerNode is what the image writes).
+cs at-multi "$G.addressTranslator@class" "  type: basic
+  addressTranslator: {type: multiIpPerNode}"
+cs at-multi-translations "$G.addressTranslator@class, $G.addressTranslator.addressTranslations" "  type: basic
+  addressTranslator:
+    type: multiIpPerNode
+    ipTranslations:
+      - {from: 10.0.0.1, to: h1}
+      - {from: 10.0.0.2, to: h2}"
+cs at-multi-from-empty "$G.addressTranslator@class" "  type: basic
+  addressTranslator: {type: multiIpPerNode, ipTranslations: [{from: '', to: h1}]}"
+cs at-ec2 "$G.addressTranslator@class" "  type: basic
+  addressTranslator: {type: ec2-multi-region}"
+cs at-bogus "" "  type: basic
+  addressTranslator: {type: bogus}"
+cs at-empty "" "  type: basic
+  addressTranslator: {}"
+cs at-ec2-unknown "" "  type: basic
+  addressTranslator: {type: ec2-multi-region, fooBar: 1}"
+# The fields Go does not honor, each set to a value that is not its default (and the defaults).
+cs metrics-enabled "$G.metricsEnabled" "  type: basic
+  metricsEnabled: false"
+cs metrics-enabled-null "$G.metricsEnabled" "  type: basic
+  metricsEnabled: ~"
+cs validation-query "$G.validationQuery" "  type: basic
+  validationQuery: SELECT now() FROM system.local"
+cs validation-query-null "$G.validationQuery" "  type: basic
+  validationQuery: ~"
+cs compression-none "$G.compression" "  type: basic
+  compression: none"
+cs compression-snappy "$G.compression" "  type: basic
+  compression: snappy"
+cs compression-lz4 "$G.compression" "  type: basic
+  compression: lz4"
+cs compression-upper "$G.compression" "  type: basic
+  compression: LZ4"
+cs compression-null "$G.compression" "  type: basic
+  compression: ~"
+cs protocol-default "$G.protocolVersion@class, $G.protocolVersion.version" "  type: basic
+  protocolVersion: {type: default, version: V4}"
+cs protocol-dse "$G.protocolVersion@class, $G.protocolVersion.version" "  type: basic
+  protocolVersion: {type: dse, version: DSE_V2}"
+cs protocol-bogus-version "" "  type: basic
+  protocolVersion: {type: default, version: V99}"
+cs protocol-bogus "" "  type: basic
+  protocolVersion: {type: bogus}"
+cs protocol-null "$G.protocolVersion" "  type: basic
+  protocolVersion: ~"
+cs options-empty "$G.cassandraOptions" "  type: basic
+  cassandraOptions: []"
+cs options-null "$G.cassandraOptions" "  type: basic
+  cassandraOptions: ~"
+cs options-string "$G.cassandraOptions[0]@class, $G.cassandraOptions[0].name, $G.cassandraOptions[0].value" "  type: basic
+  cassandraOptions: [{type: string, name: basic.request.consistency, value: ONE}]"
+cs options-duration "$G.cassandraOptions[0]@class, $G.cassandraOptions[0].value" "  type: basic
+  cassandraOptions: [{type: duration, name: basic.request.timeout, value: PT5S}]"
+cs options-bogus "" "  type: basic
+  cassandraOptions: [{type: bogus, name: a, value: b}]"
+cs speculative-none "$G.speculativeExecutionPolicy@class" "  type: basic
+  speculativeExecutionPolicy: {type: none}"
+cs speculative-constant "$G.speculativeExecutionPolicy@class" "  type: basic
+  speculativeExecutionPolicy: {type: constant, delay: 1s, maxSpeculativeExecutions: 2}"
+cs speculative-constant-zero "$G.speculativeExecutionPolicy@class" "  type: basic
+  speculativeExecutionPolicy: {type: constant, maxSpeculativeExecutions: 0}"
+cs speculative-null "$G.speculativeExecutionPolicy" "  type: basic
+  speculativeExecutionPolicy: ~"
+cs pooling-empty "$G.poolingOptions@class" "  type: basic
+  poolingOptions: {}"
+cs pooling-set "$G.poolingOptions.maxRequestsPerConnection, $G.poolingOptions.heartbeatInterval" "  type: basic
+  poolingOptions: {maxRequestsPerConnection: 10, maxRemoteConnections: 1, maxLocalConnections: 2, heartbeatInterval: 30s, connectionConnectTimeout: 5s}"
+cs pooling-null "$G.poolingOptions" "  type: basic
+  poolingOptions: ~"
+cs pooling-unknown "" "  type: basic
+  poolingOptions: {fooBar: 1}"
+cs shutdown-grace "$G.shutdownGracePeriod" "  type: basic
+  shutdownGracePeriod: 5s"
+cs shutdown-grace-null "$G.shutdownGracePeriod" "  type: basic
+  shutdownGracePeriod: ~"
+cs shutdown-grace-iso "" "  type: basic
+  shutdownGracePeriod: PT5S"
+cs healthcheck-timeout "$G.healthCheckTimeout" "  type: basic
+  healthCheckTimeout: 1s"
+cs healthcheck-timeout-null "$G.healthCheckTimeout" "  type: basic
+  healthCheckTimeout: ~"
+cs timestamp-server "$G.timestampGenerator@class" "  type: basic
+  timestampGenerator: {type: server}"
+cs timestamp-thread "$G.timestampGenerator@class" "  type: basic
+  timestampGenerator: {type: thread}"
+cs timestamp-atomic "$G.timestampGenerator@class" "  type: basic
+  timestampGenerator: {type: atomic}"
+cs timestamp-null "$G.timestampGenerator" "  type: basic
+  timestampGenerator: ~"
+cs timestamp-bogus "" "  type: basic
+  timestampGenerator: {type: bogus}"
+cs reconnection-constant "$G.reconnectionPolicyFactory@class, $G.reconnectionPolicyFactory.delay" "  type: basic
+  reconnectionPolicyFactory: {type: constant, delay: 1s}"
+cs reconnection-exponential "$G.reconnectionPolicyFactory@class, $G.reconnectionPolicyFactory.baseConnectionDelay, $G.reconnectionPolicyFactory.maxReconnectionDelay" "  type: basic
+  reconnectionPolicyFactory: {type: exponential}"
+cs reconnection-exponential-set "$G.reconnectionPolicyFactory.baseConnectionDelay, $G.reconnectionPolicyFactory.maxReconnectionDelay" "  type: basic
+  reconnectionPolicyFactory: {type: exponential, baseConnectionDelay: 2s, maxReconnectionDelay: 2 minutes}"
+cs reconnection-null "$G.reconnectionPolicyFactory" "  type: basic
+  reconnectionPolicyFactory: ~"
+cs reconnection-bogus "" "  type: basic
+  reconnectionPolicyFactory: {type: bogus}"
+cs session-metrics "$G.sessionMetrics" "  type: basic
+  sessionMetrics: [cql-requests]"
+cs node-metrics "$G.nodeMetrics" "  type: basic
+  nodeMetrics: [pool.open-connections]"
+cs session-metrics-null "$G.sessionMetrics" "  type: basic
+  sessionMetrics: ~"
+cs session-metrics-scalar "$G.sessionMetrics" "  type: basic
+  sessionMetrics: cql-requests"
+# The storage-related top-level keys with Cassandra storage, and storageType's case.
+TOP="activateQueryLogger, enableConcurrentMigrations, enforcedLocalNode, enforcedLocalClusterName, enforcedLocalDatacenter"
+mk cassandra-top-val "$TOP" storageType "storageType: cassandra
+activateQueryLogger: true
+enableConcurrentMigrations: false
+enforcedLocalNode: n1
+enforcedLocalClusterName: c1
+enforcedLocalDatacenter: dc1
+cassandra:
+$(cfull)"
+mk cassandra-top-null "$TOP" storageType "storageType: cassandra
+activateQueryLogger: ~
+enableConcurrentMigrations: ~
+enforcedLocalNode: ~
+enforcedLocalClusterName: ~
+enforcedLocalDatacenter: ~
+cassandra:
+$(cfull)"
+mk cassandra-top-empty "$TOP" storageType "storageType: cassandra
+enforcedLocalNode: ''
+enforcedLocalClusterName: ''
+enforcedLocalDatacenter: ''
+cassandra:
+$(cfull)"
+mk cassandra-top-absent "$TOP" storageType "storageType: cassandra
+cassandra:
+$(cfull)"
+mk cassandra-top-text "" storageType "storageType: cassandra
+enableConcurrentMigrations: maybe
+cassandra:
+$(cfull)"
+mk cassandra-top-enforced-list "" storageType "storageType: cassandra
+enforcedLocalNode: [a]
+cassandra:
+$(cfull)"
+# Case-only variants get their own suffix: the file names must differ on a case-insensitive disk.
+for v in Cassandra:mixed CASSANDRA:upper cassandra:lower; do
+  mk "cassandra-storage-${v#*:}" "storageType, $G.sessionName" storageType "storageType: ${v%:*}
+cassandra:
+$(cfull)"
+done
+# The block after storageType (document order of errors) and before it.
+mk cassandra-before-storage "" storageType "cassandra:
+  type: basic
+  fooBar: 1
+storageType: cassandra
+segmentCount: abc"
+# A memory-storage file keeps any cassandra block (warned).
+mk cassandra-memory-list "" "" "cassandra: [1, 2]"

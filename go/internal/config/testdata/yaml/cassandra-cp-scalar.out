@@ -1,0 +1,5 @@
+ERROR
+cassandra-cp-scalar.yml has an error:
+  * Failed to parse configuration at: cassandra.contactPoints; Cannot deserialize value of type `java.util.ArrayList<io.dropwizard.cassandra.ContactPoint>` from String value (token `JsonToken.VALUE_STRING`)
+ at [Source: UNKNOWN; byte offset: #UNKNOWN] (through reference chain: io.cassandrareaper.ReaperApplicationConfiguration["cassandra"]->io.dropwizard.cassandra.BasicCassandraFactory["contactPoints"])
+

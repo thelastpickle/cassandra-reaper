@@ -1,0 +1,6 @@
+OK
+getCassandraFactory().requestOptionsFactory.requestTimeout=2 minutes
+getCassandraFactory().requestOptionsFactory.requestDefaultIdempotence=null
+getCassandraFactory().requestOptionsFactory.requestConsistency=null
+getCassandraFactory().requestOptionsFactory.requestPageSize=null
+getCassandraFactory().requestOptionsFactory.requestSerialConsistency=null

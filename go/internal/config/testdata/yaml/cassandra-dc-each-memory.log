@@ -1,0 +1,31 @@
+INFO  [2026-12-28 12:59:39,658] io.dropwizard.core.server.DefaultServerFactory: Registering jersey handler with root path prefix: /
+INFO  [2026-12-28 12:59:39,660] io.dropwizard.core.server.DefaultServerFactory: Registering admin handler with root path prefix: /
+INFO  [2026-12-28 12:59:39,661] io.dropwizard.assets.AssetsBundle: Registering AssetBundle with name: assets for path /webui/*
+INFO  [2026-12-28 12:59:39,672] io.cassandrareaper.ReaperApplication: initializing runner thread pool with 15 threads and 2 repair runners
+INFO  [2026-12-28 12:59:39,672] io.cassandrareaper.ReaperApplication: initializing storage of type: memory
+INFO  [2026-12-28 12:59:39,672] io.cassandrareaper.storage.InitializeStorage: Initializing the database and performing schema migrations
+INFO  [2026-12-28 12:59:39,681] io.cassandrareaper.storage.MemoryStorageFacade: Using memory storage backend with SQLite. Persistence storage path: data-each
+INFO  [2026-12-28 12:59:39,681] io.cassandrareaper.storage.MemoryStorageFacade: Using persistent SQLite mode: <cwd>/data-each/reaper.db
+INFO  [2026-12-28 12:59:40,051] io.cassandrareaper.storage.MemoryStorageFacade: SQLite autocommit enabled: true
+INFO  [2026-12-28 12:59:40,056] io.cassandrareaper.storage.sqlite.SqliteMigrationManager: Initializing new SQLite schema version 1
+INFO  [2026-12-28 12:59:40,056] io.cassandrareaper.storage.sqlite.SqliteMigrationManager: Running migration: /db/sqlite/001_init_schema.sql
+INFO  [2026-12-28 12:59:40,076] io.cassandrareaper.storage.sqlite.SqliteMigrationManager: Migration 1 completed successfully
+INFO  [2026-12-28 12:59:40,076] io.cassandrareaper.storage.sqlite.SqliteMigrationManager: SQLite schema initialization complete
+INFO  [2026-12-28 12:59:40,086] io.cassandrareaper.ReaperApplication: no management connection factory given in context, creating default
+INFO  [2026-12-28 12:59:40,086] io.cassandrareaper.ReaperApplication: HTTP management connection config not set, or set disabled. Creating JMX connection factory instead
+INFO  [2026-12-28 12:59:40,089] io.cassandrareaper.management.jmx.JmxManagementConnectionFactory: Initializing JMX seed list for all clusters...
+INFO  [2026-12-28 12:59:40,093] io.cassandrareaper.management.jmx.JmxManagementConnectionFactory: Initialized JMX seed list for all clusters.
+INFO  [2026-12-28 12:59:40,112] io.cassandrareaper.ReaperApplication: creating and registering health checks
+INFO  [2026-12-28 12:59:40,112] io.cassandrareaper.ReaperApplication: creating resources and registering endpoints
+WARN  [2026-12-28 12:59:40,346] io.cassandrareaper.ReaperApplication: ACCESS CONTROL: No accessControl configuration found - authentication disabled!
+INFO  [2026-12-28 12:59:41,352] io.cassandrareaper.service.SchedulingManager: Starting new SchedulingManager instance
+INFO  [2026-12-28 12:59:41,353] io.cassandrareaper.ReaperApplication: resuming pending repair runs
+java.lang.IllegalStateException: Cassandra backend storage is the only one allowing EACH datacenter availability modes.
+	at com.google.common.base.Preconditions.checkState(Preconditions.java:535)
+	at io.cassandrareaper.ReaperApplication.run(ReaperApplication.java:409)
+	at io.cassandrareaper.ReaperApplication.run(ReaperApplication.java:98)
+	at io.dropwizard.core.cli.EnvironmentCommand.run(EnvironmentCommand.java:66)
+	at io.dropwizard.core.cli.ConfiguredCommand.run(ConfiguredCommand.java:98)
+	at io.dropwizard.core.cli.Cli.run(Cli.java:78)
+	at io.dropwizard.core.Application.run(Application.java:94)
+	at io.cassandrareaper.ReaperApplication.main(ReaperApplication.java:110)
