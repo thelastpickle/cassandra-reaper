@@ -113,3 +113,24 @@ func rewriteFile(t *testing.T, path, old, new string) string {
 	}
 	return path
 }
+
+func TestSkipSchemaMigration(t *testing.T) {
+	for _, tc := range []struct {
+		environ []string
+		want    bool
+	}{
+		{nil, false},
+		{[]string{"REAPER_SKIP_SCHEMA_MIGRATION=true"}, true},
+		{[]string{"REAPER_SKIP_SCHEMA_MIGRATION=True"}, true},
+		{[]string{"REAPER_SKIP_SCHEMA_MIGRATION=1"}, false},
+		{[]string{"REAPER_SKIP_SCHEMA_MIGRATION= true"}, false},
+		{[]string{"REAPER_SKIP_SCHEMA_MIGRATION="}, false},
+		{[]string{"REAPER_SKIP_SCHEMA_MIGRATIONS=true"}, false},
+		{[]string{"REAPER_SKIP_SCHEMA_MIGRATION=true", "REAPER_SKIP_SCHEMA_MIGRATION=false"}, true},
+		{[]string{"REAPER_SKIP_SCHEMA_MIGRATION=no", "REAPER_SKIP_SCHEMA_MIGRATION=true"}, false},
+	} {
+		if got := skipSchemaMigration(tc.environ); got != tc.want {
+			t.Errorf("%q: %v, want %v", tc.environ, got, tc.want)
+		}
+	}
+}

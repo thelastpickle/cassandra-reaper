@@ -201,13 +201,12 @@ func migrateCassandra(cfg config.Cassandra, environ []string) error {
 // skipSchemaMigration reads REAPER_SKIP_SCHEMA_MIGRATION as Java's Boolean.parseBoolean: only
 // "true", in any case, is true. The variable is read in both modes, as Java reads System.getenv.
 func skipSchemaMigration(environ []string) bool {
-	value := ""
 	for _, kv := range environ {
 		if v, ok := strings.CutPrefix(kv, "REAPER_SKIP_SCHEMA_MIGRATION="); ok {
-			value = v
+			return strings.EqualFold(v, "true") // the first entry, as os.Getenv
 		}
 	}
-	return strings.EqualFold(value, "true")
+	return false
 }
 
 // closeLogs closes the log files, last; an error goes to stderr, the logger being gone.
