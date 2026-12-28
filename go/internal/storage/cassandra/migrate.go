@@ -17,10 +17,12 @@ package cassandra
 // migration session "migration" + Uuids.random()         | Migrate (script session)     | Opened on the keyspace only to apply the script; the caller's session serves the checks.
 
 import (
+	"cmp"
 	"context"
 	"crypto/tls"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	gocql "github.com/apache/cassandra-gocql-driver/v2"
@@ -59,13 +61,13 @@ type SchemaVersionError struct {
 }
 
 func (e *SchemaVersionError) Error() string {
-	if e.Found < e.Want {
-		return fmt.Sprintf("keyspace %s is at schema version %d; upgrade it with Java Reaper first, then start Go Reaper",
-			e.Keyspace, e.Found)
+	if e.Found > e.Want {
+		return fmt.Sprintf("keyspace %s is at schema version %d, newer than version %d that this Go Reaper knows; "+
+			"start the Java Reaper release that migrated it, or a Go Reaper that knows version %d",
+			e.Keyspace, e.Found, e.Want, e.Found)
 	}
-	return fmt.Sprintf("keyspace %s is at schema version %d, newer than version %d that this Go Reaper knows; "+
-		"start the Java Reaper release that migrated it, or a Go Reaper that knows version %d",
-		e.Keyspace, e.Found, e.Want, e.Found)
+	return fmt.Sprintf("keyspace %s is at schema version %d; upgrade it with Java Reaper first, then start Go Reaper",
+		e.Keyspace, e.Found)
 }
 
 // Migrate opens keyspace only at LatestSchemaVersion: it initialises an empty keyspace with
@@ -138,24 +140,33 @@ func applyScript(ctx context.Context, cfg config.Cassandra, keyspace string, opt
 //
 // Java: CassandraStorageFacade(...) (version), MigrationManager.initializeCassandraSchema (precondition)
 func checkCassandraVersion(session *gocql.Session) error {
-	var lowest string
-	var lowMajor, lowMinor, lowPatch int
+	var versions []nodeVersion
 	for _, h := range session.GetHosts() {
 		v := h.Version()
-		if v.Major == 0 && v.Minor == 0 && v.Patch == 0 {
-			continue
-		}
-		if lowest == "" || v.Before(lowMajor, lowMinor, lowPatch) {
-			lowMajor, lowMinor, lowPatch = v.Major, v.Minor, v.Patch
-			lowest = fmt.Sprintf("%d.%d.%d", v.Major, v.Minor, v.Patch)
-		}
+		versions = append(versions, nodeVersion{v.Major, v.Minor, v.Patch})
 	}
-	if lowest == "" {
+	return checkNodeVersions(versions)
+}
+
+// nodeVersion is a node's Cassandra version as gocql reads it; zero when gocql could not.
+type nodeVersion struct{ major, minor, patch int }
+
+// compareNodeVersions orders versions by major, minor, then patch.
+func compareNodeVersions(a, b nodeVersion) int {
+	return cmp.Or(cmp.Compare(a.major, b.major), cmp.Compare(a.minor, b.minor), cmp.Compare(a.patch, b.patch))
+}
+
+// checkNodeVersions refuses versions whose lowest known one is below 4.0; unknown (zero) versions
+// are left out.
+func checkNodeVersions(versions []nodeVersion) error {
+	known := slices.DeleteFunc(slices.Clone(versions), func(v nodeVersion) bool { return v == nodeVersion{} })
+	if len(known) == 0 {
 		return errors.New("cannot read the Cassandra version of the storage cluster")
 	}
-	if lowMajor < 4 {
-		return fmt.Errorf("Cassandra %s is too old for Reaper's schema: "+ //lint:ignore ST1005 starts with a product name
-			"every node of the storage cluster must run Cassandra 4.0 or later", lowest)
+	lowest := slices.MinFunc(known, compareNodeVersions)
+	if lowest.major < 4 {
+		return fmt.Errorf("Cassandra %d.%d.%d is too old for Reaper's schema: "+ //lint:ignore ST1005 starts with a product name
+			"every node of the storage cluster must run Cassandra 4.0 or later", lowest.major, lowest.minor, lowest.patch)
 	}
 	return nil
 }
@@ -196,11 +207,8 @@ func checkSkippedVersion(ctx context.Context, session *gocql.Session, ks string)
 	return nil
 }
 
-// randomUUID is Uuids.random() as text.
+// randomUUID is Uuids.random() as text. crypto/rand never fails since Go 1.24, so neither does
+// MustRandomUUID.
 func randomUUID() string {
-	u, err := gocql.RandomUUID()
-	if err != nil {
-		return "00000000-0000-0000-0000-000000000000"
-	}
-	return u.String()
+	return gocql.MustRandomUUID().String()
 }

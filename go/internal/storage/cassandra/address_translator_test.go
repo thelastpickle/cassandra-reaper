@@ -126,6 +126,23 @@ func TestMultiIPPerNodeTranslator_unresolvable(t *testing.T) {
 	}
 }
 
+// A lookup that finds no address, without an error, keeps the address too.
+func TestMultiIPPerNodeTranslator_noAddress(t *testing.T) {
+	buf := captureLog(t)
+	translator, err := NewMultiIPPerNodeTranslator([]config.AddressTranslation{{From: "1.1.1.1", To: "empty.invalid"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	translator.lookupIP = func(string) ([]net.IP, error) { return nil, nil }
+	gotIP, gotPort := translator.Translate(net.ParseIP("1.1.1.1"), 9042)
+	if !gotIP.Equal(net.ParseIP("1.1.1.1")) || gotPort != 9042 {
+		t.Errorf("Translate = %v:%d, want the address unchanged", gotIP, gotPort)
+	}
+	if !strings.Contains(buf.String(), "level=WARN") || !strings.Contains(buf.String(), "empty.invalid") {
+		t.Errorf("log = %q, want a WARN naming the host", buf)
+	}
+}
+
 func TestJavaHostAddress(t *testing.T) {
 	for in, want := range map[string]string{
 		"1.1.1.1":        "1.1.1.1",

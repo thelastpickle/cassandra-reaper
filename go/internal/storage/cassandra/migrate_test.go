@@ -1,9 +1,12 @@
 package cassandra
 
 import (
+	"cmp"
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
+	"net"
 	"os"
 	"slices"
 	"strings"
@@ -131,6 +134,8 @@ func TestSchemaVersionError(t *testing.T) {
 		{15, "keyspace reaper_db is at schema version 15; upgrade it with Java Reaper first, then start Go Reaper"},
 		{35, "keyspace reaper_db is at schema version 35, newer than version 34 that this Go Reaper knows; " +
 			"start the Java Reaper release that migrated it, or a Go Reaper that knows version 35"},
+		// Migrate never builds one at the version it knows; it is not "newer" then.
+		{34, "keyspace reaper_db is at schema version 34; upgrade it with Java Reaper first, then start Go Reaper"},
 	} {
 		err := &SchemaVersionError{Keyspace: "reaper_db", Found: tc.found, Want: 34}
 		if err.Error() != tc.want {
@@ -152,6 +157,12 @@ func TestNanoTimeFormat(t *testing.T) {
 		{10*time.Second + 250*time.Millisecond, "10.250 s"},
 		{90 * time.Second, "1 mn 30 s"},
 		{2*time.Hour + 5*time.Minute, "2 h 5 mn"},
+		// Each unit starts at its own value (NanoTime.format compares with >=).
+		{time.Microsecond, "1 us"},
+		{time.Millisecond, "1 ms"},
+		{time.Second, "1.0 s"},
+		{time.Minute, "1 mn 0 s"},
+		{time.Hour, "1 h 0 mn"},
 	} {
 		if got := nanoTimeFormat(tc.d); got != tc.want {
 			t.Errorf("nanoTimeFormat(%v) = %q, want %q", tc.d, got, tc.want)
@@ -172,10 +183,110 @@ func TestInternalName(t *testing.T) {
 		`"Reaper"x`:     `"reaper"x`,
 		`"Reaper"x"`:    `Reaper"x`,
 		"REAPER_TEST_1": "reaper_test_1",
+		`""`:            "", // Strings.isDoubleQuoted: length > 1
 	} {
 		if got := internalName(in); got != want {
 			t.Errorf("internalName(%q) = %q, want %q", in, got, want)
 		}
+	}
+}
+
+func TestCheckNodeVersions(t *testing.T) {
+	const tooOld = " is too old for Reaper's schema: every node of the storage cluster must run Cassandra 4.0 or later"
+	for _, tc := range []struct {
+		name     string
+		versions []nodeVersion
+		want     string // "" for no error
+	}{
+		{"no host", nil, "cannot read the Cassandra version of the storage cluster"},
+		{"only unknown versions", []nodeVersion{{}, {}}, "cannot read the Cassandra version of the storage cluster"},
+		{"4.0.0", []nodeVersion{{4, 0, 0}}, ""},
+		{"unknown left out", []nodeVersion{{}, {4, 1, 0}}, ""},
+		{"lowest major", []nodeVersion{{4, 1, 0}, {3, 11, 4}, {5, 0, 0}}, "Cassandra 3.11.4" + tooOld},
+		{"lowest minor", []nodeVersion{{3, 11, 4}, {3, 0, 5}, {3, 11, 0}}, "Cassandra 3.0.5" + tooOld},
+		{"lowest patch", []nodeVersion{{3, 11, 4}, {3, 11, 0}}, "Cassandra 3.11.0" + tooOld},
+		{"0.0.1 is known", []nodeVersion{{0, 0, 1}, {4, 1, 0}}, "Cassandra 0.0.1" + tooOld},
+		{"0.1.0 is known", []nodeVersion{{0, 1, 0}, {4, 1, 0}}, "Cassandra 0.1.0" + tooOld},
+	} {
+		err := checkNodeVersions(tc.versions)
+		if got := fmt.Sprint(err); (tc.want == "" && err != nil) || (tc.want != "" && got != tc.want) {
+			t.Errorf("%s: err = %v, want %q", tc.name, err, tc.want)
+		}
+	}
+}
+
+func TestMigrateOptions_leadWait(t *testing.T) {
+	if got := (MigrateOptions{}).leadWait(); got != 10*time.Second {
+		t.Errorf("default leadWait = %v, want Java's 10s", got)
+	}
+	if got := (MigrateOptions{LeadWait: 200 * time.Millisecond}).leadWait(); got != 200*time.Millisecond {
+		t.Errorf("leadWait = %v, want 200ms", got)
+	}
+}
+
+func TestInstanceAddress(t *testing.T) {
+	ctx := context.Background()
+	if got := instanceAddress(ctx, "10.0.0.5", func(context.Context) (string, error) {
+		t.Error("the local address was looked up although a hostname is set")
+		return "192.0.2.1", nil
+	}); got != "10.0.0.5" {
+		t.Errorf("instanceAddress(10.0.0.5) = %q", got)
+	}
+	if got := instanceAddress(ctx, "", func(context.Context) (string, error) { return "192.0.2.1", nil }); got != "192.0.2.1" {
+		t.Errorf("instanceAddress() = %q, want the local address 192.0.2.1", got)
+	}
+	logs := recordLogs(t)
+	if got := instanceAddress(ctx, "", func(context.Context) (string, error) { return "", errors.New("boom") }); got != "unknown" {
+		t.Errorf("instanceAddress() on a lookup error = %q, want unknown", got)
+	}
+	if !hasRecord(logs, databaseLogger, "Could not find the local host address. Using default value.") {
+		t.Errorf("no warning: %+v", logs.Records())
+	}
+}
+
+func TestHostAddress(t *testing.T) {
+	addrs := func(ips ...string) []net.IPAddr {
+		var out []net.IPAddr
+		for _, ip := range ips {
+			out = append(out, net.IPAddr{IP: net.ParseIP(ip)})
+		}
+		return out
+	}
+	for _, tc := range []struct {
+		name    string
+		addrs   []net.IPAddr
+		err     error
+		want    string
+		wantErr string
+	}{
+		{"IPv4 first", addrs("::1", "127.0.0.1", "192.0.2.1"), nil, "127.0.0.1", ""},
+		{"IPv6 only", addrs("::1", "fe80::1"), nil, "::1", ""},
+		{"lookup error", nil, errors.New("no such host"), "", "no such host"},
+		{"no address", nil, nil, "", "no address for h"},
+	} {
+		got, err := hostAddress(context.Background(), "h", func(_ context.Context, name string) ([]net.IPAddr, error) {
+			if name != "h" {
+				t.Errorf("%s: looked up %q", tc.name, name)
+			}
+			return tc.addrs, tc.err
+		})
+		if got != tc.want || fmt.Sprint(err) != cmp.Or(tc.wantErr, "<nil>") {
+			t.Errorf("%s: hostAddress = %q, %v; want %q, %q", tc.name, got, err, tc.want, tc.wantErr)
+		}
+	}
+}
+
+// The local host's address is an address, or an error.
+func TestLocalHostAddress(t *testing.T) {
+	addr, err := localHostAddress(context.Background())
+	if err != nil {
+		if addr != "" {
+			t.Errorf("localHostAddress = %q with error %v", addr, err)
+		}
+		return
+	}
+	if net.ParseIP(addr) == nil {
+		t.Errorf("localHostAddress = %q, want an IP address", addr)
 	}
 }
 
@@ -347,6 +458,91 @@ func assertJavaRows(t *testing.T, keyspace string) {
 	}
 	if n := leaderRows(t, keyspace); n != 0 {
 		t.Errorf("%d schema_migration_leader rows, Java leaves none", n)
+	}
+}
+
+// testDatabase opens the migration library's Database on keyspace, as Migrate does.
+func testDatabase(t *testing.T, keyspace string) *migrationDatabase {
+	t.Helper()
+	cfg := migrateConfig(t, keyspace)
+	db, err := newMigrationDatabase(context.Background(), checkSession(t, cfg), keyspace, false, cfg.Schema,
+		"migration-test", MigrateOptions{Hostname: "127.0.0.9", LeadWait: 200 * time.Millisecond})
+	if err != nil {
+		t.Fatalf("newMigrationDatabase: %v", err)
+	}
+	return db
+}
+
+// Placed before the Migrate tests: without the leader table, they would wait for it until their
+// timeout.
+func TestMigrationDatabase_createsBothTables(t *testing.T) {
+	keyspace := cassandratest.Keyspace(t)
+	testDatabase(t, keyspace)
+	if rows := schemaMigrationRows(t, keyspace); len(rows) != 0 {
+		t.Errorf("%d schema_migration rows, want none", len(rows))
+	}
+	if n := leaderRows(t, keyspace); n != 0 {
+		t.Errorf("%d schema_migration_leader rows, want none", n)
+	}
+}
+
+// Java: takeLeadOnMigrations takes no lead once the keyspace is at the repository's version, and
+// removeLeadOnMigrations releases the one it took.
+func TestMigrationDatabase_lead(t *testing.T) {
+	keyspace := atVersion(t, 34)
+	db := testDatabase(t, keyspace)
+	ctx := context.Background()
+	logs := recordLogs(t)
+	if took, err := db.takeLeadOnMigrations(ctx, 34); took || err != nil {
+		t.Fatalf("takeLeadOnMigrations(34) at version 34 = %v, %v; want false, nil", took, err)
+	}
+	if n := leaderRows(t, keyspace); n != 0 {
+		t.Fatalf("%d leader rows at version 34, want none", n)
+	}
+	if took, err := db.takeLeadOnMigrations(ctx, 35); !took || err != nil {
+		t.Fatalf("takeLeadOnMigrations(35) at version 34 = %v, %v; want true, nil", took, err)
+	}
+	if n := leaderRows(t, keyspace); n != 1 {
+		t.Fatalf("%d leader rows after taking the lead, want 1", n)
+	}
+	if err := db.removeLeadOnMigrations(ctx); err != nil {
+		t.Fatalf("removeLeadOnMigrations: %v", err)
+	}
+	if db.tookLead {
+		t.Error("the lead is still marked as taken")
+	}
+	if n := leaderRows(t, keyspace); n != 0 {
+		t.Errorf("%d leader rows after releasing the lead, want none", n)
+	}
+	if !hasRecord(logs, databaseLogger, "Released lead on schema migrations") {
+		t.Errorf("no 'Released lead' record: %+v", logs.Records())
+	}
+}
+
+// Java: MigrationTask.migrate on a keyspace at the repository's version logs and returns.
+func TestMigrationTask_upToDate(t *testing.T) {
+	keyspace := atVersion(t, 34)
+	logs := recordLogs(t)
+	task := migrationTask{database: testDatabase(t, keyspace), repository: newMigrationRepository()}
+	if err := task.migrate(context.Background()); err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
+	if !hasRecord(logs, migrationTaskLogger, "Keyspace "+keyspace+" is already up to date at version 34") {
+		t.Errorf("no 'already up to date' record: %+v", logs.Records())
+	}
+	if rows := schemaMigrationRows(t, keyspace); len(rows) != 1 {
+		t.Errorf("%d schema_migration rows, want the one inserted", len(rows))
+	}
+}
+
+// A cancelled context ends the agreement check with its error, as Java's interrupt.
+func TestAgreementChecker_cancelled(t *testing.T) {
+	session := checkSession(t, nodeConfig(t))
+	c := newAgreementChecker(session, config.SchemaOptions{AgreementTimeout: 10 * time.Second, AgreementInterval: time.Second}, "s")
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if ok, err := c.run(ctx); ok || !errors.Is(err, context.Canceled) {
+		t.Errorf("run = %v, %v; want false, context.Canceled", ok, err)
 	}
 }
 

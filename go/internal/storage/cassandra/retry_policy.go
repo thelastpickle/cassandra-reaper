@@ -62,11 +62,11 @@ func NewRetryPolicy(logPrefix string) *ReaperRetryPolicy {
 	return &ReaperRetryPolicy{logPrefix: logPrefix, sleep: sleepContext}
 }
 
+// backoff is the sleep before retry number retries. retries is below maxRetries (Attempt checks
+// it), so the shift cannot overflow.
+//
 // Java: RetryPolicyImpl.calculateBackoffDelay
 func backoff(retries int) time.Duration {
-	if retries >= 7 { // 100 ms << 7 is past the cap; also keeps the shift from overflowing
-		return maxDelay
-	}
 	return min(baseDelay<<retries, maxDelay)
 }
 

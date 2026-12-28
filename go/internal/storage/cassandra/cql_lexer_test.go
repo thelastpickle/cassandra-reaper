@@ -40,6 +40,9 @@ func TestSplitStatements(t *testing.T) {
 		{"comment to end of text", "A; -- x", []string{"A;"}},
 		{"block comment", "A /* x; \n y */B;", []string{"A B;"}},
 		{"unclosed block comment", "A; /* x; y", []string{"A;"}},
+		{"star inside block comment", "/* x*y */B;", []string{"B;"}},
+		{"slash star slash opens a block comment", "/*/ x */B;", []string{"B;"}},
+		{"slash at the end", "A /", []string{"A /"}},
 		{"single slash and dash", "A / 2 - 1;", []string{"A / 2 - 1;"}},
 		{"single quotes", "INSERT 'a;b--c/*d';", []string{"INSERT 'a;b--c/*d';"}},
 		{"escaped single quote", "'it''s;';B;", []string{"'it''s;';", "B;"}},
@@ -74,6 +77,7 @@ func TestMigrationScript(t *testing.T) {
 		{"empty lines kept", "\nA;\n\nB;", "\nA;\n\nB;"},
 		{"CRLF and CR line ends", "A;\r\nB;\rC;", "A;\nB;\nC;"},
 		{"no final line end", "A;", "A;"},
+		{"final CR", "A;\r", "A;"},
 		{"only the last line end ends no line", "A;\n\n", "A;\n"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

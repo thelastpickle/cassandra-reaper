@@ -141,11 +141,8 @@ func newMigrationDatabase(ctx context.Context, session *gocql.Session, keyspace 
 		leaderTable:  quoteName(ks) + "." + schemaLeaderCF,
 		ks:           ks,
 		instanceID:   instanceID,
-		leadWait:     opts.LeadWait,
+		leadWait:     opts.leadWait(),
 		agreement:    newAgreementChecker(session, schema, sessionName),
-	}
-	if db.leadWait == 0 {
-		db.leadWait = takeLeadWait
 	}
 	if onKeyspace {
 		logging.For(databaseLogger).Info(fmt.Sprintf("Changing keyspace of the session to '%s'", keyspace))
@@ -153,16 +150,32 @@ func newMigrationDatabase(ctx context.Context, session *gocql.Session, keyspace 
 	if err := db.ensureSchemaTables(ctx); err != nil {
 		return nil, err
 	}
-	db.instanceAddress = opts.Hostname
-	if db.instanceAddress == "" {
-		addr, err := localHostAddress(ctx)
-		if err != nil {
-			logging.For(databaseLogger).Warn("Could not find the local host address. Using default value.")
-			addr = "unknown"
-		}
-		db.instanceAddress = addr
-	}
+	db.instanceAddress = instanceAddress(ctx, opts.Hostname, localHostAddress)
 	return db, nil
+}
+
+// leadWait is LeadWait, or Java's TAKE_LEAD_WAIT_TIME when 0.
+func (o MigrateOptions) leadWait() time.Duration {
+	if o.LeadWait == 0 {
+		return takeLeadWait
+	}
+	return o.LeadWait
+}
+
+// instanceAddress is the leader_hostname: hostname when set, else the local host's address from
+// local, "unknown" when it fails.
+//
+// Java: Database(CqlSession, MigrationConfiguration) (instanceAddress)
+func instanceAddress(ctx context.Context, hostname string, local func(context.Context) (string, error)) string {
+	if hostname != "" {
+		return hostname
+	}
+	addr, err := local(ctx)
+	if err != nil {
+		logging.For(databaseLogger).Warn("Could not find the local host address. Using default value.")
+		return "unknown"
+	}
+	return addr
 }
 
 // ensureSchemaTables creates the migration tables unless both exist.
@@ -304,17 +317,13 @@ func (db *migrationDatabase) execute(ctx context.Context, migration dbMigration)
 		statement = javaTrim(statement)
 		lastStatement = statement
 		if err := db.executeMigrationStatement(ctx, statement, migration); err != nil {
-			if logErr := db.logMigration(ctx, migration, false); logErr != nil {
-				err = errors.Join(err, logErr)
-			}
+			err = errors.Join(err, db.logMigration(ctx, migration, false)) // Join drops a nil
 			return fmt.Errorf(migrationErrorMsg+": %w", migration.scriptName, lastStatement, err)
 		}
 	}
 	if err := db.logMigration(ctx, migration, true); err != nil {
 		// Java logs the failure row inside the same catch.
-		if logErr := db.logMigration(ctx, migration, false); logErr != nil {
-			err = errors.Join(err, logErr)
-		}
+		err = errors.Join(err, db.logMigration(ctx, migration, false))
 		return fmt.Errorf(migrationErrorMsg+": %w", migration.scriptName, lastStatement, err)
 	}
 	log.Debug(fmt.Sprintf("Successfully applied migration %s to version %d", migration.scriptName, migration.version))
@@ -376,17 +385,18 @@ func (t migrationTask) migrate(ctx context.Context) (err error) {
 		// The lead is released with a fresh context, so that a cancelled run still releases it.
 		releaseCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
 		defer cancel()
-		if releaseErr := t.database.removeLeadOnMigrations(releaseCtx); releaseErr != nil {
-			err = errors.Join(err, releaseErr)
-		}
+		err = errors.Join(err, t.database.removeLeadOnMigrations(releaseCtx)) // nil when both are
 	}()
 	tookLead, err := t.database.takeLeadOnMigrations(ctx, t.repository.getLatestVersion())
-	if err != nil || !tookLead {
+	if !tookLead { // err is nil when it took the lead
 		return err
 	}
 	upToDate, version, err = t.databaseIsUpToDate(ctx)
-	if err != nil || upToDate {
+	if err != nil {
 		return err
+	}
+	if upToDate {
+		return nil
 	}
 	for _, migration := range t.repository.getMigrationsSinceVersion(version) {
 		if err := t.database.execute(ctx, migration); err != nil {
@@ -445,10 +455,10 @@ func (c agreementChecker) run(ctx context.Context) (bool, error) {
 		return false, nil
 	}
 	start := time.Now()
+	deadline := start.Add(c.timeout)
 	for {
-		elapsed := time.Since(start)
-		if elapsed > c.timeout {
-			message := fmt.Sprintf("[%s] Schema agreement not reached after %s", c.logPrefix, nanoTimeFormat(elapsed))
+		if now := time.Now(); now.After(deadline) { // Java: elapsed > timeout
+			message := fmt.Sprintf("[%s] Schema agreement not reached after %s", c.logPrefix, nanoTimeFormat(now.Sub(start)))
 			level := slog.LevelDebug
 			if c.warn {
 				level = slog.LevelWarn
@@ -488,8 +498,8 @@ func (c agreementChecker) schemaVersions(ctx context.Context) ([]string, error) 
 	var node string
 	for _, h := range c.session.GetHosts() {
 		live[h.HostID()] = h.IsUp()
-		if node == "" && h.IsUp() {
-			node = h.HostID()
+		if h.IsUp() {
+			node = h.HostID() // any live node will do: the last one
 		}
 	}
 	if node == "" {
@@ -559,7 +569,12 @@ func localHostAddress(ctx context.Context) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	addrs, err := net.DefaultResolver.LookupIPAddr(ctx, name)
+	return hostAddress(ctx, name, net.DefaultResolver.LookupIPAddr)
+}
+
+// hostAddress resolves name with lookup and returns its first IPv4 address, else its first one.
+func hostAddress(ctx context.Context, name string, lookup func(context.Context, string) ([]net.IPAddr, error)) (string, error) {
+	addrs, err := lookup(ctx, name)
 	if err != nil {
 		return "", err
 	}

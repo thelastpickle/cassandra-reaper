@@ -128,8 +128,8 @@ func (l *cqlLexer) peekAhead() byte {
 func (l *cqlLexer) inDefault(c byte) {
 	switch {
 	case c == '/' && l.peekAhead() == '/', c == '-' && l.peekAhead() == '-':
+		// Java also advances past the second character; the comment state skips it anyway.
 		l.state = lexInSingleLineComment
-		l.pos++
 	case c == '/' && l.peekAhead() == '*':
 		l.state = lexInMultiLineComment
 		l.pos++
