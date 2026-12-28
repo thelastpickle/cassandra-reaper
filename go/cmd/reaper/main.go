@@ -12,6 +12,7 @@ import (
 	"log/slog"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 	_ "time/tzdata" // the image has no /usr/share/zoneinfo: zone IDs in timeZone and %d load (CFG-15)
@@ -119,9 +120,28 @@ func startup(file string, environ []string, stdout, stderr io.Writer, logClock f
 		fmt.Fprintf(stderr, "reaper: %v\n", err)
 		return nil, nil, nil, nil
 	}
+	if err := refuseUnwiredStorage(cfg, file); err != nil {
+		fmt.Fprintf(stderr, "reaper: %v\n", err)
+		closeLogs(closer, stderr)
+		return nil, nil, nil, nil
+	}
 	slog.SetDefault(logger)
 	logging.Named(logger, reaperApplicationLogger).Info("reaper " + version)
 	return cfg, logger, requestLog, closer
+}
+
+// refuseUnwiredStorage refuses Cassandra storage, which the configuration accepts and nothing
+// serves yet: StorageType names the setting of file ("" for Docker mode).
+func refuseUnwiredStorage(cfg *config.Config, file string) error {
+	if !strings.EqualFold(cfg.StorageType, "cassandra") {
+		return nil
+	}
+	name := "storageType"
+	if file == "" {
+		name = "REAPER_STORAGE_TYPE"
+	}
+	return &config.StartupError{Var: name, Message: fmt.Sprintf("storage type %q is not wired yet in Go Reaper: use memory (SQLite) "+
+		"storage until a release supports Cassandra storage.", cfg.StorageType)}
 }
 
 // runSchemaMigration opens the storage of file ("" for Docker mode), which runs the
