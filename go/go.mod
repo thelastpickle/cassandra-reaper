@@ -3,6 +3,7 @@ module github.com/thelastpickle/cassandra-reaper/go
 go 1.26.12
 
 require (
+	github.com/apache/cassandra-gocql-driver/v2 v2.2.0
 	github.com/golang-jwt/jwt/v5 v5.4.0
 	github.com/pavlo-v-chernykh/keystore-go/v4 v4.6.0
 	github.com/prometheus/client_golang v1.25.0
@@ -26,6 +27,7 @@ require (
 	golang.org/x/crypto v0.62.0 // indirect
 	golang.org/x/sys v0.51.0 // indirect
 	google.golang.org/protobuf v1.36.12 // indirect
+	gopkg.in/inf.v0 v0.9.1 // indirect
 	modernc.org/libc v1.75.7 // indirect
 	modernc.org/mathutil v1.7.1 // indirect
 	modernc.org/memory v1.12.1 // indirect
