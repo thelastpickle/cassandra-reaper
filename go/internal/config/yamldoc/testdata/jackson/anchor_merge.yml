@@ -1,0 +1,16 @@
+# probe: server.applicationConnectors[0].port, server.adminConnectors[0].port, server.adminConnectors[0].bindHost
+storageType: memory
+hangingRepairTimeoutMins: 30
+incrementalRepair: false
+repairIntensity: 0.9
+repairParallelism: DATACENTER_AWARE
+repairRunThreadCount: 15
+server:
+  applicationConnectors:
+    - &base
+      type: http
+      port: 8080
+      bindHost: h
+  adminConnectors:
+    - <<: *base
+      port: 9090

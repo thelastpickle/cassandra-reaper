@@ -1,0 +1,4 @@
+ERROR
+logging-file-maxsize-noi.yml has an error:
+  * when specifying maxFileSize, archivedLogFilenamePattern must contain %i
+

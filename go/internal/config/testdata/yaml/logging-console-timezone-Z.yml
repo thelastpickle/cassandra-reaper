@@ -1,0 +1,9 @@
+# probe: logging.appenders[0].threshold, logging.appenders[0].logFormat, logging.appenders[0].timeZone.ID, logging.appenders[0].target
+storageType: memory
+hangingRepairTimeoutMins: 30
+incrementalRepair: false
+repairIntensity: 0.9
+repairParallelism: DATACENTER_AWARE
+repairRunThreadCount: 15
+logging:
+  appenders: [{type: console, timeZone: 'Z'}]

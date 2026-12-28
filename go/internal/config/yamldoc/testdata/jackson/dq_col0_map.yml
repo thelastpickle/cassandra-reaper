@@ -1,0 +1,13 @@
+# probe: jmxCredentials.c1.username, jmxCredentials.c1.password
+storageType: memory
+hangingRepairTimeoutMins: 30
+incrementalRepair: false
+repairIntensity: 0.9
+repairParallelism: DATACENTER_AWARE
+repairRunThreadCount: 15
+jmxCredentials:
+  c1:
+    username: "line1
+line2"
+    password: "\"a\"
+\"b\""

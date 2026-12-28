@@ -17,12 +17,13 @@ package metrics
 
 import (
 	"fmt"
-	"log/slog"
 	"slices"
 	"sort"
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/thelastpickle/cassandra-reaper/go/internal/logging"
 )
 
 // reservoirSize is Dropwizard's ExponentiallyDecayingReservoir default size.
@@ -98,7 +99,7 @@ func (r *DropwizardRegistry) getOrCreate(name string, kind metricKind, create fu
 		r.mu.Unlock()
 	}
 	if e.kind != kind {
-		slog.Error("metric name already registered as another kind; using a no-op",
+		logging.For(metricRegistryLogger).Error("metric name already registered as another kind; using a no-op",
 			"name", name, "registered", e.kind.String(), "requested", kind.String())
 		return nil
 	}
@@ -373,3 +374,7 @@ func (s snapshotValues) value(q float64) float64 {
 	}
 	return float64(s.values[posx])
 }
+
+// metricRegistryLogger names the registry's Go-only line after Dropwizard's MetricRegistry,
+// which throws where Go logs.
+const metricRegistryLogger = "com.codahale.metrics.MetricRegistry"

@@ -1,0 +1,10 @@
+ERROR
+httpclientconf_proxy_unknown.yml has an error:
+  * Unrecognized field at: httpClientConfiguration.proxy.fooBar
+    Did you mean?:
+      - host
+      - port
+      - scheme
+      - auth
+      - nonProxyHosts
+

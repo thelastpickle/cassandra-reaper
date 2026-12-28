@@ -403,3 +403,42 @@ func TestClusterRepairScheduler_idempotentGoExtra(t *testing.T) {
 	}
 	f.assertAllCount(t, 2)
 }
+
+// The auto-scheduled unit takes the top-level repairThreadCount and
+// autoScheduling.subrangeIncrementalRepair from the config. Subrange without incremental still
+// stores an incremental unit, since the unit builder ORs the two flags.
+//
+// Java: ClusterRepairScheduler.createRepairSchedule
+func TestClusterRepairScheduler_unitFromConfig(t *testing.T) {
+	for _, tc := range []struct {
+		name                       string
+		threads                    int
+		subrange                   bool
+		wantIncremental, wantRange bool
+	}{
+		{"defaults", 1, false, false, false},
+		{"configured", 3, true, true, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newAutoSchedFixture(t)
+			f.ctx.Config.RepairThreadCount = tc.threads
+			f.ctx.Config.AutoScheduling.Incremental = false
+			f.ctx.Config.AutoScheduling.SubrangeIncrementalRepair = tc.subrange
+			f.facade.GetCassandraVersionFn = func(context.Context, core.Cluster) (string, error) { return "4.1.0", nil }
+			f.addCluster(t)
+			f.stub([]string{"keyspace1"}, map[string][]string{"keyspace1": {"table1"}})
+
+			f.scheduleRepairs(t)
+			s := f.assertClusterSchedules(t).hasScheduleCount(1).forKeyspace("keyspace1")
+			unit, err := f.ctx.Storage.RepairUnitDao().GetRepairUnit(context.Background(), s.RepairUnitID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if unit.RepairThreadCount != tc.threads || unit.SubrangeIncrementalRepair != tc.wantRange ||
+				unit.IncrementalRepair != tc.wantIncremental {
+				t.Errorf("unit = %+v, want threads %d, subrange %t, incremental %t",
+					unit, tc.threads, tc.wantRange, tc.wantIncremental)
+			}
+		})
+	}
+}

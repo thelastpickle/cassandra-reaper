@@ -1,0 +1,11 @@
+ERROR
+metrics_reporter_unknown_key.yml has an error:
+  * Unrecognized field at: metrics.reporters.[0].fooBar
+    Did you mean?:
+      - logger
+      - rateUnit
+      - excludes
+      - includes
+      - frequency
+        [6 more]
+

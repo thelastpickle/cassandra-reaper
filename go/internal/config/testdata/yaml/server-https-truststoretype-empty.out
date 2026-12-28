@@ -1,0 +1,4 @@
+ERROR
+server-https-truststoretype-empty.yml has an error:
+  * server.applicationConnectors[0].trustStoreType must not be empty
+

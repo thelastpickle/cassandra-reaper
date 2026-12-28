@@ -1,0 +1,7 @@
+ERROR
+jmxauth_unknown.yml has an error:
+  * Unrecognized field at: jmxAuth.fooBar
+    Did you mean?:
+      - password
+      - username
+

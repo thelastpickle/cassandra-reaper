@@ -1,0 +1,30 @@
+java.lang.IllegalArgumentException: Unable to create an instance of the configuration class: 'io.cassandrareaper.ReaperApplicationConfiguration'
+	at io.dropwizard.configuration.BaseConfigurationFactory.build(BaseConfigurationFactory.java:125)
+	at io.dropwizard.core.cli.ConfiguredCommand.parseConfiguration(ConfiguredCommand.java:141)
+	at io.dropwizard.core.cli.ConfiguredCommand.run(ConfiguredCommand.java:85)
+	at io.dropwizard.core.cli.Cli.run(Cli.java:78)
+	at io.dropwizard.core.Application.run(Application.java:94)
+	at io.cassandrareaper.ReaperApplication.main(ReaperApplication.java:110)
+Caused by: java.lang.IllegalArgumentException: Cannot invoke "java.lang.Double.doubleValue()" because "this.repairIntensity" is null (through reference chain: io.cassandrareaper.ReaperApplicationConfiguration["repairIntensity"])
+	at com.fasterxml.jackson.databind.ObjectMapper.valueToTree(ObjectMapper.java:3686)
+	at io.dropwizard.configuration.BaseConfigurationFactory.build(BaseConfigurationFactory.java:120)
+	... 5 more
+Caused by: com.fasterxml.jackson.databind.JsonMappingException: Cannot invoke "java.lang.Double.doubleValue()" because "this.repairIntensity" is null (through reference chain: io.cassandrareaper.ReaperApplicationConfiguration["repairIntensity"])
+	at com.fasterxml.jackson.databind.JsonMappingException.wrapWithPath(JsonMappingException.java:400)
+	at com.fasterxml.jackson.databind.JsonMappingException.wrapWithPath(JsonMappingException.java:359)
+	at com.fasterxml.jackson.databind.ser.std.StdSerializer.wrapAndThrow(StdSerializer.java:324)
+	at com.fasterxml.jackson.databind.ser.std.BeanSerializerBase.serializeFields(BeanSerializerBase.java:765)
+	at com.fasterxml.jackson.databind.ser.BeanSerializer.serialize(BeanSerializer.java:183)
+	at com.fasterxml.jackson.databind.ser.DefaultSerializerProvider._serialize(DefaultSerializerProvider.java:503)
+	at com.fasterxml.jackson.databind.ser.DefaultSerializerProvider.serializeValue(DefaultSerializerProvider.java:342)
+	at com.fasterxml.jackson.databind.ObjectMapper.valueToTree(ObjectMapper.java:3681)
+	... 6 more
+Caused by: java.lang.NullPointerException: Cannot invoke "java.lang.Double.doubleValue()" because "this.repairIntensity" is null
+	at io.cassandrareaper.ReaperApplicationConfiguration.getRepairIntensity(ReaperApplicationConfiguration.java:191)
+	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke0(Native Method)
+	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke(NativeMethodAccessorImpl.java:77)
+	at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:568)
+	at com.fasterxml.jackson.databind.ser.BeanPropertyWriter.serializeAsField(BeanPropertyWriter.java:688)
+	at com.fasterxml.jackson.databind.ser.std.BeanSerializerBase.serializeFields(BeanSerializerBase.java:760)
+	... 10 more

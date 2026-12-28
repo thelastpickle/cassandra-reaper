@@ -1,0 +1,13 @@
+# The packaged sample's file appender (src/packaging/resource/cassandra-reaper.yaml) over three days.
+# zone: UTC
+set currentLogFilename reaper.log
+set archivedLogFilenamePattern reaper-%d.log.gz
+set archivedFileCount 99
+build
+write 2026-12-23T10:00:00Z day 1 first
+write 2026-12-23T23:59:59.999Z day 1 last
+write 2026-12-24T00:00:00Z day 2 first
+write 2026-12-24T12:00:00Z day 2 noon
+write 2026-12-25T00:30:00Z day 3 first
+write 2026-12-25T01:00:00Z day 3 second
+stop

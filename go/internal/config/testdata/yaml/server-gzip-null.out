@@ -1,0 +1,4 @@
+ERROR
+server-gzip-null.yml has an error:
+  * server.gzip must not be null
+

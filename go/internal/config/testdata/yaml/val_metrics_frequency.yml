@@ -1,0 +1,9 @@
+# probe: getMetricsFactory().frequency
+storageType: memory
+hangingRepairTimeoutMins: 30
+incrementalRepair: false
+repairIntensity: 0.9
+repairParallelism: DATACENTER_AWARE
+repairRunThreadCount: 15
+metrics:
+  frequency: 30s

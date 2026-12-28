@@ -1,0 +1,5 @@
+ERROR
+iso_24.yml has an error:
+  * Failed to parse configuration at: scheduleRetryDelay; Unexpected token (VALUE_TRUE), expected one of [VALUE_STRING, VALUE_NUMBER_INT, VALUE_NUMBER_FLOAT] for java.time.Duration value
+ at [Source: UNKNOWN; byte offset: #UNKNOWN] (through reference chain: io.cassandrareaper.ReaperApplicationConfiguration["scheduleRetryDelay"])
+

@@ -1,0 +1,5 @@
+ERROR
+cassandra_nonsense.yml has an error:
+  * Failed to parse configuration at: cassandra; Could not resolve subtype of [simple type, class io.dropwizard.cassandra.CassandraFactory]: missing type id property 'type' (for POJO property 'cassandra')
+ at [Source: UNKNOWN; byte offset: #UNKNOWN] (through reference chain: io.cassandrareaper.ReaperApplicationConfiguration["cassandra"])
+

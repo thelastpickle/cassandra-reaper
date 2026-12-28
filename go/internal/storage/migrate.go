@@ -16,10 +16,14 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"log/slog"
 	"strings"
 	"time"
+
+	"github.com/thelastpickle/cassandra-reaper/go/internal/logging"
 )
+
+// sqliteMigrationManagerLogger is the Java logger name of the code ported from SqliteMigrationManager.
+const sqliteMigrationManagerLogger = "io.cassandrareaper.storage.sqlite.SqliteMigrationManager"
 
 // LatestVersion is the newest schema version, Java's SqliteMigrationManager.LATEST_VERSION.
 const LatestVersion = 1
@@ -42,7 +46,7 @@ func Migrate(ctx context.Context, db *sql.DB) error {
 		return err
 	}
 
-	log := slog.Default()
+	log := logging.For(sqliteMigrationManagerLogger)
 	switch {
 	case current == 0:
 		log.Info(fmt.Sprintf("Initializing new SQLite schema version %d", LatestVersion))
@@ -88,7 +92,7 @@ func currentVersion(ctx context.Context, db *sql.DB) (int, error) {
 // Java: SqliteMigrationManager.runMigration
 func runMigration(ctx context.Context, db *sql.DB, version int) error {
 	migrationFile := fmt.Sprintf("/db/sqlite/%03d_init_schema.sql", version)
-	log := slog.Default()
+	log := logging.For(sqliteMigrationManagerLogger)
 	log.Info(fmt.Sprintf("Running migration: %s", migrationFile))
 
 	text, ok := loadMigrationSQL(version)

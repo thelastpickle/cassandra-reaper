@@ -1,0 +1,5 @@
+ERROR
+logging-console-messagerate-bare.yml has an error:
+  * Failed to parse configuration at: logging.appenders.[0].messageRate; Cannot construct instance of `io.dropwizard.util.Duration` (although at least one Creator exists): no int/Int-argument constructor/factory method to deserialize from Number value (5)
+ at [Source: UNKNOWN; byte offset: #UNKNOWN] (through reference chain: io.cassandrareaper.ReaperApplicationConfiguration["logging"]->io.dropwizard.logging.common.DefaultLoggingFactory["appenders"]->java.util.ArrayList[0]->io.dropwizard.logging.common.ConsoleAppenderFactory["messageRate"])
+

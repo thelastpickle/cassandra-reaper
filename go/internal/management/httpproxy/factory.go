@@ -23,7 +23,6 @@ import (
 	"context"
 	"crypto/tls"
 	"errors"
-	"log/slog"
 	"maps"
 	"math/rand/v2"
 	"net"
@@ -36,11 +35,15 @@ import (
 
 	"github.com/thelastpickle/cassandra-reaper/go/internal/config"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/core"
+	"github.com/thelastpickle/cassandra-reaper/go/internal/logging"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/management"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/management/mgmtapi"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/management/tlsstore"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/metrics"
 )
+
+// httpManagementConnectionFactoryLogger is the Java logger name of the code ported from HttpManagementConnectionFactory.
+const httpManagementConnectionFactoryLogger = "io.cassandrareaper.management.http.HttpManagementConnectionFactory"
 
 const (
 	openConnectionsGauge = "io.cassandrareaper.management.http.HttpManagementConnectionFactory.openHttpManagementConnections"
@@ -120,7 +123,7 @@ func NewFactory(ctx context.Context, cfg config.HTTPManagement, reg metrics.Regi
 		f.watcher.OnChange(f.clearHTTPConnections)
 		go f.watcher.Run(ctx)
 	} else {
-		slog.Default().Debug("Not setting up any SSL watchers")
+		logging.For(httpManagementConnectionFactoryLogger).Debug("Not setting up any SSL watchers")
 	}
 	return f
 }
@@ -146,7 +149,7 @@ func (f *Factory) ConnectAny(ctx context.Context, nodes []core.Node) (management
 				if err := ctx.Err(); err != nil {
 					return nil, err
 				}
-				slog.Default().Debug("Trying to connect to node", "host", node.Hostname,
+				logging.For(httpManagementConnectionFactoryLogger).Debug("Trying to connect to node", "host", node.Hostname,
 					"successfulConnections", f.counters.GetSuccessfulConnections(node.Hostname), "i", i)
 				proxy, err := f.tryConnect(ctx, node)
 				if err == nil {
@@ -156,7 +159,7 @@ func (f *Factory) ConnectAny(ctx context.Context, nodes []core.Node) (management
 					return nil, ctxErr
 				}
 				f.counters.DecrementSuccessfulConnections(node.Hostname)
-				slog.Default().Info("Unreachable host", "host", node.Hostname, "error", err)
+				logging.For(httpManagementConnectionFactoryLogger).Info("Unreachable host", "host", node.Hostname, "error", err)
 			}
 		}
 	}
@@ -213,7 +216,7 @@ func (f *Factory) registerConnectionsGauge() {
 		return float64(len(f.connections))
 	})
 	if err != nil {
-		slog.Default().Warn("Cannot create openHttpManagementConnections metric gauge", "error", err)
+		logging.For(httpManagementConnectionFactoryLogger).Warn("Cannot create openHttpManagementConnections metric gauge", "error", err)
 	}
 }
 
@@ -240,11 +243,11 @@ func (f *Factory) newProxy(node core.Node) (*Proxy, error) {
 	protocol := "http"
 	tlsCfg, err := tlsstore.ClientTLSConfig(f.settings, node.ClusterName)
 	if err != nil {
-		slog.Default().Error("Failed to create SSLContext: "+err.Error(), "error", err)
+		logging.For(httpManagementConnectionFactoryLogger).Error("Failed to create SSLContext: "+err.Error(), "error", err)
 		return nil, err
 	}
 	if f.settings.UseTLS() {
-		slog.Default().Debug("Using TLS connection to " + node.Hostname)
+		logging.For(httpManagementConnectionFactoryLogger).Debug("Using TLS connection to " + node.Hostname)
 		protocol = "https"
 	}
 	client := newHTTPClient(tlsCfg)
@@ -257,7 +260,7 @@ func (f *Factory) newProxy(node core.Node) (*Proxy, error) {
 
 	metricsClient := newHTTPClient(nil)
 	if f.cfg.MetricsTLSEnabled {
-		slog.Default().Debug("Using metrics TLS connection to " + node.Hostname)
+		logging.For(httpManagementConnectionFactoryLogger).Debug("Using metrics TLS connection to " + node.Hostname)
 		metricsClient = client
 	}
 	metricsCfg := MetricsConfig{Port: f.cfg.MgmtAPIMetricsPort, TLSEnabled: f.cfg.MetricsTLSEnabled, Client: metricsClient}

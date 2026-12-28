@@ -1,0 +1,11 @@
+ERROR
+unknown_null_value.yml has an error:
+  * Unrecognized field at: fooBar
+    Did you mean?:
+      - server
+      - admin
+      - logging
+      - health
+      - cassandra
+        [42 more]
+

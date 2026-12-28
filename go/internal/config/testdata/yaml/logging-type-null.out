@@ -1,0 +1,8 @@
+ERROR
+logging-type-null.yml has an error:
+  * Unrecognized field at: logging.type
+    Did you mean?:
+      - level
+      - loggers
+      - appenders
+

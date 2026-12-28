@@ -1,0 +1,4 @@
+started: false
+status ERROR: File property collides with fileNamePattern. Aborting.
+status ERROR: For more information, please visit https://logback.qos.ch/codes.html#rfa_collision
+status WARN: Attempted to append to non started appender [file-appender].

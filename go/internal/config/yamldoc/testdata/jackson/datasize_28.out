@@ -1,0 +1,5 @@
+ERROR
+datasize_28.yml has an error:
+  * Failed to parse configuration at: logging.appenders.[0].maxFileSize; Cannot construct instance of `io.dropwizard.util.DataSize`, problem: For input string: "9223372036854775808"
+ at [Source: UNKNOWN; byte offset: #UNKNOWN] (through reference chain: io.cassandrareaper.ReaperApplicationConfiguration["logging"]->io.dropwizard.logging.common.DefaultLoggingFactory["appenders"]->java.util.ArrayList[0]->io.dropwizard.logging.common.FileAppenderFactory["maxFileSize"])
+

@@ -1,0 +1,9 @@
+# probe: server.applicationConnectors[0]@class, server.applicationConnectors[0].port, server.applicationConnectors[0].bindHost
+storageType: memory
+hangingRepairTimeoutMins: 30
+incrementalRepair: false
+repairIntensity: 0.9
+repairParallelism: DATACENTER_AWARE
+repairRunThreadCount: 15
+server:
+  applicationConnectors: [{type: http, port: 0}]

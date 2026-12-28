@@ -1,0 +1,4 @@
+OK
+accessControl.users[0].username=a
+accessControl.users[1].username=b
+accessControl.users[1].roles=[user]

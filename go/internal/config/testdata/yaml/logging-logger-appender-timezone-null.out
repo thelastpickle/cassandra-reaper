@@ -1,0 +1,2 @@
+OK
+logging@configure=failed: Wrong format of logger 'a' / Cannot invoke "String.length()" because "id" is null  at [Source: UNKNOWN; byte offset: #UNKNOWN] (through reference chain: io.dropwizard.logging.common.LoggerConfiguration["appenders"]->java.util.ArrayList[0]->io.dropwizard.logging.common.ConsoleAppenderFactory["timeZone"]) / Cannot invoke "String.length()" because "id" is null

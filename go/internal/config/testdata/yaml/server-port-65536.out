@@ -1,0 +1,4 @@
+ERROR
+server-port-65536.yml has an error:
+  * server.applicationConnectors[0].port must be between 1 and 65535
+

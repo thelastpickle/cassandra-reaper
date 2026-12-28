@@ -35,6 +35,9 @@ import (
 	"github.com/thelastpickle/cassandra-reaper/go/internal/storage"
 )
 
+// clusterResourceLogger is the Java logger of ClusterResource.
+const clusterResourceLogger = "io.cassandrareaper.resources.ClusterResource"
+
 // clusterResource serves /cluster.
 //
 // Java: ClusterResource
@@ -42,7 +45,8 @@ type clusterResource struct {
 	appCtx                 *service.AppContext
 	clusterRepairScheduler *service.ClusterRepairScheduler
 	repairScheduleService  *service.RepairScheduleService
-	logger                 *slog.Logger
+	logger                 *slog.Logger // ClusterResource
+	exceptions             *slog.Logger // LoggingExceptionMapper
 }
 
 // registerClusterResource registers the routes of ClusterResource with their @RolesAllowed.
@@ -122,7 +126,7 @@ func (c *clusterResource) getClusterList(w http.ResponseWriter, r *http.Request)
 	seedHost, hasSeedHost := optString(r.URL.Query(), "seedHost")
 	clusters, err := c.appCtx.Storage.ClusterDao().GetClusters(r.Context())
 	if err != nil {
-		writeInternalError(w, c.logger, err)
+		writeInternalError(w, c.exceptions, err)
 		return
 	}
 	clusters = slices.DeleteFunc(clusters, func(cl core.Cluster) bool {
@@ -159,13 +163,13 @@ func (c *clusterResource) getCluster(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		writeInternalError(w, c.logger, err) // Java: a storage RuntimeException, not caught
+		writeInternalError(w, c.exceptions, err) // Java: a storage RuntimeException, not caught
 		return
 	}
 
 	runRows, err := c.appCtx.Storage.RepairRunDao().GetClusterRunStatuses(ctx, cluster.Name, limit)
 	if err != nil {
-		writeInternalError(w, c.logger, err)
+		writeInternalError(w, c.exceptions, err)
 		return
 	}
 	now := c.appCtx.Clock.Now()
@@ -176,7 +180,7 @@ func (c *clusterResource) getCluster(w http.ResponseWriter, r *http.Request) {
 	}
 	scheduleRows, err := c.appCtx.Storage.RepairScheduleDao().GetClusterScheduleStatuses(ctx, cluster.Name)
 	if err != nil {
-		writeInternalError(w, c.logger, err)
+		writeInternalError(w, c.exceptions, err)
 		return
 	}
 	schedules := make([]view.RepairScheduleStatus, 0, len(scheduleRows))
@@ -206,12 +210,12 @@ func (c *clusterResource) getClusterTables(w http.ResponseWriter, r *http.Reques
 	ctx := r.Context()
 	cluster, err := c.appCtx.Storage.ClusterDao().GetCluster(ctx, r.PathValue("cluster_name"))
 	if err != nil {
-		writeInternalError(w, c.logger, err)
+		writeInternalError(w, c.exceptions, err)
 		return
 	}
 	tables, err := c.appCtx.ClusterFacade.ListTablesByKeyspace(ctx, cluster)
 	if err != nil {
-		writeInternalError(w, c.logger, err)
+		writeInternalError(w, c.exceptions, err)
 		return
 	}
 	if tables == nil {
@@ -333,7 +337,7 @@ func (c *clusterResource) addOrUpdateCluster(w http.ResponseWriter, r *http.Requ
 
 	cluster, found, err := c.findClusterWithSeedHost(ctx, seedHost)
 	if err != nil {
-		writeInternalError(w, c.logger, err)
+		writeInternalError(w, c.exceptions, err)
 		return
 	}
 	if !found {
@@ -351,7 +355,7 @@ func (c *clusterResource) addOrUpdateCluster(w http.ResponseWriter, r *http.Requ
 
 	clusters, err := c.appCtx.Storage.ClusterDao().GetClusters(ctx)
 	if err != nil {
-		writeInternalError(w, c.logger, err)
+		writeInternalError(w, c.exceptions, err)
 		return
 	}
 	existing, isExisting := core.Cluster{}, false
@@ -376,7 +380,7 @@ func (c *clusterResource) addOrUpdateCluster(w http.ResponseWriter, r *http.Requ
 				writeText(w, http.StatusInternalServerError, "application/json", reaperErr.msg)
 				return
 			case err != nil: // Java: an uncaught exception
-				writeInternalError(w, c.logger, err)
+				writeInternalError(w, c.exceptions, err)
 				return
 			}
 			if slices.Equal(updated.SeedHosts, existing.SeedHosts) {
@@ -394,7 +398,7 @@ func (c *clusterResource) addOrUpdateCluster(w http.ResponseWriter, r *http.Requ
 
 	c.logger.Info(fmt.Sprintf("creating new cluster based on given seed host: %s", cluster.Name))
 	if _, err := c.appCtx.Storage.ClusterDao().AddCluster(ctx, cluster); err != nil {
-		writeInternalError(w, c.logger, err)
+		writeInternalError(w, c.exceptions, err)
 		return
 	}
 	if c.appCtx.Config.AutoScheduling.Enabled {
@@ -558,7 +562,7 @@ func (c *clusterResource) deleteCluster(w http.ResponseWriter, r *http.Request) 
 	}
 	repairSchedulesForCluster, err := c.appCtx.Storage.RepairScheduleDao().GetRepairSchedulesForCluster(ctx, clusterName)
 	if err != nil {
-		writeInternalError(w, c.logger, err)
+		writeInternalError(w, c.exceptions, err)
 		return
 	}
 	runDao := c.appCtx.Storage.RepairRunDao()
@@ -569,7 +573,7 @@ func (c *clusterResource) deleteCluster(w http.ResponseWriter, r *http.Request) 
 		}
 		runs, err := runDao.GetRepairRunsForCluster(ctx, clusterName, 0) // Java: Optional.empty()
 		if err != nil {
-			writeInternalError(w, c.logger, err)
+			writeInternalError(w, c.exceptions, err)
 			return
 		}
 		if len(runs) > 0 {
@@ -585,7 +589,7 @@ func (c *clusterResource) deleteCluster(w http.ResponseWriter, r *http.Request) 
 	// with the cluster's symbolic name, and refuses even with force.
 	running, err := runDao.GetRepairRunsWithState(ctx, core.RunStateRunning)
 	if err != nil {
-		writeInternalError(w, c.logger, err)
+		writeInternalError(w, c.exceptions, err)
 		return
 	}
 	symbolicName := core.ToSymbolicName(clusterName)
@@ -598,12 +602,12 @@ func (c *clusterResource) deleteCluster(w http.ResponseWriter, r *http.Request) 
 	// schedules
 	for _, schedule := range repairSchedulesForCluster {
 		if err := c.repairScheduleService.DeleteRepairSchedule(ctx, schedule.ID); err != nil {
-			writeInternalError(w, c.logger, err)
+			writeInternalError(w, c.exceptions, err)
 			return
 		}
 	}
 	if _, err := c.appCtx.Storage.ClusterDao().DeleteCluster(ctx, clusterName); err != nil && !errors.Is(err, storage.ErrNotFound) {
-		writeInternalError(w, c.logger, err)
+		writeInternalError(w, c.exceptions, err)
 		return
 	}
 	w.Header().Set("Content-Length", "0")

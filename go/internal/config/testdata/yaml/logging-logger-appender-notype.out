@@ -1,0 +1,2 @@
+OK
+logging@configure=failed: Wrong format of logger 'a' / Could not resolve subtype of [simple type, class io.dropwizard.logging.common.AppenderFactory<ch.qos.logback.classic.spi.ILoggingEvent>]: missing type id property 'type' (for POJO property 'appenders')  at [Source: UNKNOWN; byte offset: #UNKNOWN] (through reference chain: io.dropwizard.logging.common.LoggerConfiguration["appenders"]->java.util.ArrayList[0])

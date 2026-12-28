@@ -27,13 +27,16 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"log/slog"
 	"math/big"
 	"strings"
 	"time"
 
 	"github.com/thelastpickle/cassandra-reaper/go/internal/core"
+	"github.com/thelastpickle/cassandra-reaper/go/internal/logging"
 )
+
+// memoryRepairSegmentDaoLogger is the Java logger name of the code ported from MemoryRepairSegmentDao.
+const memoryRepairSegmentDaoLogger = "io.cassandrareaper.storage.repairsegment.MemoryRepairSegmentDao"
 
 // RepairSegmentDAO is IRepairSegmentDao.
 type RepairSegmentDAO interface {
@@ -284,7 +287,7 @@ func (d *SQLRepairSegmentDAO) UpdateRepairSegmentStateConditional(ctx context.Co
 	defer d.db.mu.Unlock()
 	ok, err := d.conditionalUpdate(ctx, segmentID, newState, expected)
 	if err != nil {
-		slog.Default().Error(fmt.Sprintf("Failed to conditionally update segment %s from %s to %s", segmentID, expected, newState),
+		logging.For(memoryRepairSegmentDaoLogger).Error(fmt.Sprintf("Failed to conditionally update segment %s from %s to %s", segmentID, expected, newState),
 			"error", err)
 		return false, sqlError("Database error during conditional segment update", err)
 	}
@@ -292,7 +295,7 @@ func (d *SQLRepairSegmentDAO) UpdateRepairSegmentStateConditional(ctx context.Co
 }
 
 func (d *SQLRepairSegmentDAO) conditionalUpdate(ctx context.Context, segmentID core.UUID, newState, expected core.SegmentState) (bool, error) {
-	log := slog.Default()
+	log := logging.For(memoryRepairSegmentDaoLogger)
 	// Java: getCurrentSegmentForUpdate
 	segs, err := d.querySegments(ctx, "Failed to get repair segment", getSegmentByIDSQL, uuidToBlob(segmentID))
 	if err != nil {

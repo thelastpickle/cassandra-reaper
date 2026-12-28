@@ -1,0 +1,10 @@
+ERROR
+tab_24.yml has an error:
+  * Malformed YAML at line: 8, column: 23; while scanning for the next token
+found character '\t(TAB)' that cannot start any token. (Do not use \t(TAB) for indentation)
+ in 'reader', line 8, column 27:
+    persistenceStoragePath: &a	b
+                              ^
+
+ at [Source: (ByteArrayInputStream); line: 8, column: 23]
+

@@ -1,0 +1,11 @@
+ERROR
+unknown_in_list_second.yml has an error:
+  * Unrecognized field at: server.applicationConnectors.[1].fooBar
+    Did you mean?:
+      - port
+      - bindHost
+      - reuseAddress
+      - uriCompliance
+      - idleTimeout
+        [21 more]
+

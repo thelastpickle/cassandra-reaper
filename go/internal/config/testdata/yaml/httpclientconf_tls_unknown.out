@@ -1,0 +1,11 @@
+ERROR
+httpclientconf_tls_unknown.yml has an error:
+  * Unrecognized field at: httpClientConfiguration.tls.fooBar
+    Did you mean?:
+      - provider
+      - protocol
+      - certAlias
+      - keyStorePath
+      - verifyHostname
+        [10 more]
+

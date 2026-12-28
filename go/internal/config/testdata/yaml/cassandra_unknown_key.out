@@ -1,0 +1,11 @@
+ERROR
+cassandra_unknown_key.yml has an error:
+  * Unrecognized field at: cassandra.fooBar
+    Did you mean?:
+      - ssl
+      - sessionName
+      - nodeMetrics
+      - compression
+      - authProvider
+        [19 more]
+

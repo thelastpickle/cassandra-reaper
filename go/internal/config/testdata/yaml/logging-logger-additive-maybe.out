@@ -1,0 +1,2 @@
+OK
+logging@configure=failed: Wrong format of logger 'a' / Cannot deserialize value of type `boolean` from String "maybe": only "true"/"True"/"TRUE" or "false"/"False"/"FALSE" recognized  at [Source: UNKNOWN; byte offset: #UNKNOWN] (through reference chain: io.dropwizard.logging.common.LoggerConfiguration["additive"])

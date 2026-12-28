@@ -1,0 +1,4 @@
+ERROR
+health_provider_unknown.yml has an error:
+  * Unrecognized field at: health.responseProvider.fooBar
+

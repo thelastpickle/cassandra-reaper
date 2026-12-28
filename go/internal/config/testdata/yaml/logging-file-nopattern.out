@@ -1,0 +1,4 @@
+ERROR
+logging-file-nopattern.yml has an error:
+  * must have archivedLogFilenamePattern if archive is true
+

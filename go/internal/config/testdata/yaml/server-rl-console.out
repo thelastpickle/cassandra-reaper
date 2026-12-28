@@ -1,0 +1,2 @@
+OK
+server.getRequestLogFactory().appenders=[io.dropwizard.logging.common.ConsoleAppenderFactory@1e71c8ca]

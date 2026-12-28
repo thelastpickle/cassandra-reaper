@@ -1,0 +1,4 @@
+ERROR
+server-admin-null.yml has an error:
+  * server.adminConnectors must not be null
+

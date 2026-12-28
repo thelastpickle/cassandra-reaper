@@ -1,0 +1,12 @@
+# Restart in the middle of an %i series: the index continues, the active file's length counts.
+# zone: UTC
+set currentLogFilename reaper.log
+set archivedLogFilenamePattern reaper-%d.%i.log.gz
+set maxFileSize 1KiB
+pregz reaper-2026-12-25.0.log.gz 2026-12-25T08:00:00Z 20
+pregz reaper-2026-12-25.1.log.gz 2026-12-25T09:00:00Z 20
+pregz reaper-2026-12-24.7.log.gz 2026-12-24T09:00:00Z 20
+pre reaper.log 2026-12-25T09:30:00Z 900
+build
+writen 2026-12-25T10:00:00Z 5 60 300 r
+stop

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"time"
 
+	"github.com/thelastpickle/cassandra-reaper/go/internal/logging"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/service"
 )
 
@@ -37,10 +38,11 @@ func registerResources(s *Server, app *service.AppContext, schedulingManager *se
 		appCtx:                 app,
 		clusterRepairScheduler: scheduler,
 		repairScheduleService:  scheduleService,
-		logger:                 s.logger,
+		logger:                 logging.Named(s.root, clusterResourceLogger),
+		exceptions:             s.exceptions,
 	})
 	registerReaperResource(s, app)
-	registerRepairRunResource(s, newRepairRunResource(app, s.logger))
+	registerRepairRunResource(s, newRepairRunResource(app, s.root))
 	registerRepairScheduleResource(s, &repairScheduleResource{
 		appCtx:                app,
 		repairUnitService:     service.NewRepairUnitService(app),
@@ -48,7 +50,8 @@ func registerResources(s *Server, app *service.AppContext, schedulingManager *se
 		repairRunService:      service.NewRepairRunService(app, app.Storage.RepairRunDao()),
 		repairScheduleDao:     app.Storage.RepairScheduleDao(),
 		schedulingManager:     schedulingManager,
-		logger:                s.logger,
+		logger:                logging.Named(s.root, repairScheduleResourceLogger),
+		exceptions:            s.exceptions,
 		location:              time.Local,
 	})
 	return nil

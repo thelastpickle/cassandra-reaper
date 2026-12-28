@@ -1,0 +1,14 @@
+# probe: server.user, server.uid
+storageType: memory
+hangingRepairTimeoutMins: 30
+incrementalRepair: false
+repairIntensity: 0.9
+repairParallelism: DATACENTER_AWARE
+repairRunThreadCount: 15
+server:
+  uid: 1000
+  gid: 1000
+  user: reaper
+  group: reaper
+  umask: '022'
+  startsAsRoot: false

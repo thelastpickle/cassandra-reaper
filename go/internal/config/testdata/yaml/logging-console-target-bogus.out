@@ -1,0 +1,4 @@
+ERROR
+logging-console-target-bogus.yml has an error:
+  * Incorrect type of value at: logging.appenders.[0].target; is of type: String, expected: ConsoleStream
+

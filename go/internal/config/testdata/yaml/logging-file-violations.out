@@ -1,0 +1,6 @@
+ERROR
+logging-file-violations.yml has the following errors:
+  * logging.appenders[0].archivedFileCount must be greater than or equal to 0
+  * logging.appenders[0].bufferSize must be greater than or equal to 1 BYTES
+  * when archivedLogFilenamePattern contains %i, maxFileSize must be specified
+

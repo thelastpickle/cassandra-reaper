@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/thelastpickle/cassandra-reaper/go/internal/core"
+	"github.com/thelastpickle/cassandra-reaper/go/internal/logging/loggingtest"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/management"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/testutil"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/testutil/enginetest"
@@ -652,9 +653,7 @@ func TestSegmentRunner_errorClearsSnapshotGoExtra(t *testing.T) {
 func TestSegmentRunner_duplicateNotificationsGoExtra(t *testing.T) {
 	resetSegmentRunners(t)
 	var logs bytes.Buffer
-	prev := slog.Default()
-	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelError})))
-	t.Cleanup(func() { slog.SetDefault(prev) })
+	loggingtest.Capture(t, slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelError}))
 
 	f := newSegmentRunnerFixture(t)
 	f.setSegment(t, func(b core.RepairSegmentBuilder) core.RepairSegmentBuilder {

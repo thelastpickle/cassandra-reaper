@@ -36,7 +36,7 @@ func TestTestConfig_portsDefaultConfig(t *testing.T) {
 }
 
 func TestTestConfig_otherFieldsKeepTheirDefaults(t *testing.T) {
-	want, _, err := config.Load(func(string) (string, bool) { return "", false })
+	want, _, err := config.FromImage(func(string) (string, bool) { return "", false })
 	if err != nil {
 		t.Fatal(err)
 	}

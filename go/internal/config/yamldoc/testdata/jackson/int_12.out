@@ -1,0 +1,5 @@
+ERROR
+int_12.yml has an error:
+  * Failed to parse configuration at: hangingRepairTimeoutMins; Cannot deserialize value of type `int` from Object value (token `JsonToken.START_OBJECT`)
+ at [Source: UNKNOWN; byte offset: #UNKNOWN] (through reference chain: io.cassandrareaper.ReaperApplicationConfiguration["hangingRepairTimeoutMins"])
+

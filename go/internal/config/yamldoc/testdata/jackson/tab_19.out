@@ -1,0 +1,10 @@
+ERROR
+tab_19.yml has an error:
+  * Malformed YAML at line: 8, column: 25; while scanning for the next token
+found character '\t(TAB)' that cannot start any token. (Do not use \t(TAB) for indentation)
+ in 'reader', line 8, column 26:
+    autoScheduling: {enabled:	false}
+                             ^
+
+ at [Source: (ByteArrayInputStream); line: 8, column: 25]
+

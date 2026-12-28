@@ -1,7 +1,7 @@
 package service
 
 // Java member                              | Go member                          | Notes
-// LOG                                      | slog.Default()                     | Java's message texts, rendered with fmt.Sprintf.
+// LOG                                      | logging.For(autoSchedulingManagerLogger) | Java's message texts, rendered with fmt.Sprintf.
 // repairAutoSchedulingManager (static)     | done (per instance)                | Go keeps no process-wide singleton: a second Start on the same manager warns, as Java's second start does. Wiring (RGO-43) creates one manager.
 // extends TimerTask                        | Start / Stop                       | One goroutine with a fixed-delay timer; Stop is Go-only (Java's Timer is never cancelled).
 // context                                  | appCtx                             |
@@ -14,13 +14,16 @@ package service
 import (
 	"context"
 	"fmt"
-	"log/slog"
 	"sync"
 	"time"
 
 	"github.com/thelastpickle/cassandra-reaper/go/internal/core"
+	"github.com/thelastpickle/cassandra-reaper/go/internal/logging"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/storage"
 )
+
+// autoSchedulingManagerLogger is the Java logger name of the code ported from AutoSchedulingManager.
+const autoSchedulingManagerLogger = "io.cassandrareaper.service.AutoSchedulingManager"
 
 // clusterRepairScheduling is what AutoSchedulingManager needs of ClusterRepairScheduler.
 type clusterRepairScheduling interface {
@@ -69,12 +72,12 @@ func (m *AutoSchedulingManager) Start(ctx context.Context) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.done != nil {
-		slog.Default().Warn("there is already one instance of AutoSchedulingManager running, not starting new one")
+		logging.For(autoSchedulingManagerLogger).Warn("there is already one instance of AutoSchedulingManager running, not starting new one")
 		return
 	}
 	auto := m.appCtx.Config.AutoScheduling
 	initialDelay, period := auto.InitialDelayPeriod, auto.PeriodBetweenPolls
-	slog.Default().Info(fmt.Sprintf(
+	logging.For(autoSchedulingManagerLogger).Info(fmt.Sprintf(
 		"Starting new AutoSchedulingManager instance. First check in %dms. Subsequent polls every %dms",
 		initialDelay.Milliseconds(), period.Milliseconds()))
 
@@ -98,7 +101,7 @@ func (m *AutoSchedulingManager) Start(ctx context.Context) {
 				// Deviation (decision 2026-12-16): in Java the exception escapes TimerTask.run
 				// and kills the Timer thread, ending auto-scheduling until a restart. Go logs it
 				// and polls again after the period.
-				slog.Default().Error("Failed listing clusters for auto-scheduling", "error", err)
+				logging.For(autoSchedulingManagerLogger).Error("Failed listing clusters for auto-scheduling", "error", err)
 			}
 			timer.Reset(period)
 		}
@@ -125,7 +128,7 @@ func (m *AutoSchedulingManager) Stop() {
 //
 // Java: AutoSchedulingManager.run
 func (m *AutoSchedulingManager) Run(ctx context.Context) error {
-	slog.Default().Debug("Checking cluster keyspaces to identify which ones require repair schedules...")
+	logging.For(autoSchedulingManagerLogger).Debug("Checking cluster keyspaces to identify which ones require repair schedules...")
 	clusters, err := m.appCtx.Storage.ClusterDao().GetClusters(ctx)
 	if err != nil {
 		return err
@@ -133,7 +136,7 @@ func (m *AutoSchedulingManager) Run(ctx context.Context) error {
 	for _, cluster := range clusters {
 		if err := m.scheduleRepairs(ctx, cluster); err != nil {
 			// Java logs the Cluster object, which has no toString; the name is what identifies it.
-			slog.Default().Error(fmt.Sprintf("Error while scheduling repairs for cluster %s", cluster.Name), "error", err)
+			logging.For(autoSchedulingManagerLogger).Error(fmt.Sprintf("Error while scheduling repairs for cluster %s", cluster.Name), "error", err)
 		}
 	}
 	return nil

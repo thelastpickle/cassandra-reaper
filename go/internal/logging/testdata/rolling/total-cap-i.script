@@ -1,0 +1,11 @@
+# totalSizeCap with %i: the highest index of a period counts first.
+# zone: UTC
+set currentLogFilename reaper.log
+set archivedLogFilenamePattern reaper-%d.%i.log
+set archivedFileCount 5
+set maxFileSize 100B
+set totalSizeCap 350B
+build
+writen 2026-12-24T10:00:00Z 4 60 100 a
+writen 2026-12-25T10:00:00Z 4 60 100 b
+stop

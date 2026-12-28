@@ -1,0 +1,8 @@
+# An active file of today keeps growing.
+# zone: UTC
+set currentLogFilename reaper.log
+set archivedLogFilenamePattern reaper-%d.log.gz
+pre reaper.log 2026-12-25T08:00:00Z 20
+build
+write 2026-12-25T10:00:00Z today
+stop

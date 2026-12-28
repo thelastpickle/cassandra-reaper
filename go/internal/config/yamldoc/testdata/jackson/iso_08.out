@@ -1,0 +1,4 @@
+ERROR
+iso_08.yml has an error:
+  * Incorrect type of value at: scheduleRetryDelay; is of type: String, expected: Duration
+

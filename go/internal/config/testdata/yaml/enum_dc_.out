@@ -1,0 +1,4 @@
+ERROR
+enum_dc_.yml has an error:
+  * Incorrect type of value at: datacenterAvailability; is of type: String, expected: DatacenterAvailability
+

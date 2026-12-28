@@ -1,0 +1,10 @@
+# Restart of an %i series without currentLogFilename and without compression: the highest index
+# is the active file.
+# zone: UTC
+set archivedLogFilenamePattern reaper-%d.%i.log
+set maxFileSize 1KiB
+pre reaper-2026-12-25.0.log 2026-12-25T08:00:00Z 1100
+pre reaper-2026-12-25.1.log 2026-12-25T09:00:00Z 500
+build
+writen 2026-12-25T10:00:00Z 3 60 300 r
+stop

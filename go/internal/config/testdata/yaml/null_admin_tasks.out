@@ -1,0 +1,4 @@
+ERROR
+null_admin_tasks.yml has an error:
+  * admin.tasks must not be null
+

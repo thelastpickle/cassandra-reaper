@@ -1,0 +1,4 @@
+ERROR
+float_28.yml has an error:
+  * repairIntensity must be greater than 0
+

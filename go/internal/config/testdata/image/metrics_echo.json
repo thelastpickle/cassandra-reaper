@@ -1,0 +1,5 @@
+{
+  "REAPER_METRICS_ENABLED": "true",
+  "REAPER_METRICS_FREQUENCY": "-n",
+  "REAPER_METRICS_REPORTERS": "a\\nb\\tc"
+}

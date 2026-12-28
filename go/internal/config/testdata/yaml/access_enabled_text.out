@@ -1,0 +1,4 @@
+ERROR
+access_enabled_text.yml has an error:
+  * Incorrect type of value at: accessControl.enabled; is of type: String, expected: Boolean
+

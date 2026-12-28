@@ -1,0 +1,6 @@
+OK
+logging@configure=failed: The FileNamePattern option must be set before using TimeBasedRollingPolicy. See also https://logback.qos.ch/codes.html#tbr_fnp_not_set
+logback:a@level=INFO
+logback:a@effective=INFO
+logback:a@additive=true
+logback:a@appenders=0

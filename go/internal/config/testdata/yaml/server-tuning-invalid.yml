@@ -1,0 +1,15 @@
+# probe: 
+storageType: memory
+hangingRepairTimeoutMins: 30
+incrementalRepair: false
+repairIntensity: 0.9
+repairParallelism: DATACENTER_AWARE
+repairRunThreadCount: 15
+server:
+  maxThreads: 3
+  minThreads: 0
+  adminMaxThreads: -1
+  adminMinThreads: 0
+  idleThreadTimeout: 0s
+  nofileSoftLimit: 0
+  nofileHardLimit: -5

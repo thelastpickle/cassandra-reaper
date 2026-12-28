@@ -1,0 +1,11 @@
+ERROR
+invalid_unknown_and_missing.yml has an error:
+  * Unrecognized field at: fooBar
+    Did you mean?:
+      - server
+      - admin
+      - logging
+      - health
+      - cassandra
+        [42 more]
+

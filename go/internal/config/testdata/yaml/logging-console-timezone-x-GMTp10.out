@@ -1,0 +1,5 @@
+OK
+logging.appenders[0].threshold=TRACE
+logging.appenders[0].logFormat=null
+logging.appenders[0].timeZone.ID=GMT+10:00
+logging.appenders[0].target=STDOUT

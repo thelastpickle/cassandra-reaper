@@ -1,10 +1,11 @@
 package api
 
 import (
-	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"testing"
+
+	"github.com/thelastpickle/cassandra-reaper/go/internal/logging/loggingtest"
 )
 
 func TestServer_writeJSONNoHTMLEscapingGoExtra(t *testing.T) {
@@ -25,9 +26,7 @@ func TestServer_writeJSONNoHTMLEscapingGoExtra(t *testing.T) {
 
 func TestServer_writeJSONMarshalErrorGoExtra(t *testing.T) {
 	var logs logRecords
-	prev := slog.Default()
-	slog.SetDefault(logs.logger())
-	t.Cleanup(func() { slog.SetDefault(prev) })
+	loggingtest.Capture(t, logs.logger().Handler())
 	rec := httptest.NewRecorder()
 	if err := writeJSON(rec, http.StatusOK, map[string]any{"c": make(chan int)}); err == nil {
 		t.Fatal("want marshal error")

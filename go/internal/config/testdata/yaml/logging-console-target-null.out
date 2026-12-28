@@ -1,0 +1,4 @@
+ERROR
+logging-console-target-null.yml has an error:
+  * logging.appenders[0].target must not be null
+

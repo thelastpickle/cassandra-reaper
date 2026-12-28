@@ -1,0 +1,4 @@
+ERROR
+IllegalStateException
+Infinite loop in property interpolation of k: ${CYC1}
+: CYC1->CYC2

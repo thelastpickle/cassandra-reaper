@@ -1,0 +1,11 @@
+ERROR
+httpclientconf_unknown.yml has an error:
+  * Unrecognized field at: httpClientConfiguration.fooBar
+    Did you mean?:
+      - proxy
+      - tls
+      - timeout
+      - retries
+      - keepAlive
+        [9 more]
+

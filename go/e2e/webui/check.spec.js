@@ -217,6 +217,15 @@ async function main() {
   await page.waitForLoadState('networkidle');
   const runRow = page.locator('table.runs tbody tr', { hasText: LIST_TEXT });
   await runRow.first().waitFor({ timeout: 15000 }).catch(() => {});
+  // A finished run (the operator drop-in's) is listed under "Done", which starts collapsed:
+  // open it, then look again. The row must still be in one of the two sections.
+  if ((await runRow.count()) === 0) {
+    const doneToggle = page.locator('button.section-toggle', { hasText: 'Done' });
+    if ((await doneToggle.getAttribute('aria-expanded', { timeout: 5000 }).catch(() => null)) === 'false') {
+      await doneToggle.click();
+      await runRow.first().waitFor({ timeout: 15000 }).catch(() => {});
+    }
+  }
   const runText = (await runRow.count()) > 0 ? (await runRow.first().innerText()).replace(/\s+/g, ' ') : '';
   check(`repair run list shows the ${LIST_TEXT} entry`, runText.includes(LIST_TEXT) && runText.includes(CLUSTER), runText);
   await shot('repairs');

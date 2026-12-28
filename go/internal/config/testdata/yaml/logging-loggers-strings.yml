@@ -1,0 +1,16 @@
+# probe: logging@configure, logback:a@level, logback:a@effective, logback:a@additive, logback:a@appenders, logback:a.b@level, logback:a.b@effective, logback:a.b@additive, logback:a.b@appenders, logback:c@level, logback:c@effective, logback:c@additive, logback:c@appenders, logback:d@level, logback:d@effective, logback:d@additive, logback:d@appenders, logback:e@level, logback:e@effective, logback:e@additive, logback:e@appenders, logback:f@level, logback:f@effective, logback:f@additive, logback:f@appenders, logback:g@level, logback:g@effective, logback:g@additive, logback:g@appenders
+storageType: memory
+hangingRepairTimeoutMins: 30
+incrementalRepair: false
+repairIntensity: 0.9
+repairParallelism: DATACENTER_AWARE
+repairRunThreadCount: 15
+logging:
+  loggers:
+    a: DEBUG
+    a.b: off
+    c: on
+    d: bogus
+    e: ''
+    f: 'off'
+    g: Warn

@@ -1,0 +1,13 @@
+A=alpha
+EMPTY=
+COLON=a:b
+BRACE=x}y
+DOLLAR=p$$q
+REF=${A}
+ESC=$${A}
+CYC1=${CYC2}
+CYC2=${CYC1}
+SELF=${SELF}
+A.B=dot
+A-B=dash
+SECRET=s3cr3t-value

@@ -1,0 +1,11 @@
+ERROR
+server-http-https-key.yml has an error:
+  * Unrecognized field at: server.applicationConnectors.[0].keyStorePath
+    Did you mean?:
+      - port
+      - bindHost
+      - idleTimeout
+      - useDateHeader
+      - selectorThreads
+        [21 more]
+

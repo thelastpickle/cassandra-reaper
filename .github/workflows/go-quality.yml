@@ -102,6 +102,7 @@ jobs:
         pkg:
           - internal/core
           - internal/config
+          - internal/logging
           - internal/api
           - internal/service
           - internal/storage

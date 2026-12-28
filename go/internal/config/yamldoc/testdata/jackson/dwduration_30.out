@@ -1,0 +1,5 @@
+ERROR
+dwduration_30.yml has an error:
+  * Failed to parse configuration at: server.shutdownGracePeriod; Cannot construct instance of `io.dropwizard.util.Duration`, problem: Invalid duration: 1_000s. Wrong time unit
+ at [Source: UNKNOWN; byte offset: #UNKNOWN] (through reference chain: io.cassandrareaper.ReaperApplicationConfiguration["server"]->io.dropwizard.core.server.DefaultServerFactory["shutdownGracePeriod"])
+

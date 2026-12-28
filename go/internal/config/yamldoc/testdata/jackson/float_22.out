@@ -1,0 +1,5 @@
+ERROR
+float_22.yml has an error:
+  * Malformed YAML at line: 7, column: 23; Malformed numeric value '-.inf'
+ at [Source: (ByteArrayInputStream); line: 7, column: 23]
+

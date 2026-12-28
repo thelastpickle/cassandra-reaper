@@ -5,7 +5,7 @@ package service
 // SegmentGenerator(BigInteger, BigInteger)     | NewSegmentGeneratorForRange            | partitioner = "(min,max)".
 // partitioner, rangeMin, rangeMax, rangeSize   | unexported fields                      | *big.Int, never written after construction.
 // COALESCING_DISABLED (system property)        | SegmentGenerator.CoalescingDisabled    | Deviation: a field instead of -Dio.cassandrareaper.service.SegmentGenerator.disable.tokenrange.coalescing. Default false, as in Java. Wiring to config is out of scope.
-// LOG                                          | SegmentGenerator.Logger                | log/slog; nil means slog.Default(). Messages render the same text as Java's SLF4J output.
+// LOG                                          | SegmentGenerator.Logger                | log/slog; nil means logging.For(segmentGeneratorLogger). Messages render the same text as Java's SLF4J output.
 // max, min, lowerThan, lowerThanOrEqual,       | bigMax, bigMin, lowerThan,             | Unexported package helpers.
 //   greaterThan                                |   lowerThanOrEqual, greaterThan        |
 // greaterThanOrEqual                           | (dropped)                              | Only Java's RingRange used it; core.RingRange uses Cmp (RGO-05).
@@ -25,7 +25,11 @@ import (
 	"strings"
 
 	"github.com/thelastpickle/cassandra-reaper/go/internal/core"
+	"github.com/thelastpickle/cassandra-reaper/go/internal/logging"
 )
+
+// segmentGeneratorLogger is the Java logger name of the code ported from SegmentGenerator.
+const segmentGeneratorLogger = "io.cassandrareaper.service.SegmentGenerator"
 
 // ReplicaRanges is one entry of Java's replicasToRange map: the sorted replica set and the
 // token ranges it owns, in iteration order.
@@ -39,7 +43,7 @@ type SegmentGenerator struct {
 	// CoalescingDisabled turns token-range coalescing off (Java system property
 	// io.cassandrareaper.service.SegmentGenerator.disable.tokenrange.coalescing).
 	CoalescingDisabled bool
-	// Logger receives the generator's log messages. Nil means slog.Default().
+	// Logger receives the generator's log messages. Nil means logging.For(segmentGeneratorLogger).
 	Logger *slog.Logger
 
 	partitioner string
@@ -88,7 +92,7 @@ func (g *SegmentGenerator) log() *slog.Logger {
 	if g.Logger != nil {
 		return g.Logger
 	}
-	return slog.Default()
+	return logging.For(segmentGeneratorLogger)
 }
 
 // Java: SegmentGenerator.max

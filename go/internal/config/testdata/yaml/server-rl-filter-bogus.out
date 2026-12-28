@@ -1,0 +1,5 @@
+ERROR
+server-rl-filter-bogus.yml has an error:
+  * Failed to parse configuration at: server.requestLog.appenders.[0].filterFactories.[0]; Could not resolve type id 'bogus' as a subtype of `io.dropwizard.logging.common.filter.FilterFactory<ch.qos.logback.access.common.spi.IAccessEvent>`: known type ids = [uri] (for POJO property 'filterFactories')
+ at [Source: UNKNOWN; byte offset: #UNKNOWN] (through reference chain: io.cassandrareaper.ReaperApplicationConfiguration["server"]->io.dropwizard.core.server.DefaultServerFactory["requestLog"]->io.dropwizard.request.logging.LogbackAccessRequestLogFactory["appenders"]->java.util.ArrayList[0]->io.dropwizard.logging.common.ConsoleAppenderFactory["filterFactories"]->java.util.ArrayList[0])
+

@@ -1,0 +1,5 @@
+ERROR
+bool_24.yml has an error:
+  * Failed to parse configuration at: incrementalRepair; Cannot deserialize value of type `boolean` from Floating-point value (token `JsonToken.VALUE_NUMBER_FLOAT`)
+ at [Source: UNKNOWN; byte offset: #UNKNOWN] (through reference chain: io.cassandrareaper.ReaperApplicationConfiguration["incrementalRepair"])
+

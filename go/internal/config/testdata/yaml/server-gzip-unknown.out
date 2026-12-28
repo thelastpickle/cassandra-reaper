@@ -1,0 +1,11 @@
+ERROR
+server-gzip-unknown.yml has an error:
+  * Unrecognized field at: server.gzip.fooBar
+    Did you mean?:
+      - enabled
+      - bufferSize
+      - syncFlush
+      - includedPaths
+      - excludedPaths
+        [5 more]
+

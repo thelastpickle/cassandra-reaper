@@ -9,7 +9,7 @@ type VarSpec struct {
 	Default string // image default as the Dockerfile/YAML gives it, unquoted; "" if none
 }
 
-// Variable names Load reads.
+// Variable names the image template reads, with REAPER_SERVER_TLS_ENABLE, which the scripts test.
 const (
 	envSegmentCountPerNode            = "REAPER_SEGMENT_COUNT_PER_NODE"
 	envRepairParallelism              = "REAPER_REPAIR_PARALELLISM" // sic: the image's spelling
@@ -71,13 +71,19 @@ const (
 	envLoggingRootLevel        = "REAPER_LOGGING_ROOT_LEVEL"
 	envLoggingLoggers          = "REAPER_LOGGING_LOGGERS"
 	envLoggingConsoleThreshold = "REAPER_LOGGING_APPENDERS_CONSOLE_THRESHOLD"
+	envLoggingConsoleLogFormat = "REAPER_LOGGING_APPENDERS_CONSOLE_LOG_FORMAT"
 )
+
+// imageLogFormat is the image default of REAPER_LOGGING_APPENDERS_CONSOLE_LOG_FORMAT, quoted as
+// the Dockerfile quotes it so that the template's plain ${...} pastes a YAML string.
+const imageLogFormat = `"%-6level [%d] [%t] %logger{5} - %msg %n"`
 
 // defaultJWTSecret is the ${JWT_SECRET:-...} default in cassandra-reaper.yml.
 const defaultJWTSecret = "MySecretKeyForJWTWhichMustBeLongEnoughForHS256Algorithm"
 
-// SupportedVars lists every variable Load reads, in Load's order, with the Java image's
-// default (Dockerfile ENV block, or the ${VAR:-default} form in cassandra-reaper.yml).
+// SupportedVars lists every variable Docker mode supports, about in the template's order, with
+// the Java image's default (Dockerfile ENV block, or the ${VAR:-default} form in
+// cassandra-reaper.yml). It is the defaults table behind IsKnownVar.
 var SupportedVars = []VarSpec{
 	{Name: envSegmentCountPerNode, Default: "64"},
 	{Name: envRepairParallelism, Default: "DATACENTER_AWARE"},
@@ -139,21 +145,23 @@ var SupportedVars = []VarSpec{
 	{Name: envLoggingRootLevel, Default: "INFO"},
 	{Name: envLoggingLoggers, Default: "{}"},
 	{Name: envLoggingConsoleThreshold, Default: "INFO"},
+	{Name: envLoggingConsoleLogFormat, Default: imageLogFormat},
 }
 
 // IgnoredVars lists the variables the Java image reads that Go accepts but does not use:
-// Cassandra storage, JMX, the JDBC remnants, Dropwizard metrics reporters, JVM settings and the
-// repair run thread pool size.
+// Cassandra storage, JMX (the JMX address translator included: Docker mode never renders it),
+// the JDBC remnants, Dropwizard metrics reporters, JVM settings and the repair run thread pool
+// size.
 // RGO-03 warns about them when they differ from Default.
 var IgnoredVars = []VarSpec{
 	{Name: "REAPER_CASS_", Prefix: true},
 	{Name: "REAPER_JMX_", Prefix: true},
+	{Name: "JMX_ADDRESS_TRANSLATOR_", Prefix: true},
 	{Name: "REAPER_DB_", Prefix: true},
 	{Name: "REAPER_METRICS_", Prefix: true},
 	{Name: "REAPER_HEAP_SIZE"},
 	{Name: "JAVA_OPTS"},
 	{Name: "REAPER_TMP_DIRECTORY", Default: "/var/tmp/cassandra-reaper"},
-	{Name: "REAPER_LOGGING_APPENDERS_CONSOLE_LOG_FORMAT", Default: `"%-6level [%d] [%t] %logger{5} - %msg %n"`},
 	{Name: "REAPER_SKIP_SCHEMA_MIGRATION"},             // set by the operator; Java reads it only for Cassandra storage
 	{Name: "REAPER_REPAIR_RUN_THREADS", Default: "15"}, // concurrency-caps decision, 2026-12-15
 }

@@ -1,0 +1,5 @@
+ERROR
+int_34.yml has an error:
+  * Failed to parse configuration at: hangingRepairTimeoutMins; Numeric value (1.0E10) out of range of int (-2147483648 - 2147483647)
+ at [Source: UNKNOWN; byte offset: #UNKNOWN] (through reference chain: io.cassandrareaper.ReaperApplicationConfiguration["hangingRepairTimeoutMins"])
+

@@ -187,18 +187,24 @@ func TestRegisterClusters_waitsForThePort(t *testing.T) {
 	_ = ln.Close()
 	_, seedPort := listen(t)
 	f := &fakeReaper{}
-	served := make(chan net.Listener, 1)
+	// An httptest.Server, not http.Serve: Close waits for its connections to end, so none of
+	// their goroutines outlives the test (one reading time.Local raced with the next test's
+	// startup writing it).
+	served := make(chan *httptest.Server, 1)
 	go func() {
 		time.Sleep(200 * time.Millisecond)
 		l, err := net.Listen("tcp", "127.0.0.1:"+reaperPort)
-		served <- l
-		if err == nil {
-			_ = http.Serve(l, f)
+		if err != nil {
+			served <- nil
+			return
 		}
+		srv := &httptest.Server{Listener: l, Config: &http.Server{Handler: f}}
+		srv.Start()
+		served <- srv
 	}()
 	t.Cleanup(func() {
-		if l := <-served; l != nil {
-			_ = l.Close()
+		if srv := <-served; srv != nil {
+			srv.Close()
 		}
 	})
 	var out syncBuffer

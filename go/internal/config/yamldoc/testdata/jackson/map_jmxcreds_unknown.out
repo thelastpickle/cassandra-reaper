@@ -1,0 +1,7 @@
+ERROR
+map_jmxcreds_unknown.yml has an error:
+  * Unrecognized field at: jmxCredentials.c1.example.fooBar
+    Did you mean?:
+      - password
+      - username
+

@@ -1,0 +1,2 @@
+OK
+getHttpClientConfiguration().tlsConfiguration.protocol=TLSv1.3

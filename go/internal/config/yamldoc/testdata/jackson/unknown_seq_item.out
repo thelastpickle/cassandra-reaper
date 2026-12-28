@@ -1,0 +1,11 @@
+ERROR
+unknown_seq_item.yml has an error:
+  * Unrecognized field at: server.applicationConnectors.[0].fooBar
+    Did you mean?:
+      - port
+      - bindHost
+      - reuseAddress
+      - uriCompliance
+      - idleTimeout
+        [21 more]
+

@@ -1,0 +1,5 @@
+started: false
+status ERROR: Filename pattern [$DIR/reaper-%d.%i.log] contains an integer token converter, i.e. %i, INCOMPATIBLE with this configuration. Please remove it.
+status WARN: Subcomponent did not start. TimeBasedRollingPolicy will not start.
+status WARN: TriggeringPolicy has not started. RollingFileAppender will not start
+status WARN: Attempted to append to non started appender [file-appender].

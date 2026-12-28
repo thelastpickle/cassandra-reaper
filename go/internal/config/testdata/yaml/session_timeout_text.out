@@ -1,0 +1,4 @@
+ERROR
+session_timeout_text.yml has an error:
+  * Incorrect type of value at: accessControl.sessionTimeout; is of type: String, expected: Duration
+

@@ -1,0 +1,55 @@
+# CFG-11 routing capture: the master jar (86623305) run with this file (java -jar <jar> server
+# logging-routing.yaml), its console output kept as logging-routing.log (the storage path
+# replaced by <store>). Reaper's required keys and memory storage, then the logging block.
+segmentCountPerNode: 64
+repairParallelism: DATACENTER_AWARE
+repairIntensity: 0.9
+scheduleDaysBetween: 7
+repairRunThreadCount: 15
+hangingRepairTimeoutMins: 30
+storageType: memory
+persistenceStoragePath: <store>
+enableCrossOrigin: true
+incrementalRepair: false
+blacklistTwcsTables: true
+enableDynamicSeedList: true
+repairManagerSchedulingIntervalSeconds: 10
+jmxConnectionTimeoutInSeconds: 5
+useAddressTranslator: false
+maxParallelRepairs: 2
+datacenterAvailability: ALL
+
+logging:
+  level: WARN
+  loggers:
+    io.cassandrareaper.service: DEBUG
+    io.cassandrareaper.storage: DEBUG
+    io.cassandrareaper.ReaperApplication:
+      level: INFO
+      additive: false
+      appenders:
+        - type: console
+          logFormat: "NONADD %-5level %logger: %msg%n"
+    org.eclipse.jetty.server:
+      level: INFO
+      appenders:
+        - type: console
+          logFormat: "ADD %-5level %logger: %msg%n"
+    io.dropwizard:
+      level: DEBUG
+      appenders:
+        - type: console
+          threshold: WARN
+          logFormat: "THRESH %-5level %logger: %msg%n"
+  appenders:
+    - type: console
+      logFormat: "ROOT %-5level %logger: %msg%n"
+
+server:
+  type: default
+  applicationConnectors:
+    - type: http
+      port: 18080
+  adminConnectors:
+    - type: http
+      port: 18081

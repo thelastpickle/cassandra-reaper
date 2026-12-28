@@ -1,0 +1,3 @@
+OK
+server.getRequestLogFactory()@class=LogbackAccessRequestLogFactory
+server.getRequestLogFactory().appenders=[io.dropwizard.logging.common.ConsoleAppenderFactory@f53576c]

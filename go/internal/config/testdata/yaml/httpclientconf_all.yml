@@ -1,0 +1,22 @@
+# probe: getHttpClientConfiguration().retries
+storageType: memory
+hangingRepairTimeoutMins: 30
+incrementalRepair: false
+repairIntensity: 0.9
+repairParallelism: DATACENTER_AWARE
+repairRunThreadCount: 15
+httpClientConfiguration:
+  timeout: 1s
+  connectionTimeout: 1s
+  connectionRequestTimeout: 1s
+  timeToLive: 1h
+  cookiesEnabled: true
+  maxConnections: 2
+  maxConnectionsPerRoute: 2
+  keepAlive: 1s
+  retries: 3
+  userAgent: ua
+  validateAfterInactivityPeriod: 1s
+  protocolUpgradeEnabled: false
+  proxy: {host: h, port: 8, scheme: https, auth: {username: u, password: p, authScheme: NTLM, realm: r, hostname: hn, domain: d, credentialType: NT}, nonProxyHosts: [x]}
+  tls: {protocol: TLSv1.3, provider: p, keyStorePath: /k, keyStorePassword: kp, keyStoreType: PKCS12, keyStoreProvider: kpr, trustStorePath: /t, trustStorePassword: tp, trustStoreType: JKS, trustStoreProvider: tpr, trustSelfSignedCertificates: true, verifyHostname: false, supportedProtocols: [TLSv1.3], supportedCiphers: [c], certAlias: a}

@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"github.com/thelastpickle/cassandra-reaper/go/internal/core"
+	"github.com/thelastpickle/cassandra-reaper/go/internal/logging/loggingtest"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/management"
 )
 
@@ -54,7 +55,9 @@ func newMetricsServer(t *testing.T, tls bool, status int, body string) *metricsS
 		_, _ = w.Write([]byte(body))
 	})
 	if tls {
-		m.srv = httptest.NewTLSServer(h)
+		m.srv = httptest.NewUnstartedServer(h)
+		m.srv.Config.ErrorLog = loggingtest.ServerErrorLog()
+		m.srv.StartTLS()
 	} else {
 		m.srv = httptest.NewServer(h)
 	}

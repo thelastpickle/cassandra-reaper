@@ -1,0 +1,4 @@
+OK
+server.applicationConnectors[0].acceptQueueSize=128
+server.applicationConnectors[0].idleTimeout=1 minute
+server.applicationConnectors[0].httpCompliance=RFC2616[HTTP_0_9, MULTILINE_FIELD_VALUE, WHITESPACE_IN_PARAMETER, MISMATCHED_AUTHORITY, LF_HEADER_TERMINATION, LF_CHUNK_TERMINATION, BAD_QUOTES_IN_TOKEN]

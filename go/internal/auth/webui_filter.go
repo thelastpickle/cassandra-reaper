@@ -44,7 +44,7 @@ func (a *Auth) WebuiFilter(next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
-		a.logger.Debug(fmt.Sprintf("Redirecting unauthenticated request %s to login page", uri))
+		a.webui.Debug(fmt.Sprintf("Redirecting unauthenticated request %s to login page", uri))
 		// Not http.Redirect: Jetty's sendRedirect answers no body and no content type.
 		w.Header().Set("Location", webuiLoginPage)
 		w.WriteHeader(http.StatusFound)
@@ -82,7 +82,7 @@ func webuiToken(r *http.Request) (string, bool) {
 func (a *Auth) isValidToken(token string) bool {
 	claims, err := a.key.parse(token, a.clock.Now())
 	if err != nil {
-		a.logger.Debug(fmt.Sprintf("Invalid JWT token: %v", err))
+		a.webui.Debug(fmt.Sprintf("Invalid JWT token: %v", err))
 		return false
 	}
 	if claims.Subject == "" {
@@ -91,3 +91,6 @@ func (a *Auth) isValidToken(token string) bool {
 	_, ok := a.store.FindUser(claims.Subject)
 	return ok
 }
+
+// webuiAuthenticationFilterLogger is the Java logger of WebuiAuthenticationFilter.
+const webuiAuthenticationFilterLogger = "io.cassandrareaper.auth.WebuiAuthenticationFilter"

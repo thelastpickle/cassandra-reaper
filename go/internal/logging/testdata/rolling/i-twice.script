@@ -1,0 +1,7 @@
+# zone: UTC
+set currentLogFilename reaper.log
+set archivedLogFilenamePattern reaper-%d.%i.%i.log
+set maxFileSize 100B
+build
+writen 2026-12-25T10:00:00Z 3 60 100 t
+stop

@@ -1,0 +1,5 @@
+{
+  "REAPER_METRICS_ENABLED": "true",
+  "REAPER_METRICS_FREQUENCY": "5 minutes",
+  "REAPER_METRICS_REPORTERS": "[{type: console}]"
+}

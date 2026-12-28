@@ -1,0 +1,4 @@
+ERROR
+invalid_type_and_missing.yml has an error:
+  * Incorrect type of value at: segmentCount; is of type: String, expected: int
+

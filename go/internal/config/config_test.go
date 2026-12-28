@@ -2,12 +2,14 @@ package config
 
 import (
 	"log/slog"
+	"math"
 	"reflect"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/thelastpickle/cassandra-reaper/go/internal/core"
+	"github.com/thelastpickle/cassandra-reaper/go/internal/logging"
 )
 
 func envOf(m map[string]string) func(string) (string, bool) {
@@ -17,10 +19,14 @@ func envOf(m map[string]string) func(string) (string, bool) {
 	}
 }
 
-// defaultConfig is the ticket's default column written out in full.
+// defaultConfig is the ticket's default column written out in full: Docker mode's Config for an
+// empty environment.
 func defaultConfig() *Config {
 	return &Config{
 		SegmentCountPerNode:                    64,
+		RepairThreadCount:                      1,  // CFG-05: getter fallback, not in the image's YAML
+		ClusterTimeoutInDays:                   7,  // CFG-05: getter fallback, not in the image's YAML
+		RepairRunThreadCount:                   15, // CFG-05: REAPER_REPAIR_RUN_THREADS, read and ignored
 		RepairParallelism:                      core.RepairParallelismDatacenterAware,
 		RepairIntensity:                        0.9,
 		MaxPendingCompactions:                  20,
@@ -67,30 +73,42 @@ func defaultConfig() *Config {
 			Users:          []User{{Username: "", Password: "", Roles: []string{"operator"}}},
 		},
 		Server: Server{
-			App:   Connector{Port: 8080, BindHost: "0.0.0.0"},
-			Admin: Connector{Port: 8081, BindHost: "0.0.0.0"},
+			ApplicationConnectors: []Connector{{Type: "http", Port: 8080, BindHost: "0.0.0.0"}},
+			AdminConnectors:       []Connector{{Type: "http", Port: 8081, BindHost: "0.0.0.0"}},
+			ShutdownGracePeriod:   30 * time.Second,
 		},
-		Logging: Logging{
-			RootLevel:        slog.LevelInfo,
-			ConsoleThreshold: slog.LevelInfo,
-			Loggers:          []FlowEntry{},
+		// CFG-15 (decided change 1): the image's console pattern, no longer Go's text format.
+		Logging: logging.Config{
+			Level: slog.LevelInfo,
+			Appenders: []logging.Appender{{Type: "console", Threshold: slog.LevelInfo, LogFormat: imagePattern,
+				TimeZone: time.UTC, Target: "stdout"}},
 		},
 	}
 }
 
-// REAPER_REPAIR_RUN_THREADS is ignored (concurrency-caps decision): an invalid value loads.
+// REAPER_REPAIR_RUN_THREADS is ignored (concurrency-caps decision): its value is never used.
+// CFG-15 (option A): an invalid value is refused, as Java's image refuses it (Jackson binds
+// repairRunThreadCount to an int; master jar: "Incorrect type of value at: repairRunThreadCount").
+// Load loaded it.
 func TestLoad_repairRunThreadsIgnored(t *testing.T) {
-	c, _ := mustLoad(t, map[string]string{"REAPER_REPAIR_RUN_THREADS": "x"})
-	if !reflect.DeepEqual(c, defaultConfig()) {
-		t.Errorf("got\n%+v\nwant defaults", c)
+	_, _, err := FromImage(envOf(map[string]string{"REAPER_REPAIR_RUN_THREADS": "x"}))
+	if !namesVar(err, "REAPER_REPAIR_RUN_THREADS") {
+		t.Errorf("err = %v, want one naming REAPER_REPAIR_RUN_THREADS", err)
+	}
+	c, _ := mustLoad(t, map[string]string{"REAPER_REPAIR_RUN_THREADS": "7"})
+	want := defaultConfig()
+	want.RepairRunThreadCount = 7
+	if !reflect.DeepEqual(c, want) {
+		t.Errorf("got\n%+v\nwant defaults with 7", c)
 	}
 }
 
+// mustLoad is FromImage, Docker mode's pipeline since CFG-15 (Load was deleted then).
 func mustLoad(t *testing.T, env map[string]string) (*Config, []Warning) {
 	t.Helper()
-	c, w, err := Load(envOf(env))
+	c, w, err := FromImage(envOf(env))
 	if err != nil {
-		t.Fatalf("Load(%v): %v", env, err)
+		t.Fatalf("FromImage(%v): %v", env, err)
 	}
 	return c, w
 }
@@ -98,7 +116,7 @@ func mustLoad(t *testing.T, env map[string]string) (*Config, []Warning) {
 func TestLoad_defaults(t *testing.T) {
 	c, w := mustLoad(t, nil)
 	if want := defaultConfig(); !reflect.DeepEqual(c, want) {
-		t.Errorf("Load(empty) =\n%+v\nwant\n%+v", c, want)
+		t.Errorf("FromImage(empty) =\n%+v\nwant\n%+v", c, want)
 	}
 	if len(w) != 0 {
 		t.Errorf("warnings = %v, want none", w)
@@ -108,7 +126,7 @@ func TestLoad_defaults(t *testing.T) {
 func TestLoad_imageEnvironment(t *testing.T) {
 	c, w := mustLoad(t, dockerfileEnv(t))
 	if want := defaultConfig(); !reflect.DeepEqual(c, want) {
-		t.Errorf("Load(image env) =\n%+v\nwant\n%+v", c, want)
+		t.Errorf("FromImage(image env) =\n%+v\nwant\n%+v", c, want)
 	}
 	if len(w) != 0 {
 		t.Errorf("warnings = %v, want none", w)
@@ -132,7 +150,7 @@ func TestLoad_eachVariable(t *testing.T) {
 		{"REAPER_STORAGE_TYPE", "SQLite", func(c *Config) { c.StorageType = "SQLite" }}, // Go-only alias (RGO-03) keeps the directory
 		{"REAPER_ENABLE_CROSS_ORIGIN", "false", func(c *Config) { c.EnableCrossOrigin = false }},
 		{"REAPER_ENABLE_CROSS_ORIGIN", "TRUE", func(c *Config) { c.EnableCrossOrigin = true }},
-		{"REAPER_ENABLE_CROSS_ORIGIN", "yes", func(c *Config) { c.EnableCrossOrigin = false }},
+		{"REAPER_ENABLE_CROSS_ORIGIN", "yes", func(c *Config) { c.EnableCrossOrigin = true }}, // CFG-15: Java reads YAML 1.1's yes as true
 		{"REAPER_INCREMENTAL_REPAIR", "true", func(c *Config) { c.IncrementalRepair = true }},
 		{"REAPER_SUBRANGE_INCREMENTAL", "True", func(c *Config) { c.SubrangeIncrementalRepair = true }},
 		{"REAPER_BLACKLIST_TWCS", "true", func(c *Config) { c.BlacklistTwcsTables = true }},
@@ -168,14 +186,32 @@ func TestLoad_eachVariable(t *testing.T) {
 		{"JWT_SECRET", "s3cret", func(c *Config) { c.AccessControl.JWTSecret = "s3cret" }},
 		{"REAPER_AUTH_USER", "admin", func(c *Config) { c.AccessControl.Users[0].Username = "admin" }},
 		{"REAPER_AUTH_PASSWORD", "pw", func(c *Config) { c.AccessControl.Users[0].Password = "pw" }},
-		{"REAPER_SERVER_APP_PORT", "9080", func(c *Config) { c.Server.App.Port = 9080 }},
-		{"REAPER_SERVER_APP_BIND_HOST", "127.0.0.1", func(c *Config) { c.Server.App.BindHost = "127.0.0.1" }},
-		{"REAPER_SERVER_ADMIN_PORT", "9081", func(c *Config) { c.Server.Admin.Port = 9081 }},
-		{"REAPER_SERVER_ADMIN_BIND_HOST", "::", func(c *Config) { c.Server.Admin.BindHost = "::" }},
-		{"REAPER_LOGGING_ROOT_LEVEL", "DEBUG", func(c *Config) { c.Logging.RootLevel = slog.LevelDebug }},
-		{"REAPER_LOGGING_ROOT_LEVEL", "info", func(c *Config) { c.Logging.RootLevel = slog.LevelInfo }},
-		{"REAPER_LOGGING_APPENDERS_CONSOLE_THRESHOLD", "WARN", func(c *Config) { c.Logging.ConsoleThreshold = slog.LevelWarn }},
+		{"REAPER_SERVER_APP_PORT", "9080", func(c *Config) { c.Server.ApplicationConnectors[0].Port = 9080 }},
+		{"REAPER_SERVER_APP_BIND_HOST", "127.0.0.1", func(c *Config) { c.Server.ApplicationConnectors[0].BindHost = "127.0.0.1" }},
+		{"REAPER_SERVER_ADMIN_PORT", "9081", func(c *Config) { c.Server.AdminConnectors[0].Port = 9081 }},
+		{"REAPER_LOGGING_ROOT_LEVEL", "DEBUG", func(c *Config) { c.Logging.Level = slog.LevelDebug }},
+		{"REAPER_LOGGING_ROOT_LEVEL", "info", func(c *Config) { c.Logging.Level = slog.LevelInfo }},
+		{"REAPER_LOGGING_APPENDERS_CONSOLE_THRESHOLD", "WARN", func(c *Config) { c.Logging.Appenders[0].Threshold = slog.LevelWarn }},
 		{"REAPER_SEGMENT_COUNT_PER_NODE", " 64 ", func(*Config) {}},
+		// CFG-15 (option A): values Load refused that Java's image reads (YAML 1.1 booleans, fuzzy
+		// enums, numbers Jackson coerces, durations past Go's range, unknown log levels).
+		{"REAPER_REPAIR_PARALELLISM", "datacenter_aware", func(*Config) {}},
+		{"REAPER_REPAIR_PARALELLISM", "DC_PARALLEL", func(*Config) {}},
+		{"REAPER_MAX_PENDING_COMPACTIONS", "1.5", func(c *Config) { c.MaxPendingCompactions = 1 }},
+		{"REAPER_SCHEDULE_DAYS_BETWEEN", "0x7", func(*Config) {}},
+		{"REAPER_INCREMENTAL_REPAIR", "yes", func(c *Config) { c.IncrementalRepair = true }},
+		{"REAPER_SUBRANGE_INCREMENTAL", "1", func(c *Config) { c.SubrangeIncrementalRepair = true }},
+		{"REAPER_BLACKLIST_TWCS", "on", func(c *Config) { c.BlacklistTwcsTables = true }},
+		{"REAPER_ENABLE_DYNAMIC_SEED_LIST", "no", func(c *Config) { c.EnableDynamicSeedList = false }},
+		{"REAPER_SCHEDULE_RETRY_ON_ERROR", "0", func(*Config) {}},
+		{"REAPER_DATACENTER_AVAILABILITY", "each", func(c *Config) { c.DatacenterAvailability = DatacenterAvailabilityEach }},
+		{"REAPER_AUTO_SCHEDULING_SCHEDULE_SPREAD_PERIOD", "PT9999999999H", func(c *Config) { c.AutoScheduling.ScheduleSpreadPeriod = math.MaxInt64 }},
+		{"REAPER_AUTO_SCHEDULING_INCREMENTAL", "2", func(c *Config) { c.AutoScheduling.Incremental = true }},
+		{"REAPER_HTTP_MANAGEMENT_ENABLE", "1", func(c *Config) { c.HTTPManagement.Enabled = true }},
+		{"REAPER_MGMT_API_METRICS_PORT", "9000.0", func(*Config) {}},
+		{"REAPER_AUTH_ENABLED", "off", func(c *Config) { c.AccessControl.Enabled = false }},
+		{"REAPER_LOGGING_ROOT_LEVEL", "VERBOSE", func(*Config) {}},               // logback: an unknown level is INFO
+		{"REAPER_LOGGING_APPENDERS_CONSOLE_THRESHOLD", "FINE", func(*Config) {}}, // the same
 	}
 	for _, v := range valid {
 		t.Run(v.name+"="+v.value, func(t *testing.T) {
@@ -190,69 +226,73 @@ func TestLoad_eachVariable(t *testing.T) {
 
 	malformed := []struct{ name, value string }{
 		{"REAPER_SEGMENT_COUNT_PER_NODE", "lots"},
-		{"REAPER_REPAIR_PARALELLISM", "datacenter_aware"},
-		{"REAPER_REPAIR_PARALELLISM", "DC_PARALLEL"},
 		{"REAPER_REPAIR_INTENSITY", "0"},
 		{"REAPER_REPAIR_INTENSITY", "1.1"},
 		{"REAPER_REPAIR_INTENSITY", "-0.5"},
 		{"REAPER_REPAIR_INTENSITY", "high"},
-		{"REAPER_MAX_PENDING_COMPACTIONS", "1.5"},
-		{"REAPER_SCHEDULE_DAYS_BETWEEN", "0x7"},
 		{"REAPER_HANGING_REPAIR_TIMEOUT_MINS", "30m"},
-		{"REAPER_INCREMENTAL_REPAIR", "yes"},
-		{"REAPER_SUBRANGE_INCREMENTAL", "1"},
-		{"REAPER_BLACKLIST_TWCS", "on"},
-		{"REAPER_ENABLE_DYNAMIC_SEED_LIST", "no"},
 		{"REAPER_REPAIR_MANAGER_SCHEDULING_INTERVAL_SECONDS", "30s"},
 		{"REAPER_USE_ADDRESS_TRANSLATOR", "y"},
 		{"REAPER_MAX_PARALLEL_REPAIRS", "two"},
-		{"REAPER_SCHEDULE_RETRY_ON_ERROR", "0"},
 		{"REAPER_SCHEDULE_RETRY_DELAY", "1h"},
 		{"REAPER_PURGE_RECORDS_AFTER_IN_DAYS", "30d"},
-		{"REAPER_DATACENTER_AVAILABILITY", "each"},
 		{"REAPER_AUTO_SCHEDULING_ENABLED", "enabled"},
 		{"REAPER_AUTO_SCHEDULING_INITIAL_DELAY_PERIOD", "15s"},
 		{"REAPER_AUTO_SCHEDULING_PERIOD_BETWEEN_POLLS", "PT"},
 		{"REAPER_AUTO_SCHEDULING_TIME_BEFORE_FIRST_SCHEDULE", "P1W"},
-		{"REAPER_AUTO_SCHEDULING_SCHEDULE_SPREAD_PERIOD", "PT9999999999H"},
 		{"REAPER_AUTO_SCHEDULING_ADAPTIVE", "maybe"},
-		{"REAPER_AUTO_SCHEDULING_INCREMENTAL", "2"},
 		{"REAPER_AUTO_SCHEDULING_PERCENT_UNREPAIRED_THRESHOLD", "10%"},
 		{"REAPER_AUTO_SCHEDULING_EXCLUDED_KEYSPACES", "ks1"},
 		{"REAPER_AUTO_SCHEDULING_EXCLUDED_CLUSTERS", "[c1"},
-		{"REAPER_HTTP_MANAGEMENT_ENABLE", "1"},
 		{"REAPER_HTTP_MANAGEMENT_PORT", "http"},
-		{"REAPER_MGMT_API_METRICS_PORT", "9000.0"},
 		{"REAPER_MGMT_API_METRICS_TLS", "tls"},
-		{"REAPER_AUTH_ENABLED", "off"},
 		{"REAPER_SERVER_APP_PORT", "80a"},
 		{"REAPER_SERVER_ADMIN_PORT", ":8081"},
-		{"REAPER_LOGGING_ROOT_LEVEL", "VERBOSE"},
 		{"REAPER_LOGGING_LOGGERS", "io.cassandrareaper=DEBUG"},
-		{"REAPER_LOGGING_APPENDERS_CONSOLE_THRESHOLD", "FINE"},
+		// CFG-15 (option A): pasted unquoted, :: makes the rendered YAML invalid, as in Java.
+		{"REAPER_SERVER_ADMIN_BIND_HOST", "::"},
 	}
 	for _, m := range malformed {
 		t.Run("malformed/"+m.name+"="+m.value, func(t *testing.T) {
-			_, _, err := Load(envOf(map[string]string{m.name: m.value}))
-			if err == nil || !strings.HasPrefix(err.Error(), m.name+": ") {
+			_, _, err := FromImage(envOf(map[string]string{m.name: m.value}))
+			if !namesVar(err, m.name) {
 				t.Errorf("err = %v, want one starting with %q", err, m.name+": ")
 			}
 		})
 	}
 }
 
+// namesVar reports whether err starts with name, the variable it comes from: "name: ...", or,
+// since CFG-15, a Bean Validation violation as Dropwizard lists it ("  * name must ...", Java's
+// repairIntensity bounds, null and empty checks).
+func namesVar(err error, name string) bool {
+	return err != nil && (strings.HasPrefix(err.Error(), name+": ") || strings.HasPrefix(err.Error(), "  * "+name+" "))
+}
+
 func TestLoad_firstErrorInTableOrder(t *testing.T) {
-	_, _, err := Load(envOf(map[string]string{
+	_, _, err := FromImage(envOf(map[string]string{
 		"REAPER_LOGGING_ROOT_LEVEL":     "nope",
 		"REAPER_SEGMENT_COUNT_PER_NODE": "nope",
 	}))
 	if err == nil || !strings.HasPrefix(err.Error(), "REAPER_SEGMENT_COUNT_PER_NODE: ") {
 		t.Errorf("err = %v, want the first variable of the table", err)
 	}
+	// CFG-15: an unknown root level now loads (INFO, as logback reads it), so the case above has
+	// one invalid variable left. Two invalid ones: the first in the rendered document fails, as
+	// Jackson stops there (the template's order is the table's for these).
+	_, _, err = FromImage(envOf(map[string]string{
+		"REAPER_SERVER_APP_PORT":             "nope",
+		"REAPER_HANGING_REPAIR_TIMEOUT_MINS": "nope",
+	}))
+	if err == nil || !strings.HasPrefix(err.Error(), "REAPER_HANGING_REPAIR_TIMEOUT_MINS: ") {
+		t.Errorf("err = %v, want the first variable of the document", err)
+	}
 }
 
 func TestLoad_emptyValues(t *testing.T) {
-	// Set to "" with a Java getter fallback, or a string kept as "".
+	// Set to "": YAML null, which Java reads as the getter's fallback, a primitive's 0 or false, a
+	// null duration (0), or a string kept as "". CFG-15 (option A): Load gave the image default
+	// for several of them; Java's image gives what null gives.
 	fallbacks := []struct {
 		name   string
 		mutate func(*Config)
@@ -262,33 +302,38 @@ func TestLoad_emptyValues(t *testing.T) {
 		{"REAPER_ENABLE_CROSS_ORIGIN", func(c *Config) { c.EnableCrossOrigin = false }},
 		{"REAPER_AUTO_SCHEDULING_EXCLUDED_KEYSPACES", func(*Config) {}},
 		{"REAPER_AUTO_SCHEDULING_EXCLUDED_CLUSTERS", func(*Config) {}},
-		{"REAPER_SEGMENT_COUNT_PER_NODE", func(*Config) {}},
-		{"REAPER_MAX_PENDING_COMPACTIONS", func(*Config) {}},
-		{"REAPER_SCHEDULE_DAYS_BETWEEN", func(*Config) {}},
+		{"REAPER_SEGMENT_COUNT_PER_NODE", func(c *Config) { c.SegmentCountPerNode = 0 }},
+		{"REAPER_MAX_PENDING_COMPACTIONS", func(c *Config) { c.MaxPendingCompactions = 0 }},
+		{"REAPER_SCHEDULE_DAYS_BETWEEN", func(c *Config) { c.ScheduleDaysBetween = 0 }},
 		{"REAPER_SUBRANGE_INCREMENTAL", func(*Config) {}},
 		{"REAPER_BLACKLIST_TWCS", func(*Config) {}},
-		{"REAPER_ENABLE_DYNAMIC_SEED_LIST", func(*Config) {}},
-		{"REAPER_REPAIR_MANAGER_SCHEDULING_INTERVAL_SECONDS", func(*Config) {}},
+		{"REAPER_ENABLE_DYNAMIC_SEED_LIST", func(c *Config) { c.EnableDynamicSeedList = false }},
+		{"REAPER_REPAIR_MANAGER_SCHEDULING_INTERVAL_SECONDS", func(c *Config) { c.RepairManagerSchedulingIntervalSeconds = 0 }},
 		{"REAPER_USE_ADDRESS_TRANSLATOR", func(*Config) {}},
-		{"REAPER_MAX_PARALLEL_REPAIRS", func(*Config) {}},
+		{"REAPER_MAX_PARALLEL_REPAIRS", func(c *Config) { c.MaxParallelRepairs = 0 }},
 		{"REAPER_SCHEDULE_RETRY_ON_ERROR", func(*Config) {}},
 		{"REAPER_SCHEDULE_RETRY_DELAY", func(*Config) {}},
 		{"REAPER_PURGE_RECORDS_AFTER_IN_DAYS", func(*Config) {}},
 		{"REAPER_DATACENTER_AVAILABILITY", func(*Config) {}},
 		{"REAPER_MEMORY_STORAGE_DIRECTORY", func(c *Config) { c.PersistenceStoragePath = "" }},
-		{"REAPER_AUTO_SCHEDULING_ENABLED", func(*Config) {}},
 		{"REAPER_AUTO_SCHEDULING_INCREMENTAL", func(*Config) {}},
 		{"REAPER_HTTP_MANAGEMENT_ENABLE", func(*Config) {}},
 		{"REAPER_HTTP_MANAGEMENT_PORT", func(*Config) {}},
-		{"REAPER_MGMT_API_METRICS_PORT", func(*Config) {}},
+		{"REAPER_MGMT_API_METRICS_PORT", func(c *Config) { c.HTTPManagement.MgmtAPIMetricsPort = 0 }},
 		{"REAPER_MGMT_API_METRICS_TLS", func(*Config) {}},
-		{"REAPER_AUTH_ENABLED", func(*Config) {}},
 		{"JWT_SECRET", func(c *Config) { c.AccessControl.JWTSecret = "" }},
-		{"REAPER_SERVER_APP_BIND_HOST", func(c *Config) { c.Server.App.BindHost = "" }},
-		{"REAPER_SERVER_ADMIN_BIND_HOST", func(c *Config) { c.Server.Admin.BindHost = "" }},
-		{"REAPER_LOGGING_ROOT_LEVEL", func(*Config) {}},
-		{"REAPER_LOGGING_LOGGERS", func(*Config) {}},
-		{"REAPER_LOGGING_APPENDERS_CONSOLE_THRESHOLD", func(c *Config) { c.Logging.ConsoleThreshold = LevelAll }},
+		{"REAPER_SERVER_APP_BIND_HOST", func(c *Config) { c.Server.ApplicationConnectors[0].BindHost = "" }},
+		{"REAPER_SERVER_ADMIN_BIND_HOST", func(c *Config) { c.Server.AdminConnectors[0].BindHost = "" }},
+		{"REAPER_LOGGING_APPENDERS_CONSOLE_THRESHOLD", func(*Config) {}}, // CFG-15: Dropwizard's toLevel(null) is INFO; Load gave ALL
+		// CFG-15 (option A): required values Load refused when empty, which Java loads.
+		{"REAPER_HANGING_REPAIR_TIMEOUT_MINS", func(c *Config) { c.HangingRepairTimeoutMins = 0 }},
+		{"REAPER_INCREMENTAL_REPAIR", func(*Config) {}},
+		{"REAPER_AUTO_SCHEDULING_INITIAL_DELAY_PERIOD", func(c *Config) { c.AutoScheduling.InitialDelayPeriod = 0 }},
+		{"REAPER_AUTO_SCHEDULING_PERIOD_BETWEEN_POLLS", func(c *Config) { c.AutoScheduling.PeriodBetweenPolls = 0 }},
+		{"REAPER_AUTO_SCHEDULING_TIME_BEFORE_FIRST_SCHEDULE", func(c *Config) { c.AutoScheduling.TimeBeforeFirstSchedule = 0 }},
+		{"REAPER_AUTO_SCHEDULING_SCHEDULE_SPREAD_PERIOD", func(c *Config) { c.AutoScheduling.ScheduleSpreadPeriod = 0 }},
+		{"REAPER_SERVER_APP_PORT", func(c *Config) { c.Server.ApplicationConnectors[0].Port = 0 }},
+		{"REAPER_SERVER_ADMIN_PORT", func(c *Config) { c.Server.AdminConnectors[0].Port = 0 }},
 	}
 	for _, f := range fallbacks {
 		t.Run(f.name, func(t *testing.T) {
@@ -301,18 +346,23 @@ func TestLoad_emptyValues(t *testing.T) {
 		})
 	}
 
-	required := []string{
-		"REAPER_REPAIR_PARALELLISM", "REAPER_REPAIR_INTENSITY",
-		"REAPER_HANGING_REPAIR_TIMEOUT_MINS", "REAPER_STORAGE_TYPE", "REAPER_INCREMENTAL_REPAIR",
-		"REAPER_AUTO_SCHEDULING_INITIAL_DELAY_PERIOD", "REAPER_AUTO_SCHEDULING_PERIOD_BETWEEN_POLLS",
-		"REAPER_AUTO_SCHEDULING_TIME_BEFORE_FIRST_SCHEDULE", "REAPER_AUTO_SCHEDULING_SCHEDULE_SPREAD_PERIOD",
-		"REAPER_SERVER_APP_PORT", "REAPER_SERVER_ADMIN_PORT",
+	// Refused as Java's image refuses them: Bean Validation (CFG-15: Java's messages, the
+	// violation's path named after the variable), or a null Java fails to start with (CFG-15:
+	// Load gave the image default for the last four).
+	required := map[string]string{
+		"REAPER_REPAIR_PARALELLISM":      "  * REAPER_REPAIR_PARALELLISM must not be null",
+		"REAPER_REPAIR_INTENSITY":        "  * REAPER_REPAIR_INTENSITY must be greater than 0",
+		"REAPER_STORAGE_TYPE":            "  * REAPER_STORAGE_TYPE may not be empty",
+		"REAPER_LOGGING_ROOT_LEVEL":      "  * REAPER_LOGGING_ROOT_LEVEL must not be null",
+		"REAPER_AUTO_SCHEDULING_ENABLED": "REAPER_AUTO_SCHEDULING_ENABLED: is null: Java Reaper fails to start with it (NullPointerException). Set it to true or false.",
+		"REAPER_AUTH_ENABLED":            "REAPER_AUTH_ENABLED: is null: Java Reaper fails to start with it (NullPointerException). Set it to true or false.",
+		"REAPER_LOGGING_LOGGERS":         "REAPER_LOGGING_LOGGERS: logging.loggers: cannot bind null",
 	}
-	for _, name := range required {
+	for name, want := range required {
 		t.Run("required/"+name, func(t *testing.T) {
-			_, _, err := Load(envOf(map[string]string{name: ""}))
-			if err == nil || err.Error() != name+": must not be empty" {
-				t.Errorf("err = %v, want %q", err, name+": must not be empty")
+			_, _, err := FromImage(envOf(map[string]string{name: ""}))
+			if err == nil || err.Error() != want {
+				t.Errorf("err = %v, want %q", err, want)
 			}
 		})
 	}
@@ -345,10 +395,23 @@ func TestLoad_users(t *testing.T) {
 	}
 }
 
+// imageHTTPS is the https application connector configure-server.sh writes. CFG-15 (decided
+// change 2): it is read as a file's would be, with Dropwizard's defaults (JKS stores, the
+// excluded protocols), no longer through GoTLSDefaults.
+func imageHTTPS(keystore, truststore string, clientAuth, disableSNI bool) Connector {
+	return Connector{Type: "https", Port: 8080, BindHost: "0.0.0.0", HTTPS: &HTTPSConnector{
+		KeyStorePath: keystore, KeyStorePassword: "changeit", KeyStoreType: "JKS",
+		TrustStorePath: truststore, TrustStorePassword: "changeit", TrustStoreType: "JKS",
+		NeedClientAuth: clientAuth, DisableSNIHostCheck: disableSNI,
+		ExcludedProtocols: []string{"SSL.*", "TLSv1", `TLSv1\.1`},
+	}}
+}
+
 func TestLoad_serverTLS(t *testing.T) {
+	plain := []Connector{{Type: "http", Port: 8080, BindHost: "0.0.0.0"}}
 	c, w := mustLoad(t, nil)
-	if c.Server.TLS != (ServerTLS{}) || len(w) != 0 {
-		t.Errorf("unset: TLS = %+v, warnings %v", c.Server.TLS, w)
+	if !reflect.DeepEqual(c.Server.ApplicationConnectors, plain) || len(w) != 0 {
+		t.Errorf("unset: connectors = %+v, warnings %v", c.Server.ApplicationConnectors, w)
 	}
 
 	full := map[string]string{
@@ -359,58 +422,44 @@ func TestLoad_serverTLS(t *testing.T) {
 		"REAPER_SERVER_TLS_DISABLE_SNI":     "TRUE",
 	}
 	c, w = mustLoad(t, full)
-	want := ServerTLS{
-		Enabled:        true,
-		KeystorePath:   "/etc/encryption/server/keystore.jks",
-		TruststorePath: "/etc/encryption/server/truststore.jks",
-		ClientAuth:     true,
-		DisableSNI:     true,
+	want := []Connector{imageHTTPS("/etc/encryption/server/keystore.jks", "/etc/encryption/server/truststore.jks", true, true)}
+	if !reflect.DeepEqual(c.Server.ApplicationConnectors, want) || len(w) != 0 {
+		t.Errorf("true: connectors = %+v, warnings %v", c.Server.ApplicationConnectors, w)
 	}
-	if c.Server.TLS != want || len(w) != 0 {
-		t.Errorf("true: TLS = %+v, warnings %v", c.Server.TLS, w)
+	if adm := c.Server.AdminConnectors; len(adm) != 1 || adm[0].Type != "http" || adm[0].HTTPS != nil {
+		t.Errorf("admin connectors = %+v, want one http connector", adm)
 	}
 
-	c, w = mustLoad(t, map[string]string{"REAPER_SERVER_TLS_ENABLE": "false"})
-	if !c.Server.TLS.Enabled || c.Server.TLS.ClientAuth || c.Server.TLS.DisableSNI {
-		t.Errorf("false: TLS = %+v, want enabled (any non-empty value enables it)", c.Server.TLS)
+	// CFG-15 (option A): without a key store, Java's image refuses the https connector.
+	_, _, err := FromImage(envOf(map[string]string{"REAPER_SERVER_TLS_ENABLE": "false"}))
+	if err == nil || err.Error() != "  * keyStorePath should not be null" {
+		t.Errorf("false, no key store: err = %v", err)
+	}
+	c, w = mustLoad(t, map[string]string{"REAPER_SERVER_TLS_ENABLE": "false", "REAPER_SERVER_TLS_KEYSTORE_PATH": "/ks"})
+	want = []Connector{imageHTTPS("/ks", "", false, false)}
+	if !reflect.DeepEqual(c.Server.ApplicationConnectors, want) {
+		t.Errorf("false: connectors = %+v, want https (any non-empty value enables it)", c.Server.ApplicationConnectors)
 	}
 	if len(w) != 1 || w[0].Var != "REAPER_SERVER_TLS_ENABLE" {
 		t.Errorf("false: warnings = %v, want one on REAPER_SERVER_TLS_ENABLE", w)
 	}
 
 	c, w = mustLoad(t, map[string]string{"REAPER_SERVER_TLS_ENABLE": "", "REAPER_SERVER_TLS_CLIENT_AUTH": "garbage"})
-	if c.Server.TLS.Enabled || len(w) != 0 {
-		t.Errorf("empty: TLS = %+v, warnings %v; the https connector is not written", c.Server.TLS, w)
+	if !reflect.DeepEqual(c.Server.ApplicationConnectors, plain) || len(w) != 0 {
+		t.Errorf("empty: connectors = %+v, warnings %v; the https connector is not written", c.Server.ApplicationConnectors, w)
 	}
 
-	c, _ = mustLoad(t, map[string]string{"REAPER_SERVER_TLS_ENABLE": "true", "REAPER_SERVER_TLS_CLIENT_AUTH": "", "REAPER_SERVER_TLS_DISABLE_SNI": ""})
-	if c.Server.TLS.ClientAuth || c.Server.TLS.DisableSNI {
-		t.Errorf("empty flags: TLS = %+v, want false", c.Server.TLS)
+	// CFG-15: with a key store, which Java's image requires.
+	c, _ = mustLoad(t, map[string]string{"REAPER_SERVER_TLS_ENABLE": "true", "REAPER_SERVER_TLS_KEYSTORE_PATH": "/ks",
+		"REAPER_SERVER_TLS_CLIENT_AUTH": "", "REAPER_SERVER_TLS_DISABLE_SNI": ""})
+	if h := c.Server.ApplicationConnectors[0].HTTPS; h.NeedClientAuth || h.DisableSNIHostCheck {
+		t.Errorf("empty flags: %+v, want false", h)
 	}
 
 	for _, name := range []string{"REAPER_SERVER_TLS_CLIENT_AUTH", "REAPER_SERVER_TLS_DISABLE_SNI"} {
-		_, _, err := Load(envOf(map[string]string{"REAPER_SERVER_TLS_ENABLE": "true", name: "sometimes"}))
+		_, _, err := FromImage(envOf(map[string]string{"REAPER_SERVER_TLS_ENABLE": "true", name: "sometimes"}))
 		if err == nil || !strings.HasPrefix(err.Error(), name+": ") {
 			t.Errorf("%s malformed: err = %v", name, err)
-		}
-	}
-	if ServerTLSPassword != "changeit" {
-		t.Errorf("ServerTLSPassword = %q", ServerTLSPassword)
-	}
-}
-
-func TestLoad_loggers(t *testing.T) {
-	c, w := mustLoad(t, map[string]string{"REAPER_LOGGING_LOGGERS": "{io.cassandrareaper: DEBUG, org.eclipse: WARN}"})
-	wantEntries := []FlowEntry{{"io.cassandrareaper", "DEBUG"}, {"org.eclipse", "WARN"}}
-	if !reflect.DeepEqual(c.Logging.Loggers, wantEntries) {
-		t.Errorf("Loggers = %v, want %v", c.Logging.Loggers, wantEntries)
-	}
-	if len(w) != 2 {
-		t.Fatalf("warnings = %v, want 2", w)
-	}
-	for i, name := range []string{"io.cassandrareaper", "org.eclipse"} {
-		if w[i].Var != "REAPER_LOGGING_LOGGERS" || !strings.Contains(w[i].Message, name) {
-			t.Errorf("warning %d = %+v, want one naming %s", i, w[i], name)
 		}
 	}
 }
@@ -459,14 +508,22 @@ func TestLoad_operatorEnvironment(t *testing.T) {
 	want.AutoScheduling.ExcludedClusters = []string{"a", "b"}
 	want.AutoScheduling.ExcludedKeyspaces = []string{"a", "b"}
 	want.AccessControl.Users = []User{{Username: "reaper-ui", Password: "secret", Roles: []string{"operator"}}}
-	want.Server.TLS = ServerTLS{
-		Enabled:        true,
-		KeystorePath:   "/etc/encryption/server/keystore.jks",
-		TruststorePath: "/etc/encryption/server/truststore.jks",
-		ClientAuth:     true,
-		DisableSNI:     true,
-	}
+	want.Server.ApplicationConnectors = []Connector{imageHTTPS("/etc/encryption/server/keystore.jks", "/etc/encryption/server/truststore.jks", true, true)}
 	if !reflect.DeepEqual(c, want) {
 		t.Errorf("got\n%+v\nwant\n%+v", c, want)
+	}
+}
+
+// RepairRunThreadCount mirrors REAPER_REPAIR_RUN_THREADS. CFG-15 (option A): as Java's image
+// reads it, an empty value is 0 and an unreadable one is refused (Load kept 15 for both).
+func TestLoad_repairRunThreadCount(t *testing.T) {
+	for v, want := range map[string]int{"4": 4, " 7 ": 7, "": 0} {
+		cfg, _, err := FromImage(envOf(map[string]string{"REAPER_REPAIR_RUN_THREADS": v}))
+		if err != nil || cfg.RepairRunThreadCount != want {
+			t.Errorf("REAPER_REPAIR_RUN_THREADS=%q: %v, want %d", v, err, want)
+		}
+	}
+	if _, _, err := FromImage(envOf(map[string]string{"REAPER_REPAIR_RUN_THREADS": "abc"})); !namesVar(err, "REAPER_REPAIR_RUN_THREADS") {
+		t.Errorf(`REAPER_REPAIR_RUN_THREADS="abc": err = %v`, err)
 	}
 }

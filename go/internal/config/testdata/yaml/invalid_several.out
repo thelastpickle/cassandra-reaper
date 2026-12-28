@@ -1,0 +1,6 @@
+ERROR
+invalid_several.yml has the following errors:
+  * repairIntensity must be less than or equal to 1
+  * repairParallelism must not be null
+  * storageType may not be empty
+

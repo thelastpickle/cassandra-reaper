@@ -1,0 +1,4 @@
+ERROR
+invalid_all_absent.yml has an error:
+  * Configuration at invalid_all_absent.yml must not be empty
+

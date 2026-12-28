@@ -1,0 +1,5 @@
+ERROR
+httpclientconf_bad_type.yml has an error:
+  * Failed to parse configuration at: httpClientConfiguration.timeout; Cannot construct instance of `io.dropwizard.util.Duration` (although at least one Creator exists): no int/Int-argument constructor/factory method to deserialize from Number value (5)
+ at [Source: UNKNOWN; byte offset: #UNKNOWN] (through reference chain: io.cassandrareaper.ReaperApplicationConfiguration["httpClientConfiguration"]->io.dropwizard.client.HttpClientConfiguration["timeout"])
+

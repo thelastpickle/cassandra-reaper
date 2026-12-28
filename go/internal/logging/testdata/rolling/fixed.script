@@ -1,0 +1,9 @@
+# maxFileSize and no %d: the fixed window, indexes 1 to archivedFileCount.
+# zone: UTC
+set currentLogFilename reaper.log
+set archivedLogFilenamePattern reaper-%i.log.gz
+set archivedFileCount 3
+set maxFileSize 1KiB
+build
+writen 2026-12-25T10:00:00Z 20 1 300 f
+stop

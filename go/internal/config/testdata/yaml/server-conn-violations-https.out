@@ -1,0 +1,5 @@
+ERROR
+server-conn-violations-https.yml has the following errors:
+  * keyStorePassword should not be null or empty
+  * keyStorePath should not be null
+

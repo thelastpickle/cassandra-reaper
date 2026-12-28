@@ -1,0 +1,4 @@
+{
+  "JMX_ADDRESS_TRANSLATOR_MAPPING": " a : b ,,c,d:e:f,\ng:h",
+  "JMX_ADDRESS_TRANSLATOR_TYPE": "multiIpPerNode"
+}

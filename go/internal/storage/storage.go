@@ -35,13 +35,16 @@ package storage
 import (
 	"context"
 	"fmt"
-	"log/slog"
 	"sync"
 	"sync/atomic"
 	"time"
 
 	"github.com/thelastpickle/cassandra-reaper/go/internal/core"
+	"github.com/thelastpickle/cassandra-reaper/go/internal/logging"
 )
+
+// memoryStorageFacadeLogger is the Java logger name of the code ported from MemoryStorageFacade.
+const memoryStorageFacadeLogger = "io.cassandrareaper.storage.MemoryStorageFacade"
 
 // DefaultLeadTTL is MemoryStorageFacade.DEFAULT_LEAD_TTL, the default time to live of the
 // replica locks taken for a segment.
@@ -81,7 +84,7 @@ type Storage struct {
 //
 // Java: MemoryStorageFacade.<ctor>
 func NewStorage(dir string, opts Options) (*Storage, error) {
-	slog.Default().Info(fmt.Sprintf("Using memory storage backend with SQLite. Persistence storage path: %s", dir))
+	logging.For(memoryStorageFacadeLogger).Info(fmt.Sprintf("Using memory storage backend with SQLite. Persistence storage path: %s", dir))
 	if opts.LeadTTL == 0 {
 		opts.LeadTTL = DefaultLeadTTL
 	}
@@ -194,7 +197,7 @@ func (s *Storage) RenewRunningRepairsForNodes(runID, segmentID core.UUID, replic
 //
 // Java: MemoryStorageFacade.releaseRunningRepairsForNodes
 func (s *Storage) ReleaseRunningRepairsForNodes(runID, segmentID core.UUID, replicas []string) bool {
-	slog.Default().Info(fmt.Sprintf("Releasing locks for runId: %s, segmentId: %s, replicas: %s",
+	logging.For(memoryStorageFacadeLogger).Info(fmt.Sprintf("Releasing locks for runId: %s, segmentId: %s, replicas: %s",
 		runID, segmentID, javaSet(replicas)))
 	return s.locks.ReleaseRunningRepairsForNodes(runID, segmentID, replicas)
 }
@@ -244,7 +247,7 @@ func (s *Storage) IsPersistent() bool { return s.db.Path != "" }
 // Java: MemoryStorageFacade.clearDatabase
 func (s *Storage) ClearDatabase(ctx context.Context) error {
 	const msg = "Failed to clear database"
-	log := slog.Default()
+	log := logging.For(memoryStorageFacadeLogger)
 	s.db.mu.Lock()
 	defer s.db.mu.Unlock()
 	fail := func(err error) error {
@@ -300,9 +303,9 @@ func (s *Storage) Close() error {
 	s.stopCleanup()
 	<-s.cleanupDone
 	if err := s.db.Close(); err != nil {
-		slog.Default().Error("Error closing SQLite connection", "error", err)
+		logging.For(memoryStorageFacadeLogger).Error("Error closing SQLite connection", "error", err)
 		return err
 	}
-	slog.Default().Info("SQLite connection closed")
+	logging.For(memoryStorageFacadeLogger).Info("SQLite connection closed")
 	return nil
 }

@@ -2,8 +2,9 @@ package httpproxy
 
 import (
 	"errors"
-	"log/slog"
 	"sync"
+
+	"github.com/thelastpickle/cassandra-reaper/go/internal/logging"
 )
 
 // errRejected is Java's RejectedExecutionException: the executor was shut down.
@@ -70,7 +71,7 @@ func (e *serialExecutor) run() {
 func runTask(task func()) {
 	defer func() {
 		if r := recover(); r != nil {
-			slog.Default().Warn("Repair status task panicked", "panic", r)
+			logging.For(httpCassandraManagementProxyLogger).Warn("Repair status task panicked", "panic", r)
 		}
 	}()
 	task()

@@ -1,0 +1,4 @@
+ERROR
+intw_06.yml has an error:
+  * Incorrect type of value at: purgeRecordsAfterInDays; is of type: String, expected: Integer
+

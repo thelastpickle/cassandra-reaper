@@ -1,0 +1,8 @@
+# archivedFileCount 2: two periods of archives are kept.
+# zone: UTC
+set currentLogFilename reaper.log
+set archivedLogFilenamePattern reaper-%d.log.gz
+set archivedFileCount 2
+build
+writen 2026-12-20T10:00:00Z 6 86400 10 d
+stop

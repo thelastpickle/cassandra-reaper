@@ -1,0 +1,11 @@
+ERROR
+health_unknown.yml has an error:
+  * Unrecognized field at: health.fooBar
+    Did you mean?:
+      - enabled
+      - responder
+      - healthChecks
+      - responseProvider
+      - shutdownWaitPeriod
+        [3 more]
+

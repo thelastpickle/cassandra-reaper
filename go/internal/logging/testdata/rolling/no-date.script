@@ -1,0 +1,7 @@
+# A time-based pattern without %d.
+# zone: UTC
+set currentLogFilename reaper.log
+set archivedLogFilenamePattern reaper.log.old
+build
+write 2026-12-24T10:00:00Z day 24
+stop

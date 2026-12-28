@@ -1,0 +1,10 @@
+startup: UP
+INFO   [main] org.eclipse.jetty.server.AbstractConnector - Started application@…{SSL, (ssl, http/1.1)}{127.0.0.1:18443} 
+INFO   [main] org.eclipse.jetty.server.AbstractConnector - Started admin@…{HTTP/1.1, (http/1.1)}{127.0.0.1:18081} 
+s_client SNI localhost: subject=CN=127.0.0.1
+s_client SNI 127.0.0.1: subject=CN=127.0.0.1
+s_client SNI wrong.example: subject=CN=127.0.0.1
+s_client SNI none: subject=CN=127.0.0.1
+curl no client cert: 000 exit 56
+curl ca-signed client cert: 204 exit 0
+curl untrusted client cert: 000 exit 55

@@ -1,0 +1,4 @@
+OK
+accessControl.users[0].username=u
+accessControl.users[0].password=p
+accessControl.users[0].roles=[operator]

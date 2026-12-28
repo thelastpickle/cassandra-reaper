@@ -1,0 +1,5 @@
+OK
+logging.appenders[0].threshold=TRACE
+logging.appenders[0].logFormat=%-5level %logger: %msg%n
+logging.appenders[0].timeZone.ID=UTC
+logging.appenders[0].target=STDOUT

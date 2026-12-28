@@ -2,6 +2,7 @@ package config
 
 import (
 	"bytes"
+	"fmt"
 	"log/slog"
 	"reflect"
 	"strings"
@@ -41,8 +42,10 @@ func secretConfig(t *testing.T) *Config {
 		{Username: "admin", Roles: []string{"operator"}},
 		{Username: "reader", Roles: []string{"user"}},
 	}}}
-	if n := setSecrets(reflect.ValueOf(cfg)); n < 3 {
-		t.Fatalf("set %d secret fields, want at least 3 (JWT secret and two passwords)", n)
+	cfg.Server.ApplicationConnectors = []Connector{{Type: "https", HTTPS: &HTTPSConnector{}}}
+	cfg.Server.AdminConnectors = []Connector{{Type: "https", HTTPS: &HTTPSConnector{}}}
+	if n := setSecrets(reflect.ValueOf(cfg)); n < 7 {
+		t.Fatalf("set %d secret fields, want at least 7 (JWT secret, two passwords, two store passwords per connector)", n)
 	}
 	return cfg
 }
@@ -81,5 +84,24 @@ func TestConfig_RedactedLeavesOriginal(t *testing.T) {
 	empty := (&Config{}).Redacted()
 	if empty.AccessControl.JWTSecret != "" {
 		t.Errorf("empty secret redacted to %q, want empty", empty.AccessControl.JWTSecret)
+	}
+}
+
+func TestHTTPSConnector_String(t *testing.T) {
+	h := &HTTPSConnector{KeyStorePath: "/ks.jks", KeyStorePassword: "kspw", TrustStorePassword: "tspw", NeedClientAuth: true}
+	got := fmt.Sprintf("%+v", Connector{Type: "https", Port: 8443, HTTPS: h})
+	for _, want := range []string{"KeyStorePath:/ks.jks", "KeyStorePassword:[REDACTED]", "TrustStorePassword:[REDACTED]", "NeedClientAuth:true"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("%s lacks %s", got, want)
+		}
+	}
+	if strings.Contains(got, "kspw") || strings.Contains(got, "tspw") || strings.Contains(got, "0x") {
+		t.Errorf("%s shows a password or a pointer", got)
+	}
+	if h.KeyStorePassword != "kspw" {
+		t.Error("String changed the connector")
+	}
+	if got := (*HTTPSConnector)(nil).String(); got != "<nil>" {
+		t.Errorf("nil: %q", got)
 	}
 }

@@ -1,0 +1,7 @@
+# probe: incrementalRepair
+storageType: memory
+hangingRepairTimeoutMins: 30
+repairIntensity: 0.9
+repairParallelism: DATACENTER_AWARE
+repairRunThreadCount: 15
+incrementalRepair: " true "

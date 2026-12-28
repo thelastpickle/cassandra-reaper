@@ -1,0 +1,9 @@
+# The fixed window's zip entry is named with the date of the rollover.
+# zone: UTC
+set currentLogFilename reaper.log
+set archivedLogFilenamePattern reaper-%i.log.zip
+set archivedFileCount 2
+set maxFileSize 100B
+build
+writen 2026-12-25T10:00:00Z 4 1 100 f
+stop

@@ -18,6 +18,89 @@
   `amazoncorretto:17-alpine`: no JVM and no package manager. The CA bundle sits at
   `/etc/pki/tls/certs/ca-bundle.crt`. Same variables, ports, user (1001:1001) and volume as the
   Java image.
+- The zone database is built into the binary (the image has no `/usr/share/zoneinfo`).
+
+## Configuration
+
+Go Reaper reads Java's `cassandra-reaper.yml` (epic CFG): Dropwizard's `server` and `logging`
+blocks and Reaper's own keys, bound and validated as Java binds them. A key Go does not support
+stops the startup, naming its path, or is ignored with a warning; none is silently dropped. Both
+modes go through the same reading of the file.
+
+### File mode
+
+See [configuration.md](configuration.md), "Commands and file mode".
+
+- `reaper server <file>` runs the server from a Java `cassandra-reaper.yml`, and
+  `reaper schema-migration <file>` migrates from it and exits 0.
+- `REAPER_*` variables count only where the file references them through `${…}`.
+- `reaper server` needs a file (exit 1, as Java fails without one); extra arguments after the
+  file exit 1. Arguments after `cassandra-reaper` are ignored, as the image's `entrypoint.sh` ignores them.
+- `clusterTimeoutInDays: 0` (or `~`) means 7 days, where Java uses a zero-day timeout.
+- The directory of a file appender's log file must be creatable: Go refuses to start where Java
+  starts and drops the appender's lines (the packaged sample's `/var/log/cassandra-reaper`).
+- A file without `server.requestLog` logs every request to the console, as Java does;
+  `requestLog: {appenders: []}` turns it off.
+- `%d` without a zone, archive names and `timeZone: system` use the host's zone (`TZ`, else
+  `/etc/localtime`), as Java's JVM does, in both modes: in the image, setting `TZ` now changes
+  the log lines' zone, as in Java.
+- Malformed YAML is reported with Go's YAML parser's text, not SnakeYAML's.
+- Every connector of `applicationConnectors` and `adminConnectors` is served, each with its own
+  `bindHost` and TLS settings. Two differences from Java's Jetty: a PKCS12 key store holding
+  several keys is refused at startup (Java serves it; JKS stores with several keys are served,
+  choosing the key as Jetty does), and there is no SNI host check, so with
+  `disableSniHostCheck: false` Go serves a request whose Host the served certificate does not
+  name, where Jetty answers 400.
+- Java's 18 sample and test configurations read in Go as Java's `check` reads them; none starts
+  in Go as shipped (Cassandra storage, JMX, several instances, no storage directory): the table
+  is in [configuration.md](configuration.md), "Java's sample files".
+- Every key, its treatment (supported, warned or refused) and the full list of known
+  differences from Java: [configuration.md](configuration.md).
+
+### Docker mode
+
+Docker mode reads the `REAPER_*` variables as the Java image does: it renders the image's
+configuration template with them and reads the result as a configuration file. What changes for
+a container that ran a previous Go build:
+
+1. **Log lines.** They follow the image's pattern, `%-6level [%d] [%t] %logger{5} - %msg %n`
+   (for example `INFO   [2026-12-26 10:37:28,272] [main] i.c.ReaperApplication - reaper 1.0`),
+   instead of Go's `time=... level=... msg=...` lines; an error's text follows its line, as
+   logback prints a stack trace. `REAPER_LOGGING_LOGGERS` now applies (it was warned and
+   ignored), as do `REAPER_LOGGING_ROOT_LEVEL` and `REAPER_LOGGING_APPENDERS_CONSOLE_THRESHOLD`:
+   to see a logger's DEBUG lines, lower the console threshold too, as with Java. Log parsers
+   written for the previous Go lines need the Java pattern again. The date is printed in the
+   container's zone, UTC unless `TZ` is set, as Java prints it.
+2. **HTTPS.** With `REAPER_SERVER_TLS_ENABLE`, the application port negotiates what Java's Jetty
+   does: the same protocols and the same TLS 1.2 cipher suites (the CBC suites crypto/tls offered
+   are gone, Jetty's are served). Key and trust stores default to type JKS as in the image (PKCS12
+   files are still read). A key store without a private key now starts and fails each handshake,
+   as Java does, instead of failing at startup; a store error names the connector
+   (`server.applicationConnectors.[0]: ...`).
+3. **`JMX_ADDRESS_TRANSLATOR_*`.** Ignored with a warning (`... is set but ignored by Go Reaper
+   (JMX is not supported)`), and never written into the configuration.
+4. **Values read as Java reads them.** Where the previous Go build read a value differently from
+   Java's image, Go now follows Java. Values that were refused and now start as in Java:
+   booleans `yes`/`no`/`on`/`off`/`1`/`0`; enums in any case (`each`, `dc_parallel`,
+   `datacenter_aware`); numbers Jackson coerces (`1.5` for an integer is `1`, `0x7` is `7`,
+   `9000.0` is `9000`); durations of any size; unknown log levels (`VERBOSE` is INFO). Empty
+   values bind as in Java: an empty number is 0, an empty boolean is false, an empty threshold
+   is INFO, and an empty required value (`REAPER_REPAIR_PARALLELISM`, `REAPER_STORAGE_TYPE`, ...)
+   fails with Java's message. `REAPER_REPAIR_RUN_THREADS` must now be an integer, as in Java (any
+   value is still ignored). `REAPER_ENABLE_CROSS_ORIGIN=yes` enables CORS. A value that breaks
+   the rendered configuration (`REAPER_ADMIN_BIND_HOST=::`, a password ending in `\`) is refused
+   with the variables that cause it. One exception: with `REAPER_STORAGE_TYPE=sqlite` (any case),
+   Go keeps `REAPER_MEMORY_STORAGE_DIRECTORY` (trimmed; the image default when unset), where the
+   Java image ignores it.
+5. **`REAPER_LOGGING_APPENDERS_CONSOLE_LOG_FORMAT`.** It now applies. A pattern Go does not
+   print as logback does (`%X`, `%highlight`, ...) is warned and replaced by the image's default
+   pattern; Reaper still starts.
+6. **Warnings.** A template key Go does not use is warned only when its variable is set to a
+   value other than the image's default, and the warning names the variable
+   (`REAPER_USE_ADDRESS_TRANSLATOR is set but ignored by Go Reaper (JMX is not supported)`). A default container logs no new
+   warning.
+
+Variable by variable, with the k8ssandra-operator's: [operator-dropin.md](operator-dropin.md).
 
 ## Metrics
 

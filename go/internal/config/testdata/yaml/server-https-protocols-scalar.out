@@ -1,0 +1,5 @@
+ERROR
+server-https-protocols-scalar.yml has an error:
+  * Failed to parse configuration at: server.applicationConnectors.[0].supportedProtocols; Cannot construct instance of `java.util.ArrayList` (although at least one Creator exists): no String-argument constructor/factory method to deserialize from String value ('TLSv1.2')
+ at [Source: UNKNOWN; byte offset: #UNKNOWN] (through reference chain: io.cassandrareaper.ReaperApplicationConfiguration["server"]->io.dropwizard.core.server.DefaultServerFactory["applicationConnectors"]->java.util.ArrayList[0]->io.dropwizard.jetty.HttpsConnectorFactory["supportedProtocols"])
+

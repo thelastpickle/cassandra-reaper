@@ -1,0 +1,5 @@
+ERROR
+metrics_reporter_notype.yml has an error:
+  * Failed to parse configuration at: metrics.reporters.[0]; Could not resolve subtype of [simple type, class io.dropwizard.metrics.common.ReporterFactory]: missing type id property 'type' (for POJO property 'reporters')
+ at [Source: UNKNOWN; byte offset: #UNKNOWN] (through reference chain: io.cassandrareaper.ReaperApplicationConfiguration["metrics"]->io.dropwizard.metrics.common.MetricsFactory["reporters"]->java.util.ArrayList[0])
+

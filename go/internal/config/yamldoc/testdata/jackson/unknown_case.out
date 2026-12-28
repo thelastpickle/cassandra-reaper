@@ -1,0 +1,11 @@
+ERROR
+unknown_case.yml has an error:
+  * Unrecognized field at: StorageType
+    Did you mean?:
+      - storageType
+      - logging
+      - server
+      - cassandra
+      - httpManagement
+        [42 more]
+

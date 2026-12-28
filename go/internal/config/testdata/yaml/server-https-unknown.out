@@ -1,0 +1,11 @@
+ERROR
+server-https-unknown.yml has an error:
+  * Unrecognized field at: server.applicationConnectors.[0].fooBar
+    Did you mean?:
+      - port
+      - crlPath
+      - bindHost
+      - certAlias
+      - jceProvider
+        [48 more]
+

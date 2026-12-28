@@ -1,0 +1,4 @@
+ERROR
+server-connectors-null.yml has an error:
+  * server.applicationConnectors must not be null
+

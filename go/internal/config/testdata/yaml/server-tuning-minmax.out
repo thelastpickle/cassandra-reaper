@@ -1,0 +1,4 @@
+ERROR
+server-tuning-minmax.yml has an error:
+  * must have a smaller minThreads than maxThreads
+

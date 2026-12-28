@@ -112,6 +112,15 @@ Set by `pkg/reaper` only in other configurations (all `config.IsKnownVar`):
 `REAPER_CASS_NATIVE_PROTOCOL_SSL_ENCRYPTION_ENABLED` for Cassandra storage with client
 encryption (ignored; that storage is refused anyway). `additionalEnvVars` can add anything.
 
+Not set in the configurations above, reachable through `additionalEnvVars`, and changed by
+CFG-15:
+
+| Variable | Go handling |
+|---|---|
+| `REAPER_LOGGING_LOGGERS` | supported (was ignored with a warning): logger levels as in the Java image |
+| `REAPER_LOGGING_APPENDERS_CONSOLE_LOG_FORMAT` | supported (was ignored with a warning); a pattern Go does not print as logback does is warned and replaced by the image's default pattern |
+| `JMX_ADDRESS_TRANSLATOR_*` (`_TYPE`, `_MAPPING`) | ignored with a warning (JMX is not supported) |
+
 The warnings Go logs at startup with this config, one per variable:
 `REAPER_CASS_AUTH_ENABLED`, `REAPER_CASS_AUTH_PASSWORD`, `REAPER_CASS_AUTH_USERNAME`,
 `REAPER_CASS_CONTACT_POINTS`, `REAPER_CASS_LOCAL_DC`, `REAPER_HEAP_SIZE`,
@@ -153,6 +162,13 @@ The warnings Go logs at startup with this config, one per variable:
 | management-API TLS | not exercised: the config has no `httpManagement.keystores` (the operator does not enable it by default) | same |
 | no error in the Reaper and init logs | PASS (see below) | PASS |
 | no refused variable | PASS | PASS |
+
+Re-run on 2026-12-26 for CFG-15 (Docker mode on the YAML pipeline): every `check.sh` and
+`upgrade.sh` check passed for both images except the Go browser check's run list ("repair run
+list shows the `dropin_check_go` entry" and the three segment checks after it), the failure
+already seen in CFG-08's run, where the finished run sits in the collapsed "Done" section; the
+REST checks of the same run passed. Go logged Java-format lines and the same nine warnings as
+before, nothing else at WARN except Java's own "Reaper is ready to get things done!".
 
 The operator's log shows `failed to connect to reaper` only while a new pod is not Ready yet
 (the Service has no endpoint during the 45 s probe delay), for both images; after that its

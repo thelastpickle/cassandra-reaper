@@ -1,0 +1,4 @@
+ERROR
+health_schedule_null.yml has an error:
+  * health.healthChecks[0].schedule must not be null
+

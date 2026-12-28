@@ -1,0 +1,3 @@
+comment-only.yml has an error:
+  * Configuration at comment-only.yml must not be empty
+

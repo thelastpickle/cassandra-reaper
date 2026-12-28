@@ -1,6 +1,6 @@
 version: "2"
 run:
-  build-tags: [e2e]
+  build-tags: [e2e, imageequiv]
 linters:
   default: standard
   disable: [staticcheck]   # make lint runs staticcheck itself, which honours //lint:ignore

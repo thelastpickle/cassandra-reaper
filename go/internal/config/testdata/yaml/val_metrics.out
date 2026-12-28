@@ -1,0 +1,4 @@
+OK
+getMetricsFactory().frequency=1 minute
+getMetricsFactory().reporters=[]
+getMetricsFactory().reportOnStop=false

@@ -1,0 +1,4 @@
+ERROR
+null_admin_healthChecks.yml has an error:
+  * admin.healthChecks must not be null
+

@@ -48,3 +48,40 @@ time=2026-12-17T10:00:02Z level=INFO msg="other"
 		t.Errorf("LogLines = %q", got)
 	}
 }
+
+// Docker mode logs in the image's pattern since CFG-15 ("%-6level [%d] [%t] %logger{5} - %msg %n",
+// the date in UTC); an error's text follows its record on lines of its own.
+func TestUnexpectedErrors_imagePattern(t *testing.T) {
+	since := time.Date(2026, 12, 17, 10, 0, 0, 0, time.UTC)
+	logs := `ERROR  [2026-12-17 09:59:59,000] [main] i.c.ReaperApplication - before the scenario 
+INFO   [2026-12-17 10:00:01,000] [main] i.c.ReaperApplication - fine 
+ERROR  [2026-12-17 10:00:02,123] [main] i.c.s.RepairRunner - illegal multiple 'COMPLETE' for repair 3 
+WARN   [2026-12-17 10:00:03,000] [main] i.c.s.RepairRunner - ERROR  [ inside a warning 
+ERROR  [2026-12-17 10:00:04,000] [main] i.c.s.SegmentRunner - segment failed 
+expected: segment timed out
+ERROR  [2026-12-17 10:00:05,000] [main] i.c.ReaperApplication - Reaper failed to start 
+ACCESS CONTROL: no user
+panic: runtime error: index out of range
+`
+	got := UnexpectedErrors(logs, since, []*regexp.Regexp{regexp.MustCompile(`expected: `)})
+	want := []string{
+		`ERROR  [2026-12-17 10:00:02,123] [main] i.c.s.RepairRunner - illegal multiple 'COMPLETE' for repair 3 `,
+		"ERROR  [2026-12-17 10:00:05,000] [main] i.c.ReaperApplication - Reaper failed to start \nACCESS CONTROL: no user",
+		`panic: runtime error: index out of range`,
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("UnexpectedErrors =\n%q\nwant\n%q", got, want)
+	}
+}
+
+func TestLogLines_imagePattern(t *testing.T) {
+	since := time.Date(2026, 12, 17, 10, 0, 0, 0, time.UTC)
+	logs := `INFO   [2026-12-17 09:59:00,000] [main] i.c.s.SchedulingManager - postponing current schedule trigger until next scheduling 
+INFO   [2026-12-17 10:00:01,000] [main] i.c.s.SchedulingManager - there is repair ... postponing current schedule trigger until next scheduling 
+INFO   [2026-12-17 10:00:02,000] [main] i.c.s.SchedulingManager - other 
+`
+	got := LogLines(logs, since, regexp.MustCompile(`postponing current schedule trigger`))
+	if len(got) != 1 || got[0] != `INFO   [2026-12-17 10:00:01,000] [main] i.c.s.SchedulingManager - there is repair ... postponing current schedule trigger until next scheduling ` {
+		t.Errorf("LogLines = %q", got)
+	}
+}

@@ -1,0 +1,7 @@
+{
+  "REAPER_SERVER_TLS_CLIENT_AUTH": "true",
+  "REAPER_SERVER_TLS_DISABLE_SNI": "true",
+  "REAPER_SERVER_TLS_ENABLE": "true",
+  "REAPER_SERVER_TLS_KEYSTORE_PATH": "/etc/ssl/keystore.jks",
+  "REAPER_SERVER_TLS_TRUSTSTORE_PATH": "/etc/ssl/truststore.jks"
+}

@@ -5,7 +5,7 @@ package service
 //
 // Java member                          | Go member                        | Notes
 // GAUGES_REGISTERED, registerGauges    | (none)                           | dropped: distributed-only. The ForkJoinPool gauges (runningThreadCount, activeThreadCount, queuedTaskCount, queuedSubmissionCount) describe a pool Go does not have.
-// LOG                                  | slog.Default()                   | Java's message texts.
+// LOG                                  | logging.For(heartLogger)         | Java's message texts.
 // DEFAULT_MAX_FREQUENCY, maxBeatFrequencyMillis | (none)                  | dropped: distributed-only (heartbeat saving and generic metrics).
 // lastBeat, lastMetricBeat             | (none)                           | dropped: distributed-only.
 // lastPercentRepairedBeat              | lastPercentRepairedBeat          | atomic.Int64 of epoch millis from appCtx.Clock.
@@ -29,14 +29,17 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log/slog"
 	"sync"
 	"sync/atomic"
 	"time"
 
 	"github.com/thelastpickle/cassandra-reaper/go/internal/core"
+	"github.com/thelastpickle/cassandra-reaper/go/internal/logging"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/metrics"
 )
+
+// heartLogger is the Java logger name of the code ported from Heart.
+const heartLogger = "io.cassandrareaper.service.Heart"
 
 const heartClass = "io.cassandrareaper.service.Heart"
 
@@ -107,7 +110,7 @@ func (h *Heart) Beat() {
 			}()
 			clusters, err := h.appCtx.Storage.ClusterDao().GetClusters(h.ctx)
 			if err != nil {
-				slog.Default().Error("Failed listing clusters for heartbeat", "error", err)
+				logging.For(heartLogger).Error("Failed listing clusters for heartbeat", "error", err)
 				return
 			}
 			h.updateMetricsForClusters(h.ctx, h.appCtx.ClusterFacade, clusters)
@@ -141,7 +144,7 @@ func (h *Heart) Close() {
 	select {
 	case <-h.waitDone:
 	case <-timer.C:
-		slog.Default().Warn(fmt.Sprintf("Heart stopped waiting for its goroutines after %s", h.closeTimeout))
+		logging.For(heartLogger).Warn(fmt.Sprintf("Heart stopped waiting for its goroutines after %s", h.closeTimeout))
 	}
 	h.closeOnce.Do(h.cancel)
 }
@@ -167,7 +170,7 @@ func (h *Heart) updateMetricsForClusters(ctx context.Context, clusterFacade Clus
 		clustersWG.Go(func() {
 			liveNodes, err := clusterFacade.GetLiveNodes(ctx, cluster)
 			if err != nil {
-				slog.Default().Error(fmt.Sprintf("Couldn't list live nodes in cluster %s", cluster.Name), "error", err)
+				logging.For(heartLogger).Error(fmt.Sprintf("Couldn't list live nodes in cluster %s", cluster.Name), "error", err)
 				return
 			}
 			var nodesWG sync.WaitGroup
@@ -182,7 +185,7 @@ func (h *Heart) updateMetricsForClusters(ctx context.Context, clusterFacade Clus
 						return
 					}
 					if err := h.updatePercentRepairedForNode(ctx, node, cluster); err != nil {
-						slog.Default().Error(fmt.Sprintf("Couldn't extract metrics for node %s in cluster %s",
+						logging.For(heartLogger).Error(fmt.Sprintf("Couldn't extract metrics for node %s in cluster %s",
 							node.Hostname, cluster.Name), "error", err)
 					}
 				})
@@ -212,7 +215,7 @@ func (h *Heart) updatePercentRepairedForNode(ctx context.Context, node core.Node
 			if !errors.As(err, &re) {
 				return err // Java: a RuntimeException leaves the loop for the per-node catch.
 			}
-			slog.Default().Error(fmt.Sprintf("Couldn't extract %% repaired metrics for node %s in cluster %s",
+			logging.For(heartLogger).Error(fmt.Sprintf("Couldn't extract %% repaired metrics for node %s in cluster %s",
 				node.Hostname, node.ClusterName), "error", err)
 		}
 	}

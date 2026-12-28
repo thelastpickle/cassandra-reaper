@@ -1,0 +1,8 @@
+# The active file's directory cannot be written.
+# zone: UTC
+mkdir ro 555
+set currentLogFilename ro/reaper.log
+set archivedLogFilenamePattern ro/reaper-%d.log
+build
+write 2026-12-24T10:00:00Z lost
+stop

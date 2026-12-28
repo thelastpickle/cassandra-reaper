@@ -1,0 +1,83 @@
+<time> |-INFO in ch.qos.logback.classic.LoggerContext[default] - Found logback-core version 1.5.34
+<time> |-INFO in ch.qos.logback.classic.util.ContextInitializer@<hash> - No custom configurators were discovered as a service.
+<time> |-INFO in ch.qos.logback.classic.util.ContextInitializer@<hash> - Trying to configure with ch.qos.logback.classic.util.DefaultJoranConfigurator
+<time> |-INFO in ch.qos.logback.classic.util.ContextInitializer@<hash> - Constructed configurator of type class ch.qos.logback.classic.util.DefaultJoranConfigurator
+<time> |-INFO in ch.qos.logback.classic.LoggerContext[default] - Could NOT find resource [logback-test.xml]
+<time> |-INFO in ch.qos.logback.classic.LoggerContext[default] - Could NOT find resource [logback.xml]
+<time> |-INFO in ch.qos.logback.classic.util.ContextInitializer@<hash> - ch.qos.logback.classic.util.DefaultJoranConfigurator.configure() call lasted <n> milliseconds. ExecutionStatus=INVOKE_NEXT_IF_ANY
+<time> |-INFO in ch.qos.logback.classic.util.ContextInitializer@<hash> - Trying to configure with ch.qos.logback.classic.BasicConfigurator
+<time> |-INFO in ch.qos.logback.classic.util.ContextInitializer@<hash> - Constructed configurator of type class ch.qos.logback.classic.BasicConfigurator
+<time> |-INFO in ch.qos.logback.classic.BasicConfigurator@<hash> - Setting up default configuration.
+<time> |-INFO in ch.qos.logback.core.ConsoleAppender[console] - NOTE: Writing to the console can be slow. Try to avoid logging to the 
+<time> |-INFO in ch.qos.logback.core.ConsoleAppender[console] - console in production environments, especially in high volume systems.
+<time> |-INFO in ch.qos.logback.core.ConsoleAppender[console] - See also https://logback.qos.ch/codes.html#slowConsole
+<time> |-INFO in ch.qos.logback.classic.util.ContextInitializer@<hash> - ch.qos.logback.classic.BasicConfigurator.configure() call lasted <n> milliseconds. ExecutionStatus=NEUTRAL
+<time> |-INFO in ch.qos.logback.classic.pattern.DateConverter@<hash> - Setting zoneId to "Europe/Paris"
+<time> |-INFO in ch.qos.logback.core.ConsoleAppender[null] - NOTE: Writing to the console can be slow. Try to avoid logging to the 
+<time> |-INFO in ch.qos.logback.core.ConsoleAppender[null] - console in production environments, especially in high volume systems.
+<time> |-INFO in ch.qos.logback.core.ConsoleAppender[null] - See also https://logback.qos.ch/codes.html#slowConsole
+<time> |-INFO in ch.qos.logback.classic.jul.LevelChangePropagator@<hash> - Propagating INFO level on Logger[ROOT] onto the JUL framework
+<time> |-INFO in ch.qos.logback.classic.jul.LevelChangePropagator@<hash> - Propagating WARN level on Logger[io.dropwizard] onto the JUL framework
+<time> |-INFO in ch.qos.logback.classic.jul.LevelChangePropagator@<hash> - Propagating WARN level on Logger[org.eclipse.jetty] onto the JUL framework
+<time> |-INFO in ch.qos.logback.classic.jul.LevelChangePropagator@<hash> - Propagating DEBUG level on Logger[com.datastax.driver.core.QueryLogger.NORMAL] onto the JUL framework
+<time> |-INFO in ch.qos.logback.core.rolling.RollingFileAppender[file-appender] - Setting bufferSize to [8 KB]
+<time> |-INFO in c.q.l.core.rolling.TimeBasedRollingPolicy@<hash> - Will use gz compression
+<time> |-INFO in c.q.l.core.rolling.TimeBasedRollingPolicy@<hash> - Will use the pattern query-logger-%d.log for the active file
+<time> |-INFO in c.q.l.core.rolling.DefaultTimeBasedFileNamingAndTriggeringPolicy - The date pattern is 'yyyy-MM-dd' from file name pattern 'query-logger-%d.log.gz'.
+<time> |-INFO in c.q.l.core.rolling.DefaultTimeBasedFileNamingAndTriggeringPolicy - Roll-over at midnight.
+<time> |-INFO in c.q.l.core.rolling.DefaultTimeBasedFileNamingAndTriggeringPolicy - Setting initial period to <time>
+<time> |-INFO in ch.qos.logback.classic.pattern.DateConverter@<hash> - Setting zoneId to "UTC"
+<time> |-INFO in ch.qos.logback.core.rolling.RollingFileAppender[file-appender] - Active log file name: /var/log/cassandra-reaper/query-logger.log
+<time> |-INFO in ch.qos.logback.core.rolling.RollingFileAppender[file-appender] - File property is set to [/var/log/cassandra-reaper/query-logger.log]
+<time> |-ERROR in ch.qos.logback.core.rolling.RollingFileAppender[file-appender] - Failed to create parent directories for [/var/log/cassandra-reaper/query-logger.log]
+<time> |-ERROR in ch.qos.logback.core.rolling.RollingFileAppender[file-appender] - openFile(/var/log/cassandra-reaper/query-logger.log,true) call failed. java.io.FileNotFoundException: /var/log/cassandra-reaper/query-logger.log (No such file or directory)
+	at java.io.FileNotFoundException: /var/log/cassandra-reaper/query-logger.log (No such file or directory)
+	at 	at java.base/java.io.FileOutputStream.open0(Native Method)
+	at 	at java.base/java.io.FileOutputStream.open(FileOutputStream.java:293)
+	at 	at java.base/java.io.FileOutputStream.<init>(FileOutputStream.java:235)
+	at 	at ch.qos.logback.core.recovery.ResilientFileOutputStream.<init>(ResilientFileOutputStream.java:26)
+	at 	at ch.qos.logback.core.FileAppender.openFile(FileAppender.java:165)
+	at 	at ch.qos.logback.core.FileAppender.start(FileAppender.java:120)
+	at 	at ch.qos.logback.core.rolling.RollingFileAppender.start(RollingFileAppender.java:104)
+	at 	at io.dropwizard.logging.common.AbstractOutputStreamAppenderFactory.build(AbstractOutputStreamAppenderFactory.java:30)
+	at 	at io.dropwizard.logging.common.DefaultLoggingFactory.configureLoggers(DefaultLoggingFactory.java:256)
+	at 	at io.dropwizard.logging.common.DefaultLoggingFactory.configure(DefaultLoggingFactory.java:120)
+	at 	at io.dropwizard.core.cli.ConfiguredCommand.run(ConfiguredCommand.java:94)
+	at 	at io.dropwizard.core.cli.Cli.run(Cli.java:78)
+	at 	at io.dropwizard.core.Application.run(Application.java:94)
+	at 	at io.cassandrareaper.ReaperApplication.main(ReaperApplication.java:110)
+<time> |-INFO in ch.qos.logback.classic.AsyncAppender[async-file-appender] - Attaching appender named [file-appender] to AsyncAppender.
+<time> |-INFO in ch.qos.logback.classic.AsyncAppender[async-file-appender] - Setting discardingThreshold to 51
+<time> |-INFO in ch.qos.logback.core.ConsoleAppender[console-appender] - NOTE: Writing to the console can be slow. Try to avoid logging to the 
+<time> |-INFO in ch.qos.logback.core.ConsoleAppender[console-appender] - console in production environments, especially in high volume systems.
+<time> |-INFO in ch.qos.logback.core.ConsoleAppender[console-appender] - See also https://logback.qos.ch/codes.html#slowConsole
+<time> |-INFO in ch.qos.logback.classic.AsyncAppender[async-console-appender] - Attaching appender named [console-appender] to AsyncAppender.
+<time> |-INFO in ch.qos.logback.classic.AsyncAppender[async-console-appender] - Setting discardingThreshold to 51
+<time> |-INFO in ch.qos.logback.core.rolling.RollingFileAppender[file-appender] - Setting bufferSize to [8 KB]
+<time> |-INFO in c.q.l.core.rolling.TimeBasedRollingPolicy@<hash> - Will use gz compression
+<time> |-INFO in c.q.l.core.rolling.TimeBasedRollingPolicy@<hash> - Will use the pattern /var/log/cassandra-reaper/reaper-%d.log for the active file
+<time> |-INFO in c.q.l.core.rolling.DefaultTimeBasedFileNamingAndTriggeringPolicy - The date pattern is 'yyyy-MM-dd' from file name pattern '/var/log/cassandra-reaper/reaper-%d.log.gz'.
+<time> |-INFO in c.q.l.core.rolling.DefaultTimeBasedFileNamingAndTriggeringPolicy - Roll-over at midnight.
+<time> |-INFO in c.q.l.core.rolling.DefaultTimeBasedFileNamingAndTriggeringPolicy - Setting initial period to <time>
+<time> |-INFO in ch.qos.logback.core.rolling.RollingFileAppender[file-appender] - Active log file name: /var/log/cassandra-reaper/reaper.log
+<time> |-INFO in ch.qos.logback.core.rolling.RollingFileAppender[file-appender] - File property is set to [/var/log/cassandra-reaper/reaper.log]
+<time> |-ERROR in ch.qos.logback.core.rolling.RollingFileAppender[file-appender] - Failed to create parent directories for [/var/log/cassandra-reaper/reaper.log]
+<time> |-ERROR in ch.qos.logback.core.rolling.RollingFileAppender[file-appender] - openFile(/var/log/cassandra-reaper/reaper.log,true) call failed. java.io.FileNotFoundException: /var/log/cassandra-reaper/reaper.log (No such file or directory)
+	at java.io.FileNotFoundException: /var/log/cassandra-reaper/reaper.log (No such file or directory)
+	at 	at java.base/java.io.FileOutputStream.open0(Native Method)
+	at 	at java.base/java.io.FileOutputStream.open(FileOutputStream.java:293)
+	at 	at java.base/java.io.FileOutputStream.<init>(FileOutputStream.java:235)
+	at 	at ch.qos.logback.core.recovery.ResilientFileOutputStream.<init>(ResilientFileOutputStream.java:26)
+	at 	at ch.qos.logback.core.FileAppender.openFile(FileAppender.java:165)
+	at 	at ch.qos.logback.core.FileAppender.start(FileAppender.java:120)
+	at 	at ch.qos.logback.core.rolling.RollingFileAppender.start(RollingFileAppender.java:104)
+	at 	at io.dropwizard.logging.common.AbstractOutputStreamAppenderFactory.build(AbstractOutputStreamAppenderFactory.java:30)
+	at 	at io.dropwizard.logging.common.DefaultLoggingFactory.configure(DefaultLoggingFactory.java:130)
+	at 	at io.dropwizard.core.cli.ConfiguredCommand.run(ConfiguredCommand.java:94)
+	at 	at io.dropwizard.core.cli.Cli.run(Cli.java:78)
+	at 	at io.dropwizard.core.Application.run(Application.java:94)
+	at 	at io.cassandrareaper.ReaperApplication.main(ReaperApplication.java:110)
+<time> |-INFO in ch.qos.logback.classic.AsyncAppender[async-file-appender] - Attaching appender named [file-appender] to AsyncAppender.
+<time> |-INFO in ch.qos.logback.classic.AsyncAppender[async-file-appender] - Setting discardingThreshold to 51
+
+exit 0

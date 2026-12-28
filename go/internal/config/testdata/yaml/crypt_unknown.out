@@ -1,0 +1,11 @@
+ERROR
+crypt_unknown.yml has an error:
+  * Unrecognized field at: cryptograph.fooBar
+    Did you mean?:
+      - cipher
+      - salt
+      - algorithm
+      - cipherType
+      - keyStrength
+        [2 more]
+

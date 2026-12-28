@@ -22,6 +22,7 @@ import (
 
 	"github.com/thelastpickle/cassandra-reaper/go/internal/config"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/core"
+	"github.com/thelastpickle/cassandra-reaper/go/internal/logging/loggingtest"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/management"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/metrics"
 )
@@ -416,6 +417,7 @@ func newMTLSNodeAPI(t *testing.T) *nodeAPI {
 		t.Fatal(err)
 	}
 	a.srv.TLS = &tls.Config{ClientAuth: tls.RequireAndVerifyClientCert, ClientCAs: pool, Certificates: []tls.Certificate{pair}}
+	a.srv.Config.ErrorLog = loggingtest.ServerErrorLog()
 	a.srv.StartTLS()
 	t.Cleanup(a.srv.Close)
 	return a

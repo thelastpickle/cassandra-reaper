@@ -1,0 +1,4 @@
+== ro/
+started: false
+status ERROR: openFile($DIR/ro/reaper.log,true) call failed. (java.io.FileNotFoundException: $DIR/ro/reaper.log (Permission denied))
+status WARN: Attempted to append to non started appender [file-appender].

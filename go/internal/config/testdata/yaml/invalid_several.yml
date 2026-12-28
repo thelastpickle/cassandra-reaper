@@ -1,0 +1,6 @@
+# probe: 
+hangingRepairTimeoutMins: 30
+incrementalRepair: false
+repairRunThreadCount: 15
+repairIntensity: 2
+storageType: ''

@@ -1,0 +1,9 @@
+# The system zone drives a %d without a zone.
+# zone: Europe/Paris
+set currentLogFilename reaper.log
+set archivedLogFilenamePattern reaper-%d.log
+build
+write 2026-12-24T22:30:00Z before Paris midnight
+write 2026-12-24T23:30:00Z after Paris midnight
+write 2026-12-25T00:30:00Z after UTC midnight
+stop

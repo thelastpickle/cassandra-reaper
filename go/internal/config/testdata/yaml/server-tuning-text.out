@@ -1,0 +1,4 @@
+ERROR
+server-tuning-text.yml has an error:
+  * Incorrect type of value at: server.maxThreads; is of type: String, expected: int
+

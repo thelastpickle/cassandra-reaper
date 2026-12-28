@@ -1,0 +1,5 @@
+ERROR
+logging-console-timezone-null.yml has an error:
+  * Failed to parse configuration at: logging.appenders.[0].timeZone; Cannot invoke "String.length()" because "id" is null
+ at [Source: UNKNOWN; byte offset: #UNKNOWN] (through reference chain: io.cassandrareaper.ReaperApplicationConfiguration["logging"]->io.dropwizard.logging.common.DefaultLoggingFactory["appenders"]->java.util.ArrayList[0]->io.dropwizard.logging.common.ConsoleAppenderFactory["timeZone"])
+

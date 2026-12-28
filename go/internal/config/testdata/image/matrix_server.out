@@ -1,0 +1,108 @@
+# Copyright 2017-2017 Spotify AB
+# Copyright 2017-2019 The Last Pickle Ltd
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+segmentCountPerNode: ${REAPER_SEGMENT_COUNT_PER_NODE}
+repairParallelism: ${REAPER_REPAIR_PARALELLISM}
+repairIntensity: ${REAPER_REPAIR_INTENSITY}
+maxPendingCompactions: ${REAPER_MAX_PENDING_COMPACTIONS}
+scheduleDaysBetween: ${REAPER_SCHEDULE_DAYS_BETWEEN}
+repairRunThreadCount: ${REAPER_REPAIR_RUN_THREADS}
+hangingRepairTimeoutMins: ${REAPER_HANGING_REPAIR_TIMEOUT_MINS}
+storageType: ${REAPER_STORAGE_TYPE}
+enableCrossOrigin: ${REAPER_ENABLE_CROSS_ORIGIN}
+incrementalRepair: ${REAPER_INCREMENTAL_REPAIR}
+subrangeIncrementalRepair: ${REAPER_SUBRANGE_INCREMENTAL}
+blacklistTwcsTables: ${REAPER_BLACKLIST_TWCS}
+enableDynamicSeedList: ${REAPER_ENABLE_DYNAMIC_SEED_LIST}
+repairManagerSchedulingIntervalSeconds: ${REAPER_REPAIR_MANAGER_SCHEDULING_INTERVAL_SECONDS}
+jmxConnectionTimeoutInSeconds: ${REAPER_JMX_CONNECTION_TIMEOUT_IN_SECONDS}
+useAddressTranslator: ${REAPER_USE_ADDRESS_TRANSLATOR}
+maxParallelRepairs: ${REAPER_MAX_PARALLEL_REPAIRS}
+scheduleRetryOnError: ${REAPER_SCHEDULE_RETRY_ON_ERROR:-false}
+scheduleRetryDelay: ${REAPER_SCHEDULE_RETRY_DELAY:-PT1H}
+purgeRecordsAfterInDays: ${REAPER_PURGE_RECORDS_AFTER_IN_DAYS}
+
+# datacenterAvailability has three possible values: ALL | LOCAL | EACH
+# the correct value to use depends on whether jmx ports to C* nodes in remote datacenters are accessible
+# If the reaper has access to all node jmx ports, across all datacenters, then configure to ALL.
+# If jmx access is only available to nodes in the same datacenter as reaper in running in, then configure to LOCAL.
+# If there's a reaper instance running in every datacenter, and it's important that nodes under duress are not involved in repairs,
+#    then configure to EACH.
+#
+# The default is ALL
+datacenterAvailability: ${REAPER_DATACENTER_AVAILABILITY}
+
+autoScheduling:
+  enabled: ${REAPER_AUTO_SCHEDULING_ENABLED}
+  initialDelayPeriod: ${REAPER_AUTO_SCHEDULING_INITIAL_DELAY_PERIOD}
+  periodBetweenPolls: ${REAPER_AUTO_SCHEDULING_PERIOD_BETWEEN_POLLS}
+  timeBeforeFirstSchedule: ${REAPER_AUTO_SCHEDULING_TIME_BEFORE_FIRST_SCHEDULE}
+  scheduleSpreadPeriod: ${REAPER_AUTO_SCHEDULING_SCHEDULE_SPREAD_PERIOD}
+  adaptive: ${REAPER_AUTO_SCHEDULING_ADAPTIVE}
+  incremental: ${REAPER_AUTO_SCHEDULING_INCREMENTAL}
+  percentUnrepairedThreshold: ${REAPER_AUTO_SCHEDULING_PERCENT_UNREPAIRED_THRESHOLD}
+  excludedKeyspaces: ${REAPER_AUTO_SCHEDULING_EXCLUDED_KEYSPACES}
+  excludedClusters: ${REAPER_AUTO_SCHEDULING_EXCLUDED_CLUSTERS}
+
+jmxPorts: ${REAPER_JMX_PORTS}
+
+logging:
+  level: ${REAPER_LOGGING_ROOT_LEVEL}
+  loggers: ${REAPER_LOGGING_LOGGERS}
+  appenders:
+    - type: console
+      logFormat: ${REAPER_LOGGING_APPENDERS_CONSOLE_LOG_FORMAT}
+      threshold: ${REAPER_LOGGING_APPENDERS_CONSOLE_THRESHOLD}
+
+httpManagement:
+  enabled: ${REAPER_HTTP_MANAGEMENT_ENABLE}
+  mgmtApiMetricsPort: ${REAPER_MGMT_API_METRICS_PORT}
+  managementApiPort: ${REAPER_HTTP_MANAGEMENT_PORT}
+  keystore: ${REAPER_HTTP_MANAGEMENT_KEYSTORE_PATH}
+  truststore: ${REAPER_HTTP_MANAGEMENT_TRUSTSTORE_PATH}
+  truststoresDir: ${REAPER_HTTP_MANAGEMENT_TRUSTSTORES_DIR}
+  metricsTLSEnabled: ${REAPER_MGMT_API_METRICS_TLS}
+
+# Authentication is enabled by default
+accessControl:
+  enabled: ${REAPER_AUTH_ENABLED}
+  sessionTimeout: PT10M
+  # JWT-based authentication configuration
+  jwt:
+    # Secret key for signing JWT tokens (should be at least 256 bits for HS256)
+    # Use environment variable in production: ${JWT_SECRET:-defaultValue}
+    secret: "${JWT_SECRET:-MySecretKeyForJWTWhichMustBeLongEnoughForHS256Algorithm}"
+  # User store configuration
+  # IMPORTANT: Configure your users below. Authentication will fail if no users are configured.
+  # Never use default passwords in production - always set REAPER_AUTH_PASSWORD and other env vars!
+  users:
+    # Admin user - CHANGE THESE CREDENTIALS!
+    - username: "${REAPER_AUTH_USER}"
+      password: "${REAPER_AUTH_PASSWORD}"
+      roles: ["operator"]
+persistenceStoragePath: /var/lib/cassandra-reaper/storage
+
+server:
+  type: default
+  applicationConnectors:
+    - type: http
+      port: 9080
+      bindHost: 127.0.0.1
+  adminConnectors:
+    - type: http
+      port: 9081
+      bindHost: localhost
+  requestLog:
+    appenders: []

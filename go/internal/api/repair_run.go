@@ -28,14 +28,14 @@ import (
 
 	"github.com/thelastpickle/cassandra-reaper/go/internal/api/view"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/core"
+	"github.com/thelastpickle/cassandra-reaper/go/internal/logging"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/management"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/service"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/storage"
 )
 
-// defaultRepairThreadCount is the top-level repairThreadCount, which the Docker image's
-// cassandra-reaper.yml never sets, so it is always Java's default (getRepairThreadCount).
-const defaultRepairThreadCount = 1
+// repairRunResourceLogger is the Java logger of RepairRunResource, its static helpers included.
+const repairRunResourceLogger = "io.cassandrareaper.resources.RepairRunResource"
 
 // addRepairIntParams are POST /repair_run's Optional<Integer> query parameters.
 var addRepairIntParams = []string{"segmentCountPerNode", "repairThreadCount", "timeout"}
@@ -48,20 +48,23 @@ type repairRunResource struct {
 	repairUnitService *service.RepairUnitService
 	repairRunService  *service.RepairRunService
 	repairRunDao      storage.RepairRunDAO
-	logger            *slog.Logger
+	logger            *slog.Logger // RepairRunResource
+	exceptions        *slog.Logger // LoggingExceptionMapper
 }
 
-// newRepairRunResource builds the resource on app's run DAO.
+// newRepairRunResource builds the resource on app's run DAO. root is the server's unnamed
+// logger (nil: the default logger); the resource names its records.
 //
 // Java: RepairRunResource.<init>
-func newRepairRunResource(app *service.AppContext, logger *slog.Logger) *repairRunResource {
+func newRepairRunResource(app *service.AppContext, root *slog.Logger) *repairRunResource {
 	dao := app.Storage.RepairRunDao()
 	return &repairRunResource{
 		appCtx:            app,
 		repairUnitService: service.NewRepairUnitService(app),
 		repairRunService:  service.NewRepairRunService(app, dao),
 		repairRunDao:      dao,
-		logger:            logger,
+		logger:            logging.Named(root, repairRunResourceLogger),
+		exceptions:        logging.Named(root, loggingExceptionMapperLogger),
 	}
 }
 
@@ -116,7 +119,7 @@ func checkRepairSettings(q url.Values) (status int, msg string) {
 	}
 	if p, ok := optString(q, "repairParallelism"); ok {
 		if msg, ok := checkRepairParallelismString(p); !ok {
-			slog.Default().Error(msg)
+			logging.For(repairRunResourceLogger).Error(msg)
 			return 400, msg
 		}
 	}
@@ -153,7 +156,7 @@ func checkIncrementalSupported(ctx context.Context, appCtx *service.AppContext, 
 	version, err := appCtx.ClusterFacade.GetCassandraVersion(ctx, cluster)
 	if err != nil {
 		msg := fmt.Sprintf("find version of cluster %s failed", cluster.Name)
-		slog.Default().Error(msg, "error", err)
+		logging.For(repairRunResourceLogger).Error(msg, "error", err)
 		return 500, msg
 	}
 	if version == "" { // Java: null
@@ -254,7 +257,7 @@ func splitStateParam(state string, present bool) (states map[string]struct{}, ok
 	chunks := service.SplitCommaList(state)
 	for _, chunk := range chunks {
 		if _, err := core.ParseRunState(strings.ToUpper(chunk)); err != nil {
-			slog.Default().Warn(fmt.Sprintf("Listing repair runs called with erroneous states: %s", state), "error", err)
+			logging.For(repairRunResourceLogger).Warn(fmt.Sprintf("Listing repair runs called with erroneous states: %s", state), "error", err)
 			return nil, false
 		}
 	}
@@ -358,7 +361,9 @@ func (r *repairRunResource) getSegments(segmentCountPerNode int, hasSegmentCount
 	segments := r.appCtx.Config.SegmentCountPerNode
 	if !incrementalRepair || subrangeIncrementalRepair {
 		if hasSegmentCountPerNode {
-			r.logger.Debug(fmt.Sprintf("using given segment count %d instead of configured value %d", segmentCountPerNode, r.appCtx.Config.SegmentCountPerNode))
+			// Java prints the deprecated segmentCount as the "configured value", not the
+			// segmentCountPerNode it replaces; kept as Java has it.
+			r.logger.Debug(fmt.Sprintf("using given segment count %d instead of configured value %d", segmentCountPerNode, r.appCtx.Config.SegmentCount))
 			segments = segmentCountPerNode
 		}
 	} else {
@@ -463,7 +468,7 @@ func (r *repairRunResource) addRepairRun(w http.ResponseWriter, req *http.Reques
 	}
 	status, msg, err := checkRequestForAddRepair(ctx, r.appCtx, q)
 	if err != nil {
-		writeInternalError(w, r.logger, err)
+		writeInternalError(w, r.exceptions, err)
 		return
 	}
 	if status != 0 {
@@ -480,14 +485,14 @@ func (r *repairRunResource) addRepairRun(w http.ResponseWriter, req *http.Reques
 		return
 	}
 	if err != nil {
-		writeInternalError(w, r.logger, err)
+		writeInternalError(w, r.exceptions, err)
 		return
 	}
 
 	// reaperError answers a ReaperException caught by the outer catch: 500 with its message.
 	reaperError := func(err error) {
 		if isUncaughtServiceError(err) {
-			writeInternalError(w, r.logger, err)
+			writeInternalError(w, r.exceptions, err)
 			return
 		}
 		r.logger.Error(err.Error(), "error", err)
@@ -537,7 +542,7 @@ func (r *repairRunResource) addRepairRun(w http.ResponseWriter, req *http.Reques
 	incrementalRepair := r.getIncrementalRepair(incrementalStr, hasIncremental)
 	repairThreadCount, hasThreads, _ := optInt(q, "repairThreadCount")
 	if !hasThreads {
-		repairThreadCount = defaultRepairThreadCount
+		repairThreadCount = r.appCtx.Config.RepairThreadCount
 	}
 
 	builder := core.NewRepairUnitBuilder().
@@ -554,7 +559,7 @@ func (r *repairRunResource) addRepairRun(w http.ResponseWriter, req *http.Reques
 
 	theRepairUnit, found, err := r.repairUnitService.GetOrCreateRepairUnit(ctx, cluster, builder, force)
 	if err != nil {
-		writeInternalError(w, r.logger, err) // Java: runtime exceptions, not caught
+		writeInternalError(w, r.exceptions, err) // Java: runtime exceptions, not caught
 		return
 	}
 	if !found {
@@ -601,7 +606,7 @@ func (r *repairRunResource) addRepairRun(w http.ResponseWriter, req *http.Reques
 func (r *repairRunResource) getRun(w http.ResponseWriter, req *http.Request, id core.UUID) (core.RepairRun, bool) {
 	run, found, err := r.repairRunDao.GetRepairRun(req.Context(), id)
 	if err != nil {
-		writeInternalError(w, r.logger, err)
+		writeInternalError(w, r.exceptions, err)
 		return core.RepairRun{}, false
 	}
 	if !found {
@@ -644,7 +649,7 @@ func (r *repairRunResource) modifyRunState(w http.ResponseWriter, req *http.Requ
 	if isStarting(oldState, newState) || isResuming(oldState, newState) || isRetrying(oldState, newState) {
 		repairing, err := r.isUnitAlreadyRepairing(req.Context(), repairRun)
 		if err != nil {
-			writeInternalError(w, r.logger, err)
+			writeInternalError(w, r.exceptions, err)
 			return
 		}
 		if repairing {
@@ -680,7 +685,7 @@ func (r *repairRunResource) modifyRunState(w http.ResponseWriter, req *http.Requ
 	// IllegalStateException, e.g. aborting a NOT_STARTED run) is not caught.
 	newRun, err := transition(req.Context(), repairRun)
 	if err != nil {
-		writeInternalError(w, r.logger, err)
+		writeInternalError(w, r.exceptions, err)
 		return
 	}
 	writeLocation(w, http.StatusOK, repairRunURI(req, newRun.ID))
@@ -713,7 +718,7 @@ func (r *repairRunResource) modifyRunIntensity(w http.ResponseWriter, req *http.
 	r.logger.Info(fmt.Sprintf("Editing run %s", repairRun.ID))
 	newRun, err := r.appCtx.RepairManager.UpdateRepairRunIntensity(req.Context(), repairRun, intensity)
 	if err != nil {
-		writeInternalError(w, r.logger, err)
+		writeInternalError(w, r.exceptions, err)
 		return
 	}
 	writeLocation(w, http.StatusOK, repairRunURI(req, newRun.ID))
@@ -747,7 +752,7 @@ func (r *repairRunResource) getRepairRun(w http.ResponseWriter, req *http.Reques
 	}
 	status, err := r.getRepairRunStatus(req.Context(), repairRun)
 	if err != nil {
-		writeInternalError(w, r.logger, err)
+		writeInternalError(w, r.exceptions, err)
 		return
 	}
 	_ = writeJSON(w, http.StatusOK, status)
@@ -767,7 +772,7 @@ func (r *repairRunResource) getRepairRunSegments(w http.ResponseWriter, req *htt
 	}
 	segments, err := r.appCtx.Storage.RepairSegmentDao().GetRepairSegmentsForRun(req.Context(), repairRunID)
 	if err != nil {
-		writeInternalError(w, r.logger, err)
+		writeInternalError(w, r.exceptions, err)
 		return
 	}
 	out := make([]view.RepairSegmentJSON, 0, len(segments))
@@ -808,7 +813,7 @@ func (r *repairRunResource) abortRepairRunSegment(w http.ResponseWriter, req *ht
 	default:
 		// Java: Optional.get()'s NoSuchElementException (RGO-30 note) or a storage
 		// RuntimeException, neither caught.
-		writeInternalError(w, r.logger, err)
+		writeInternalError(w, r.exceptions, err)
 	}
 }
 
@@ -833,14 +838,14 @@ func (r *repairRunResource) getRepairRunsForCluster(w http.ResponseWriter, req *
 	r.logger.Debug(fmt.Sprintf("get repair run for cluster called with: cluster_name = %s", clusterName))
 	repairRuns, err := r.prioritisedRuns(req.Context(), clusterName, limit, hasLimit)
 	if err != nil {
-		writeInternalError(w, r.logger, err)
+		writeInternalError(w, r.exceptions, err)
 		return
 	}
 	repairRunViews := make([]view.RepairRunStatus, 0, len(repairRuns))
 	for _, repairRun := range repairRuns {
 		status, err := r.getRepairRunStatus(req.Context(), repairRun)
 		if err != nil {
-			writeInternalError(w, r.logger, err)
+			writeInternalError(w, r.exceptions, err)
 			return
 		}
 		repairRunViews = append(repairRunViews, status)
@@ -929,7 +934,7 @@ func (r *repairRunResource) listRepairRuns(w http.ResponseWriter, req *http.Requ
 	} else {
 		var err error
 		if clusters, err = r.appCtx.Storage.ClusterDao().GetClusters(ctx); err != nil {
-			writeInternalError(w, r.logger, err)
+			writeInternalError(w, r.exceptions, err)
 			return
 		}
 	}
@@ -953,7 +958,7 @@ func (r *repairRunResource) listRepairRuns(w http.ResponseWriter, req *http.Requ
 	}
 	statuses, err := r.getRunStatuses(ctx, repairRuns[:min(len(repairRuns), limit)], desiredStates)
 	if err != nil {
-		writeInternalError(w, r.logger, err)
+		writeInternalError(w, r.exceptions, err)
 		return
 	}
 	runStatuses := make([]view.RepairRunStatus, 0, len(statuses))
@@ -970,7 +975,7 @@ func (r *repairRunResource) listRepairRuns(w http.ResponseWriter, req *http.Requ
 // cluster.get() in the catch throws NoSuchElementException: Dropwizard's 500.
 func (r *repairRunResource) failedFindCluster(w http.ResponseWriter, clusterParam string, hasCluster bool, err error) {
 	if !hasCluster {
-		writeInternalError(w, r.logger, err)
+		writeInternalError(w, r.exceptions, err)
 		return
 	}
 	r.logger.Error("Failed find cluster "+clusterParam, "error", err)
@@ -1021,7 +1026,7 @@ func (r *repairRunResource) deleteRepairRun(w http.ResponseWriter, req *http.Req
 	}
 	runToDelete, found, err := r.repairRunDao.GetRepairRun(ctx, runID)
 	if err != nil {
-		writeInternalError(w, r.logger, err)
+		writeInternalError(w, r.exceptions, err)
 		return
 	}
 	if found {
@@ -1035,7 +1040,7 @@ func (r *repairRunResource) deleteRepairRun(w http.ResponseWriter, req *http.Req
 		}
 		running, err := r.appCtx.Storage.RepairSegmentDao().GetSegmentAmountForRepairRunWithState(ctx, runID, core.SegmentStateRunning)
 		if err != nil {
-			writeInternalError(w, r.logger, err)
+			writeInternalError(w, r.exceptions, err)
 			return
 		}
 		if running > 0 {
@@ -1043,7 +1048,7 @@ func (r *repairRunResource) deleteRepairRun(w http.ResponseWriter, req *http.Req
 			return
 		}
 		if _, _, err := r.repairRunDao.DeleteRepairRun(ctx, runID); err != nil {
-			writeInternalError(w, r.logger, err)
+			writeInternalError(w, r.exceptions, err)
 			return
 		}
 		w.Header().Set("Content-Length", "0")
@@ -1062,7 +1067,7 @@ func (r *repairRunResource) deleteRepairRun(w http.ResponseWriter, req *http.Req
 func (r *repairRunResource) purgeRepairRuns(w http.ResponseWriter, req *http.Request) {
 	purgedRepairs, err := service.NewPurgeService(r.appCtx, r.repairRunDao).PurgeDatabase(req.Context())
 	if err != nil {
-		writeInternalError(w, r.logger, err)
+		writeInternalError(w, r.exceptions, err)
 		return
 	}
 	writeJSONText(w, http.StatusOK, strconv.Itoa(purgedRepairs))

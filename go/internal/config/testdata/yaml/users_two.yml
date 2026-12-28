@@ -1,0 +1,11 @@
+# probe: accessControl.users[0].username, accessControl.users[1].username, accessControl.users[1].roles
+storageType: memory
+hangingRepairTimeoutMins: 30
+incrementalRepair: false
+repairIntensity: 0.9
+repairParallelism: DATACENTER_AWARE
+repairRunThreadCount: 15
+accessControl:
+  users:
+    - {username: a, password: p, roles: [operator]}
+    - {username: b, password: q, roles: [user]}

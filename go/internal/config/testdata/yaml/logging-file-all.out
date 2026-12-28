@@ -1,0 +1,11 @@
+OK
+logging@class=DefaultLoggingFactory
+logging.level@level=INFO
+logging@configure=ok
+logging.appenders[0]@class=FileAppenderFactory
+logging.appenders[0].currentLogFilename=/var/log/reaper.log
+logging.appenders[0].archive=true
+logging.appenders[0].archivedLogFilenamePattern=/var/log/reaper-%d-%i.log.gz
+logging.appenders[0].archivedFileCount=7
+logging.appenders[0].maxFileSize.toBytes()=10485760
+logging.appenders[0].totalSizeCap.toBytes()=1073741824

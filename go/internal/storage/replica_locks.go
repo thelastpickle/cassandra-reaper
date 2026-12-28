@@ -16,14 +16,17 @@ package storage
 
 import (
 	"fmt"
-	"log/slog"
 	"slices"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/thelastpickle/cassandra-reaper/go/internal/core"
+	"github.com/thelastpickle/cassandra-reaper/go/internal/logging"
 )
+
+// replicaLockManagerWithTtlLogger is the Java logger name of the code ported from ReplicaLockManagerWithTtl.
+const replicaLockManagerWithTtlLogger = "io.cassandrareaper.storage.memory.ReplicaLockManagerWithTtl"
 
 // lockInfo is ReplicaLockManagerWithTtl.LockInfo.
 type lockInfo struct {
@@ -96,7 +99,7 @@ func (m *ReplicaLockManager) LockRunningRepairsForNodes(runID, segmentID core.UU
 	replicas = replicaSet(replicas)
 	for _, r := range replicas {
 		if info, ok := m.replicaLocks[replicaLockKey(r, runID)]; ok && info.expiration > now && info.runID == runID {
-			slog.Default().Debug(fmt.Sprintf("One of the replicas is already locked by another segment for runId: %s", runID))
+			logging.For(replicaLockManagerWithTtlLogger).Debug(fmt.Sprintf("One of the replicas is already locked by another segment for runId: %s", runID))
 			return false
 		}
 	}
@@ -138,7 +141,7 @@ func (m *ReplicaLockManager) RenewRunningRepairsForNodes(runID, segmentID core.U
 func (m *ReplicaLockManager) ReleaseRunningRepairsForNodes(runID, segmentID core.UUID, replicas []string) bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	log := slog.Default()
+	log := logging.For(replicaLockManagerWithTtlLogger)
 	replicas = replicaSet(replicas)
 	for _, r := range replicas {
 		log.Debug(fmt.Sprintf("releasing lock for replica: %s", replicaLockKey(r, runID)))

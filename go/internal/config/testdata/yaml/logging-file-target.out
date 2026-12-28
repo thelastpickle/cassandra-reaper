@@ -1,0 +1,11 @@
+ERROR
+logging-file-target.yml has an error:
+  * Unrecognized field at: logging.appenders.[0].target
+    Did you mean?:
+      - layout
+      - archive
+      - threshold
+      - timeZone
+      - logFormat
+        [13 more]
+

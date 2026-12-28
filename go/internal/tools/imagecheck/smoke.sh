@@ -18,7 +18,13 @@
 #   - the real UI is embedded (GET /webui/js/app.js, a public asset, answers 200);
 #   - GET /healthcheck on the admin port answers 200 (the operator's probe);
 #   - the CA bundle is where RHEL's Go and OpenSSL look for it;
-#   - the image's user is 1001:1001 (unless EXPECT_USER says otherwise).
+#   - the image's user is 1001:1001 (unless EXPECT_USER says otherwise);
+#   - Docker-mode logging (CFG-15): Reaper's lines are in the image's pattern
+#     (%-6level [%d] [%t] %logger{5} - %msg %n), and REAPER_LOGGING_LOGGERS raises one logger
+#     to DEBUG and no other;
+#   - JMX_ADDRESS_TRANSLATOR_TYPE set: the container starts and warns that it is ignored;
+#   - a file mounted at /etc/cassandra-reaper/cassandra-reaper.yml is the template Docker mode
+#     renders, as in Java's image (CFG-18): its own console logFormat shows in docker logs.
 #
 # Usage: smoke.sh <image> [extra docker run args...]
 # Env:   APP_PORT, ADMIN_PORT  host ports (default 8080, 8081)
@@ -47,26 +53,36 @@ cleanup() {
 }
 trap cleanup EXIT
 
-docker run -d --name "$NAME" \
-  -e REAPER_HTTP_MANAGEMENT_ENABLE=true \
-  -e REAPER_AUTH_USER=admin \
-  -e REAPER_AUTH_PASSWORD=admin \
-  -e JWT_SECRET=smoke-test-secret-of-at-least-32-bytes-long \
-  -p "$APP_PORT:8080" -p "$ADMIN_PORT:8081" \
-  "$@" "$IMAGE" >/dev/null
+EXTRA_ARGS=("$@")
+# start runs the image as $NAME with the smoke environment, args and the caller's extra args.
+start() {
+  docker run -d --name "$NAME" \
+    -e REAPER_HTTP_MANAGEMENT_ENABLE=true \
+    -e REAPER_AUTH_USER=admin \
+    -e REAPER_AUTH_PASSWORD=admin \
+    -e JWT_SECRET=smoke-test-secret-of-at-least-32-bytes-long \
+    -p "$APP_PORT:8080" -p "$ADMIN_PORT:8081" \
+    "$@" ${EXTRA_ARGS[@]+"${EXTRA_ARGS[@]}"} "$IMAGE" >/dev/null
+}
 
 code() { curl -s -o /dev/null -w '%{http_code}' "$1" || true; }
 
-ping=""
-for _ in $(seq 1 60); do
-  if [ "$(docker inspect -f '{{.State.Running}}' "$NAME" 2>/dev/null)" != true ]; then
-    fail "container exited"
-  fi
-  ping="$(code "http://localhost:$APP_PORT/ping")"
-  [ "$ping" = 204 ] && break
-  sleep 1
-done
-[ "$ping" = 204 ] || fail "GET /ping answered $ping, want 204"
+# wait_ping waits for GET /ping to answer 204, failing if the container exits first.
+wait_ping() {
+  local ping=""
+  for _ in $(seq 1 60); do
+    if [ "$(docker inspect -f '{{.State.Running}}' "$NAME" 2>/dev/null)" != true ]; then
+      fail "container exited"
+    fi
+    ping="$(code "http://localhost:$APP_PORT/ping")"
+    [ "$ping" = 204 ] && return 0
+    sleep 1
+  done
+  fail "GET /ping answered $ping, want 204"
+}
+
+start
+wait_ping
 echo "ok: GET /ping 204"
 
 ui="$(code "http://localhost:$APP_PORT/webui/js/app.js")"
@@ -101,5 +117,55 @@ echo "ok: ownership (system dirs root, Reaper dirs 1001)"
 user="$(docker image inspect -f '{{.Config.User}}' "$IMAGE")"
 [ "$user" = "$EXPECT_USER" ] || fail "image User is '$user', want '$EXPECT_USER'"
 echo "ok: image User $user"
+
+# Docker-mode log format (CFG-15): %logger{5} abbreviates io.cassandrareaper to i.c.
+logs="$(docker logs "$NAME" 2>&1)"
+grep -Eq '^INFO   \[[0-9-]+ [0-9:,]+\] \[main\] i\.c\.ReaperApplication - Initialization complete! $' <<<"$logs" ||
+  fail "no ReaperApplication line in the image's pattern"
+echo "ok: log lines in the image's pattern"
+
+# restart replaces $NAME with a container run with args, and waits for /ping.
+restart() {
+  docker rm -f "$NAME" >/dev/null
+  start "$@"
+  wait_ping
+}
+
+# REAPER_LOGGING_LOGGERS raises ReaperApplication to DEBUG (the console threshold let through):
+# its auto-scheduling DEBUG line shows, and no other logger's DEBUG line.
+restart -e REAPER_LOGGING_LOGGERS='{io.cassandrareaper.ReaperApplication: DEBUG}' \
+  -e REAPER_LOGGING_APPENDERS_CONSOLE_THRESHOLD=DEBUG -e REAPER_AUTO_SCHEDULING_ENABLED=true
+logs="$(docker logs "$NAME" 2>&1)"
+grep -Eq '^DEBUG  \[[^]]+\] \[main\] i\.c\.ReaperApplication - using specified configuration for auto scheduling' <<<"$logs" ||
+  fail "REAPER_LOGGING_LOGGERS: no ReaperApplication DEBUG line"
+other="$(grep -E '^DEBUG ' <<<"$logs" | grep -v '\] i\.c\.ReaperApplication - ' || true)"
+[ -z "$other" ] || fail "REAPER_LOGGING_LOGGERS: DEBUG lines of other loggers: $other"
+echo "ok: REAPER_LOGGING_LOGGERS raises one logger to DEBUG"
+
+# JMX_ADDRESS_TRANSLATOR_TYPE: Java's image fails to start; Go starts and warns (CFG-15).
+restart -e JMX_ADDRESS_TRANSLATOR_TYPE=ec2MultiRegion
+logs="$(docker logs "$NAME" 2>&1)"
+grep -q '^WARN .*JMX_ADDRESS_TRANSLATOR_TYPE is set but ignored by Go Reaper' <<<"$logs" ||
+  fail "JMX_ADDRESS_TRANSLATOR_TYPE: no ignored-variable warning"
+echo "ok: JMX_ADDRESS_TRANSLATOR_TYPE starts, warned"
+
+# A mounted template: the image's own, with a console logFormat of its own (CFG-18).
+template="$(cd "$(dirname "$0")/../../config/image" && pwd)/cassandra-reaper.yml"
+mounted="$(mktemp -d)"
+trap 'cleanup; rm -rf "$mounted"' EXIT
+grep -q '^      logFormat: ${REAPER_LOGGING_APPENDERS_CONSOLE_LOG_FORMAT}$' "$template" ||
+  fail "the template's console logFormat line moved"
+sed 's/^      logFormat: ${REAPER_LOGGING_APPENDERS_CONSOLE_LOG_FORMAT}$/      logFormat: "SMOKE-MOUNTED %-5level %logger - %msg%n"/' \
+  "$template" >"$mounted/cassandra-reaper.yml"
+chmod 755 "$mounted"
+chmod 644 "$mounted/cassandra-reaper.yml" # readable by the image's user, 1001
+restart -v "$mounted/cassandra-reaper.yml:/etc/cassandra-reaper/cassandra-reaper.yml:ro"
+echo "ok: GET /ping 204 with a mounted template"
+logs="$(docker logs "$NAME" 2>&1)"
+grep -q '^SMOKE-MOUNTED WARN  io.cassandrareaper.ReaperApplication - Reaper is ready to get things done!$' <<<"$logs" ||
+  fail "mounted template: no ready line in its logFormat"
+unmounted="$(grep -v -e '^SMOKE-MOUNTED ' -e '^$' <<<"$logs" || true)"
+[ -z "$unmounted" ] || fail "mounted template: lines not in its logFormat: $unmounted"
+echo "ok: the mounted template's logFormat"
 
 echo "PASS: $IMAGE"

@@ -1,0 +1,2 @@
+started: not built
+exception: build: java.lang.reflect.InvocationTargetException / java.lang.IllegalStateException: FileNamePattern [$DIR/reaper.log.old] does not contain a valid DateToken

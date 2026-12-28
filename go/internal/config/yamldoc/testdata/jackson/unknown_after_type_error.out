@@ -1,0 +1,4 @@
+ERROR
+unknown_after_type_error.yml has an error:
+  * Incorrect type of value at: hangingRepairTimeoutMins; is of type: String, expected: int
+

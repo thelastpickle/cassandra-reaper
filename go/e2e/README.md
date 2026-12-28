@@ -72,7 +72,7 @@ Durations on Docker Desktop (12 CPUs, 7.75 GiB), fresh stack: bootstrap 4m24s, d
 Runs of 16 segments per node (48 segments) take about 9 minutes: Reaper starts one segment per
 RepairManager interval (10 s here), as Java does.
 
-Each scenario logs its duration and fails on any `level=ERROR` line (or Go `panic:`) that
+Each scenario logs its duration and fails on any ERROR record (or Go `panic:`) that
 Reaper wrote during the scenario. No ERROR line is expected in any scenario so far; an expected
 one must be listed in the scenario with its reason.
 

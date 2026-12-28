@@ -25,6 +25,7 @@ import (
 	"time"
 
 	"github.com/thelastpickle/cassandra-reaper/go/internal/core"
+	"github.com/thelastpickle/cassandra-reaper/go/internal/logging/loggingtest"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/management"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/management/mgmtapi"
 )
@@ -243,9 +244,7 @@ func trackedSizes(p *Proxy) (jobs, handlers, executors int) {
 func captureLogs(t *testing.T) *lockedBuffer {
 	t.Helper()
 	buf := &lockedBuffer{}
-	prev := slog.Default()
-	slog.SetDefault(slog.New(slog.NewTextHandler(buf, &slog.HandlerOptions{Level: slog.LevelDebug})))
-	t.Cleanup(func() { slog.SetDefault(prev) })
+	loggingtest.Capture(t, slog.NewTextHandler(buf, &slog.HandlerOptions{Level: slog.LevelDebug}))
 	return buf
 }
 

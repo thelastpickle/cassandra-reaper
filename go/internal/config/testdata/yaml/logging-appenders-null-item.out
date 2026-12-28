@@ -1,0 +1,2 @@
+OK
+logging@configure=failed: Cannot invoke "io.dropwizard.logging.common.AppenderFactory.build(ch.qos.logback.classic.LoggerContext, String, io.dropwizard.logging.common.layout.LayoutFactory, io.dropwizard.logging.common.filter.LevelFilterFactory, io.dropwizard.logging.common.async.AsyncAppenderFactory)" because "output" is null

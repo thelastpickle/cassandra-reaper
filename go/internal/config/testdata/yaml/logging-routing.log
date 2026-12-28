@@ -1,0 +1,148 @@
+ROOT INFO  io.dropwizard.core.server.DefaultServerFactory: Registering jersey handler with root path prefix: /
+ROOT INFO  io.dropwizard.core.server.DefaultServerFactory: Registering admin handler with root path prefix: /
+ROOT INFO  io.dropwizard.assets.AssetsBundle: Registering AssetBundle with name: assets for path /webui/*
+NONADD INFO  io.cassandrareaper.ReaperApplication: initializing runner thread pool with 15 threads and 2 repair runners
+NONADD INFO  io.cassandrareaper.ReaperApplication: initializing storage of type: memory
+ROOT INFO  io.cassandrareaper.storage.InitializeStorage: Initializing the database and performing schema migrations
+ROOT INFO  io.cassandrareaper.storage.MemoryStorageFacade: Using memory storage backend with SQLite. Persistence storage path: <store>
+ROOT INFO  io.cassandrareaper.storage.MemoryStorageFacade: Using persistent SQLite mode: <store>/reaper.db
+ROOT INFO  io.cassandrareaper.storage.MemoryStorageFacade: SQLite autocommit enabled: true
+ROOT INFO  io.cassandrareaper.storage.sqlite.SqliteMigrationManager: Initializing new SQLite schema version 1
+ROOT INFO  io.cassandrareaper.storage.sqlite.SqliteMigrationManager: Running migration: /db/sqlite/001_init_schema.sql
+ROOT DEBUG io.cassandrareaper.storage.sqlite.SqliteMigrationManager: Executing SQL statement: CREATE TABLE IF NOT EXISTS schema_version (
+    version INTE
+ROOT DEBUG io.cassandrareaper.storage.sqlite.SqliteMigrationManager: Executing SQL statement: CREATE TABLE IF NOT EXISTS cluster (
+    name TEXT PRIMARY K
+ROOT DEBUG io.cassandrareaper.storage.sqlite.SqliteMigrationManager: Executing SQL statement: CREATE TABLE IF NOT EXISTS repair_unit (
+    id BLOB PRIMARY
+ROOT DEBUG io.cassandrareaper.storage.sqlite.SqliteMigrationManager: Executing SQL statement: CREATE INDEX IF NOT EXISTS idx_repair_unit_cluster_keyspace 
+ROOT DEBUG io.cassandrareaper.storage.sqlite.SqliteMigrationManager: Executing SQL statement: CREATE TABLE IF NOT EXISTS repair_schedule (
+    id BLOB PRI
+ROOT DEBUG io.cassandrareaper.storage.sqlite.SqliteMigrationManager: Executing SQL statement: CREATE INDEX IF NOT EXISTS idx_repair_schedule_unit ON repai
+ROOT DEBUG io.cassandrareaper.storage.sqlite.SqliteMigrationManager: Executing SQL statement: CREATE INDEX IF NOT EXISTS idx_repair_schedule_state ON repa
+ROOT DEBUG io.cassandrareaper.storage.sqlite.SqliteMigrationManager: Executing SQL statement: CREATE INDEX IF NOT EXISTS idx_repair_schedule_next_activati
+ROOT DEBUG io.cassandrareaper.storage.sqlite.SqliteMigrationManager: Executing SQL statement: CREATE TABLE IF NOT EXISTS repair_run (
+    id BLOB PRIMARY 
+ROOT DEBUG io.cassandrareaper.storage.sqlite.SqliteMigrationManager: Executing SQL statement: CREATE INDEX IF NOT EXISTS idx_repair_run_cluster ON repair_
+ROOT DEBUG io.cassandrareaper.storage.sqlite.SqliteMigrationManager: Executing SQL statement: CREATE INDEX IF NOT EXISTS idx_repair_run_unit ON repair_run
+ROOT DEBUG io.cassandrareaper.storage.sqlite.SqliteMigrationManager: Executing SQL statement: CREATE INDEX IF NOT EXISTS idx_repair_run_state ON repair_ru
+ROOT DEBUG io.cassandrareaper.storage.sqlite.SqliteMigrationManager: Executing SQL statement: CREATE INDEX IF NOT EXISTS idx_repair_run_end_time ON repair
+ROOT DEBUG io.cassandrareaper.storage.sqlite.SqliteMigrationManager: Executing SQL statement: CREATE TABLE IF NOT EXISTS repair_segment (
+    id BLOB PRIM
+ROOT DEBUG io.cassandrareaper.storage.sqlite.SqliteMigrationManager: Executing SQL statement: CREATE INDEX IF NOT EXISTS idx_repair_segment_run ON repair_
+ROOT DEBUG io.cassandrareaper.storage.sqlite.SqliteMigrationManager: Executing SQL statement: CREATE INDEX IF NOT EXISTS idx_repair_segment_state ON repai
+ROOT DEBUG io.cassandrareaper.storage.sqlite.SqliteMigrationManager: Executing SQL statement: CREATE INDEX IF NOT EXISTS idx_repair_segment_unit ON repair
+ROOT DEBUG io.cassandrareaper.storage.sqlite.SqliteMigrationManager: Executing SQL statement: CREATE TABLE IF NOT EXISTS diag_event_subscription (
+    id 
+ROOT DEBUG io.cassandrareaper.storage.sqlite.SqliteMigrationManager: Executing SQL statement: CREATE INDEX IF NOT EXISTS idx_diag_event_subscription_clust
+ROOT DEBUG io.cassandrareaper.storage.sqlite.SqliteMigrationManager: Executed 19 SQL statements successfully
+ROOT INFO  io.cassandrareaper.storage.sqlite.SqliteMigrationManager: Migration 1 completed successfully
+ROOT INFO  io.cassandrareaper.storage.sqlite.SqliteMigrationManager: SQLite schema initialization complete
+NONADD INFO  io.cassandrareaper.ReaperApplication: no management connection factory given in context, creating default
+NONADD INFO  io.cassandrareaper.ReaperApplication: HTTP management connection config not set, or set disabled. Creating JMX connection factory instead
+NONADD INFO  io.cassandrareaper.ReaperApplication: creating and registering health checks
+NONADD INFO  io.cassandrareaper.ReaperApplication: creating resources and registering endpoints
+NONADD WARN  io.cassandrareaper.ReaperApplication: ACCESS CONTROL: No accessControl configuration found - authentication disabled!
+ROOT INFO  io.cassandrareaper.service.SchedulingManager: Starting new SchedulingManager instance
+NONADD INFO  io.cassandrareaper.ReaperApplication: resuming pending repair runs
+NONADD INFO  io.cassandrareaper.ReaperApplication: Initialization complete!
+NONADD WARN  io.cassandrareaper.ReaperApplication: Reaper is ready to get things done!
+NONADD INFO  io.cassandrareaper.ReaperApplication: Purged 0 repair runs from history
+ROOT INFO  io.dropwizard.core.server.ServerFactory: Starting cassandra-reaper
+_________                                          .___               __________
+\_   ___ \_____    ______ ___________    ____    __| _/___________    \______   \ ____ _____  ______   ___________
+/    \  \/\__  \  /  ___//  ___/\__  \  /    \  / __ |\_  __ \__  \    |       _// __ \\__  \ \____ \_/ __ \_  __ \
+\     \____/ __ \_\___ \ \___ \  / __ \|   |  \/ /_/ | |  | \// __ \_  |    |   \  ___/ / __ \|  |_> >  ___/|  | \/
+ \______  (____  /____  >____  >(____  /___|  /\____ | |__|  (____  /  |____|_  /\___  >____  /   __/ \___  >__|
+        \/     \/     \/     \/      \/     \/      \/            \/          \/     \/     \/|__|        \/
+ROOT DEBUG io.dropwizard.lifecycle.setup.LifecycleEnvironment: managed objects = [io.dropwizard.lifecycle.ExecutorServiceManager@681c0ae6(TimeBoundHealthCheck-pool-%d), io.cassandrareaper.storage.MemoryStorageFacade@73ca34e7, io.dropwizard.lifecycle.ExecutorServiceManager@4d98e41b(RepairRunner), io.dropwizard.lifecycle.ExecutorServiceManager@5ed5b321(SnapshotService), io.dropwizard.client.HttpClientBuilder$2@5696c927, io.dropwizard.lifecycle.ExecutorServiceManager@7459a21e(Diagnostics), io.dropwizard.lifecycle.ExecutorServiceManager@7eeb38b2(ReaperApplication-scheduler)]
+ROOT INFO  org.eclipse.jetty.server.Server: jetty-12.1.10; built: 2026-05-31T04:45:52.925Z; git: 986024525891c2c20ff08c58ba300dc3b9847586; jvm 17+35-2724
+ADD INFO  org.eclipse.jetty.server.Server: jetty-12.1.10; built: 2026-05-31T04:45:52.925Z; git: 986024525891c2c20ff08c58ba300dc3b9847586; jvm 17+35-2724
+ADD INFO  org.eclipse.jetty.server.handler.ContextHandler: Started idj.MutableServletContextHandler@87d9a01{ROOT,/,b=null,a=AVAILABLE,h=idrl.LogbackAccessRequestLogAwareHandler@7e5b621b{STARTED}}
+ROOT INFO  org.eclipse.jetty.server.handler.ContextHandler: Started idj.MutableServletContextHandler@87d9a01{ROOT,/,b=null,a=AVAILABLE,h=idrl.LogbackAccessRequestLogAwareHandler@7e5b621b{STARTED}}
+ROOT WARN  org.eclipse.jetty.util.DeprecationWarning: Using @Deprecated Class org.eclipse.jetty.ee10.servlets.CrossOriginFilter
+ROOT DEBUG io.dropwizard.jersey.DropwizardResourceConfig: resources = org.glassfish.jersey.server.model.Resource, org.glassfish.jersey.server.model.Resource, org.glassfish.jersey.server.model.Resource, org.glassfish.jersey.server.model.Resource, org.glassfish.jersey.server.model.Resource, org.glassfish.jersey.server.model.Resource, org.glassfish.jersey.server.model.Resource, org.glassfish.jersey.server.model.Resource, org.glassfish.jersey.server.model.Resource, org.glassfish.jersey.server.model.Resource
+ROOT DEBUG io.dropwizard.jersey.DropwizardResourceConfig: providers = io.dropwizard.jersey.guava.OptionalMessageBodyWriter, io.cassandrareaper.resources.DiagEventSubscriptionResource, io.dropwizard.jersey.DropwizardResourceConfig$SpecificBinder642fbe66-df0b-424e-862a-90f65de23f20, io.dropwizard.jersey.DropwizardResourceConfig$SpecificBinder4966a2ce-e0aa-416d-b121-d2d871a7b610, io.dropwizard.jersey.optional.OptionalLongMessageBodyWriter, io.dropwizard.jersey.caching.CacheControlledResponseFeature, io.cassandrareaper.resources.RepairRunResource, org.glassfish.jersey.media.sse.internal.SseEventSinkValueParamProvider, io.dropwizard.jersey.params.AbstractParamConverterProvider, io.dropwizard.jersey.optional.OptionalMessageBodyWriter, io.cassandrareaper.resources.ReaperResource, org.glassfish.jersey.media.sse.OutboundEventWriter, org.glassfish.jersey.server.wadl.WadlFeature, io.dropwizard.jersey.DropwizardResourceConfig$SpecificBinder34c82fc3-8b6a-4d58-8457-eb8a9155e3ad, io.dropwizard.jersey.optional.OptionalIntMessageBodyWriter, io.dropwizard.core.validation.InjectValidatorFeature, io.dropwizard.jersey.DropwizardResourceConfig.MetricRegistryBinder, org.glassfish.jersey.media.sse.SseFeature, io.dropwizard.jersey.DropwizardResourceConfig$SpecificBinderc1a1342e-cfaf-422e-9f46-d77e51f2a18a, org.glassfish.jersey.server.validation.ValidationFeature, io.dropwizard.jersey.optional.OptionalDoubleMessageBodyWriter, io.cassandrareaper.resources.PingResource, io.dropwizard.jersey.DropwizardResourceConfig$SpecificBinder5ab55b38-3c10-47d1-bacd-22950f87281a, org.glassfish.jersey.servlet.WebComponent.WebComponentBinder, org.glassfish.jersey.server.validation.internal.ValidationBinder, null, io.cassandrareaper.resources.RepairScheduleResource, org.glassfish.jersey.media.sse.internal.SseBinder, io.dropwizard.jersey.validation.FuzzyEnumParamConverterProvider, com.codahale.metrics.jersey3.InstrumentedResourceMethodApplicationListener, io.dropwizard.jersey.jackson.JacksonMessageBodyProvider, io.dropwizard.jersey.DropwizardResourceConfig.ComponentLoggingListener, io.dropwizard.jersey.DropwizardResourceConfig$SpecificBinder378d594d-41b2-4a6b-a3fe-8ee85e1fabae, io.dropwizard.jersey.jackson.JacksonFeature, io.cassandrareaper.resources.ClusterResource, io.cassandrareaper.resources.DiagEventSseResource, io.dropwizard.jersey.guava.OptionalParamBinder, io.dropwizard.jersey.DropwizardResourceConfig$SpecificBinder6460f8d8-d053-479e-849e-edf331a7fd59, io.cassandrareaper.resources.SnapshotResource, io.dropwizard.jersey.DropwizardResourceConfig$SpecificBinder11c5c1a1-7ed7-4bb5-9ee3-903b70d77f6d, io.dropwizard.core.setup.ExceptionMapperBinder, io.cassandrareaper.resources.CryptoResource, io.dropwizard.jersey.sessions.SessionFactoryProvider.Binder, io.dropwizard.jersey.DropwizardResourceConfig$SpecificBinderc2692632-ce64-492f-936e-d5ebb7b62435, io.cassandrareaper.resources.NodeStatsResource, io.dropwizard.jersey.DropwizardResourceConfig$SpecificBinder614261c0-3b77-4d3d-930e-bcd91e092b9e, io.dropwizard.jersey.validation.HibernateValidationBinder
+ROOT INFO  io.dropwizard.jersey.DropwizardResourceConfig: The following paths were found for the configured resources:
+
+    GET     /cluster (io.cassandrareaper.resources.ClusterResource)
+    POST    /cluster (io.cassandrareaper.resources.ClusterResource)
+    POST    /cluster/auth (io.cassandrareaper.resources.ClusterResource)
+    PUT     /cluster/auth/{cluster_name} (io.cassandrareaper.resources.ClusterResource)
+    DELETE  /cluster/{cluster_name} (io.cassandrareaper.resources.ClusterResource)
+    GET     /cluster/{cluster_name} (io.cassandrareaper.resources.ClusterResource)
+    PUT     /cluster/{cluster_name} (io.cassandrareaper.resources.ClusterResource)
+    GET     /cluster/{cluster_name}/tables (io.cassandrareaper.resources.ClusterResource)
+    GET     /crypto/encrypt/{text} (io.cassandrareaper.resources.CryptoResource)
+    GET     /diag_event/sse_listen/{id} (io.cassandrareaper.resources.DiagEventSseResource)
+    GET     /diag_event/subscription (io.cassandrareaper.resources.DiagEventSubscriptionResource)
+    POST    /diag_event/subscription (io.cassandrareaper.resources.DiagEventSubscriptionResource)
+    GET     /diag_event/subscription/adhoc (io.cassandrareaper.resources.DiagEventSubscriptionResource)
+    GET     /diag_event/subscription/pollers (io.cassandrareaper.resources.DiagEventSubscriptionResource)
+    DELETE  /diag_event/subscription/{id} (io.cassandrareaper.resources.DiagEventSubscriptionResource)
+    GET     /diag_event/subscription/{id} (io.cassandrareaper.resources.DiagEventSubscriptionResource)
+    GET     /node/clientRequestLatencies/{clusterName}/{host} (io.cassandrareaper.resources.NodeStatsResource)
+    GET     /node/compactions/{clusterName}/{host} (io.cassandrareaper.resources.NodeStatsResource)
+    GET     /node/dropped/{clusterName}/{host} (io.cassandrareaper.resources.NodeStatsResource)
+    GET     /node/tokens/{clusterName}/{host} (io.cassandrareaper.resources.NodeStatsResource)
+    GET     /node/tpstats/{clusterName}/{host} (io.cassandrareaper.resources.NodeStatsResource)
+    GET     /ping (io.cassandrareaper.resources.PingResource)
+    HEAD    /ping (io.cassandrareaper.resources.PingResource)
+    GET     /reaper/datacenterAvailability (io.cassandrareaper.resources.ReaperResource)
+    GET     /repair_run (io.cassandrareaper.resources.RepairRunResource)
+    POST    /repair_run (io.cassandrareaper.resources.RepairRunResource)
+    GET     /repair_run/cluster/{clusterName} (io.cassandrareaper.resources.RepairRunResource)
+    POST    /repair_run/purge (io.cassandrareaper.resources.RepairRunResource)
+    DELETE  /repair_run/{id} (io.cassandrareaper.resources.RepairRunResource)
+    GET     /repair_run/{id} (io.cassandrareaper.resources.RepairRunResource)
+    PUT     /repair_run/{id}/intensity/{intensity} (io.cassandrareaper.resources.RepairRunResource)
+    GET     /repair_run/{id}/segments (io.cassandrareaper.resources.RepairRunResource)
+    POST    /repair_run/{id}/segments/abort/{segment_id} (io.cassandrareaper.resources.RepairRunResource)
+    PUT     /repair_run/{id}/state/{state} (io.cassandrareaper.resources.RepairRunResource)
+    GET     /repair_schedule (io.cassandrareaper.resources.RepairScheduleResource)
+    POST    /repair_schedule (io.cassandrareaper.resources.RepairScheduleResource)
+    GET     /repair_schedule/cluster/{cluster_name} (io.cassandrareaper.resources.RepairScheduleResource)
+    POST    /repair_schedule/start/{id} (io.cassandrareaper.resources.RepairScheduleResource)
+    GET     /repair_schedule/{clusterName}/{id}/percent_repaired (io.cassandrareaper.resources.RepairScheduleResource)
+    DELETE  /repair_schedule/{id} (io.cassandrareaper.resources.RepairScheduleResource)
+    GET     /repair_schedule/{id} (io.cassandrareaper.resources.RepairScheduleResource)
+    PATCH   /repair_schedule/{id} (io.cassandrareaper.resources.RepairScheduleResource)
+    PUT     /repair_schedule/{id} (io.cassandrareaper.resources.RepairScheduleResource)
+    GET     /snapshot/cluster/{clusterName} (io.cassandrareaper.resources.SnapshotResource)
+    POST    /snapshot/cluster/{clusterName} (io.cassandrareaper.resources.SnapshotResource)
+    GET     /snapshot/cluster/{clusterName}/{host} (io.cassandrareaper.resources.SnapshotResource)
+    POST    /snapshot/cluster/{clusterName}/{host} (io.cassandrareaper.resources.SnapshotResource)
+    DELETE  /snapshot/cluster/{clusterName}/{host}/{snapshotName} (io.cassandrareaper.resources.SnapshotResource)
+    DELETE  /snapshot/cluster/{clusterName}/{snapshotName} (io.cassandrareaper.resources.SnapshotResource)
+
+ROOT INFO  io.dropwizard.core.setup.AdminEnvironment: tasks = 
+
+    POST    /tasks/log-level (io.dropwizard.servlets.tasks.LogConfigurationTask)
+    POST    /tasks/gc (io.dropwizard.servlets.tasks.GarbageCollectionTask)
+
+ROOT DEBUG io.dropwizard.core.setup.AdminEnvironment: health checks = [deadlocks, reaper]
+ADD INFO  org.eclipse.jetty.server.handler.ContextHandler: Started idj.MutableServletContextHandler@1fee4278{ROOT,/,b=null,a=AVAILABLE,h=oeje10s.ServletHandler@51132514{STARTED}}
+ROOT INFO  org.eclipse.jetty.server.handler.ContextHandler: Started idj.MutableServletContextHandler@1fee4278{ROOT,/,b=null,a=AVAILABLE,h=oeje10s.ServletHandler@51132514{STARTED}}
+14:50:37,037 |-INFO in LogbackAccessRequestLog - Found logback-access-jetty12 version 2.0.12
+14:50:37,037 |-INFO in LogbackAccessRequestLog - Found logback-core version 1.5.34
+14:50:37,037 |-INFO in LogbackAccessRequestLog - Found logback-access-common version 2.0.12
+14:50:37,038 |-WARN in LogbackAccessRequestLog - For logback-core, expected version 1.5.32 but found 1.5.34
+
+ADD INFO  org.eclipse.jetty.server.AbstractConnector: Started application@77cb452c{HTTP/1.1, (http/1.1)}{0.0.0.0:18080}
+ROOT INFO  org.eclipse.jetty.server.AbstractConnector: Started application@77cb452c{HTTP/1.1, (http/1.1)}{0.0.0.0:18080}
+ADD INFO  org.eclipse.jetty.server.AbstractConnector: Started admin@2213639b{HTTP/1.1, (http/1.1)}{0.0.0.0:18081}
+ROOT INFO  org.eclipse.jetty.server.AbstractConnector: Started admin@2213639b{HTTP/1.1, (http/1.1)}{0.0.0.0:18081}
+ADD INFO  org.eclipse.jetty.server.Server: Started oejs.Server@60816371{STARTING}[12.1.10,sto=30000] @737ms
+ROOT INFO  org.eclipse.jetty.server.Server: Started oejs.Server@60816371{STARTING}[12.1.10,sto=30000] @737ms
+[0:0:0:0:0:0:0:1] - - [24/Dec/2026:13:50:37 +0000] "GET /ping HTTP/1.1" 204 0 "-" "curl/8.7.1" 109
+[0:0:0:0:0:0:0:1] - - [24/Dec/2026:13:50:37 +0000] "GET /ping HTTP/1.1" 204 0 "-" "curl/8.7.1" 3
+ROOT DEBUG io.cassandrareaper.service.SchedulingManager: Checking for repair schedules...
+ADD INFO  org.eclipse.jetty.server.Server: Stopped oejs.Server@60816371{STOPPING}[12.1.10,sto=30000]
+ROOT INFO  org.eclipse.jetty.server.Server: Stopped oejs.Server@60816371{STOPPING}[12.1.10,sto=30000]
+ADD INFO  org.eclipse.jetty.server.Server: Shutdown oejs.Server@60816371{STOPPING}[12.1.10,sto=30000]
+ROOT INFO  org.eclipse.jetty.server.Server: Shutdown oejs.Server@60816371{STOPPING}[12.1.10,sto=30000]
+ADD INFO  org.eclipse.jetty.server.AbstractConnector: Stopped application@77cb452c{HTTP/1.1, (http/1.1)}{0.0.0.0:18080}
+ROOT INFO  org.eclipse.jetty.server.AbstractConnector: Stopped application@77cb452c{HTTP/1.1, (http/1.1)}{0.0.0.0:18080}
+ADD INFO  org.eclipse.jetty.server.AbstractConnector: Stopped admin@2213639b{HTTP/1.1, (http/1.1)}{0.0.0.0:18081}
+ROOT INFO  org.eclipse.jetty.server.AbstractConnector: Stopped admin@2213639b{HTTP/1.1, (http/1.1)}{0.0.0.0:18081}
+ROOT INFO  io.cassandrareaper.storage.MemoryStorageFacade: SQLite connection closed

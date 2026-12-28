@@ -1,0 +1,4 @@
+ERROR
+server-https-ocsp-bad.yml has an error:
+  * Incorrect type of value at: server.applicationConnectors.[0].ocspResponderUrl; is of type: String, expected: URI
+

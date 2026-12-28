@@ -23,14 +23,17 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
-	"log/slog"
 	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
 
 	"github.com/thelastpickle/cassandra-reaper/go/internal/core"
+	"github.com/thelastpickle/cassandra-reaper/go/internal/logging"
 )
+
+// sqliteHelperLogger is the Java logger name of the code ported from SqliteHelper.
+const sqliteHelperLogger = "io.cassandrareaper.storage.sqlite.SqliteHelper"
 
 const millisPerDay = 86400000
 
@@ -245,7 +248,7 @@ func parseJSON(s sql.NullString, v any) bool {
 }
 
 func warnDeserialize(text string, err error) {
-	slog.Default().Warn(fmt.Sprintf("Failed to deserialize JSON: %s", text), "error", err)
+	logging.For(sqliteHelperLogger).Warn(fmt.Sprintf("Failed to deserialize JSON: %s", text), "error", err)
 }
 
 const upperHex = "0123456789ABCDEF"

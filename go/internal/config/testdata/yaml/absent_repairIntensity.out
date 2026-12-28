@@ -1,0 +1,4 @@
+ERROR
+absent_repairIntensity.yml has an error:
+  * repairIntensity must not be null
+

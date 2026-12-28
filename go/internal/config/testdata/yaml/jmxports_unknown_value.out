@@ -1,0 +1,4 @@
+ERROR
+jmxports_unknown_value.yml has an error:
+  * Incorrect type of value at: jmxPorts.h1; is of type: String, expected: Integer
+

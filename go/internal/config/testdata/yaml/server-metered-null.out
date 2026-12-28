@@ -1,0 +1,4 @@
+ERROR
+server-metered-null.yml has an error:
+  * server.responseMeteredLevel must not be null
+

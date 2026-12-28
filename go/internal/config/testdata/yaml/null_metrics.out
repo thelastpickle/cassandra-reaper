@@ -1,0 +1,4 @@
+ERROR
+null_metrics.yml has an error:
+  * metrics must not be null
+

@@ -1,0 +1,2 @@
+OK
+server.getRequestLogFactory().appenders=[io.dropwizard.logging.common.FileAppenderFactory@303524fb]

@@ -1,0 +1,2 @@
+OK
+logging@configure=failed: Cannot invoke "io.dropwizard.logging.common.ConsoleAppenderFactory$ConsoleStream.get()" because "this.target" is null

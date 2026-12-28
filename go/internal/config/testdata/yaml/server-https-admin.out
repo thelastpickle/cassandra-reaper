@@ -1,0 +1,18 @@
+OK
+server.adminConnectors[0]@class=HttpsConnectorFactory
+server.adminConnectors[0].port=8444
+server.adminConnectors[0].bindHost=null
+server.adminConnectors[0].keyStorePath=/k
+server.adminConnectors[0].keyStorePassword=p
+server.adminConnectors[0].keyStoreType=JKS
+server.adminConnectors[0].trustStorePath=null
+server.adminConnectors[0].trustStorePassword=null
+server.adminConnectors[0].trustStoreType=JKS
+server.adminConnectors[0].certAlias=null
+server.adminConnectors[0].needClientAuth=null
+server.adminConnectors[0].wantClientAuth=null
+server.adminConnectors[0].disableSniHostCheck=false
+server.adminConnectors[0].supportedProtocols=null
+server.adminConnectors[0].supportedCipherSuites=null
+server.adminConnectors[0].excludedProtocols=[SSL.*, TLSv1, TLSv1\.1]
+server.adminConnectors[0].excludedCipherSuites=null

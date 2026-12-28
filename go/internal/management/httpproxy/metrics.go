@@ -20,7 +20,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"log/slog"
 	"net"
 	"net/http"
 	"net/url"
@@ -30,8 +29,12 @@ import (
 	"time"
 
 	"github.com/thelastpickle/cassandra-reaper/go/internal/core"
+	"github.com/thelastpickle/cassandra-reaper/go/internal/logging"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/management"
 )
+
+// httpMetricsProxyLogger is the Java logger name of the code ported from HttpMetricsProxy.
+const httpMetricsProxyLogger = "io.cassandrareaper.management.http.HttpMetricsProxy"
 
 const (
 	threadPoolMetricsPrefix           = "org_apache_cassandra_metrics_thread_pools"
@@ -129,7 +132,7 @@ func (m *MetricsProxy) metricsURL(metricNamePrefix string) string {
 // Java: HttpMetricsProxy.collectMetrics
 func (m *MetricsProxy) collectMetrics(ctx context.Context, metricNamePrefix string, keyspaceName *string) ([]management.GenericMetric, error) {
 	u := m.metricsURL(metricNamePrefix)
-	slog.Debug("Collecting metrics from", "url", u)
+	logging.For(httpMetricsProxyLogger).Debug("Collecting metrics from", "url", u)
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
 	if err != nil {
 		return nil, err

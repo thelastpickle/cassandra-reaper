@@ -1,0 +1,11 @@
+ERROR
+merge_plain.yml has an error:
+  * Unrecognized field at: autoScheduling.<<
+    Did you mean?:
+      - enabled
+      - adaptive
+      - incremental
+      - excludedClusters
+      - excludedKeyspaces
+        [6 more]
+

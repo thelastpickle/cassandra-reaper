@@ -14,6 +14,8 @@ import (
 
 	"github.com/pavlo-v-chernykh/keystore-go/v4"
 	"software.sslmate.com/src/go-pkcs12"
+
+	"github.com/thelastpickle/cassandra-reaper/go/internal/logging/loggingtest"
 )
 
 // mTLSServer starts an HTTPS server that requires a client certificate signed by testdata/ca.pem.
@@ -33,6 +35,7 @@ func mTLSServer(t *testing.T, serverCert string) *httptest.Server {
 	if serverCert != "" {
 		srv.TLS.Certificates = []tls.Certificate{testKeyPair(t, serverCert)}
 	}
+	srv.Config.ErrorLog = loggingtest.ServerErrorLog()
 	srv.StartTLS()
 	t.Cleanup(srv.Close)
 	return srv

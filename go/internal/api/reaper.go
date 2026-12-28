@@ -6,18 +6,24 @@ package api
 
 import (
 	"errors"
+	"log/slog"
 	"net/http"
 
+	"github.com/thelastpickle/cassandra-reaper/go/internal/logging"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/service"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/storage"
 )
+
+// nodeStatsResourceLogger is the Java logger of NodeStatsResource, whose listTokens this file
+// ports. ReaperResource itself logs nothing (its LOG is SnapshotResource's, unused).
+const nodeStatsResourceLogger = "io.cassandrareaper.resources.NodeStatsResource"
 
 // registerReaperResource registers ReaperResource and NodeStatsResource.listTokens with their
 // @RolesAllowed.
 func registerReaperResource(s *Server, app *service.AppContext) {
 	read := s.Auth().RolesAllowed("user", "operator")
 	s.HandleApp("GET /reaper/datacenterAvailability", read(datacenterAvailabilityHandler(app)))
-	s.HandleApp("GET /node/tokens/{clusterName}/{host}", read(listTokensHandler(s, app)))
+	s.HandleApp("GET /node/tokens/{clusterName}/{host}", read(listTokensHandler(logging.Named(s.root, nodeStatsResourceLogger), app)))
 }
 
 // datacenterAvailabilityHandler answers {"datacenterAvailability":"<ALL|LOCAL|EACH|SIDECAR>"}.
@@ -42,11 +48,11 @@ const javaNullClusterMessage = `Cannot invoke "io.cassandrareaper.core.Cluster.g
 // lists as sets.
 //
 // Java: NodeStatsResource.listTokens
-func listTokensHandler(s *Server, app *service.AppContext) http.Handler {
+func listTokensHandler(logger *slog.Logger, app *service.AppContext) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
 		fail := func(msg string, err error) {
-			s.logger.Error(msg, "error", err)
+			logger.Error(msg, "error", err)
 			writeText(w, http.StatusInternalServerError, "application/json", msg)
 		}
 		// Java's checkState(clusterName non-empty) cannot fail: the route needs a non-empty

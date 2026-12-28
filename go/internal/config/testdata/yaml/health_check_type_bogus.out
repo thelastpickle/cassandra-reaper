@@ -1,0 +1,4 @@
+ERROR
+health_check_type_bogus.yml has an error:
+  * Incorrect type of value at: health.healthChecks.[0].type; is of type: String, expected: HealthCheckType
+

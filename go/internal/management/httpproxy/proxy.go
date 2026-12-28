@@ -22,7 +22,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log/slog"
 	"math/big"
 	"net"
 	"slices"
@@ -32,9 +31,13 @@ import (
 
 	"github.com/thelastpickle/cassandra-reaper/go/internal/api/view"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/core"
+	"github.com/thelastpickle/cassandra-reaper/go/internal/logging"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/management"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/management/mgmtapi"
 )
+
+// httpCassandraManagementProxyLogger is the Java logger name of the code ported from HttpCassandraManagementProxy.
+const httpCassandraManagementProxyLogger = "io.cassandrareaper.management.http.HttpCassandraManagementProxy"
 
 // Proxy talks to one node's Management API.
 type Proxy struct {
@@ -106,7 +109,7 @@ func (p *Proxy) GetHost() string {
 func (p *Proxy) GetTokens(ctx context.Context) []*big.Int {
 	endpointStates, err := p.endpointStates(ctx)
 	if err != nil {
-		slog.Default().Error("Failed to retrieve endpoint states", "error", err)
+		logging.For(httpCassandraManagementProxyLogger).Error("Failed to retrieve endpoint states", "error", err)
 		return []*big.Int{}
 	}
 	tokenList := []*big.Int{}
@@ -119,7 +122,7 @@ func (p *Proxy) GetTokens(ctx context.Context) []*big.Int {
 			n, ok := new(big.Int).SetString(token, 10)
 			if !ok {
 				// Java's NumberFormatException escapes; see the file header.
-				slog.Default().Error("Failed to parse token from endpoint states", "token", token)
+				logging.For(httpCassandraManagementProxyLogger).Error("Failed to parse token from endpoint states", "token", token)
 				return []*big.Int{}
 			}
 			tokenList = append(tokenList, n)
@@ -134,7 +137,7 @@ func (p *Proxy) GetTokens(ctx context.Context) []*big.Int {
 func (p *Proxy) GetRangeToEndpointMap(ctx context.Context, keyspace string) (management.RangeToEndpoints, error) {
 	resp, _, err := p.api().GetRangeToEndpointMapV2(ctx).KeyspaceName(keyspace).Execute() //nolint:bodyclose // Execute has already read and closed the body (mgmtapi/api_default.go)
 	if err != nil {
-		slog.Default().Error("Failed to retrieve token range to endpoint mapping", "error", err)
+		logging.For(httpCassandraManagementProxyLogger).Error("Failed to retrieve token range to endpoint mapping", "error", err)
 		return nil, fmt.Errorf("Failed to retrieve token range to endpoint mapping: %w", err) //lint:ignore ST1005 Java's log message
 	}
 	if resp == nil {
@@ -183,7 +186,7 @@ func (p *Proxy) GetLocalEndpoint(ctx context.Context) (string, error) {
 func (p *Proxy) GetEndpointToHostID(ctx context.Context) map[string]string {
 	endpoints, err := p.endpointStates(ctx)
 	if err != nil {
-		slog.Default().Error("Failed to retrieve endpoint states - does the HTTP proxy have connectivity?", "error", err)
+		logging.For(httpCassandraManagementProxyLogger).Error("Failed to retrieve endpoint states - does the HTTP proxy have connectivity?", "error", err)
 		return map[string]string{}
 	}
 	m := make(map[string]string, len(entity(endpoints)))
@@ -192,12 +195,12 @@ func (p *Proxy) GetEndpointToHostID(ctx context.Context) map[string]string {
 		hostID, ok := i["HOST_ID"]
 		if !ok {
 			// Java's Collectors.toMap throws NullPointerException; see the file header.
-			slog.Default().Error("Endpoint state has no HOST_ID", "endpoint", ip)
+			logging.For(httpCassandraManagementProxyLogger).Error("Endpoint state has no HOST_ID", "endpoint", ip)
 			return map[string]string{}
 		}
 		if _, dup := m[ip]; dup {
 			// Java's Collectors.toMap throws IllegalStateException; see the file header.
-			slog.Default().Error(fmt.Sprintf("Duplicate key %s in endpoint states", ip))
+			logging.For(httpCassandraManagementProxyLogger).Error(fmt.Sprintf("Duplicate key %s in endpoint states", ip))
 			return map[string]string{}
 		}
 		m[ip] = hostID
@@ -213,7 +216,7 @@ func (p *Proxy) GetPartitioner(ctx context.Context) (string, error) {
 		err = errors.New("no endpoint states")
 	}
 	if err != nil {
-		slog.Default().Error("Failed to retrieve partitioner", "error", err)
+		logging.For(httpCassandraManagementProxyLogger).Error("Failed to retrieve partitioner", "error", err)
 		return "", fmt.Errorf("Failed to retrieve partitioner: %w", err) //lint:ignore ST1005 Java's log message
 	}
 	return entity(endpointStates)[0]["PARTITIONER"], nil
@@ -224,22 +227,22 @@ func (p *Proxy) GetClusterName(ctx context.Context) string {
 	// Cluster name is part of Endpoint States.
 	endpoints, err := p.endpointStates(ctx)
 	if err != nil {
-		slog.Default().Error("Failed to retrieve Cluster Name from Endpoint states data", "error", err)
+		logging.For(httpCassandraManagementProxyLogger).Error("Failed to retrieve Cluster Name from Endpoint states data", "error", err)
 		return ""
 	}
 	if endpoints == nil {
-		slog.Default().Error("No endpoint state data retrieved.")
+		logging.For(httpCassandraManagementProxyLogger).Error("No endpoint state data retrieved.")
 		return ""
 	}
 	states := entity(endpoints)
 	if len(states) == 0 {
-		slog.Default().Error("Endpoint state data was null or empty:\n" + toJSON(endpoints))
+		logging.For(httpCassandraManagementProxyLogger).Error("Endpoint state data was null or empty:\n" + toJSON(endpoints))
 		return ""
 	}
 	// cluster name should be the same for all states
 	clusterName, ok := states[0]["CLUSTER_NAME"]
 	if !ok {
-		slog.Default().Error("Endpoint state data did not contain a CLuster Name:\n" + toJSON(endpoints))
+		logging.For(httpCassandraManagementProxyLogger).Error("Endpoint state data did not contain a CLuster Name:\n" + toJSON(endpoints))
 	}
 	return clusterName
 }
@@ -256,7 +259,7 @@ func toJSON(v any) string {
 func (p *Proxy) GetKeyspaces(ctx context.Context) []string {
 	keyspaces, _, err := p.api().ListKeyspaces(ctx).KeyspaceName("").Execute() //nolint:bodyclose // Execute has already read and closed the body (mgmtapi/api_default.go)
 	if err != nil {
-		slog.Default().Error("Failed to list keyspaces", "error", err)
+		logging.For(httpCassandraManagementProxyLogger).Error("Failed to list keyspaces", "error", err)
 		return []string{}
 	}
 	if keyspaces == nil {
@@ -314,14 +317,14 @@ func (p *Proxy) IsRepairRunning(context.Context) (bool, error) {
 // Java: HttpCassandraManagementProxy.cancelAllRepairs
 func (p *Proxy) CancelAllRepairs(ctx context.Context) {
 	if _, _, err := p.api().DeleteRepairsV2(ctx).Execute(); err != nil { //nolint:bodyclose // Execute has already read and closed the body (mgmtapi/api_default.go)
-		slog.Default().Error("Failed to cancel all repairs", "error", err)
+		logging.For(httpCassandraManagementProxyLogger).Error("Failed to cancel all repairs", "error", err)
 	}
 }
 
 // Java: HttpCassandraManagementProxy.clearSnapshot
 func (p *Proxy) ClearSnapshot(ctx context.Context, snapshotName string, keyspaces ...string) error {
 	if _, _, err := p.api().ClearSnapshots(ctx).SnapshotNames([]string{snapshotName}).Keyspaces(keyspaces).Execute(); err != nil { //nolint:bodyclose // Execute has already read and closed the body (mgmtapi/api_default.go)
-		slog.Default().Error("Failed to clear snapshots", "error", err)
+		logging.For(httpCassandraManagementProxyLogger).Error("Failed to clear snapshots", "error", err)
 		return fmt.Errorf("clear snapshots: %w", err)
 	}
 	return nil
@@ -344,7 +347,7 @@ func (p *Proxy) ListTablesByKeyspace(ctx context.Context) (map[string][]string, 
 		}
 	}
 	if err != nil {
-		slog.Default().Warn("Failed to list keyspaces", "error", err)
+		logging.For(httpCassandraManagementProxyLogger).Warn("Failed to list keyspaces", "error", err)
 		return nil, fmt.Errorf("Failed to list keyspaces: %w", err) //lint:ignore ST1005 Java's log message
 	}
 	return tablesByKeyspace, nil
@@ -354,7 +357,7 @@ func (p *Proxy) ListTablesByKeyspace(ctx context.Context) (map[string][]string, 
 func (p *Proxy) GetCassandraVersion(ctx context.Context) string {
 	version, _, err := p.api().GetReleaseVersion(ctx).Execute() //nolint:bodyclose // Execute has already read and closed the body (mgmtapi/api_default.go)
 	if err != nil {
-		slog.Default().Error("Failed to get Cassandra version", "error", err)
+		logging.For(httpCassandraManagementProxyLogger).Error("Failed to get Cassandra version", "error", err)
 		// should not get here
 		return "UNKNOWN"
 	}
@@ -365,7 +368,7 @@ func (p *Proxy) GetCassandraVersion(ctx context.Context) string {
 func (p *Proxy) GetLiveNodes(ctx context.Context) ([]string, error) {
 	endpoints, err := p.endpointStates(ctx)
 	if err != nil {
-		slog.Default().Error("Failed to fetch live nodes", "error", err)
+		logging.For(httpCassandraManagementProxyLogger).Error("Failed to fetch live nodes", "error", err)
 		return nil, fmt.Errorf("Failed to fetch live nodes: %w", err) //lint:ignore ST1005 Java's log message
 	}
 	liveNodes := []string{}
@@ -381,7 +384,7 @@ func (p *Proxy) GetLiveNodes(ctx context.Context) ([]string, error) {
 func (p *Proxy) GetTokenToEndpointMap(ctx context.Context) map[string]string {
 	epStates, err := p.endpointStates(ctx)
 	if err != nil {
-		slog.Default().Error("Failed to get endpoint states", "error", err)
+		logging.For(httpCassandraManagementProxyLogger).Error("Failed to get endpoint states", "error", err)
 		return nil
 	}
 	tokenMap := map[string]string{}
@@ -439,7 +442,7 @@ func compactionAsMap(c *mgmtapi.Compaction) map[string]string {
 func (p *Proxy) GetCompactions(ctx context.Context) []map[string]string {
 	compactions, _, err := p.api().GetCompactions(ctx).Execute() //nolint:bodyclose // Execute has already read and closed the body (mgmtapi/api_default.go)
 	if err != nil {
-		slog.Default().Error("Failed to get compactions", "error", err)
+		logging.For(httpCassandraManagementProxyLogger).Error("Failed to get compactions", "error", err)
 		return []map[string]string{}
 	}
 	out := make([]map[string]string, 0, len(compactions))
@@ -473,7 +476,7 @@ func (p *Proxy) GetDatacenter(ctx context.Context, host string) (string, error) 
 	}
 	epStates, err := p.endpointStates(ctx)
 	if err != nil {
-		slog.Default().Error("Failed to get Datacenter from endpoint states", "error", err)
+		logging.For(httpCassandraManagementProxyLogger).Error("Failed to get Datacenter from endpoint states", "error", err)
 		return "", fmt.Errorf("Failed to get Datacenter from endpoint states: %w", err) //lint:ignore ST1005 Java's log message
 	}
 	for _, stateMap := range entity(epStates) {
@@ -483,7 +486,7 @@ func (p *Proxy) GetDatacenter(ctx context.Context, host string) (string, error) 
 		}
 	}
 	// Endpoint states did not have a mapping for ENDPOINT_IP that matches the resolved host IP
-	slog.Default().Error("No endpoint states found for host: " + host + ", resolved IP: " + hostIP)
+	logging.For(httpCassandraManagementProxyLogger).Error("No endpoint states found for host: " + host + ", resolved IP: " + hostIP)
 	return "", nil
 }
 

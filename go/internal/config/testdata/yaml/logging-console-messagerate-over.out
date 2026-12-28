@@ -1,0 +1,4 @@
+ERROR
+logging-console-messagerate-over.yml has an error:
+  * logging.appenders[0].messageRate must be less than or equal to 1 MINUTES
+

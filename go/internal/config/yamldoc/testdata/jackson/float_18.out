@@ -1,0 +1,4 @@
+ERROR
+float_18.yml has an error:
+  * Incorrect type of value at: repairIntensity; is of type: String, expected: double
+

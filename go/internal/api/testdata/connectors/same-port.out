@@ -1,0 +1,7 @@
+startup: EXITED
+java.lang.RuntimeException: java.io.IOException: Failed to bind to /127.0.0.1:18080
+Caused by: java.io.IOException: Failed to bind to /127.0.0.1:18080
+Caused by: java.net.BindException: Address already in use
+java.lang.RuntimeException: java.io.IOException: Failed to bind to /127.0.0.1:18080
+Caused by: java.io.IOException: Failed to bind to /127.0.0.1:18080
+Caused by: java.net.BindException: Address already in use

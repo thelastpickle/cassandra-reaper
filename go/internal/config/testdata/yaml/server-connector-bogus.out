@@ -1,0 +1,5 @@
+ERROR
+server-connector-bogus.yml has an error:
+  * Failed to parse configuration at: server.applicationConnectors.[0]; Could not resolve type id 'bogus' as a subtype of `io.dropwizard.jetty.ConnectorFactory`: known type ids = [http, https] (for POJO property 'applicationConnectors')
+ at [Source: UNKNOWN; byte offset: #UNKNOWN] (through reference chain: io.cassandrareaper.ReaperApplicationConfiguration["server"]->io.dropwizard.core.server.DefaultServerFactory["applicationConnectors"]->java.util.ArrayList[0])
+

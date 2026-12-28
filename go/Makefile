@@ -20,7 +20,7 @@ FUZZTIME ?= 1m
 # How many times `make race-repeat` runs each test.
 RACE_COUNT ?= 5
 
-.PHONY: build test lint vuln image mgmtapi mgmtapi-check e2e operator-dropin mutation mutation-header complexity fuzz race-repeat
+.PHONY: build test lint vuln image image-equivalence mgmtapi mgmtapi-check e2e operator-dropin mutation mutation-header complexity fuzz race-repeat
 
 build:
 	go build -ldflags "-X main.version=$(VERSION)" -o bin/reaper ./cmd/reaper
@@ -49,8 +49,17 @@ lint:
 	go run honnef.co/go/tools/cmd/staticcheck@$(STATICCHECK_VERSION) ./...
 	go vet -tags e2e ./e2e/...
 	go run honnef.co/go/tools/cmd/staticcheck@$(STATICCHECK_VERSION) -tags e2e ./e2e/...
+	go vet -tags imageequiv ./internal/config/...
+	go run honnef.co/go/tools/cmd/staticcheck@$(STATICCHECK_VERSION) -tags imageequiv ./internal/config/...
 	go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(GOLANGCI_LINT_VERSION) run ./...
 	@grep -rniE '$(BANNED_NOLINT)' --include='*.go' .; test $$? -eq 1 || (echo 'lint: a nolint above is refused (names gocognit, dupl, all or nolintlint, or has extra slashes), or grep failed'; exit 1)
+
+# Runs the Java image's config-writing scripts (master copies in
+# internal/config/testdata/java-image) in a pinned bash:5 container for every case of
+# internal/config/testdata/image, and checks that RenderImageConfig writes the same file, that
+# both load to the same tree, and that the committed captures are current. Needs Docker.
+image-equivalence:
+	go test -tags imageequiv -count=1 -parallel 8 -timeout 15m -run ImageEquivalence ./internal/config
 
 # The 20 most complex functions of hand-written production code, as a Markdown table (`make lint`
 # fails above 30). The generated Management API client is skipped by file name: gocognit does not

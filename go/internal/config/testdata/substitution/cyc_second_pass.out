@@ -1,0 +1,5 @@
+ERROR
+IllegalStateException
+Infinite loop in property interpolation of p: s3cr3t-value
+c: ${CYC1}
+: CYC1->CYC2

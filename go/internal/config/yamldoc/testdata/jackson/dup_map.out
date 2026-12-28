@@ -1,0 +1,3 @@
+OK
+server.shutdownGracePeriod=30 seconds
+server.adminMinThreads=2

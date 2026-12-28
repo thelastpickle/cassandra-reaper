@@ -1,7 +1,7 @@
 package service
 
 // Java member                                   | Go member                                 | Notes
-// LOG                                           | slog.Default()                            | Messages render the same text as Java's SLF4J output; the exception goes in an "error" attribute.
+// LOG                                           | logging.For(repairUnitServiceLogger)      | Messages render the same text as Java's SLF4J output; the exception goes in an "error" attribute.
 // BLACKLISTED_STRATEGEIS                        | blacklistedStrategies                     |
 // context, clusterFacade                        | appCtx, clusterFacade                     | clusterFacade is read from appCtx once, as Java's supplier.get() in the constructor.
 // create(context)                               | NewRepairUnitService                      |
@@ -26,13 +26,16 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log/slog"
 	"slices"
 	"strings"
 
 	"github.com/thelastpickle/cassandra-reaper/go/internal/core"
+	"github.com/thelastpickle/cassandra-reaper/go/internal/logging"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/management"
 )
+
+// repairUnitServiceLogger is the Java logger name of the code ported from RepairUnitService.
+const repairUnitServiceLogger = "io.cassandrareaper.service.RepairUnitService"
 
 var blacklistedStrategies = []string{"TimeWindowCompactionStrategy", "DateTieredCompactionStrategy"}
 
@@ -93,7 +96,7 @@ func (s *RepairUnitService) GetOrCreateRepairUnit(ctx context.Context, cluster c
 	if params.IncrementalRepair != nil && *params.IncrementalRepair {
 		version, err := s.clusterFacade.GetCassandraVersion(ctx, cluster)
 		if err != nil {
-			slog.Default().Warn(fmt.Sprintf("unknown version to cluster %s, maybe enabling incremental on 2.0...", cluster.Name), "error", err)
+			logging.For(repairUnitServiceLogger).Warn(fmt.Sprintf("unknown version to cluster %s, maybe enabling incremental on 2.0...", cluster.Name), "error", err)
 		} else if version != "" {
 			c, err := management.VersionCompare(version, "2.1.0")
 			if err != nil {
@@ -107,7 +110,7 @@ func (s *RepairUnitService) GetOrCreateRepairUnit(ctx context.Context, cluster c
 	if params.SubrangeIncrementalRepair != nil && *params.SubrangeIncrementalRepair {
 		version, err := s.clusterFacade.GetCassandraVersion(ctx, cluster)
 		if err != nil {
-			slog.Default().Warn(fmt.Sprintf("unknown version to cluster %s, maybe enabling subrange incremental before 4.0...", cluster.Name), "error", err)
+			logging.For(repairUnitServiceLogger).Warn(fmt.Sprintf("unknown version to cluster %s, maybe enabling subrange incremental before 4.0...", cluster.Name), "error", err)
 		} else if version != "" {
 			c, err := management.VersionCompare(version, "4.0.0")
 			if err != nil {
@@ -266,7 +269,7 @@ func (s *RepairUnitService) getRepairUnitNodes(ctx context.Context, cluster core
 	}
 	nodes, err := s.clusterFacade.GetLiveNodes(ctx, cluster)
 	if err != nil {
-		slog.Default().Warn(fmt.Sprintf("Unable to get list of live nodes for cluster %s", cluster.Name))
+		logging.For(repairUnitServiceLogger).Warn(fmt.Sprintf("Unable to get list of live nodes for cluster %s", cluster.Name))
 		return []string{}
 	}
 	return sortedSet(nodes)
@@ -281,7 +284,7 @@ func (s *RepairUnitService) getRepairUnitDatacenters(ctx context.Context, cluste
 	for _, node := range nodes {
 		dc, err := s.clusterFacade.GetDatacenterForNode(ctx, core.Node{Hostname: node})
 		if err != nil {
-			slog.Default().Warn(fmt.Sprintf("Unable to get the list of datacenters for cluster %s", cluster.Name), "error", err)
+			logging.For(repairUnitServiceLogger).Warn(fmt.Sprintf("Unable to get the list of datacenters for cluster %s", cluster.Name), "error", err)
 			break
 		}
 		datacenters = append(datacenters, dc)
@@ -376,7 +379,7 @@ func (s *RepairUnitService) GetTableNamesForKeyspace(ctx context.Context, cluste
 	tables, err := s.clusterFacade.GetTablesForKeyspace(ctx, cluster, keyspace)
 	if err != nil {
 		// Java's message has one placeholder, so the keyspace never renders.
-		slog.Default().Warn(fmt.Sprintf("unknown table list to cluster %s keyspace", cluster.Name), "error", err)
+		logging.For(repairUnitServiceLogger).Warn(fmt.Sprintf("unknown table list to cluster %s keyspace", cluster.Name), "error", err)
 		return []string{}
 	}
 	names := make([]string, 0, len(tables))

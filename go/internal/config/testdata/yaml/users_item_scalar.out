@@ -1,0 +1,5 @@
+ERROR
+users_item_scalar.yml has an error:
+  * Failed to parse configuration at: accessControl.users.[0]; Cannot construct instance of `io.cassandrareaper.ReaperApplicationConfiguration$UserConfiguration` (although at least one Creator exists): no String-argument constructor/factory method to deserialize from String value ('a')
+ at [Source: UNKNOWN; byte offset: #UNKNOWN] (through reference chain: io.cassandrareaper.ReaperApplicationConfiguration["accessControl"]->io.cassandrareaper.ReaperApplicationConfiguration$AccessControlConfiguration["users"]->java.util.ArrayList[0])
+

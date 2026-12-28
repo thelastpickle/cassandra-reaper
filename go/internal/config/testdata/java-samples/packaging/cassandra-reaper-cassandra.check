@@ -1,0 +1,6 @@
+cassandra-reaper-cassandra.yaml has an error:
+  * Unrecognized field at: accessControl.jwt.tokenExpirationTime
+    Did you mean?:
+      - secret
+
+exit 1

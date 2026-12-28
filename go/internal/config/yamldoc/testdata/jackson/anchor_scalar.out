@@ -1,0 +1,4 @@
+ERROR
+anchor_scalar.yml has an error:
+  * Incorrect type of value at: repairRunThreadCount; is of type: String, expected: int
+

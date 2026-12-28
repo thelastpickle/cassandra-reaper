@@ -3,11 +3,14 @@ package config
 import (
 	"bytes"
 	"errors"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/thelastpickle/cassandra-reaper/go/internal/logging"
 )
 
 // validEnv is the smallest environment Validate accepts: management enabled and an empty
@@ -196,7 +199,10 @@ func TestIgnoredVarWarnings(t *testing.T) {
 		{"REAPER_HEAP_SIZE", "1G", "there is no JVM"},
 		{"JAVA_OPTS", "-Xss1m", "there is no JVM"},
 		{"REAPER_TMP_DIRECTORY", "/tmp", "there is no JVM"},
-		{"REAPER_LOGGING_APPENDERS_CONSOLE_LOG_FORMAT", "%msg", "log lines use Go's text format"},
+		// CFG-15: REAPER_LOGGING_APPENDERS_CONSOLE_LOG_FORMAT applies now (decided change 1), so
+		// it left this table; JMX_ADDRESS_TRANSLATOR_* joined it (decided change 3).
+		{"JMX_ADDRESS_TRANSLATOR_TYPE", "ec2MultiRegion", "JMX is not supported"},
+		{"JMX_ADDRESS_TRANSLATOR_MAPPING", "a:b", "JMX is not supported"},
 		{"REAPER_SKIP_SCHEMA_MIGRATION", "true", "schema migrations always run on SQLite"},
 		{"REAPER_REPAIR_RUN_THREADS", "4", "Go runs one goroutine per repair and segment runner; concurrency is limited by REAPER_MAX_PARALLEL_REPAIRS and one segment per node"},
 	}
@@ -221,6 +227,8 @@ func TestIgnoredVarWarnings(t *testing.T) {
 		{"empty with no default", []string{"REAPER_HEAP_SIZE=", "REAPER_CASS_LOCAL_DC="}, memory},
 		{"CASS with cassandra storage", []string{"REAPER_CASS_KEYSPACE=other"}, cassandra},
 		{"supported variable", []string{"REAPER_SEGMENT_COUNT_PER_NODE=10"}, memory},
+		{"log format applies", []string{"REAPER_LOGGING_APPENDERS_CONSOLE_LOG_FORMAT=%msg"}, memory},
+		{"JMX translator empty", []string{"JMX_ADDRESS_TRANSLATOR_TYPE="}, memory},
 		{"unrelated variable", []string{"PATH=/bin", "REAPER_MGMT_API_METRICS_PORT=9001"}, memory},
 		{"no equals sign", []string{"REAPER_HEAP_SIZE"}, memory},
 	}
@@ -247,7 +255,11 @@ func TestIgnoredVarWarnings_noSecrets(t *testing.T) {
 		t.Fatalf("got %v, want one warning for REAPER_JMX_AUTH_PASSWORD", got)
 	}
 	var buf bytes.Buffer
-	log := NewLogger(c.Logging, &buf)
+	h, _, err := logging.NewHandler(c.Logging, &buf, &buf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	log := slog.New(h)
 	for _, w := range got {
 		log.Warn(w.Message, "var", w.Var)
 	}

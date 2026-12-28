@@ -1,0 +1,2 @@
+OK
+logging@configure=failed: Wrong format of logger 'a' / Cannot deserialize value of type `java.lang.String` from Array value (token `JsonToken.START_ARRAY`)  at [Source: UNKNOWN; byte offset: #UNKNOWN] (through reference chain: io.dropwizard.logging.common.LoggerConfiguration["level"])

@@ -1,0 +1,4 @@
+ERROR
+logging-console-queuesize-null.yml has an error:
+  * logging.appenders[0].queueSize must be greater than or equal to 1
+

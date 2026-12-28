@@ -1,0 +1,12 @@
+startup: UP
+INFO   [main] org.eclipse.jetty.server.AbstractConnector - Started application@…{HTTP/1.1, (http/1.1)}{127.0.0.1:18080} 
+INFO   [main] org.eclipse.jetty.server.AbstractConnector - Started application@…{SSL, (ssl, http/1.1)}{127.0.0.1:18443} 
+INFO   [main] org.eclipse.jetty.server.AbstractConnector - Started admin@…{HTTP/1.1, (http/1.1)}{127.0.0.1:18081} 
+INFO   [main] org.eclipse.jetty.server.AbstractConnector - Started admin@…{HTTP/1.1, (http/1.1)}{0.0.0.0:18082} 
+GET http://127.0.0.1:18080/ping -> 204
+GET https://127.0.0.1:18443/ping -> 204
+GET http://127.0.0.1:18081/healthcheck -> 200
+GET http://127.0.0.1:18082/healthcheck -> 200
+GET http://<other local address>:18082/healthcheck -> 200
+GET http://<other local address>:18080/ping -> 000
+GET http://<other local address>:18081/healthcheck -> 000

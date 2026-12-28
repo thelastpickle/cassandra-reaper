@@ -1,0 +1,58 @@
+io.dropwizard.configuration.ConfigurationParsingException: bad-yaml.yml has an error:
+  * Malformed YAML at line: 42, column: 5; while parsing a flow node
+ in 'reader', line 43, column 1:
+    
+    ^
+expected the node content, but found '<stream end>'
+ in 'reader', line 43, column 1:
+    
+    ^
+
+ at [Source: (ByteArrayInputStream); line: 42, column: 5]
+
+	at io.dropwizard.configuration.ConfigurationParsingException$Builder.build(ConfigurationParsingException.java:277)
+	at io.dropwizard.configuration.BaseConfigurationFactory.build(BaseConfigurationFactory.java:101)
+	at io.dropwizard.core.cli.ConfiguredCommand.parseConfiguration(ConfiguredCommand.java:139)
+	at io.dropwizard.core.cli.ConfiguredCommand.run(ConfiguredCommand.java:85)
+	at io.dropwizard.core.cli.Cli.run(Cli.java:78)
+	at io.dropwizard.core.Application.run(Application.java:94)
+	at io.cassandrareaper.ReaperApplication.main(ReaperApplication.java:110)
+Caused by: com.fasterxml.jackson.dataformat.yaml.snakeyaml.error.MarkedYAMLException: while parsing a flow node
+ in 'reader', line 43, column 1:
+    
+    ^
+expected the node content, but found '<stream end>'
+ in 'reader', line 43, column 1:
+    
+    ^
+
+ at [Source: (ByteArrayInputStream); line: 42, column: 5]
+	at com.fasterxml.jackson.dataformat.yaml.snakeyaml.error.MarkedYAMLException.from(MarkedYAMLException.java:28)
+	at com.fasterxml.jackson.dataformat.yaml.YAMLParser.nextToken(YAMLParser.java:497)
+	at com.fasterxml.jackson.databind.deser.std.BaseNodeDeserializer._deserializeContainerNoRecursion(JsonNodeDeserializer.java:608)
+	at com.fasterxml.jackson.databind.deser.std.JsonNodeDeserializer.deserialize(JsonNodeDeserializer.java:99)
+	at com.fasterxml.jackson.databind.deser.std.JsonNodeDeserializer.deserialize(JsonNodeDeserializer.java:24)
+	at com.fasterxml.jackson.databind.deser.DefaultDeserializationContext.readRootValue(DefaultDeserializationContext.java:342)
+	at com.fasterxml.jackson.databind.ObjectMapper._readValue(ObjectMapper.java:5023)
+	at com.fasterxml.jackson.databind.ObjectMapper.readTree(ObjectMapper.java:3214)
+	at io.dropwizard.configuration.BaseConfigurationFactory.build(BaseConfigurationFactory.java:86)
+	... 5 more
+Caused by: while parsing a flow node
+ in 'reader', line 43, column 1:
+    
+    ^
+expected the node content, but found '<stream end>'
+ in 'reader', line 43, column 1:
+    
+    ^
+
+	at org.yaml.snakeyaml.parser.ParserImpl.parseNode(ParserImpl.java:515)
+	at org.yaml.snakeyaml.parser.ParserImpl.parseFlowNode(ParserImpl.java:403)
+	at org.yaml.snakeyaml.parser.ParserImpl.access$2400(ParserImpl.java:119)
+	at org.yaml.snakeyaml.parser.ParserImpl$ParseFlowSequenceEntry.produce(ParserImpl.java:783)
+	at org.yaml.snakeyaml.parser.ParserImpl$ParseFlowSequenceFirstEntry.produce(ParserImpl.java:744)
+	at org.yaml.snakeyaml.parser.ParserImpl.peekEvent(ParserImpl.java:161)
+	at org.yaml.snakeyaml.parser.ParserImpl.getEvent(ParserImpl.java:170)
+	at com.fasterxml.jackson.dataformat.yaml.YAMLParser.getEvent(YAMLParser.java:647)
+	at com.fasterxml.jackson.dataformat.yaml.YAMLParser.nextToken(YAMLParser.java:493)
+	... 12 more

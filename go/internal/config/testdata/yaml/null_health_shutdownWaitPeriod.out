@@ -1,0 +1,4 @@
+ERROR
+null_health_shutdownWaitPeriod.yml has an error:
+  * health.shutdownWaitPeriod must not be null
+

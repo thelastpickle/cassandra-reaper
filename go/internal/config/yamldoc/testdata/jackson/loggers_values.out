@@ -1,0 +1,4 @@
+OK
+logging.loggers.a=1
+logging.loggers.b=null
+logging.loggers.c=["x"]

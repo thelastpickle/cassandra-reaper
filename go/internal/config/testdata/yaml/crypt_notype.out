@@ -1,0 +1,5 @@
+ERROR
+crypt_notype.yml has an error:
+  * Failed to parse configuration at: cryptograph; Could not resolve subtype of [simple type, class io.cassandrareaper.crypto.CryptographFactory]: missing type id property 'type' (for POJO property 'cryptograph')
+ at [Source: UNKNOWN; byte offset: #UNKNOWN] (through reference chain: io.cassandrareaper.ReaperApplicationConfiguration["cryptograph"])
+

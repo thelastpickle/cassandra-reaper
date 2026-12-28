@@ -1,0 +1,5 @@
+ERROR
+logging-appender-type-null.yml has an error:
+  * Failed to parse configuration at: logging.appenders.[0]; Could not resolve subtype of [simple type, class io.dropwizard.logging.common.AppenderFactory<ch.qos.logback.classic.spi.ILoggingEvent>]: missing type id property 'type' (for POJO property 'appenders')
+ at [Source: UNKNOWN; byte offset: #UNKNOWN] (through reference chain: io.cassandrareaper.ReaperApplicationConfiguration["logging"]->io.dropwizard.logging.common.DefaultLoggingFactory["appenders"]->java.util.ArrayList[0])
+

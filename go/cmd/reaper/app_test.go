@@ -10,13 +10,17 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"path/filepath"
+	"regexp"
 	"runtime"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/thelastpickle/cassandra-reaper/go/internal/config"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/core"
+	"github.com/thelastpickle/cassandra-reaper/go/internal/logging/loggingtest"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/management"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/testutil/enginetest"
 )
@@ -60,10 +64,11 @@ func fakeCluster() *enginetest.FakeConnectionFactory {
 }
 
 type started struct {
-	app, admin string // base URLs
-	out        *syncBuffer
-	cancel     context.CancelFunc
-	done       chan int // the exit code
+	app, admin         string   // base URLs
+	appAddr, adminAddr net.Addr // the first application and admin addresses
+	out                *syncBuffer
+	cancel             context.CancelFunc
+	done               chan int // the exit code
 }
 
 // startServer runs runServer in-process with environ and the fake cluster, and waits for it
@@ -76,21 +81,35 @@ func startServer(t *testing.T, environ []string) *started {
 // startServerWith is startServer with stub changing the fake cluster first.
 func startServerWith(t *testing.T, environ []string, stub func(*enginetest.FakeConnectionFactory)) *started {
 	t.Helper()
+	return startServerOf(t, "", environ, stub)
+}
+
+// startServerOf is startServerWith for the configuration file file ("" for Docker mode).
+func startServerOf(t *testing.T, file string, environ []string, stub func(*enginetest.FakeConnectionFactory)) *started {
+	t.Helper()
 	factory := fakeCluster()
 	if stub != nil {
 		stub(factory)
 	}
+	return startServerDeps(t, file, environ, appDeps{factory: factory})
+}
+
+// startServerDeps is startServerOf with deps (the fake cluster when deps.factory is nil); it
+// sets deps.ready.
+func startServerDeps(t *testing.T, file string, environ []string, deps appDeps) *started {
+	t.Helper()
+	if deps.factory == nil {
+		deps.factory = fakeCluster()
+	}
 	ctx, cancel := context.WithCancel(context.Background())
 	s := &started{out: &syncBuffer{}, cancel: cancel, done: make(chan int, 1)}
 	ready := make(chan [2]net.Addr, 1)
-	deps := appDeps{
-		factory: factory,
-		ready:   func(app, admin net.Addr) { ready <- [2]net.Addr{app, admin} },
-	}
+	deps.ready = func(app, admin net.Addr) { ready <- [2]net.Addr{app, admin} }
 	var errOut syncBuffer
-	go func() { s.done <- runServer(ctx, environ, s.out, &errOut, deps) }()
+	go func() { s.done <- runServer(ctx, file, environ, s.out, &errOut, deps) }()
 	select {
 	case addrs := <-ready:
+		s.appAddr, s.adminAddr = addrs[0], addrs[1]
 		s.app, s.admin = "http://"+addrs[0].String(), "http://"+addrs[1].String()
 	case code := <-s.done:
 		t.Fatalf("runServer returned %d before ready; stderr %q; log %s", code, errOut.String(), s.out)
@@ -152,12 +171,13 @@ func do(t *testing.T, method, target string, form url.Values) (int, string, http
 
 // TestMain sets the process zone to Europe/Paris before any test, standing in for TZ: the
 // first command must switch it to UTC. Setting it here, before any server runs, keeps the race
-// detector quiet; time.Local is never restored, as every command sets UTC.
+// detector quiet; time.Local is never restored, as every command sets UTC. loggingtest.Install
+// checks the records logged before a command sets its own default logger.
 func TestMain(m *testing.M) {
 	if paris, err := time.LoadLocation("Europe/Paris"); err == nil {
 		time.Local = paris
 	}
-	os.Exit(m.Run())
+	os.Exit(loggingtest.Install(m))
 }
 
 func TestServer_startServeAndStop(t *testing.T) {
@@ -240,11 +260,13 @@ func waitGoroutines(t *testing.T, before int) {
 func TestServer_startupErrorExits1(t *testing.T) {
 	env := append([]string{"REAPER_AUTH_ENABLED=true"}, validEnviron(t)...) // no user: auth.New refuses (the first value wins)
 	var out, errOut syncBuffer
-	code := runServer(context.Background(), env, &out, &errOut, appDeps{factory: fakeCluster()})
+	code := runServer(context.Background(), "", env, &out, &errOut, appDeps{factory: fakeCluster()})
 	if code != 1 {
 		t.Fatalf("exit code = %d, want 1", code)
 	}
-	if !strings.Contains(out.String(), `msg="Reaper failed to start" error="ACCESS CONTROL: User configuration missing username.`) {
+	// CFG-15 (decided change 1): the image's pattern; the error's text follows on its own line,
+	// as logback's implicit %ex prints a throwable.
+	if !strings.Contains(out.String(), "] [main] i.c.ReaperApplication - Reaper failed to start \nACCESS CONTROL: User configuration missing username.") {
 		t.Errorf("log lacks auth.New's error: %s", out.String())
 	}
 	if !strings.Contains(out.String(), "SQLite connection closed") {
@@ -261,7 +283,7 @@ func TestServer_portInUseExits1(t *testing.T) {
 	_, port, _ := net.SplitHostPort(ln.Addr().String())
 	env := append([]string{"REAPER_SERVER_APP_PORT=" + port}, validEnviron(t)...)
 	var out, errOut syncBuffer
-	if code := runServer(context.Background(), env, &out, &errOut, appDeps{factory: fakeCluster()}); code != 1 {
+	if code := runServer(context.Background(), "", env, &out, &errOut, appDeps{factory: fakeCluster()}); code != 1 {
 		t.Fatalf("exit code = %d, want 1", code)
 	}
 	if !strings.Contains(out.String(), "listen on") {
@@ -318,4 +340,159 @@ func TestServer_stopsWithARunningRepair(t *testing.T) {
 		t.Errorf("exit code = %d, want 0", code)
 	}
 	waitGoroutines(t, goroutinesBefore)
+}
+
+// The facade gets clusterTimeoutInDays and datacenterAvailability from the config; in env mode
+// FromImage gives Java's getter default, 7.
+//
+// Java: ClusterFacade reads context.config.getClusterTimeoutInDays()
+func TestClusterFacadeConfig_fromConfig(t *testing.T) {
+	cfg, _, err := config.FromImage(func(string) (string, bool) { return "", false })
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := management.ClusterFacadeConfig{DatacenterAvailability: cfg.DatacenterAvailability, ClusterTimeoutInDays: 7}
+	if got := clusterFacadeConfig(cfg); got != want {
+		t.Errorf("env defaults: %+v, want %+v", got, want)
+	}
+	cfg.ClusterTimeoutInDays = 3
+	cfg.DatacenterAvailability = config.DatacenterAvailabilityEach
+	want = management.ClusterFacadeConfig{DatacenterAvailability: config.DatacenterAvailabilityEach, ClusterTimeoutInDays: 3}
+	if got := clusterFacadeConfig(cfg); got != want {
+		t.Errorf("configured: %+v, want %+v", got, want)
+	}
+}
+
+// startServerFile is startServer for reaper server <file>.
+func startServerFile(t *testing.T, file string, environ []string) *started {
+	t.Helper()
+	return startServerOf(t, file, environ, nil)
+}
+
+func TestServer_fileServes(t *testing.T) {
+	goroutinesBefore := runtime.NumGoroutine()
+	s := startServerFile(t, configFile(t, ""), nil)
+	if code, body, _ := do(t, "GET", s.app+"/ping", nil); code != 204 {
+		t.Errorf("GET /ping = %d %s, want 204", code, body)
+	}
+	if code := s.stop(t, 5*time.Second); code != 0 {
+		t.Errorf("exit code = %d, want 0", code)
+	}
+	waitGoroutines(t, goroutinesBefore)
+}
+
+// A file's ${REAPER_AUTH_PASSWORD} is the user's password; the value is never printed.
+func TestServer_fileAuthPassword(t *testing.T) {
+	const password = "pw-from-env"
+	path := configFile(t, `accessControl:
+  enabled: true
+  sessionTimeout: PT10M
+  jwt:
+    secret: "MySecretKeyForJWTWhichMustBeLongEnoughForHS256Algorithm"
+  users:
+    - username: admin
+      password: "${REAPER_AUTH_PASSWORD}"
+      roles: [operator]
+`)
+	s := startServerFile(t, path, []string{"REAPER_AUTH_PASSWORD=" + password})
+	if code, body, _ := do(t, "POST", s.app+"/login", url.Values{"username": {"admin"}, "password": {password}}); code != 200 {
+		t.Errorf("login with the variable's password = %d %s, want 200", code, body)
+	}
+	if code, _, _ := do(t, "POST", s.app+"/login", url.Values{"username": {"admin"}, "password": {"other"}}); code != 401 && code != 403 {
+		t.Errorf("login with another password = %d, want 401 or 403", code)
+	}
+	if code := s.stop(t, 5*time.Second); code != 0 {
+		t.Errorf("exit code = %d, want 0", code)
+	}
+	if strings.Contains(s.out.String(), password) {
+		t.Errorf("the password shows in the log:\n%s", s.out)
+	}
+}
+
+// Review Focus 5 and the CFG-14 note: server.requestLog in file mode.
+func TestServer_fileRequestLog(t *testing.T) {
+	accessLine := regexp.MustCompile(`"GET /ping HTTP/1.1" 204 `)
+	logFile := filepath.Join(t.TempDir(), "requests.log")
+	for _, c := range []struct {
+		name, block      string
+		stdout, fileLine bool
+	}{
+		{"file appender", "  requestLog:\n    appenders:\n      - type: file\n        currentLogFilename: " + logFile + "\n        archive: false\n", false, true},
+		{"absent", "", true, false},
+		{"no appenders", "  requestLog:\n    appenders: []\n", false, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			path := configFile(t, "")
+			b, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(path, append(b, c.block...), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			s := startServerFile(t, path, nil)
+			if code, _, _ := do(t, "GET", s.app+"/ping", nil); code != 204 {
+				t.Errorf("GET /ping = %d", code)
+			}
+			if code := s.stop(t, 5*time.Second); code != 0 {
+				t.Errorf("exit code = %d", code)
+			}
+			if got := len(accessLine.FindAllString(s.out.String(), -1)); got != map[bool]int{true: 1}[c.stdout] {
+				t.Errorf("%d access lines on stdout:\n%s", got, s.out)
+			}
+			if c.fileLine {
+				b, err := os.ReadFile(logFile)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if got := len(accessLine.FindAll(b, -1)); got != 1 {
+					t.Errorf("%d access lines in the file:\n%s", got, b)
+				}
+			}
+		})
+	}
+}
+
+// Acceptance: Java's packaged cassandra-reaper-memory.yaml, with what Go needs added (ticket
+// correction: the Management API, a storage directory, a writable log directory, ports 0, and
+// the four variables its ${…} need: the commented-out read-only user's two are substituted too,
+// as javacli/packaged-sample captures).
+func TestServer_javaPackagedMemorySample(t *testing.T) {
+	b, err := os.ReadFile("testdata/cassandra-reaper-memory.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	s := string(b)
+	for _, r := range [][2]string{{"port: 8080", "port: 0"}, {"port: 8081", "port: 0"}, {"/var/log/cassandra-reaper", filepath.Join(dir, "log")}} {
+		if !strings.Contains(s, r[0]) {
+			t.Fatalf("the sample lacks %q", r[0])
+		}
+		s = strings.ReplaceAll(s, r[0], r[1])
+	}
+	s += "\npersistenceStoragePath: " + filepath.Join(dir, "storage") + "\nhttpManagement:\n  enabled: true\n"
+	path := filepath.Join(dir, "cassandra-reaper.yml")
+	if err := os.WriteFile(path, []byte(s), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	java, err := os.ReadFile("testdata/javacli/packaged-sample.out")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out, errOut bytes.Buffer
+	if code := run(context.Background(), []string{"server", path}, []string{"REAPER_AUTH_USER=u", "REAPER_AUTH_PASSWORD=p"}, &out, &errOut); code != 1 ||
+		errOut.String() != "reaper: "+string(java) {
+		t.Errorf("without REAPER_READ_USER: exit %d, stderr %q, want 1 and %q", code, errOut.String(), java)
+	}
+	srv := startServerFile(t, path, []string{"REAPER_AUTH_USER=u", "REAPER_AUTH_PASSWORD=p", "REAPER_READ_USER=", "REAPER_READ_USER_PASSWORD="})
+	if code, body, _ := do(t, "GET", srv.app+"/ping", nil); code != 204 {
+		t.Errorf("GET /ping = %d %s, want 204", code, body)
+	}
+	if code := srv.stop(t, 5*time.Second); code != 0 {
+		t.Errorf("exit code = %d, want 0", code)
+	}
+	log, err := os.ReadFile(filepath.Join(dir, "log", "reaper.log"))
+	if err != nil || !strings.Contains(string(log), "Reaper is ready to get things done!") {
+		t.Errorf("reaper.log: %v\n%s", err, log)
+	}
 }

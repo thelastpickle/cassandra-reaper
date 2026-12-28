@@ -1,0 +1,5 @@
+ERROR
+logging-appenders-scalar.yml has an error:
+  * Failed to parse configuration at: logging.appenders; Cannot deserialize value of type `java.util.ArrayList<io.dropwizard.logging.common.AppenderFactory<ch.qos.logback.classic.spi.ILoggingEvent>>` from String value (token `JsonToken.VALUE_STRING`)
+ at [Source: UNKNOWN; byte offset: #UNKNOWN] (through reference chain: io.cassandrareaper.ReaperApplicationConfiguration["logging"]->io.dropwizard.logging.common.DefaultLoggingFactory["appenders"])
+

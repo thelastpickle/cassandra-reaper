@@ -1,0 +1,9 @@
+# probe: logging.loggers.a, logging.loggers.b, logging.loggers.c
+storageType: memory
+hangingRepairTimeoutMins: 30
+incrementalRepair: false
+repairIntensity: 0.9
+repairParallelism: DATACENTER_AWARE
+repairRunThreadCount: 15
+logging:
+  loggers: {a: 1, b: ~, c: [x]}

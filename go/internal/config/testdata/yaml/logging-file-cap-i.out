@@ -1,0 +1,4 @@
+ERROR
+logging-file-cap-i.yml has an error:
+  * totalSizeCap has no effect when using maxFileSize and an archivedLogFilenamePattern without %d, as archivedFileCount implicitly controls the total size cap
+

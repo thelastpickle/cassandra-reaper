@@ -8,14 +8,17 @@ package management
 
 import (
 	"context"
-	"log/slog"
 	"regexp"
 	"strings"
 	"sync"
 
 	"github.com/thelastpickle/cassandra-reaper/go/internal/core"
+	"github.com/thelastpickle/cassandra-reaper/go/internal/logging"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/metrics"
 )
+
+// hostConnectionCountersLogger is the Java logger name of the code ported from HostConnectionCounters.
+const hostConnectionCountersLogger = "io.cassandrareaper.management.HostConnectionCounters"
 
 // ConnectionFactory picks and builds Management API connections.
 //
@@ -74,7 +77,7 @@ func (c *HostConnectionCounters) IncrementSuccessfulConnections(host string) {
 	}
 	c.successfulConnections[host] = successes
 	c.mu.Unlock()
-	slog.Default().Debug("Host has successful connections", "host", host, "successfulConnections", successes)
+	logging.For(hostConnectionCountersLogger).Debug("Host has successful connections", "host", host, "successfulConnections", successes)
 	c.moveMetric(host, "increment", metrics.Counter.Inc)
 }
 
@@ -92,7 +95,7 @@ func (c *HostConnectionCounters) DecrementSuccessfulConnections(host string) {
 	}
 	c.successfulConnections[host] = successes
 	c.mu.Unlock()
-	slog.Default().Debug("Host has successful remote management connections", "host", host, "successfulConnections", successes)
+	logging.For(hostConnectionCountersLogger).Debug("Host has successful remote management connections", "host", host, "successfulConnections", successes)
 	c.moveMetric(host, "decrement", metrics.Counter.Dec)
 }
 
@@ -113,7 +116,7 @@ func (c *HostConnectionCounters) moveMetric(host, verb string, move func(metrics
 	}
 	defer func() {
 		if r := recover(); r != nil {
-			slog.Default().Warn("Could not "+verb+" successful remote management connections counter for host",
+			logging.For(hostConnectionCountersLogger).Warn("Could not "+verb+" successful remote management connections counter for host",
 				"host", host, "error", r)
 		}
 	}()

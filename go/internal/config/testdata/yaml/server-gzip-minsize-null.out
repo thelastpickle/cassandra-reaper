@@ -1,0 +1,4 @@
+ERROR
+server-gzip-minsize-null.yml has an error:
+  * Failed to parse configuration at: server.gzip.minimumEntitySize; (was java.lang.NullPointerException) (through reference chain: io.cassandrareaper.ReaperApplicationConfiguration["server"]->io.dropwizard.core.server.DefaultServerFactory["gzip"]->io.dropwizard.jetty.GzipHandlerFactory["minimumEntitySize"])
+

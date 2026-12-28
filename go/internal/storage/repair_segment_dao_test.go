@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/thelastpickle/cassandra-reaper/go/internal/core"
+	"github.com/thelastpickle/cassandra-reaper/go/internal/logging/loggingtest"
 )
 
 // fakeLocks is a lockedNodesSource holding Java's lock keys, replica + runID, per run. The zero
@@ -913,9 +914,7 @@ func TestRepairSegmentDAO_updateMissingReturnsFalse(t *testing.T) {
 // The conditional update logs Java's Debug messages.
 func TestRepairSegmentDAO_conditionalUpdateLogs(t *testing.T) {
 	var buf bytes.Buffer
-	prev := slog.Default()
-	slog.SetDefault(slog.New(slog.NewTextHandler(&buf, &slog.HandlerOptions{Level: slog.LevelDebug})))
-	t.Cleanup(func() { slog.SetDefault(prev) })
+	loggingtest.Capture(t, slog.NewTextHandler(&buf, &slog.HandlerOptions{Level: slog.LevelDebug}))
 	db := openT(t, "")
 	e := newSegEnv(t, db)
 	s := e.add(t, e.builder(t, 0, 10, nil, core.SegmentStateNotStarted))

@@ -1,0 +1,10 @@
+# The archives' directory cannot be written: the rollover fails.
+# zone: UTC
+mkdir ro 555
+set currentLogFilename reaper.log
+set archivedLogFilenamePattern ro/reaper-%d.log.gz
+build
+write 2026-12-24T10:00:00Z day 24
+write 2026-12-25T10:00:00Z day 25
+write 2026-12-25T11:00:00Z day 25 again
+stop

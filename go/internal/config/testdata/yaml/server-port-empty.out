@@ -1,0 +1,4 @@
+OK
+server.applicationConnectors[0]@class=HttpConnectorFactory
+server.applicationConnectors[0].port=0
+server.applicationConnectors[0].bindHost=null

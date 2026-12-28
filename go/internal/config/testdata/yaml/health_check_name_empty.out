@@ -1,0 +1,4 @@
+ERROR
+health_check_name_empty.yml has an error:
+  * health.healthChecks[0].name size must be between 1 and 2147483647
+

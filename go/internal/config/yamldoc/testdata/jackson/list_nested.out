@@ -1,0 +1,5 @@
+ERROR
+list_nested.yml has an error:
+  * Failed to parse configuration at: autoScheduling.excludedKeyspaces.[0]; Cannot deserialize value of type `java.lang.String` from Array value (token `JsonToken.START_ARRAY`)
+ at [Source: UNKNOWN; byte offset: #UNKNOWN] (through reference chain: io.cassandrareaper.ReaperApplicationConfiguration["autoScheduling"]->io.cassandrareaper.ReaperApplicationConfiguration$AutoSchedulingConfiguration["excludedKeyspaces"]->java.util.ArrayList[0])
+

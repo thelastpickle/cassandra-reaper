@@ -1,0 +1,15 @@
+OK
+server.applicationConnectors[0].keyStorePath=/k
+server.applicationConnectors[0].keyStorePassword=p
+server.applicationConnectors[0].keyStoreType=JKS
+server.applicationConnectors[0].trustStorePath=null
+server.applicationConnectors[0].trustStorePassword=null
+server.applicationConnectors[0].trustStoreType=JKS
+server.applicationConnectors[0].certAlias=null
+server.applicationConnectors[0].needClientAuth=null
+server.applicationConnectors[0].wantClientAuth=null
+server.applicationConnectors[0].disableSniHostCheck=false
+server.applicationConnectors[0].supportedProtocols=[TLSv1\.[23]]
+server.applicationConnectors[0].supportedCipherSuites=null
+server.applicationConnectors[0].excludedProtocols=[SSL.*, TLSv1, TLSv1\.1]
+server.applicationConnectors[0].excludedCipherSuites=null

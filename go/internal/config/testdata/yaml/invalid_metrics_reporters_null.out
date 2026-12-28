@@ -1,0 +1,4 @@
+ERROR
+invalid_metrics_reporters_null.yml has an error:
+  * Failed to parse configuration at: metrics.reporters; Cannot invoke "java.util.Collection.toArray()" because "c" is null (through reference chain: io.cassandrareaper.ReaperApplicationConfiguration["metrics"]->io.dropwizard.metrics.common.MetricsFactory["reporters"])
+

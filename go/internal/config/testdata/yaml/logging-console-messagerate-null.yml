@@ -1,0 +1,9 @@
+# probe: logging.appenders[0].messageRate
+storageType: memory
+hangingRepairTimeoutMins: 30
+incrementalRepair: false
+repairIntensity: 0.9
+repairParallelism: DATACENTER_AWARE
+repairRunThreadCount: 15
+logging:
+  appenders: [{type: console, messageRate: ~}]

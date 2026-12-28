@@ -1,0 +1,5 @@
+ERROR
+block_scalar_httpManagement.yml has an error:
+  * Failed to parse configuration at: httpManagement; Cannot construct instance of `io.cassandrareaper.ReaperApplicationConfiguration$HttpManagement` (although at least one Creator exists): no String-argument constructor/factory method to deserialize from String value ('x')
+ at [Source: UNKNOWN; byte offset: #UNKNOWN] (through reference chain: io.cassandrareaper.ReaperApplicationConfiguration["httpManagement"])
+

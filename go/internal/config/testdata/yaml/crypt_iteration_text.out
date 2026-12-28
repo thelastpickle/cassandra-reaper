@@ -1,0 +1,4 @@
+ERROR
+crypt_iteration_text.yml has an error:
+  * Incorrect type of value at: cryptograph.iterationCount; is of type: String, expected: Integer
+

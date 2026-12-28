@@ -1,0 +1,8 @@
+ERROR
+users_unknown_key.yml has an error:
+  * Unrecognized field at: accessControl.users.[0].fooBar
+    Did you mean?:
+      - roles
+      - password
+      - username
+

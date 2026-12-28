@@ -8,7 +8,13 @@ import (
 	"math/rand/v2"
 	"net/http"
 	"strconv"
+
+	"github.com/thelastpickle/cassandra-reaper/go/internal/logging"
 )
+
+// loggingExceptionMapperLogger is the logger of Dropwizard's LoggingExceptionMapper, which logs
+// the exceptions a resource does not catch ("Error handling a request: <id>").
+const loggingExceptionMapperLogger = "io.dropwizard.jersey.errors.LoggingExceptionMapper"
 
 // The response writers below are what RGO-35 to RGO-40 answer with. Java produces three kinds
 // of body, captured in testdata/java:
@@ -48,8 +54,9 @@ func writeStatusError(w http.ResponseWriter, status int) {
 }
 
 // writeInternalError is Dropwizard's answer to an exception a resource does not catch: it logs
-// err with a new ID and answers 500 {"code":500,"message":"There was an error processing your
-// request. It has been logged (ID …)."}.
+// err with a new ID to logger (which the caller names loggingExceptionMapperLogger) and answers
+// 500 {"code":500,"message":"There was an error processing your request. It has been logged
+// (ID …)."}.
 func writeInternalError(w http.ResponseWriter, logger *slog.Logger, err error) {
 	id := newErrorID()
 	logger.Error(fmt.Sprintf("Error handling a request: %016x", id), "error", err)
@@ -66,7 +73,7 @@ func writeText(w http.ResponseWriter, status int, contentType, body string) {
 func writeJSON(w http.ResponseWriter, status int, v any) error {
 	body, err := marshalJSON(v)
 	if err != nil {
-		writeInternalError(w, slog.Default(), err)
+		writeInternalError(w, logging.For(loggingExceptionMapperLogger), err)
 		return err
 	}
 	writeBody(w, status, "application/json", body)

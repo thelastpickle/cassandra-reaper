@@ -1,0 +1,6 @@
+== reaper-2026-12-24.log.gz (gz)
+day 24
+== reaper.log (7 bytes)
+day 25
+started: true
+status WARN: XZ library missing, falling back to GZ compression

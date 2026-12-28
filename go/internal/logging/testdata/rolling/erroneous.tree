@@ -1,0 +1,2 @@
+started: not built
+exception: build: java.lang.reflect.InvocationTargetException / java.lang.IllegalStateException: Unknown periodicity type.

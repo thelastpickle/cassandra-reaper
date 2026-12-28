@@ -1,0 +1,4 @@
+ERROR
+server-simple-connector-null.yml has an error:
+  * server.connector must not be null
+

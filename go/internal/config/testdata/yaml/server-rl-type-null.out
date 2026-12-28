@@ -1,0 +1,6 @@
+ERROR
+server-rl-type-null.yml has an error:
+  * Unrecognized field at: server.requestLog.type
+    Did you mean?:
+      - appenders
+

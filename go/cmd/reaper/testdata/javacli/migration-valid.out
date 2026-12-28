@@ -1,0 +1,9 @@
+INFO  io.cassandrareaper.storage.InitializeStorage: Initializing the database and performing schema migrations
+INFO  io.cassandrareaper.storage.MemoryStorageFacade: Using memory storage backend with SQLite. Persistence storage path: db
+INFO  io.cassandrareaper.storage.MemoryStorageFacade: Created storage directory: <dir>/db
+INFO  io.cassandrareaper.storage.MemoryStorageFacade: Using persistent SQLite mode: <dir>/db/reaper.db
+INFO  io.cassandrareaper.storage.MemoryStorageFacade: SQLite autocommit enabled: true
+INFO  io.cassandrareaper.storage.sqlite.SqliteMigrationManager: Initializing new SQLite schema version 1
+INFO  io.cassandrareaper.storage.sqlite.SqliteMigrationManager: Running migration: /db/sqlite/001_init_schema.sql
+INFO  io.cassandrareaper.storage.sqlite.SqliteMigrationManager: Migration 1 completed successfully
+INFO  io.cassandrareaper.storage.sqlite.SqliteMigrationManager: SQLite schema initialization complete

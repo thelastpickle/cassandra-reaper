@@ -1,0 +1,7 @@
+ERROR
+health_responder_unknown.yml has an error:
+  * Unrecognized field at: health.responder.fooBar
+    Did you mean?:
+      - cacheControlValue
+      - cacheControlEnabled
+

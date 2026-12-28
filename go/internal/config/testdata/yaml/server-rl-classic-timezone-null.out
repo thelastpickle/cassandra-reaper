@@ -1,0 +1,4 @@
+ERROR
+server-rl-classic-timezone-null.yml has an error:
+  * server.requestLog.timeZone must not be null
+

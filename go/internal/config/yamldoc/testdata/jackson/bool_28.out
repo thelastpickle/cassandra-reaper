@@ -1,0 +1,4 @@
+ERROR
+bool_28.yml has an error:
+  * Incorrect type of value at: incrementalRepair; is of type: String, expected: boolean
+

@@ -29,16 +29,19 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log/slog"
 	"maps"
 	"slices"
 	"sync"
 	"time"
 
 	"github.com/thelastpickle/cassandra-reaper/go/internal/core"
+	"github.com/thelastpickle/cassandra-reaper/go/internal/logging"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/metrics"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/storage"
 )
+
+// repairManagerLogger is the Java logger name of the code ported from RepairManager.
+const repairManagerLogger = "io.cassandrareaper.service.RepairManager"
 
 // ErrRepairManagerClosed is returned by submitSegment after Close (Java's
 // RejectedExecutionException from a shut down executor).
@@ -127,7 +130,7 @@ func (m *RepairManager) scheduleRetry(runner *RepairRunner) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.closed {
-		slog.Default().Debug(fmt.Sprintf("Repair manager closed, not retrying repair run %s", runner.GetRepairRunID()))
+		logging.For(repairManagerLogger).Debug(fmt.Sprintf("Repair manager closed, not retrying repair run %s", runner.GetRepairRunID()))
 		return
 	}
 	var t *time.Timer
@@ -208,7 +211,7 @@ func (m *RepairManager) removeRunner(runner *RepairRunner) {
 func (m *RepairManager) clearAllRepairRunners() {
 	m.repairRunnersMu.Lock()
 	defer m.repairRunnersMu.Unlock()
-	slog.Default().Info(fmt.Sprintf("Clearing all %d active repair runners for test isolation", len(m.repairRunners)))
+	logging.For(repairManagerLogger).Info(fmt.Sprintf("Clearing all %d active repair runners for test isolation", len(m.repairRunners)))
 	clear(m.repairRunners)
 }
 
@@ -298,7 +301,7 @@ func (m *RepairManager) resumeUnknownRunningRepairRuns(ctx context.Context, runn
 	defer m.repairRunnersMu.Unlock()
 	for _, repairRun := range runningRepairRuns {
 		if _, ok := m.repairRunners[repairRun.ID]; !ok {
-			slog.Default().Info(fmt.Sprintf("Restarting run id %s that has no runner", repairRun.ID))
+			logging.For(repairManagerLogger).Info(fmt.Sprintf("Restarting run id %s that has no runner", repairRun.ID))
 			// it may be that this repair is already "running" actively on other reaper instances
 			// nonetheless we need to make it actively running on this reaper instance as well
 			// so to help in running the queued segments
@@ -376,7 +379,7 @@ func segmentIDs(segments []core.RepairSegment) []core.UUID {
 
 // Java: RepairManager.abortSegmentsWithNoLeaderIncremental
 func (m *RepairManager) abortSegmentsWithNoLeaderIncremental(ctx context.Context, repairRun core.RepairRun, runningSegments []core.RepairSegment) error {
-	log := slog.Default()
+	log := logging.For(repairManagerLogger)
 	log.Debug(fmt.Sprintf("Checking leadership on the following segments : %s", javaList(segmentIDs(runningSegments))))
 	m.repairRunnersMu.Lock()
 	defer m.repairRunnersMu.Unlock()
@@ -394,7 +397,7 @@ func (m *RepairManager) abortSegmentsWithNoLeaderIncremental(ctx context.Context
 
 // Java: RepairManager.abortSegmentsWithNoLeaderNonIncremental
 func (m *RepairManager) abortSegmentsWithNoLeaderNonIncremental(ctx context.Context, repairRun core.RepairRun, runningSegments []core.RepairSegment) error {
-	log := slog.Default()
+	log := logging.For(repairManagerLogger)
 	log.Debug(fmt.Sprintf("Checking leadership on the following segments : %s", javaList(segmentIDs(runningSegments))))
 	m.repairRunnersMu.Lock()
 	defer m.repairRunnersMu.Unlock()
@@ -469,7 +472,7 @@ func (m *RepairManager) abortSegments(ctx context.Context, runningSegments []cor
 		return err
 	}
 	for _, segment := range runningSegments {
-		slog.Default().Debug(fmt.Sprintf("Trying to abort stuck segment %s in repair run %s", segment.ID, repairRun.ID))
+		logging.For(repairManagerLogger).Debug(fmt.Sprintf("Trying to abort stuck segment %s in repair run %s", segment.ID, repairRun.ID))
 		if err := postponeSegment(ctx, m.appCtx, segment); err != nil {
 			return err
 		}
@@ -506,7 +509,7 @@ func (m *RepairManager) startRepairRunWith(ctx context.Context, runToBeStarted c
 	startRunner func(context.Context, core.RepairRun) error) (core.RepairRun, error) {
 	// dropped: assert null != executor (no executor)
 	runID := runToBeStarted.ID
-	slog.Default().Info(fmt.Sprintf("Starting a run with id #%s with current state '%s'", runID, runToBeStarted.RunState))
+	logging.For(repairManagerLogger).Info(fmt.Sprintf("Starting a run with id #%s with current state '%s'", runID, runToBeStarted.RunState))
 	var b core.RepairRunBuilder
 	switch runToBeStarted.RunState {
 	case core.RunStateNotStarted:
@@ -514,7 +517,7 @@ func (m *RepairManager) startRepairRunWith(ctx context.Context, runToBeStarted c
 	case core.RunStatePaused:
 		b = runToBeStarted.With().WithRunState(core.RunStateRunning).WithPauseTime(time.Time{})
 	case core.RunStateRunning:
-		slog.Default().Info(fmt.Sprintf("re-trigger a running run after restart, with id %s", runID))
+		logging.For(repairManagerLogger).Info(fmt.Sprintf("re-trigger a running run after restart, with id %s", runID))
 		return runToBeStarted, startRunner(ctx, runToBeStarted)
 	case core.RunStateError:
 		b = runToBeStarted.With().WithRunState(core.RunStateRunning).WithEndTime(time.Time{})
@@ -570,10 +573,10 @@ func (m *RepairManager) startRunnerLocked(ctx context.Context, run core.RepairRu
 		return &IllegalStateError{Message: fmt.Sprintf(
 			"there is already a repair runner for run with id %s. This should not happen.", run.ID)}
 	}
-	slog.Default().Debug(fmt.Sprintf("scheduling repair for repair run #%s", run.ID))
+	logging.For(repairManagerLogger).Debug(fmt.Sprintf("scheduling repair for repair run #%s", run.ID))
 	newRunner, err := NewRepairRunner(ctx, m.appCtx, run.ID, m.clusterFacade, m.repairRunDao)
 	if err != nil {
-		slog.Default().Warn(fmt.Sprintf("Failed to schedule repair for repair run #%s", run.ID), "error", err)
+		logging.For(repairManagerLogger).Warn(fmt.Sprintf("Failed to schedule repair for repair run #%s", run.ID), "error", err)
 		return nil
 	}
 	m.repairRunners[run.ID] = newRunner
@@ -660,6 +663,6 @@ func (m *RepairManager) Close() {
 	select {
 	case <-m.waitDone:
 	case <-timer.C:
-		slog.Default().Warn(fmt.Sprintf("Repair manager stopped waiting for its goroutines after %s", m.closeTimeout))
+		logging.For(repairManagerLogger).Warn(fmt.Sprintf("Repair manager stopped waiting for its goroutines after %s", m.closeTimeout))
 	}
 }

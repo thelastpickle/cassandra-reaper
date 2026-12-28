@@ -1,0 +1,5 @@
+ERROR
+anchor_block.yml has an error:
+  * Failed to parse configuration at: autoScheduling.excludedClusters; Cannot construct instance of `java.util.ArrayList` (although at least one Creator exists): no String-argument constructor/factory method to deserialize from String value ('ks')
+ at [Source: UNKNOWN; byte offset: #UNKNOWN] (through reference chain: io.cassandrareaper.ReaperApplicationConfiguration["autoScheduling"]->io.cassandrareaper.ReaperApplicationConfiguration$AutoSchedulingConfiguration["excludedClusters"])
+

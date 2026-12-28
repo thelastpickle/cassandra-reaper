@@ -1,0 +1,4 @@
+ERROR
+invalid_intensity_0.yml has an error:
+  * repairIntensity must be greater than 0
+

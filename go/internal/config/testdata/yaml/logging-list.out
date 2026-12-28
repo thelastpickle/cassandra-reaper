@@ -1,0 +1,5 @@
+ERROR
+logging-list.yml has an error:
+  * Failed to parse configuration at: logging; Cannot deserialize value of type `io.dropwizard.logging.common.DefaultLoggingFactory` from Array value (token `JsonToken.START_ARRAY`)
+ at [Source: UNKNOWN; byte offset: #UNKNOWN] (through reference chain: io.cassandrareaper.ReaperApplicationConfiguration["logging"])
+

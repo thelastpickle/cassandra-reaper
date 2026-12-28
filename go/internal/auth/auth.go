@@ -28,6 +28,7 @@ import (
 	"unicode/utf16"
 
 	"github.com/thelastpickle/cassandra-reaper/go/internal/config"
+	"github.com/thelastpickle/cassandra-reaper/go/internal/logging"
 )
 
 // Auth is access control: the configured users, the JWT key and the session timeout. A nil
@@ -39,26 +40,27 @@ type Auth struct {
 	authenticator  *JwtAuthenticator
 	sessionTimeout time.Duration
 	clock          Clock
-	logger         *slog.Logger
+	login          *slog.Logger // AuthLoginResource
+	webui          *slog.Logger // WebuiAuthenticationFilter
 }
 
 // New sets up access control from ac. With ac.Enabled false it logs Java's warning and returns
 // (nil, nil). Otherwise it validates the users and the secret in Java's order and returns the
-// first problem with Java's message. A nil clock is the wall clock; a nil logger slog.Default().
+// first problem with Java's message. A nil clock is the wall clock. logger is the root logger,
+// without a logger name (nil: slog.Default() as it is when New is called): New names each
+// class's records after it.
 //
 // Java: ReaperApplication.run (access control block), AuthLoginResource constructor
 func New(ac config.AccessControl, clock Clock, logger *slog.Logger) (*Auth, error) {
 	if clock == nil {
 		clock = wallClock{}
 	}
-	if logger == nil {
-		logger = slog.Default()
-	}
+	app := logging.Named(logger, reaperApplicationLogger)
 	if !ac.Enabled {
-		logger.Warn("ACCESS CONTROL: No accessControl configuration found - authentication disabled!")
+		app.Warn("ACCESS CONTROL: No accessControl configuration found - authentication disabled!")
 		return nil, nil
 	}
-	logger.Info("ACCESS CONTROL: Setting up authentication - accessControl config found")
+	app.Info("ACCESS CONTROL: Setting up authentication - accessControl config found")
 
 	store := NewUserStore()
 	if len(ac.Users) == 0 {
@@ -66,7 +68,7 @@ func New(ac config.AccessControl, clock Clock, logger *slog.Logger) (*Auth, erro
 		return nil, errors.New("ACCESS CONTROL: Authentication is enabled but no users are configured. " +
 			"Please configure at least one user in the 'accessControl.users' section or disable authentication by setting 'accessControl.enabled: false'.")
 	}
-	logger.Info(fmt.Sprintf("ACCESS CONTROL: Adding %d users from configuration", len(ac.Users)))
+	app.Info(fmt.Sprintf("ACCESS CONTROL: Adding %d users from configuration", len(ac.Users)))
 	for _, u := range ac.Users {
 		if strings.TrimSpace(u.Username) == "" {
 			//lint:ignore ST1005 Java's exception message, verbatim
@@ -81,11 +83,11 @@ func New(ac config.AccessControl, clock Clock, logger *slog.Logger) (*Auth, erro
 			return nil, fmt.Errorf("ACCESS CONTROL: User '%s' has no roles assigned. All users must have at least one role ('user' or 'operator').", u.Username)
 		}
 		store.AddUser(u.Username, u.Password, u.Roles)
-		logger.Info(fmt.Sprintf("ACCESS CONTROL: Added user %s with roles [%s]", u.Username, strings.Join(u.Roles, ", ")))
+		app.Info(fmt.Sprintf("ACCESS CONTROL: Added user %s with roles [%s]", u.Username, strings.Join(u.Roles, ", ")))
 	}
 
 	// String.length(): UTF-16 code units.
-	logger.Info(fmt.Sprintf("ACCESS CONTROL: Using JWT secret: [REDACTED - length: %d]", len(utf16.Encode([]rune(ac.JWTSecret)))))
+	app.Info(fmt.Sprintf("ACCESS CONTROL: Using JWT secret: [REDACTED - length: %d]", len(utf16.Encode([]rune(ac.JWTSecret)))))
 	key, err := newJwtKey(ac.JWTSecret)
 	if err != nil {
 		return nil, err
@@ -95,7 +97,8 @@ func New(ac config.AccessControl, clock Clock, logger *slog.Logger) (*Auth, erro
 	if timeout == 0 {
 		timeout = 10 * time.Minute // Java: sessionTimeout != null ? sessionTimeout : Duration.ofMinutes(10)
 	}
-	logger.Info("JWT token expiration time set to: " + javaDuration(timeout))
+	login := logging.Named(logger, authLoginResourceLogger)
+	login.Info("JWT token expiration time set to: " + javaDuration(timeout))
 
 	return &Auth{
 		store:          store,
@@ -103,7 +106,8 @@ func New(ac config.AccessControl, clock Clock, logger *slog.Logger) (*Auth, erro
 		authenticator:  NewJwtAuthenticator(key, store, clock, logger),
 		sessionTimeout: timeout,
 		clock:          clock,
-		logger:         logger,
+		login:          login,
+		webui:          logging.Named(logger, webuiAuthenticationFilterLogger),
 	}, nil
 }
 
@@ -113,6 +117,20 @@ type userKey struct{}
 func UserFrom(ctx context.Context) (User, bool) {
 	u, ok := ctx.Value(userKey{}).(User)
 	return u, ok
+}
+
+// userNoteKey holds a request's *userNote.
+type userNoteKey struct{}
+
+// userNote is where RolesAllowed writes the name of the user it authenticated.
+type userNote struct{ name string }
+
+// NoteUser returns ctx with a note that RolesAllowed fills with the name of the user it
+// authenticates, and the func that reads it ("" when no user was authenticated): the request
+// log prints it (Jetty's %u). The note is read once the request is answered, in its goroutine.
+func NoteUser(ctx context.Context) (context.Context, func() string) {
+	n := &userNote{}
+	return context.WithValue(ctx, userNoteKey{}, n), func() string { return n.name }
 }
 
 // RolesAllowed returns middleware that lets a request through only when it carries a valid
@@ -140,6 +158,9 @@ func (a *Auth) RolesAllowed(roles ...string) func(http.Handler) http.Handler {
 			if !ok {
 				writeUnauthorized(w)
 				return
+			}
+			if n, ok := r.Context().Value(userNoteKey{}).(*userNote); ok {
+				n.name = user.Name
 			}
 			// Jersey hands RoleAuthorizer GET for a HEAD request that a GET resource answers
 			// (captured: a "user" HEAD → 200).
@@ -227,3 +248,7 @@ func javaDuration(d time.Duration) string {
 	}
 	return b.String()
 }
+
+// reaperApplicationLogger is the Java logger of the "ACCESS CONTROL: …" lines, which Java logs
+// in ReaperApplication.run.
+const reaperApplicationLogger = "io.cassandrareaper.ReaperApplication"

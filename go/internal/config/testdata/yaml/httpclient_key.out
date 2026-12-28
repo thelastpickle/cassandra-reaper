@@ -1,0 +1,11 @@
+ERROR
+httpclient_key.yml has an error:
+  * Unrecognized field at: httpClient
+    Did you mean?:
+      - httpManagement
+      - admin
+      - logging
+      - metrics
+      - health
+        [42 more]
+

@@ -1,0 +1,4 @@
+ERROR
+doc_empty.yml has an error:
+  * Configuration at doc_empty.yml must not be empty
+

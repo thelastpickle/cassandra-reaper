@@ -165,7 +165,7 @@ records as decided or as a fixed Java bug is asserted as that decision.
    2. Read the ticket, the tickets README conventions, the design spec, and the Java sources the
       ticket names.
    3. Write the plan with `superpowers:writing-plans` to
-      `go/docs/plans/<date>-rgo-NN-<short-name>.md`, in the style of the RGO-06 plan.
+      `go/docs/plans/<date>-rgo-NN-<short-name>.md` (kept out of git), in the style of the RGO-06 plan.
    4. Commit it on the branch.
    5. Settle builder's calls in the plan itself. Stop for the user only in the anti-goal case.
 3. **Hand over.** Dispatch the implementation agent with the plan path and branch, and wait.

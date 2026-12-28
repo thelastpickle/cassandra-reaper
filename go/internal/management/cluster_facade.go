@@ -55,7 +55,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log/slog"
 	"math/big"
 	"slices"
 	"strconv"
@@ -65,8 +64,15 @@ import (
 	"github.com/thelastpickle/cassandra-reaper/go/internal/api/view"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/config"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/core"
+	"github.com/thelastpickle/cassandra-reaper/go/internal/logging"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/storage"
 )
+
+// clusterFacadeLogger is the Java logger name of the code ported from ClusterFacade.
+const clusterFacadeLogger = "io.cassandrareaper.management.ClusterFacade"
+
+// compactionProxyLogger is the Java logger name of the code ported from CompactionProxy.
+const compactionProxyLogger = "io.cassandrareaper.management.CompactionProxy"
 
 const (
 	clusterVersionsTTL       = 60 * time.Second // Java: cluster_versions_ttl_seconds default
@@ -352,7 +358,7 @@ func (f *ClusterFacade) GetEndpointToHostID(ctx context.Context, cluster core.Cl
 //
 // Java: ClusterFacade.tokenRangeToEndpoint
 func (f *ClusterFacade) TokenRangeToEndpoint(ctx context.Context, cluster core.Cluster, keyspace string, segment core.Segment) []string {
-	log := slog.Default()
+	log := logging.For(clusterFacadeLogger)
 	entries, err := f.GetRangeToEndpointMap(ctx, cluster, keyspace)
 	if err != nil {
 		log.Error("[tokenRangeToEndpoint] no replicas found for token range", "segment", segment, "error", err)
@@ -483,7 +489,7 @@ func (f *ClusterFacade) GetTokensByNode(ctx context.Context, cluster core.Cluste
 //
 // Java: ClusterFacade.listActiveCompactions
 func (f *ClusterFacade) ListActiveCompactions(ctx context.Context, cluster core.Cluster, node core.Node) (core.CompactionStats, error) {
-	log := slog.Default()
+	log := logging.For(clusterFacadeLogger)
 	log.Debug("Listing active compactions for node", "node", node)
 	nodeDc, err := f.GetDatacenter(ctx, cluster, node.Hostname)
 	if err != nil {
@@ -546,7 +552,7 @@ func listActiveCompactions(ctx context.Context, proxy CassandraManagementProxy) 
 func getPendingCompactions(ctx context.Context, proxy CassandraManagementProxy) int {
 	pending, err := proxy.GetPendingCompactions(ctx)
 	if err != nil {
-		slog.Default().Warn("Could not fetch pending compactions from", "host", proxy.GetHost(), "error", err)
+		logging.For(compactionProxyLogger).Warn("Could not fetch pending compactions from", "host", proxy.GetHost(), "error", err)
 		return -1
 	}
 	return pending
@@ -579,7 +585,7 @@ func (f *ClusterFacade) CollectPercentRepairedMetrics(ctx context.Context, node 
 	}
 	metrics, err := provider.MetricsProxy(node).CollectPercentRepairedMetrics(ctx, keyspaceName)
 	if err != nil {
-		slog.Default().Error("Failed collecting metrics for host", "host", node, "error", err)
+		logging.For(clusterFacadeLogger).Error("Failed collecting metrics for host", "host", node, "error", err)
 		return nil, fmt.Errorf("collecting percent repaired metrics for %s: %w", node, err)
 	}
 	return metrics, nil
@@ -705,7 +711,7 @@ func (f *ClusterFacade) markClusterUnreachable(cluster core.Cluster) bool {
 // updateCluster writes c. Java's executor drops the Future, so a failure is only logged.
 func (f *ClusterFacade) updateCluster(c core.Cluster) {
 	if _, err := f.clusters.UpdateCluster(context.Background(), c); err != nil {
-		slog.Default().Warn("Failed updating cluster state", "cluster", c.Name, "error", err)
+		logging.For(clusterFacadeLogger).Warn("Failed updating cluster state", "cluster", c.Name, "error", err)
 	}
 }
 

@@ -1,0 +1,4 @@
+ERROR
+server-allowed-null.yml has an error:
+  * server.allowedMethods must not be null
+

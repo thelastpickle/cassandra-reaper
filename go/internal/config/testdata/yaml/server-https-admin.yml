@@ -1,0 +1,9 @@
+# probe: server.adminConnectors[0]@class, server.adminConnectors[0].port, server.adminConnectors[0].bindHost, server.adminConnectors[0].keyStorePath, server.adminConnectors[0].keyStorePassword, server.adminConnectors[0].keyStoreType, server.adminConnectors[0].trustStorePath, server.adminConnectors[0].trustStorePassword, server.adminConnectors[0].trustStoreType, server.adminConnectors[0].certAlias, server.adminConnectors[0].needClientAuth, server.adminConnectors[0].wantClientAuth, server.adminConnectors[0].disableSniHostCheck, server.adminConnectors[0].supportedProtocols, server.adminConnectors[0].supportedCipherSuites, server.adminConnectors[0].excludedProtocols, server.adminConnectors[0].excludedCipherSuites
+storageType: memory
+hangingRepairTimeoutMins: 30
+incrementalRepair: false
+repairIntensity: 0.9
+repairParallelism: DATACENTER_AWARE
+repairRunThreadCount: 15
+server:
+  adminConnectors: [{type: https, port: 8444, keyStorePath: /k, keyStorePassword: p}]

@@ -1,0 +1,11 @@
+reaper-cassandra-sidecar3-at.yaml has an error:
+  * Unrecognized field at: ccassandra
+    Did you mean?:
+      - cassandra
+      - accessControl
+      - admin
+      - server
+      - cryptograph
+        [42 more]
+
+exit 1

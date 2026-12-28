@@ -1,0 +1,4 @@
+ERROR
+invalid_storage_empty.yml has an error:
+  * storageType may not be empty
+

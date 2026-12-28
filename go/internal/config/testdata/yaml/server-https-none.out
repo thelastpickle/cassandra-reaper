@@ -1,0 +1,5 @@
+ERROR
+server-https-none.yml has the following errors:
+  * keyStorePassword should not be null or empty
+  * keyStorePath should not be null
+

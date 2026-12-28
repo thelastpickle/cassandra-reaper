@@ -1,0 +1,8 @@
+{
+  "JWT_SECRET": "AnotherSecretKeyForJWTThatIsLongEnoughForHS256",
+  "REAPER_AUTH_ENABLED": "false",
+  "REAPER_AUTH_PASSWORD": "s3cr3t: #1",
+  "REAPER_AUTH_USER": "admin",
+  "REAPER_READ_USER": "viewer",
+  "REAPER_READ_USER_PASSWORD": "v1ew"
+}

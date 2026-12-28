@@ -1,0 +1,20 @@
+# probe: server.maxThreads, server.minThreads, server.idleThreadTimeout, server.adminMaxThreads, server.adminMinThreads
+storageType: memory
+hangingRepairTimeoutMins: 30
+incrementalRepair: false
+repairIntensity: 0.9
+repairParallelism: DATACENTER_AWARE
+repairRunThreadCount: 15
+server:
+  maxThreads: 200
+  minThreads: 10
+  idleThreadTimeout: 2 minutes
+  adminMaxThreads: 8
+  adminMinThreads: 2
+  enableVirtualThreads: true
+  enableAdminVirtualThreads: true
+  enableThreadNameFilter: false
+  dumpAfterStart: true
+  dumpBeforeStop: true
+  nofileSoftLimit: 1000
+  nofileHardLimit: 2000

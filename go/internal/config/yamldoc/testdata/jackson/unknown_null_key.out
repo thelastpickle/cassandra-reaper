@@ -1,0 +1,11 @@
+ERROR
+unknown_null_key.yml has an error:
+  * Unrecognized field at: ~
+    Did you mean?:
+      - admin
+      - health
+      - server
+      - jmxAuth
+      - logging
+        [42 more]
+

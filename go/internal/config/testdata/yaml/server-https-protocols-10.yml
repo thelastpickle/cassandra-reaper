@@ -1,0 +1,9 @@
+# probe: server.applicationConnectors[0].keyStorePath, server.applicationConnectors[0].keyStorePassword, server.applicationConnectors[0].keyStoreType, server.applicationConnectors[0].trustStorePath, server.applicationConnectors[0].trustStorePassword, server.applicationConnectors[0].trustStoreType, server.applicationConnectors[0].certAlias, server.applicationConnectors[0].needClientAuth, server.applicationConnectors[0].wantClientAuth, server.applicationConnectors[0].disableSniHostCheck, server.applicationConnectors[0].supportedProtocols, server.applicationConnectors[0].supportedCipherSuites, server.applicationConnectors[0].excludedProtocols, server.applicationConnectors[0].excludedCipherSuites
+storageType: memory
+hangingRepairTimeoutMins: 30
+incrementalRepair: false
+repairIntensity: 0.9
+repairParallelism: DATACENTER_AWARE
+repairRunThreadCount: 15
+server:
+  applicationConnectors: [{type: https, port: 8443, keyStorePath: /k, keyStorePassword: p, supportedProtocols: [TLSv1]}]

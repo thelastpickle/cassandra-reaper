@@ -1,0 +1,4 @@
+ERROR
+server-https-certpath-text.yml has an error:
+  * Incorrect type of value at: server.applicationConnectors.[0].maxCertPathLength; is of type: String, expected: Integer
+

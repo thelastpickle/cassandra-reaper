@@ -1,0 +1,7 @@
+# %i without maxFileSize (Dropwizard's validation is skipped here, as under loggers).
+# zone: UTC
+set currentLogFilename reaper.log
+set archivedLogFilenamePattern reaper-%d.%i.log
+build
+write 2026-12-24T10:00:00Z day 24
+stop

@@ -1,0 +1,28 @@
+INFO   [main] io.cassandrareaper.ReaperApplication - initializing runner thread pool with 15 threads and 2 repair runners 
+INFO   [main] io.cassandrareaper.ReaperApplication - initializing storage of type: memory 
+INFO   [main] io.cassandrareaper.storage.InitializeStorage - Initializing the database and performing schema migrations 
+INFO   [main] io.cassandrareaper.storage.MemoryStorageFacade - Using memory storage backend with SQLite. Persistence storage path: /private/tmp/claude-501/s/834041572454/scratchpad/requestlog/db 
+INFO   [main] io.cassandrareaper.storage.MemoryStorageFacade - Using persistent SQLite mode: /private/tmp/claude-501/s/834041572454/scratchpad/requestlog/db/reaper.db 
+INFO   [main] io.cassandrareaper.storage.MemoryStorageFacade - SQLite autocommit enabled: true 
+INFO   [main] io.cassandrareaper.ReaperApplication - no management connection factory given in context, creating default 
+INFO   [main] io.cassandrareaper.ReaperApplication - HTTP management connection config not set, or set disabled. Creating JMX connection factory instead 
+INFO   [main] io.cassandrareaper.management.jmx.JmxManagementConnectionFactory - Initializing JMX seed list for all clusters... 
+INFO   [main] io.cassandrareaper.management.jmx.JmxManagementConnectionFactory - Initialized JMX seed list for all clusters. 
+INFO   [main] io.cassandrareaper.ReaperApplication - creating and registering health checks 
+INFO   [main] io.cassandrareaper.ReaperApplication - creating resources and registering endpoints 
+INFO   [main] io.cassandrareaper.ReaperApplication - ACCESS CONTROL: Setting up authentication - accessControl config found 
+INFO   [main] io.cassandrareaper.ReaperApplication - ACCESS CONTROL: Adding 2 users from configuration 
+INFO   [main] io.cassandrareaper.ReaperApplication - ACCESS CONTROL: Added user admin with roles [operator] 
+INFO   [main] io.cassandrareaper.ReaperApplication - ACCESS CONTROL: Added user viewer with roles [user] 
+INFO   [main] io.cassandrareaper.ReaperApplication - ACCESS CONTROL: Using JWT secret: [REDACTED - length: 55] 
+INFO   [main] io.cassandrareaper.auth.AuthLoginResource - JWT token expiration time set to: PT10M 
+INFO   [main] io.cassandrareaper.service.SchedulingManager - Starting new SchedulingManager instance 
+INFO   [main] io.cassandrareaper.ReaperApplication - resuming pending repair runs 
+INFO   [main] io.cassandrareaper.ReaperApplication - Initialization complete! 
+WARN   [main] io.cassandrareaper.ReaperApplication - Reaper is ready to get things done! 
+INFO   [ReaperApplication-scheduler] io.cassandrareaper.ReaperApplication - Purged 0 repair runs from history 
+WARN   [main] org.eclipse.jetty.util.DeprecationWarning - Using @Deprecated Class org.eclipse.jetty.ee10.servlets.CrossOriginFilter 
+WARN   [dw-56 - POST /login] io.cassandrareaper.auth.AuthLoginResource - Authentication failed for user: admin 
+INFO   [dw-29 - POST /login] io.cassandrareaper.auth.AuthLoginResource - User admin logged in successfully with token expiry: 2026-12-25T21:21:01.908635Z 
+INFO   [dw-31 - POST /login] io.cassandrareaper.auth.AuthLoginResource - User viewer logged in successfully with token expiry: 2026-12-25T21:21:20.918786Z 
+INFO   [JettyShutdownThread] io.cassandrareaper.storage.MemoryStorageFacade - SQLite connection closed 

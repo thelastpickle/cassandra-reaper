@@ -1,0 +1,4 @@
+ERROR
+logging-console-filters-null.yml has an error:
+  * Failed to parse configuration at: logging.appenders.[0].filterFactories; Cannot invoke "java.util.Collection.toArray()" because "c" is null (through reference chain: io.cassandrareaper.ReaperApplicationConfiguration["logging"]->io.dropwizard.logging.common.DefaultLoggingFactory["appenders"]->java.util.ArrayList[0]->io.dropwizard.logging.common.ConsoleAppenderFactory["filterFactories"])
+

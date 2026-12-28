@@ -1,0 +1,11 @@
+# probe: logging@configure, logback:ROOT@level, logback:ROOT@effective, logback:ROOT@additive, logback:ROOT@appenders, logback:root@level, logback:root@effective, logback:root@additive, logback:root@appenders
+storageType: memory
+hangingRepairTimeoutMins: 30
+incrementalRepair: false
+repairIntensity: 0.9
+repairParallelism: DATACENTER_AWARE
+repairRunThreadCount: 15
+logging:
+  level: WARN
+  loggers:
+    root: ERROR

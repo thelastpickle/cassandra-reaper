@@ -1,0 +1,9 @@
+# totalSizeCap deletes the oldest archives once the total is over the cap.
+# zone: UTC
+set currentLogFilename reaper.log
+set archivedLogFilenamePattern reaper-%d.log
+set archivedFileCount 10
+set totalSizeCap 25B
+build
+writen 2026-12-20T10:00:00Z 6 86400 10 d
+stop

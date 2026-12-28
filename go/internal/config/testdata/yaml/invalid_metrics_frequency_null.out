@@ -1,0 +1,4 @@
+ERROR
+invalid_metrics_frequency_null.yml has an error:
+  * metrics.frequency must not be null
+
