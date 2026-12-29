@@ -310,7 +310,7 @@ func FuzzParsePattern(f *testing.F) {
 	r.AddAttrs(slog.String(LoggerAttr, "a.b.C"), slog.Int("n", 1), slog.Any(errorAttr, errors.New("boom\nline")),
 		slog.Group("g", slog.String("k", "v w")))
 	f.Fuzz(func(t *testing.T, pattern string) {
-		p, err := parsePattern(pattern, time.Local, time.UTC)
+		p, err := parsePattern(pattern, SystemZone, time.UTC)
 		if err != nil {
 			return
 		}
@@ -586,7 +586,7 @@ func TestParsePattern_throwable(t *testing.T) {
 	}
 }
 
-// %dwTimeZone is replaced by the appender zone's ID before parsing; time.Local's stands for the
+// %dwTimeZone is replaced by the appender zone's ID before parsing; SystemZone's stands for the
 // system zone inside a %d option and prints as the system zone's name elsewhere.
 func TestParsePattern_dwTimeZone(t *testing.T) {
 	paris, err := time.LoadLocation("Europe/Paris")
@@ -600,8 +600,8 @@ func TestParsePattern_dwTimeZone(t *testing.T) {
 	}{
 		{"[%dwTimeZone] %d{HH:mm,%dwTimeZone}", paris, time.UTC, "[Europe/Paris] 01:00"},
 		{"[%dwTimeZoneX]", time.UTC, time.UTC, "[UTCX]"},
-		{"[%dwTimeZone] %d{HH:mm,%dwTimeZone}", time.Local, paris, "[Europe/Paris] 01:00"},
-		{"[%dwTimeZone] %d{HH:mm}", time.Local, paris, "[Europe/Paris] 01:00"},
+		{"[%dwTimeZone] %d{HH:mm,%dwTimeZone}", SystemZone, paris, "[Europe/Paris] 01:00"},
+		{"[%dwTimeZone] %d{HH:mm}", SystemZone, paris, "[Europe/Paris] 01:00"},
 		{"[%dwTimeZone]", nil, time.UTC, "[UTC]"},
 		{"[%dwTimeZone]", time.FixedZone("GMT+02:00", 7200), time.UTC, "[GMT+02:00]"},
 		{"[\uE000]", time.UTC, time.UTC, "[\uE000]"},
@@ -614,15 +614,15 @@ func TestParsePattern_dwTimeZone(t *testing.T) {
 			t.Errorf("%q in %v: got %q, want %q", c.pattern, c.zone, got, c.want)
 		}
 	}
-	f, err := ParsePattern("[%dwTimeZone]%nopex", time.Local)
+	f, err := ParsePattern("[%dwTimeZone]%nopex", SystemZone)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got := formatAttrs(f, "", slog.LevelInfo); got != "["+time.Local.String()+"]" {
-		t.Errorf("ParsePattern with time.Local: %q", got)
+		t.Errorf("ParsePattern with SystemZone: %q", got)
 	}
-	if _, err := parsePattern("[\uE000]", time.Local, paris); err == nil || !strings.Contains(err.Error(), "U+E000") {
-		t.Errorf("the marker in a pattern for time.Local: %v", err)
+	if _, err := parsePattern("[\uE000]", SystemZone, paris); err == nil || !strings.Contains(err.Error(), "U+E000") {
+		t.Errorf("the marker in a pattern for SystemZone: %v", err)
 	}
 }
 
@@ -657,7 +657,7 @@ func TestJavaZoneID(t *testing.T) {
 		t.Errorf("the marker: %v %v", loc, err)
 	}
 	if _, err := javaZoneID(localZoneMarker, systemZone{loc: paris}); err == nil {
-		t.Error("the marker resolved where dwTimeZone was not time.Local's")
+		t.Error("the marker resolved where dwTimeZone was not SystemZone's")
 	}
 	if _, err := javaZoneID("x"+localZoneMarker, systemZone{paris, localZoneMarker}); err == nil || !strings.Contains(err.Error(), `"xEurope/Paris"`) {
 		t.Errorf("the marker inside a zone: %v", err)
@@ -740,13 +740,15 @@ func TestNewHandlersIn_systemZone(t *testing.T) {
 	var console bytes.Buffer
 	cfg := Config{Level: slog.LevelInfo, Appenders: []Appender{
 		{Type: "console", Threshold: LevelAll, LogFormat: "%d{HH:mm} %d{HH:mm,UTC} %msg%n", TimeZone: time.UTC, Target: "stdout"},
-		{Type: "console", Threshold: LevelAll, LogFormat: "system %d{HH:mm,%dwTimeZone}%n", TimeZone: time.Local, Target: "stdout"},
+		{Type: "console", Threshold: LevelAll, LogFormat: "system %d{HH:mm,%dwTimeZone}%n", TimeZone: SystemZone, Target: "stdout"},
+		// UTC (Dropwizard's default) stays UTC although it is time.Local here.
+		{Type: "console", Threshold: LevelAll, LogFormat: "default %d{HH:mm,%dwTimeZone} [%dwTimeZone]%n", TimeZone: time.UTC, Target: "stdout"},
 		{Type: "file", Threshold: LevelAll, LogFormat: "%msg%n", TimeZone: time.UTC, File: &FileAppender{
 			Archive: true, ArchivedLogFilenamePattern: filepath.Join(dir, "r-%d{yyyy-MM-dd_HH}.log"), ArchivedFileCount: 1,
 		}},
 	}}
 	rl := RequestLogConfig{Type: RequestLogAccess, Appenders: []Appender{
-		{Type: "console", Threshold: LevelAll, TimeZone: time.Local, Target: "stdout"},
+		{Type: "console", Threshold: LevelAll, TimeZone: SystemZone, Target: "stdout"},
 	}}
 	before := time.Now()
 	h, requestLog, closer, err := NewHandlersIn(cfg, rl, &console, &console, paris, nil)
@@ -764,14 +766,14 @@ func TestNewHandlersIn_systemZone(t *testing.T) {
 		t.Fatal(err)
 	}
 	out := console.String()
-	for _, want := range []string{"11:00 10:00 hello\n", "system 11:00\n", "02/Jan/2026:11:00:00 +0100"} {
+	for _, want := range []string{"11:00 10:00 hello\n", "system 11:00\n", "default 10:00 [UTC]\n", "02/Jan/2026:11:00:00 +0100"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("console lacks %q:\n%s", want, out)
 		}
 	}
 	var classic bytes.Buffer
 	_, classicLog, classicCloser, err := NewHandlersIn(Config{Level: slog.LevelInfo}, RequestLogConfig{Type: RequestLogClassic,
-		TimeZone: time.Local, Appenders: []Appender{{Type: "console", Threshold: LevelAll, Target: "stdout"}}}, &classic, &classic, paris, nil)
+		TimeZone: SystemZone, Appenders: []Appender{{Type: "console", Threshold: LevelAll, Target: "stdout"}}}, &classic, &classic, paris, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

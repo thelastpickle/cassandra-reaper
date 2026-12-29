@@ -25,6 +25,11 @@ type LoggerConfig struct {
 	Appenders []Appender
 }
 
+// SystemZone stands for timeZone: system in a Config: the JVM's default zone, which NewHandlersIn
+// is given. It is compared by pointer and never prints a date itself. time.Local cannot stand for
+// it: cmd/reaper sets time.Local to time.UTC, and UTC appenders would then print the host's zone.
+var SystemZone = time.FixedZone("system", 0)
+
 // Appender is one appender: a console or a file (Dropwizard's ConsoleAppenderFactory and
 // FileAppenderFactory, with AbstractAppenderFactory's fields).
 type Appender struct {

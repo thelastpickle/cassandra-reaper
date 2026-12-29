@@ -5,9 +5,12 @@ import (
 	"context"
 	"database/sql"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
+	"time"
 
 	_ "modernc.org/sqlite"
 )
@@ -202,6 +205,62 @@ func TestRun_schemaMigrationFromFile(t *testing.T) {
 }
 
 // A refused file prints Dropwizard's header (javacli/one-violation) and exits 1.
+// The default appender's timeZone is UTC, whatever the host's zone (Java: AbstractAppenderFactory),
+// and timeZone: system is the host's, although startup sets time.Local to UTC.
+func TestStartup_logTimeZone(t *testing.T) {
+	kolkata, err := time.LoadLocation("Asia/Kolkata") // never within an hour of UTC
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		name, appender string
+		zone           *time.Location
+	}{
+		{"default", "{type: console}", time.UTC},
+		{"UTC", "{type: console, timeZone: UTC}", time.UTC},
+		{"system", "{type: console, timeZone: system}", kolkata},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			path := configFile(t, "logging:\n  appenders: ["+c.appender+"]\n")
+			cmd := exec.Command(os.Args[0], "-test.run=^TestStartup_logTimeZoneChild$")
+			cmd.Env = append(os.Environ(), "REAPER_TEST_LOG_ZONE_CONFIG="+path)
+			before := time.Now()
+			out, err := cmd.CombinedOutput()
+			if err != nil {
+				t.Fatalf("%v: %s", err, out)
+			}
+			m := regexp.MustCompile(`\[(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d),\d{3}\] io\.cassandrareaper\.ReaperApplication: reaper dev`).FindSubmatch(out)
+			if m == nil {
+				t.Fatalf("no startup line: %s", out)
+			}
+			at, err := time.ParseInLocation(time.DateTime, string(m[1]), c.zone)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if d := at.Sub(before); d < -2*time.Second || d > time.Minute {
+				t.Errorf("logged %s, not the time in %v (%v off)", m[1], c.zone, d)
+			}
+		})
+	}
+}
+
+// TestStartup_logTimeZoneChild is TestStartup_logTimeZone's process: the host's zone is read
+// once per process, before the first command sets time.Local to UTC.
+func TestStartup_logTimeZoneChild(t *testing.T) {
+	path := os.Getenv("REAPER_TEST_LOG_ZONE_CONFIG")
+	if path == "" {
+		t.Skip("run by TestStartup_logTimeZone")
+	}
+	kolkata, err := time.LoadLocation("Asia/Kolkata")
+	if err != nil {
+		t.Fatal(err)
+	}
+	time.Local = kolkata
+	if code := run(context.Background(), []string{"schema-migration", path}, nil, os.Stdout, os.Stderr); code != 0 {
+		t.Fatalf("exit code = %d, want 0", code)
+	}
+}
+
 func TestRun_serverRefusedFile(t *testing.T) {
 	path := configFile(t, "")
 	b, err := os.ReadFile(path)

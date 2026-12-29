@@ -492,7 +492,7 @@ var javaShortZones = map[string]string{
 // matters), a short ID, or a custom GMT±h[h][[:]mm] offset, and gives GMT for anything else.
 func javaTimeZone(id string) *time.Location {
 	if strings.EqualFold(id, "system") {
-		return time.Local
+		return logging.SystemZone
 	}
 	if target, ok := javaShortZones[id]; ok {
 		id = target

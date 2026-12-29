@@ -29,7 +29,7 @@ func ParsePattern(pattern string, zone *time.Location) (Formatter, error) {
 }
 
 // systemZone is the JVM's system zone, and the marker that stands for it in a pattern where
-// %dwTimeZone was replaced for time.Local ("" when it was not).
+// %dwTimeZone was replaced for SystemZone ("" when it was not).
 type systemZone struct {
 	loc    *time.Location
 	marker string
@@ -43,8 +43,8 @@ func (z systemZone) replace(s string) string {
 	return strings.ReplaceAll(s, z.marker, z.loc.String())
 }
 
-// localZoneMarker stands for the system zone where %dwTimeZone is replaced for time.Local, whose
-// name ("Local") is no Java ID: inside a %d zone option it is the system zone itself.
+// localZoneMarker stands for the system zone where %dwTimeZone is replaced for SystemZone, whose
+// name ("system") is no Java ID: inside a %d zone option it is the system zone itself.
 const localZoneMarker = "\uE000"
 
 // parsePattern is ParsePattern with the system zone given.
@@ -53,7 +53,7 @@ func parsePattern(pattern string, zone, local *time.Location) (*patternFormatter
 		zone = time.UTC
 	}
 	id, marker := zone.String(), ""
-	if zone == time.Local {
+	if zone == SystemZone {
 		if strings.Contains(pattern, localZoneMarker) {
 			return nil, errors.New("the character U+E000 is not supported by Go Reaper")
 		}
