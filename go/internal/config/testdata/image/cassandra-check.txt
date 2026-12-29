@@ -1,0 +1,29 @@
+# Java's verdict on the rendered cassandra cases of this directory: `check <case>.out` run with the master
+# jar (commit 86623305, cassandra-reaper-5.3.0-SNAPSHOT.jar, JDK 17), the environment being the Java
+# Dockerfile's ENV block with the case's variables over it. "ok", or the first error line. check does
+# not start the server: what Java binds and then fails to start with is ok here.
+
+cassandra: ok
+cassandra_auth: ok
+cassandra_auth_True: ok
+cassandra_auth_echo: ok
+cassandra_mapping_backslash: Malformed YAML
+cassandra_mapping_colons: Failed to parse configuration at: cassandra.addressTranslator
+cassandra_mapping_commas: Failed to parse configuration at: cassandra.addressTranslator
+cassandra_mapping_edges: Failed to parse configuration at: cassandra.addressTranslator
+cassandra_mapping_multiline: Failed to parse configuration at: cassandra.addressTranslator
+cassandra_mapping_newline_first: Failed to parse configuration at: cassandra.addressTranslator
+cassandra_mapping_only_comma: Failed to parse configuration at: cassandra.addressTranslator
+cassandra_mapping_quote: Malformed YAML
+cassandra_mapping_spaces: Failed to parse configuration at: cassandra.addressTranslator
+cassandra_mapping_tabs: Failed to parse configuration at: cassandra.addressTranslator
+cassandra_mapping_without_enabled: Unrecognized field at: cassandra.requestOptionsFactory.ipTranslations
+cassandra_mapping_wrong_type: Failed to parse configuration at: cassandra.addressTranslator
+cassandra_ssl: ok
+cassandra_translator: Failed to parse configuration at: cassandra.addressTranslator
+cassandra_translator_enabled_no_type: Failed to parse configuration at: cassandra.addressTranslator
+cassandra_translator_mapping: Failed to parse configuration at: cassandra.addressTranslator
+cassandra_values: Malformed YAML
+everything: Failed to parse configuration at: jmxAddressTranslator
+matrix_storage_cassandra: ok
+operator_cassandra: ok

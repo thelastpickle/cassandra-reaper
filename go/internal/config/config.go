@@ -52,8 +52,8 @@ type Config struct {
 	AccessControl                          AccessControl          // accessControl
 	Server                                 Server                 // server (Dropwizard)
 	Logging                                logging.Config         // logging (Dropwizard)
-	// Cassandra is the decoded cassandra block. It is nil unless storageType is cassandra in
-	// file mode (Docker mode leaves it nil until it renders REAPER_CASS_*).
+	// Cassandra is the decoded cassandra block. It is nil unless storageType is
+	// cassandra, and never nil then (FromYAML refuses the block's absence).
 	Cassandra                  *Cassandra
 	ActivateQueryLogger        bool   // activateQueryLogger; getter default false
 	EnableConcurrentMigrations bool   // enableConcurrentMigrations; getter default true

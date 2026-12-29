@@ -56,7 +56,7 @@ COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/pki/tls/certs/ca-bundl
 
 # The Java image's ENV block, minus JAVA_OPTS. Every value equals the Go default
 # (internal/config/dockerfile_test.go checks it), so this only keeps `docker inspect` familiar.
-# Variables Go ignores (REAPER_CASS_*, REAPER_JMX_*, ...) are kept at their image defaults,
+# Variables Go ignores (REAPER_JMX_*, REAPER_METRICS_*, ...) are kept at their image defaults,
 # which Go accepts without a warning.
 ENV REAPER_SEGMENT_COUNT_PER_NODE=64 \
     REAPER_REPAIR_PARALELLISM=DATACENTER_AWARE \

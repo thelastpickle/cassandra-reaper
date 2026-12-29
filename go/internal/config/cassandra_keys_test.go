@@ -13,8 +13,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/thelastpickle/cassandra-reaper/go/internal/config/yamldoc"
 )
 
 // cassandraRefusals are the cassandra-* captures Java loads that Go refuses, by the path it
@@ -211,18 +209,6 @@ func TestCassandra_sqliteAnyShape(t *testing.T) {
 	}
 }
 
-// Docker mode leaves the block undecoded until it renders REAPER_CASS_* (CAS-04).
-func TestCassandra_dockerModeUndecoded(t *testing.T) {
-	root, err := yamldoc.Parse([]byte(strings.Replace(baseYAML, "storageType: memory", "storageType: cassandra", 1) + "cassandra: [1, 2]"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	cfg, warnings, err := fromYAML(root, true)
-	if err != nil || cfg.Cassandra != nil || len(warnings) != 0 {
-		t.Errorf("fromYAML(skip) = %v, %v, %v", cfg.Cassandra, warnings, err)
-	}
-}
-
 // The password of authProvider never reaches a warning, an error or a Redacted Config, in any
 // error shape of the block (Review Focus).
 func TestCassandra_passwordNeverPrinted(t *testing.T) {
@@ -297,12 +283,9 @@ func TestValidate_cassandraAccepted(t *testing.T) {
 		}
 	}
 	// Docker mode: REAPER_STORAGE_TYPE=cassandra passes too.
-	c, _ := mustLoad(t, validEnv(t, map[string]string{"REAPER_STORAGE_TYPE": "cassandra", "REAPER_DATACENTER_AVAILABILITY": "SIDECAR"}))
+	c, _ := mustLoad(t, cassandraEnv(map[string]string{"REAPER_DATACENTER_AVAILABILITY": "SIDECAR"}))
 	if err := Validate(c); err != nil {
 		t.Errorf("Docker mode: %v", err)
-	}
-	if c.Cassandra != nil {
-		t.Errorf("Docker mode decoded the block: %+v", *c.Cassandra)
 	}
 }
 

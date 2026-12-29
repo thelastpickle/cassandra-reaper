@@ -14,7 +14,7 @@ import (
 
 // operatorConfigDir holds Docker mode's Config for the operator's environments, the empty
 // environment and the Dockerfile's, captured with Load before CFG-15 replaced it (base
-// 86746dda). Logging is left out: it changes by decision (the image pattern, per-logger levels).
+// 86746dda); operator_cassandra's Cassandra block since CAS-04. Logging is left out: it changes by decision (the image pattern, per-logger levels).
 const operatorConfigDir = "testdata/operator-config"
 
 // operatorConfigEnvs returns the environments pinned in operatorConfigDir, by golden name.

@@ -74,6 +74,28 @@ func TestRun_schemaMigrationCassandra(t *testing.T) {
 	}
 }
 
+// Docker mode reads the same settings from REAPER_CASS_*. The password shows up nowhere.
+func TestRun_schemaMigrationCassandraDocker(t *testing.T) {
+	host, port, err := net.SplitHostPort(cassandratest.Addr(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	keyspace := cassandratest.Keyspace(t)
+	env := []string{"REAPER_STORAGE_TYPE=cassandra", "REAPER_HTTP_MANAGEMENT_ENABLE=true",
+		`REAPER_CASS_CONTACT_POINTS=[{"host": "` + host + `", "port": ` + port + `}]`, "REAPER_CASS_LOCAL_DC=dc1",
+		"REAPER_CASS_KEYSPACE=" + keyspace, "REAPER_CASS_AUTH_ENABLED=true", "REAPER_CASS_AUTH_PASSWORD=s3cr3t"}
+	var out, errOut bytes.Buffer
+	if code := run(context.Background(), []string{"schema-migration"}, env, &out, &errOut); code != 0 {
+		t.Fatalf("exit code = %d, want 0; stderr %q; log %s", code, errOut.String(), out.String())
+	}
+	if v := schemaVersion(t, keyspace); v != 34 {
+		t.Errorf("schema version = %d, want 34", v)
+	}
+	if strings.Contains(out.String()+errOut.String(), "s3cr3t") {
+		t.Errorf("the password is logged: %s%s", out.String(), errOut.String())
+	}
+}
+
 func TestRun_schemaMigrationCassandraRefused(t *testing.T) {
 	keyspace := cassandratest.Keyspace(t)
 	s := cassandratest.Session(t)

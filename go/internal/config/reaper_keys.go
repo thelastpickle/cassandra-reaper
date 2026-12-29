@@ -94,7 +94,7 @@ func (d *decoder) shaped(s *shape) func(*yamldoc.Node) {
 // decodeReaper binds ReaperApplicationConfiguration and Dropwizard's Configuration.
 func decodeReaper(d *decoder, root *yamldoc.Node, c *Config) {
 	var crossOrigin string
-	cassandra := cassandraStorage(root) && !d.skipCassandra
+	cassandra := cassandraStorage(root)
 	optional := func(dst *string) func(*yamldoc.Node) { // Optional<String>: null is Optional.empty()
 		return func(n *yamldoc.Node) { *dst, _ = d.str(n) }
 	}

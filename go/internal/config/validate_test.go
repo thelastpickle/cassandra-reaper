@@ -187,7 +187,7 @@ func listTree(t *testing.T, dir string) []string {
 
 func TestIgnoredVarWarnings(t *testing.T) {
 	memory, _ := mustLoad(t, validEnv(t, nil))
-	cassandra, _ := mustLoad(t, validEnv(t, map[string]string{"REAPER_STORAGE_TYPE": "cassandra"}))
+	cassandra, _ := mustLoad(t, cassandraEnv(nil))
 	warns := []struct {
 		name, value, reason string
 	}{

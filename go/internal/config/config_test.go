@@ -147,7 +147,6 @@ func TestLoad_eachVariable(t *testing.T) {
 		{"REAPER_MAX_PENDING_COMPACTIONS", "5", func(c *Config) { c.MaxPendingCompactions = 5 }},
 		{"REAPER_SCHEDULE_DAYS_BETWEEN", "1", func(c *Config) { c.ScheduleDaysBetween = 1 }},
 		{"REAPER_HANGING_REPAIR_TIMEOUT_MINS", "90", func(c *Config) { c.HangingRepairTimeoutMins = 90 }},
-		{"REAPER_STORAGE_TYPE", "cassandra", func(c *Config) { c.StorageType = "cassandra"; c.PersistenceStoragePath = "" }},
 		{"REAPER_STORAGE_TYPE", "SQLite", func(c *Config) { c.StorageType = "SQLite" }}, // Go-only alias (RGO-03) keeps the directory
 		{"REAPER_ENABLE_CROSS_ORIGIN", "false", func(c *Config) { c.EnableCrossOrigin = false }},
 		{"REAPER_ENABLE_CROSS_ORIGIN", "TRUE", func(c *Config) { c.EnableCrossOrigin = true }},

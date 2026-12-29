@@ -157,7 +157,7 @@ func IgnoredVarWarnings(environ []string, cfg *Config) []Warning {
 		if !ok {
 			continue
 		}
-		if (spec.Name == "REAPER_CASS_" || spec.Name == "REAPER_SKIP_SCHEMA_MIGRATION") && !isSQLiteStorage(cfg.StorageType) {
+		if readByCassandra(name, cfg) {
 			continue
 		}
 		if env[name] == ImageDefault(name) {
@@ -166,6 +166,12 @@ func IgnoredVarWarnings(environ []string, cfg *Config) []Warning {
 		out = append(out, Warning{Var: name, Message: fmt.Sprintf("%s is set but ignored by Go Reaper (%s)", name, ignoredReasons[spec.Name])})
 	}
 	return out
+}
+
+// readByCassandra reports whether name is an IgnoredVars variable that cfg's storage reads:
+// Cassandra storage does, and Validate refuses the types that are neither it nor SQLite.
+func readByCassandra(name string, cfg *Config) bool {
+	return (strings.HasPrefix(name, "REAPER_CASS_") || name == "REAPER_SKIP_SCHEMA_MIGRATION") && !isSQLiteStorage(cfg.StorageType)
 }
 
 // environMap turns "NAME=value" entries into a map. Entries without "=" are skipped; for a

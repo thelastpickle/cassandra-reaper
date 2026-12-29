@@ -2,7 +2,7 @@
 // and the image's entrypoint.sh: with no argument (or cassandra-reaper) it runs the server from
 // the REAPER_* variables (Docker mode), server <file> runs it from a cassandra-reaper.yml (file
 // mode, as ReaperApplication server <file>), schema-migration [<file>] migrates the storage
-// (SQLite, or Cassandra in file mode) and exits, and register-clusters registers clusters with a
+// (SQLite or Cassandra) and exits, and register-clusters registers clusters with a
 // running Reaper.
 package main
 
@@ -138,9 +138,9 @@ func startup(file string, environ []string, stdout, stderr io.Writer, logClock f
 
 // refuseUnwiredStorage refuses Cassandra storage, which the configuration accepts and the server
 // does not serve yet: StorageType names the setting of file ("" for Docker mode). schema-migration
-// (migration) runs on it once a cassandra block is decoded (file mode; Docker mode from CAS-04).
+// (migration) runs on it.
 func refuseUnwiredStorage(cfg *config.Config, file string, migration bool) error {
-	if !strings.EqualFold(cfg.StorageType, "cassandra") || (migration && cfg.Cassandra != nil) {
+	if !strings.EqualFold(cfg.StorageType, "cassandra") || migration {
 		return nil
 	}
 	name := "storageType"
