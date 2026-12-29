@@ -115,9 +115,9 @@ func newHandlersAt(cfg Config, rl RequestLogConfig, stdout, stderr io.Writer, fo
 	return h, l, b.core, nil
 }
 
-// system is zone, with time.Local (timeZone: system) read as the system zone b.local.
+// system is zone, with SystemZone (timeZone: system) read as the system zone b.local.
 func (b *builder) system(zone *time.Location) *time.Location {
-	if zone == time.Local {
+	if zone == SystemZone {
 		return b.local
 	}
 	return zone

@@ -30,7 +30,7 @@ func init() {
 	}
 	dropped = regexp.MustCompile(dropped.String() +
 		`|^logging\.appenders\[\d\]\.(queueSize|discardingThreshold|messageRate|includeCallerData|filterFactories|layout)$`)
-	// timeZone: system is the machine's zone: Java prints its ID, Go holds time.Local.
+	// timeZone: system is the machine's zone: Java prints its ID, Go holds logging.SystemZone.
 	yamlDeviations["logging-console-timezone-system"] = "OK"
 }
 
@@ -204,7 +204,7 @@ func TestJavaTimeZone(t *testing.T) {
 			t.Errorf("javaTimeZone(%q) = %s %d, want %s %d", in, loc, off, want.id, want.offset)
 		}
 	}
-	if javaTimeZone("system") != time.Local || javaTimeZone("SYSTEM") != time.Local {
+	if javaTimeZone("system") != logging.SystemZone || javaTimeZone("SYSTEM") != logging.SystemZone {
 		t.Error("system must be the machine's zone")
 	}
 }

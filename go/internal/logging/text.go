@@ -27,7 +27,7 @@ func NewHandlers(cfg Config, requestLog RequestLogConfig, stdout, stderr io.Writ
 }
 
 // NewHandlersIn is NewHandlers with the JVM's system zone given: logback prints a %d without a
-// zone, names archives and reads timeZone: system (time.Local in a Config) in the JVM's default
+// zone, names archives and reads timeZone: system (SystemZone in a Config) in the JVM's default
 // zone, which DateTimeZone.setDefault(UTC) leaves alone. cmd/reaper reads it before it sets
 // time.Local to UTC. clock is the file appenders' clock, which decides their rollovers (nil:
 // time.Now; tests give a fake one).
