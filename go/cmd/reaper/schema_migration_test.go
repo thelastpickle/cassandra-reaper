@@ -5,6 +5,7 @@ import (
 	"context"
 	"net"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -93,6 +94,49 @@ func TestRun_schemaMigrationCassandraDocker(t *testing.T) {
 	}
 	if strings.Contains(out.String()+errOut.String(), "s3cr3t") {
 		t.Errorf("the password is logged: %s%s", out.String(), errOut.String())
+	}
+}
+
+// With cassandra.ssl both of the migration's sessions use the stores that JAVA_OPTS names, in file
+// mode and in Docker mode.
+func TestRun_schemaMigrationCassandraTLS(t *testing.T) {
+	host, port, err := net.SplitHostPort(cassandratest.TLSAddr(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	stores := filepath.Join("..", "..", "internal", "management", "tlsstore", "testdata")
+	const p = "-Djavax.net.ssl."
+	key := p + "keyStore=" + filepath.Join(stores, "keystore.jks") + " " + p + "keyStorePassword=changeit "
+	trust := p + "trustStore=" + filepath.Join(stores, "truststore.p12") + " " + p + "trustStorePassword="
+
+	keyspace := cassandratest.Keyspace(t)
+	path := rewriteFile(t, cassandraConfigFile(t, keyspace), "cassandra:\n", "cassandra:\n  ssl: {type: jdk}\n")
+	path = rewriteFile(t, path, "contactPoints: [", "contactPoints: [{host: "+host+", port: "+port+"}] #")
+	var out, errOut bytes.Buffer
+	if code := run(context.Background(), []string{"schema-migration", path}, []string{"JAVA_OPTS=" + key + trust + "changeit"}, &out, &errOut); code != 0 {
+		t.Fatalf("exit code = %d, want 0; stderr %q; log %s", code, errOut.String(), out.String())
+	}
+	if v := schemaVersion(t, keyspace); v != 34 {
+		t.Errorf("schema version = %d, want 34", v)
+	}
+
+	docker := []string{"REAPER_STORAGE_TYPE=cassandra", "REAPER_HTTP_MANAGEMENT_ENABLE=true",
+		`REAPER_CASS_CONTACT_POINTS=[{"host": "` + host + `", "port": ` + port + `}]`, "REAPER_CASS_LOCAL_DC=dc1",
+		"REAPER_CASS_KEYSPACE=" + keyspace, "REAPER_CASS_NATIVE_PROTOCOL_SSL_ENCRYPTION_ENABLED=true"}
+	for _, c := range []struct {
+		password, log string
+		code          int
+	}{
+		{"changeit", "Keyspace " + keyspace + " already at schema version 34", 0},
+		{"s3cr3t", "truststore.p12", 1},
+	} {
+		out.Reset()
+		errOut.Reset()
+		env := append(docker[:len(docker):len(docker)], "JAVA_OPTS="+key+trust+c.password)
+		code := run(context.Background(), []string{"schema-migration"}, env, &out, &errOut)
+		if all := out.String() + errOut.String(); code != c.code || !strings.Contains(all, c.log) || strings.Contains(all, "s3cr3t") {
+			t.Errorf("Docker mode, password %q: exit code = %d, want %d, and %q without the password: %s", c.password, code, c.code, c.log, all)
+		}
 	}
 }
 

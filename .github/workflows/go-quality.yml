@@ -76,24 +76,10 @@ jobs:
     name: Race repetition
     runs-on: ubuntu-latest
     timeout-minutes: 90
-    # The Cassandra node of the storage tests (internal/testutil/cassandratest).
-    services:
-      cassandra:
-        # keep in step with CASSANDRA_TEST_IMAGE in go/Makefile
-        image: cassandra:4.1.12@sha256:14f47a2ca3accdf9732342c5da22b53ca083830fcb56b6f5a5ceaec49453b789
-        ports:
-          - 9042:9042
-        env:
-          MAX_HEAP_SIZE: 1G
-          HEAP_NEWSIZE: 256M
-          JVM_EXTRA_OPTS: '-Dcassandra.skip_wait_for_gossip_to_settle=0'
-          CASSANDRA_DC: dc1
-          CASSANDRA_ENDPOINT_SNITCH: GossipingPropertyFileSnitch
-        options: >-
-          --health-cmd "cqlsh -e 'SELECT release_version FROM system.local'"
-          --health-interval 5s --health-timeout 10s --health-retries 40
+    # The Cassandra node of the storage tests (make cassandra-up).
     env:
       REAPER_TEST_CASSANDRA: 127.0.0.1:9042
+      REAPER_TEST_CASSANDRA_TLS: 127.0.0.1:9142
     defaults:
       run:
         working-directory: go
@@ -106,6 +92,9 @@ jobs:
         with:
           go-version-file: go/go.mod
           cache-dependency-path: go/go.mod
+
+      - name: Start Cassandra
+        run: make cassandra-up
 
       - name: Every test several times with the race detector
         run: make race-repeat
@@ -125,25 +114,11 @@ jobs:
           - internal/service
           - internal/storage
           - internal/management/httpproxy
-    # The Cassandra node, only for internal/storage (Cassandra storage lives under it): without it
-    # those mutants count as not covered. An empty image skips the service.
-    services:
-      cassandra:
-        # keep in step with CASSANDRA_TEST_IMAGE in go/Makefile
-        image: ${{ matrix.pkg == 'internal/storage' && 'cassandra:4.1.12@sha256:14f47a2ca3accdf9732342c5da22b53ca083830fcb56b6f5a5ceaec49453b789' || '' }}
-        ports:
-          - 9042:9042
-        env:
-          MAX_HEAP_SIZE: 1G
-          HEAP_NEWSIZE: 256M
-          JVM_EXTRA_OPTS: '-Dcassandra.skip_wait_for_gossip_to_settle=0'
-          CASSANDRA_DC: dc1
-          CASSANDRA_ENDPOINT_SNITCH: GossipingPropertyFileSnitch
-        options: >-
-          --health-cmd "cqlsh -e 'SELECT release_version FROM system.local'"
-          --health-interval 5s --health-timeout 10s --health-retries 40
+    # The Cassandra node (make cassandra-up), only for internal/storage (Cassandra storage lives under
+    # it): without it those mutants count as not covered.
     env:
       REAPER_TEST_CASSANDRA: ${{ matrix.pkg == 'internal/storage' && '127.0.0.1:9042' || '' }}
+      REAPER_TEST_CASSANDRA_TLS: ${{ matrix.pkg == 'internal/storage' && '127.0.0.1:9142' || '' }}
     defaults:
       run:
         working-directory: go
@@ -168,6 +143,10 @@ jobs:
         run: |
           sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc
           df -h /
+
+      - name: Start Cassandra
+        if: matrix.pkg == 'internal/storage'
+        run: make cassandra-up
 
       # A pull request only tests the mutants on the lines it changes.
       - name: Mutation testing

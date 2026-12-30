@@ -110,7 +110,7 @@ Set by `pkg/reaper` only in other configurations (all `config.IsKnownVar`):
 (supported, RGO-14), `REAPER_SERVER_TLS_*` with `encryption.serverCertName` (supported),
 `REAPER_AUTH_ENABLED=false` when there is no UI secret (supported), and `JAVA_OPTS` plus
 `REAPER_CASS_NATIVE_PROTOCOL_SSL_ENCRYPTION_ENABLED` for Cassandra storage with client
-encryption (ignored; that storage is refused anyway). `additionalEnvVars` can add anything.
+encryption (Go reads its `-Djavax.net.ssl.*` flags; the server still refuses that storage). `additionalEnvVars` can add anything.
 
 Not set in the configurations above, reachable through `additionalEnvVars`, and changed by
 CFG-15:

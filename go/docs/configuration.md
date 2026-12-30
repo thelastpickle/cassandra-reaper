@@ -168,7 +168,8 @@ With `storageType: cassandra` (file mode), the block is read as dropwizard-cassa
 it: `type` must be `basic`, and each polymorphic block needs its own `type`, as in Java. Java
 checks no constraint inside the block (Reaper's configuration has no `@Valid` on it), so what it
 binds and cannot use fails at startup, where Java retries the storage forever: Go refuses those
-values by name ("refused: Java fails to start"). Docker mode does not read the block yet.
+values by name ("refused: Java fails to start"). Docker mode reads the block that the image's
+scripts write from `REAPER_CASS_*`.
 Without a `cassandra` block, Cassandra storage is refused (Java's default has no contact points).
 
 | Key | Default | Treatment | Note |
@@ -183,7 +184,7 @@ Without a `cassandra` block, Cassandra storage is refused (Java's default has no
 | `cassandra.requestOptionsFactory.requestTimeout`, `requestDefaultIdempotence` | null (the driver's) | supported | a Dropwizard duration (`10s`) |
 | `cassandra.requestOptionsFactory.requestConsistency`, `requestSerialConsistency`, `requestPageSize` | null | refused when set | |
 | `cassandra.authProvider` | null | supported | `type: plain-text`, `username`, `password`. The password is never logged |
-| `cassandra.ssl` | null | supported, refused for other types | only `type: jdk`; `default` and `sni` are refused |
+| `cassandra.ssl` | null | supported, refused for other types | only `type: jdk`, with the stores that `JAVA_OPTS` names ([below](#cassandra-tls-java_opts)); `default` and `sni` are refused |
 | `cassandra.addressTranslator` | null | refused unless null | Java knows only `ec2-multi-region`, which Go does not support. `multiIpPerNode`, which the image writes, does not bind in Java: Go refuses it at the same path |
 | `cassandra.sessionName` | null | warned | Java replaces it with a session name of its own |
 | `cassandra.retryPolicy` | null | warned | Java replaces it with Reaper's retry policy and logs a warning |
@@ -197,6 +198,33 @@ Without a `cassandra` block, Cassandra storage is refused (Java's default has no
 | `cassandra.poolingOptions` | null | refused when a value is set | |
 | `cassandra.timestampGenerator` | `atomic` | supported for `atomic`, refused for `server` and `thread` | client-side timestamps |
 | `cassandra.reconnectionPolicyFactory` | `exponential`, 1 second to 60 seconds | supported at the default, refused otherwise | |
+
+#### Cassandra TLS (`JAVA_OPTS`)
+
+`cassandra.ssl: {type: jdk}` (Docker mode: `REAPER_CASS_NATIVE_PROTOCOL_SSL_ENCRYPTION_ENABLED=true`)
+stands for the JVM's default SSL context, which operators set through `JAVA_OPTS`. Java master (5.3.0-SNAPSHOT)
+fails to start with this type (`Expected class ...JdkSslHandlerFactory ... to be a subtype of
+...SslEngineFactory`). Go connects, and reads the JVM's flags from the `JAVA_OPTS` environment
+variable, in both modes, once at startup. "Java" below is what the JDK 17 does with them:
+
+| Flag | Go |
+|---|---|
+| `-Djavax.net.ssl.trustStore` | the certificates that the server's chain must lead to. Not set or empty: the system's CA certificates (Java: the JDK's own `cacerts`) |
+| `-Djavax.net.ssl.trustStorePassword` | a JKS store opens without it, unchecked, as in Java; a PKCS12 store needs it |
+| `-Djavax.net.ssl.keyStore` | the client certificate, for `require_client_auth`. Not set: none |
+| `-Djavax.net.ssl.keyStorePassword` | required with a key store, as in Java |
+| `-Djavax.net.ssl.trustStoreType`, `keyStoreType` | `JKS` or `PKCS12`, in any case. Either reads both formats, as in Java; other types are refused |
+
+- `JAVA_OPTS` is split as the Java image's `entrypoint.sh` splits it: on blanks, with quotes kept as
+  plain characters. A path or password with a blank cannot be given, in Java either. When a flag is
+  repeated, the last one counts.
+- The server's certificate chain is always checked. Its host name is not, and no setting turns
+  that on.
+- A trust store that cannot be read is refused. Java falls back to the JDK's certificates without a
+  word. A trust store without certificates is refused too; Java starts and fails every handshake.
+- In Docker mode, the ignored-variable warning for `JAVA_OPTS` then names only the flags Go does not
+  read (`-Xmx1g`, `-Djavax.net.debug`, ...). Without Cassandra TLS, `JAVA_OPTS` is ignored as a
+  whole. Passwords are never logged.
 
 ## Dropwizard's `metrics`, `admin` and `health`
 

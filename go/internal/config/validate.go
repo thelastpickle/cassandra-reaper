@@ -163,6 +163,13 @@ func IgnoredVarWarnings(environ []string, cfg *Config) []Warning {
 		if env[name] == ImageDefault(name) {
 			continue
 		}
+		if name == "JAVA_OPTS" && cfg.Cassandra != nil && cfg.Cassandra.SSL { // its javax.net.ssl flags are read
+			if _, flags := ParseJavaOpts(env[name]); len(flags) > 0 {
+				out = append(out, Warning{Var: name, Message: fmt.Sprintf("JAVA_OPTS holds flags Go Reaper ignores (%s): %s",
+					ignoredReasons[name], strings.Join(flags, ", "))})
+			}
+			continue
+		}
 		out = append(out, Warning{Var: name, Message: fmt.Sprintf("%s is set but ignored by Go Reaper (%s)", name, ignoredReasons[spec.Name])})
 	}
 	return out

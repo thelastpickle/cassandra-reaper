@@ -24,6 +24,10 @@ import (
 // EnvVar names the Cassandra node the tests use, as host:port.
 const EnvVar = "REAPER_TEST_CASSANDRA"
 
+// TLSEnvVar names the same node's TLS port, as host:port: it requires a client certificate and
+// shows one for wrong.example. Its stores are those of internal/management/tlsstore/testdata.
+const TLSEnvVar = "REAPER_TEST_CASSANDRA_TLS"
+
 const (
 	defaultPort = 9042
 	// DDL on a busy CI node is slow.
@@ -37,6 +41,17 @@ func Addr(t testing.TB) string {
 	addr := os.Getenv(EnvVar)
 	if addr == "" {
 		t.Skip("no Cassandra: set REAPER_TEST_CASSANDRA")
+	}
+	return addr
+}
+
+// TLSAddr returns the TLS port's host:port from REAPER_TEST_CASSANDRA_TLS, and skips t when it is
+// empty.
+func TLSAddr(t testing.TB) string {
+	t.Helper()
+	addr := os.Getenv(TLSEnvVar)
+	if addr == "" {
+		t.Skip("no Cassandra with TLS: set REAPER_TEST_CASSANDRA_TLS")
 	}
 	return addr
 }

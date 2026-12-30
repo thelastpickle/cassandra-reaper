@@ -32,21 +32,26 @@ test:
 # The Cassandra node for the storage tests (internal/testutil/cassandratest): one Cassandra 4.1
 # node on 127.0.0.1:9042, then `REAPER_TEST_CASSANDRA=127.0.0.1:9042 make test`. The Docker official
 # image, not the e2e Management API one: the tests only need CQL, and it starts Cassandra by itself.
-# Keep in step with the cassandra service image in .github/workflows/go.yml and go-quality.yml.
+# Port 9142 serves CQL over TLS (REAPER_TEST_CASSANDRA_TLS) and requires a client certificate; its
+# stores are tlsstore's test ones. CI starts the same node (go.yml, go-quality.yml).
 CASSANDRA_TEST_IMAGE ?= cassandra:4.1.12@sha256:14f47a2ca3accdf9732342c5da22b53ca083830fcb56b6f5a5ceaec49453b789
-CASSANDRA_TEST_CONTAINER = reaper-test-cassandra
+CASSANDRA_TEST_CONTAINER ?= reaper-test-cassandra
+CASSANDRA_TEST_PORT ?= 9042
+CASSANDRA_TEST_TLS_PORT ?= 9142
 CASSANDRA_TEST_CQL = docker exec $(CASSANDRA_TEST_CONTAINER) cqlsh -e 'SELECT release_version FROM system.local'
 
 # Starts the node unless it is running, then waits up to 180 s for CQL to answer.
 cassandra-up:
 	@if [ "$$(docker inspect -f '{{.State.Running}}' $(CASSANDRA_TEST_CONTAINER) 2>/dev/null)" != true ]; then \
-		docker run -d --rm --name $(CASSANDRA_TEST_CONTAINER) -p 127.0.0.1:9042:9042 \
+		docker run -d --rm --name $(CASSANDRA_TEST_CONTAINER) -p 127.0.0.1:$(CASSANDRA_TEST_PORT):9042 -p 127.0.0.1:$(CASSANDRA_TEST_TLS_PORT):9142 \
+			-v "$(CURDIR)/internal/management/tlsstore/testdata:/tls:ro" \
+			-v "$(CURDIR)/internal/testutil/cassandratest/node.sh:/node.sh:ro" --entrypoint /node.sh \
 			-e MAX_HEAP_SIZE=1G -e HEAP_NEWSIZE=256M \
 			-e JVM_EXTRA_OPTS=-Dcassandra.skip_wait_for_gossip_to_settle=0 \
 			-e CASSANDRA_DC=dc1 -e CASSANDRA_ENDPOINT_SNITCH=GossipingPropertyFileSnitch \
 			$(CASSANDRA_TEST_IMAGE) >/dev/null || exit 1; \
 	fi; \
-	echo "waiting for CQL on 127.0.0.1:9042"; \
+	echo "waiting for CQL on 127.0.0.1:$(CASSANDRA_TEST_PORT)"; \
 	deadline=$$(( $$(date +%s) + 180 )); \
 	until $(CASSANDRA_TEST_CQL) >/dev/null 2>&1; do \
 		if [ $$(date +%s) -ge $$deadline ]; then \
@@ -56,7 +61,7 @@ cassandra-up:
 		fi; \
 		sleep 3; \
 	done; \
-	echo "Cassandra is up: REAPER_TEST_CASSANDRA=127.0.0.1:9042"
+	echo "Cassandra is up: REAPER_TEST_CASSANDRA=127.0.0.1:$(CASSANDRA_TEST_PORT) REAPER_TEST_CASSANDRA_TLS=127.0.0.1:$(CASSANDRA_TEST_TLS_PORT)"
 
 cassandra-down:
 	@docker rm -f $(CASSANDRA_TEST_CONTAINER) >/dev/null 2>&1 || true

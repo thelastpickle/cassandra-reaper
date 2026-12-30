@@ -8,6 +8,7 @@ package main
 
 import (
 	"context"
+	"crypto/tls"
 	"fmt"
 	"io"
 	"log/slog"
@@ -189,24 +190,42 @@ func migrateCassandra(cfg config.Cassandra, environ []string) error {
 	if err != nil {
 		return err
 	}
-	session, err := cassandra.NewSession(cfg, cassandra.SessionOptions{SessionName: "migration-" + uuid.String(), NoKeyspace: true})
+	tlsConfig, err := cassandraTLS(cfg, environ)
+	if err != nil {
+		return err
+	}
+	session, err := cassandra.NewSession(cfg, cassandra.SessionOptions{SessionName: "migration-" + uuid.String(), NoKeyspace: true, TLS: tlsConfig})
 	if err != nil {
 		return err
 	}
 	defer session.Close()
 	return cassandra.Migrate(context.Background(), session, cfg, cfg.SessionKeyspaceName,
-		cassandra.MigrateOptions{SkipMigration: skipSchemaMigration(environ)})
+		cassandra.MigrateOptions{SkipMigration: skipSchemaMigration(environ), TLS: tlsConfig})
+}
+
+// cassandraTLS is the TLS configuration of the Cassandra sessions, nil without cassandra.ssl. The
+// stores come from JAVA_OPTS in both modes.
+func cassandraTLS(cfg config.Cassandra, environ []string) (*tls.Config, error) {
+	if !cfg.SSL {
+		return nil, nil
+	}
+	return cassandra.TLSFromJavaOpts(environValue(environ, "JAVA_OPTS"))
 }
 
 // skipSchemaMigration reads REAPER_SKIP_SCHEMA_MIGRATION as Java's Boolean.parseBoolean: only
 // "true", in any case, is true. The variable is read in both modes, as Java reads System.getenv.
 func skipSchemaMigration(environ []string) bool {
+	return strings.EqualFold(environValue(environ, "REAPER_SKIP_SCHEMA_MIGRATION"), "true")
+}
+
+// environValue is name's value in environ, the first entry's as os.Getenv; "" when not set.
+func environValue(environ []string, name string) string {
 	for _, kv := range environ {
-		if v, ok := strings.CutPrefix(kv, "REAPER_SKIP_SCHEMA_MIGRATION="); ok {
-			return strings.EqualFold(v, "true") // the first entry, as os.Getenv
+		if v, ok := strings.CutPrefix(kv, name+"="); ok {
+			return v
 		}
 	}
-	return false
+	return ""
 }
 
 // closeLogs closes the log files, last; an error goes to stderr, the logger being gone.

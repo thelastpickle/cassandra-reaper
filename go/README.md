@@ -34,13 +34,13 @@ behind these targets are described under [CI gates](#ci-gates).
 ### Tests against Cassandra
 
 Tests that need a real Cassandra node (Cassandra storage) use `internal/testutil/cassandratest`
-and are skipped unless `REAPER_TEST_CASSANDRA` names one, as `host:port`. CI always sets it. To run
-them locally (needs docker):
+and are skipped unless `REAPER_TEST_CASSANDRA` names one, as `host:port`; the TLS ones need
+`REAPER_TEST_CASSANDRA_TLS`, the same node's TLS port. CI always sets both. To run them locally (needs docker):
 
 ```sh
-make cassandra-up                              # one Cassandra 4.1 node on 127.0.0.1:9042; waits for CQL
-REAPER_TEST_CASSANDRA=127.0.0.1:9042 make test
-make cassandra-down                            # removes the node
+make cassandra-up      # one Cassandra 4.1 node on 127.0.0.1:9042, with TLS on 9142; waits for CQL
+REAPER_TEST_CASSANDRA=127.0.0.1:9042 REAPER_TEST_CASSANDRA_TLS=127.0.0.1:9142 make test
+make cassandra-down    # removes the node
 ```
 
 A set but unreachable `REAPER_TEST_CASSANDRA` fails those tests rather than skipping them.
