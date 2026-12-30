@@ -25,3 +25,10 @@ Go runs these batches at QUORUM (decision 2026-12-30), so that the next read see
 `repair_schedule_by_cluster_and_keyspace.jsonl`, `percent_repaired_by_schedule.jsonl` (without `ts`,
 the real time) and `schedule-behaviour.txt`. Traced: `repair_schedule_v1` is written and read by id at
 QUORUM, everything else at LOCAL_ONE.
+
+`SegmentRows.java.txt` does the same for repair segments (`SegmentRows <port> <keyspace> <directory of
+the rows>`): `repair_segment.jsonl` (the rows of `repair_run`; ids vary) and `segment-behaviour.txt`
+(`NOW` is the time of the call). Traced: a segment is added, read by id and updated conditionally at
+LOCAL_QUORUM; `updateRepairSegment` is a batch, at EACH_QUORUM for STARTED and otherwise at LOCAL_ONE,
+although prepared at LOCAL_QUORUM (Go: LOCAL_QUORUM); the list of the STARTED segments is read at
+LOCAL_QUORUM, the other lists and the counts at LOCAL_ONE.

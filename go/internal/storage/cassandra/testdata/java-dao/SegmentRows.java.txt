@@ -1,0 +1,152 @@
+// Writes and updates repair segments with Java Reaper's own Cassandra DAO (master 86623305), prints
+// what each call returns, and saves the rows. Usage: java -cp <reaper jar>:. SegmentRows <port> <keyspace> <out dir>
+import com.datastax.oss.driver.api.core.*;
+import com.datastax.oss.driver.api.core.cql.*;
+import com.datastax.oss.driver.api.core.uuid.Uuids;
+import io.cassandrareaper.core.*;
+import io.cassandrareaper.core.RepairSegment.State;
+import io.cassandrareaper.service.RingRange;
+import io.cassandrareaper.storage.cassandra.CassandraConcurrencyDao;
+import io.cassandrareaper.storage.repairsegment.CassandraRepairSegmentDao;
+import io.cassandrareaper.storage.repairunit.CassandraRepairUnitDao;
+import java.math.BigInteger;
+import java.net.InetSocketAddress;
+import java.nio.file.*;
+import java.util.*;
+import java.util.stream.*;
+import org.joda.time.*;
+
+public class SegmentRows {
+  static CqlSession s;
+  static CassandraRepairSegmentDao d;
+  static final DateTime T = new DateTime(2026, 1, 2, 3, 4, 5, 678, DateTimeZone.UTC);
+  static final UUID HOST = UUID.fromString("50554d6e-29bb-11e5-b345-feff819cdc9f");
+  static final UUID UNIT = UUID.fromString("50554d6e-29bb-11e5-b345-feff819cdc10");
+  interface F { Object run() throws Exception; }
+  static void show(String name, F f) {
+    String r;
+    try { r = String.valueOf(f.run()); }
+    catch (Throwable t) { while (t.getCause() != null) t = t.getCause(); r = t.getClass().getName() + ": " + t.getMessage(); }
+    System.out.println("== " + name + ": " + r);
+  }
+  static RepairSegment.Builder seg(long from, int ranges, Map<String, String> replicas) {
+    List<RingRange> l = new ArrayList<>();
+    for (int i = 0; i < ranges; i++) l.add(new RingRange(BigInteger.valueOf(from + 10L * i), BigInteger.valueOf(from + 10L * i + 10)));
+    return RepairSegment.builder(Segment.builder().withTokenRanges(l).withReplicas(replicas).build(), UNIT);
+  }
+  static String r(RepairSegment g) {
+    return g.getTokenRange().getTokenRanges() + " " + g.getState() + " host=" + g.getCoordinatorHost() + " s=" + g.getStartTime() + " e=" + g.getEndTime() + " f=" + g.getFailCount()
+        + " r=" + (g.getReplicas() == null ? null : new TreeMap<>(g.getReplicas())) + " id=" + g.getHostID();
+  }
+  static String starts(Collection<RepairSegment> l) { return l.stream().map(RepairSegment::getStartToken).sorted().collect(Collectors.toList()).toString(); }
+  static UUID run() { return Uuids.timeBased(); }
+  /** One stored segment. */
+  static RepairSegment one(UUID run, RepairSegment.Builder b) {
+    d.addRepairSegments(List.of(b), run);
+    BigInteger st = b.withRunId(run).withId(HOST).build().getStartToken();
+    return d.getRepairSegmentsForRun(run).stream().filter(x -> x.getStartToken().equals(st)).findFirst().get();
+  }
+  static String cols(RepairSegment g) {
+    return s.execute("SELECT JSON segment_state, coordinator_host, segment_start_time, segment_end_time, fail_count, host_id FROM repair_run WHERE id = " + g.getRunId() + " AND segment_id = " + g.getId()).one().getString(0);
+  }
+
+  public static void main(String[] a) throws Exception {
+    s = CqlSession.builder().addContactPoint(new InetSocketAddress("127.0.0.1", Integer.parseInt(a[0]))).withLocalDatacenter("dc1").withKeyspace(a[1]).build();
+    CassandraConcurrencyDao locks = new CassandraConcurrencyDao(Version.parse("4.1.0"), UUID.randomUUID(), s);
+    d = new CassandraRepairSegmentDao(locks, new CassandraRepairUnitDao(45, s), s);
+
+    // The rows.
+    UUID rows = run();
+    d.addRepairSegments(List.of(seg(0, 2, Map.of("h1", "dc1", "h2", "dc2")), seg(100, 1, Map.of()),
+        seg(200, 1, Map.of("h1", "dc1")).withCoordinatorHost("h1").withHostID(HOST).withFailCount(3)), rows);
+    d.updateRepairSegmentUnsafe(one(rows, seg(300, 1, Map.of("h1", "dc1"))).with().withState(State.STARTED).withCoordinatorHost("h1").withStartTime(T).withHostID(HOST).build());
+    d.updateRepairSegmentUnsafe(one(rows, seg(400, 1, Map.of("h1", "dc1"))).with().withState(State.RUNNING).withCoordinatorHost("h1").withStartTime(T).withFailCount(1).build());
+    d.updateRepairSegmentUnsafe(one(rows, seg(500, 1, Map.of("h1", "dc1"))).with().withState(State.DONE).withCoordinatorHost("h1").withStartTime(T).withEndTime(T.plusHours(1)).build());
+    RepairSegment back = one(rows, seg(600, 1, Map.of("h1", "dc1"))).with().withState(State.DONE).withCoordinatorHost("h1").withStartTime(T).withEndTime(T.plusHours(1)).withHostID(HOST).build();
+    d.updateRepairSegmentUnsafe(back);
+    d.updateRepairSegmentUnsafe(back.with().withState(State.NOT_STARTED).withCoordinatorHost(null).withEndTime(null).withStartTime(null).withHostID(null).withFailCount(1).build());
+    List<String> l = new ArrayList<>();
+    for (Row w : s.execute("SELECT JSON * FROM repair_run WHERE id = " + rows)) l.add(w.getString(0));
+    Files.write(Path.of(a[2], "repair_segment.jsonl"), l);
+    for (RepairSegment g : d.getRepairSegmentsForRun(rows)) System.out.println("== read: " + r(g));
+
+    // Update.
+    RepairSegment g1 = one(run(), seg(0, 1, Map.of("h1", "dc1")));
+    show("updateRepairSegment without a lock, assertions " + (SegmentRows.class.desiredAssertionStatus() ? "on" : "off"), () -> d.updateRepairSegment(g1));
+    show("updateRepairSegmentUnsafe of a missing segment", () -> {
+      RepairSegment m = seg(0, 1, Map.of()).withRunId(run()).withId(Uuids.timeBased()).build();
+      return d.updateRepairSegmentUnsafe(m) + ", rows " + s.execute("SELECT count(*) FROM repair_run WHERE id = " + m.getRunId()).one().getLong(0) + ", get " + d.getRepairSegment(m.getRunId(), m.getId()); });
+    show("DONE, then RUNNING keeps the end time", () -> {
+      RepairSegment x = one(run(), seg(0, 1, Map.of()));
+      d.updateRepairSegmentUnsafe(x.with().withState(State.DONE).withStartTime(T).withEndTime(T.plusHours(1)).build());
+      d.updateRepairSegmentUnsafe(x.with().withState(State.RUNNING).withStartTime(T).build());
+      return cols(x); });
+    show("then read", () -> {
+      RepairSegment x = one(run(), seg(0, 1, Map.of()));
+      s.execute("INSERT INTO repair_run(id, segment_id, segment_state, segment_start_time, segment_end_time) VALUES (" + x.getRunId() + ", " + x.getId() + ", 1, 0, 1)");
+      return r(d.getRepairSegment(x.getRunId(), x.getId()).get()); });
+
+    // Reading.
+    show("getRepairSegment missing", () -> d.getRepairSegment(run(), run()));
+    UUID bare = run();
+    s.execute("INSERT INTO repair_run(id, state) VALUES (" + bare + ", 'NOT_STARTED')");
+    show("count of a run without segments", () -> d.getSegmentAmountForRepairRun(bare));
+    show("count NOT_STARTED of a run without segments", () -> d.getSegmentAmountForRepairRunWithState(bare, State.NOT_STARTED));
+    show("getRepairSegmentsForRun of a run without segments", () -> d.getRepairSegmentsForRun(bare));
+    show("getSegmentsWithState NOT_STARTED of a run without segments", () -> d.getSegmentsWithState(bare, State.NOT_STARTED));
+    show("getNextFreeSegments of a run without segments", () -> d.getNextFreeSegments(bare));
+    show("count of a missing run", () -> d.getSegmentAmountForRepairRun(run()));
+    show("getRepairSegmentsForRun of a missing run", () -> d.getRepairSegmentsForRun(run()));
+    String[] odd = {
+      "NULL token_ranges", "segment_state, repair_unit_id, start_token, end_token", "0, " + UNIT + ", 1, 2",
+      "NULL token_ranges, with replicas", "segment_state, repair_unit_id, start_token, end_token, replicas", "0, " + UNIT + ", 1, 2, {'h1': 'dc1'}",
+      "empty token_ranges", "segment_state, repair_unit_id, start_token, end_token, token_ranges", "0, " + UNIT + ", 1, 2, '[]'",
+      "NULL state", "repair_unit_id, start_token, end_token", UNIT + ", 1, 2",
+      "NULL tokens", "segment_state, repair_unit_id", "0, " + UNIT,
+      "NULL unit", "segment_state, start_token, end_token", "0, 1, 2",
+      "bad state", "segment_state, repair_unit_id, start_token, end_token", "9, " + UNIT + ", 1, 2",
+      "bad token_ranges", "segment_state, repair_unit_id, start_token, end_token, token_ranges", "0, " + UNIT + ", 1, 2, 'x'",
+      "RUNNING without a start time", "segment_state, repair_unit_id, start_token, end_token", "1, " + UNIT + ", 1, 2",
+      "NOT_STARTED with a start time", "segment_state, repair_unit_id, start_token, end_token, segment_start_time", "0, " + UNIT + ", 1, 2, 0"};
+    for (int i = 0; i < odd.length; i += 3) {
+      UUID id = run(), sid = run();
+      s.execute("INSERT INTO repair_run(id, segment_id, " + odd[i + 1] + ") VALUES (" + id + ", " + sid + ", " + odd[i + 2] + ")");
+      show(odd[i], () -> r(d.getRepairSegment(id, sid).get()));
+      show(odd[i] + ", list", () -> d.getRepairSegmentsForRun(id).size());
+    }
+
+    // States, token range, free segments.
+    UUID many = run();
+    d.addRepairSegments(List.of(seg(0, 2, Map.of("h1", "dc1", "h2", "dc1")), seg(100, 1, Map.of("h2", "dc1", "h3", "dc1")), seg(200, 1, Map.of("h4", "dc1")), seg(300, 1, Map.of()), seg(400, 1, Map.of("h5", "dc1"))), many);
+    RepairSegment running = d.getRepairSegmentsForRun(many).stream().filter(x -> x.getStartToken().intValue() == 400).findFirst().get();
+    d.updateRepairSegmentUnsafe(running.with().withState(State.RUNNING).withStartTime(T).build());
+    show("count", () -> d.getSegmentAmountForRepairRun(many));
+    for (State st : State.values()) show("with state " + st, () -> starts(d.getSegmentsWithState(many, st)) + " count " + d.getSegmentAmountForRepairRunWithState(many, st));
+    show("by token range 0 20", () -> d.getRepairSegmentByTokenRange(many, UNIT, BigInteger.ZERO, BigInteger.valueOf(20)).isPresent());
+    show("by token range 0 10", () -> d.getRepairSegmentByTokenRange(many, UNIT, BigInteger.ZERO, BigInteger.TEN).isPresent());
+    show("by token range, other unit", () -> d.getRepairSegmentByTokenRange(many, HOST, BigInteger.ZERO, BigInteger.TEN).isPresent());
+    show("free, no lock", () -> starts(d.getNextFreeSegments(many)));
+    show("lock h2", () -> locks.lockRunningRepairsForNodes(many, running.getId(), Set.of("h2")));
+    show("free, h2 locked", () -> starts(d.getNextFreeSegments(many)));
+    String[] rr = {"0 10", "0 20", "0 15", "0 310", "150 250", "250 5", "300 310"};
+    for (String q : rr) show("free for range " + q, () -> {
+      String[] p = q.split(" ");
+      return starts(d.getNextFreeSegmentsForRanges(many, List.of(new RingRange(new BigInteger(p[0]), new BigInteger(p[1]))))); });
+    show("free for no range", () -> starts(d.getNextFreeSegmentsForRanges(many, List.of())));
+    show("release h2", () -> locks.releaseRunningRepairsForNodes(many, running.getId(), Set.of("h2")));
+    show("free, h2 released", () -> starts(d.getNextFreeSegments(many)));
+    show("free for ranges 0 10 and 200 210", () -> starts(d.getNextFreeSegmentsForRanges(many, List.of(new RingRange(BigInteger.ZERO, BigInteger.TEN), new RingRange(BigInteger.valueOf(200), BigInteger.valueOf(210))))));
+
+    // Conditional updates.
+    DateTime old = T;
+    for (State from : State.values()) for (State to : State.values()) {
+      RepairSegment x = one(run(), seg(0, 1, Map.of()));
+      if (from != State.NOT_STARTED) d.updateRepairSegmentUnsafe(x.with().withState(from).withCoordinatorHost("h1").withStartTime(old).withEndTime(from == State.DONE ? old.plusHours(1) : null).build());
+      show("conditional " + from + " to " + to, () -> d.updateRepairSegmentStateConditional(x.getRunId(), x.getId(), to, from) + " " + cols(x).replaceAll("2026-(0[2-9]|1[0-2])-[^\"]*|202[7-9]-[^\"]*", "NOW"));
+    }
+    RepairSegment y = one(run(), seg(0, 1, Map.of()));
+    show("conditional, other state", () -> d.updateRepairSegmentStateConditional(y.getRunId(), y.getId(), State.DONE, State.RUNNING));
+    show("conditional, missing", () -> d.updateRepairSegmentStateConditional(run(), run(), State.DONE, State.RUNNING));
+    s.close();
+  }
+}

@@ -134,6 +134,7 @@ type daos struct {
 	schedules *fakeSchedules
 	units     *RepairUnitDAO
 	clusters  *ClusterDAO
+	locks     *fakeLocks
 	segments  *RepairSegmentDAO
 	runs      *RepairRunDAO
 	stored    *RepairScheduleDAO // schedules are the fake that clusters uses
@@ -148,7 +149,8 @@ func newDAOs(t *testing.T) daos {
 		schedules: &fakeSchedules{id: core.NewTimeUUID()}}
 	d.units = NewRepairUnitDAO(javaDefaultTimeout, d.session)
 	d.clusters = NewClusterDAO(d.schedules, d.units, d.session, d.clock)
-	d.segments = NewRepairSegmentDAO(d.session)
+	d.locks = &fakeLocks{nodes: map[core.UUID][]string{}}
+	d.segments = NewRepairSegmentDAO(d.locks, d.session, d.clock)
 	d.runs = NewRepairRunDAO(d.units, d.clusters, d.segments, d.session)
 	d.stored = NewRepairScheduleDAO(d.units, d.session)
 	return d
@@ -157,10 +159,12 @@ func newDAOs(t *testing.T) daos {
 func (d daos) backend() storagetest.Backend {
 	return storagetest.Backend{
 		Clusters: d.clusters, Units: d.units, Runs: d.runs, Schedules: d.stored,
-		ExpireCaches: func() { d.clock.Advance(time.Minute) },
+		Segments: d.segments, LockNodes: d.locks.lock,
+		Now: d.clock.Now, ExpireCaches: func() { d.clock.Advance(time.Minute) },
 		Behaviour: storagetest.Behaviour{MissingCluster: "no such cluster: ", MissingUnit: "No repair unit exists for ",
 			WritesMissingRuns: true, KeepsState: true, DeletesBusyRuns: true, ReturnsDeletedAsStored: true,
-			WritesMissingSchedules: true, DropsRunHistory: true},
+			WritesMissingSchedules: true, DropsRunHistory: true,
+			DropsNewCoordinator: true, UpdatesHostID: true, WritesMissingSegments: true},
 	}
 }
 
@@ -169,6 +173,7 @@ func TestSuite(t *testing.T) {
 	t.Run("cluster", func(t *testing.T) { storagetest.TestClusterDAO(t, b) })
 	t.Run("repair unit", func(t *testing.T) { storagetest.TestRepairUnitDAO(t, b) })
 	t.Run("repair run", func(t *testing.T) { storagetest.TestRepairRunDAO(t, b) })
+	t.Run("repair segment", func(t *testing.T) { storagetest.TestRepairSegmentDAO(t, b) })
 	t.Run("repair schedule", func(t *testing.T) { storagetest.TestRepairScheduleDAO(t, b) })
 }
 

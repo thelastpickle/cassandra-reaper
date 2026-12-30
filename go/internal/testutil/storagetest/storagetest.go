@@ -20,9 +20,14 @@ type Backend struct {
 	Units     storage.RepairUnitDAO
 	Runs      storage.RepairRunDAO
 	Schedules storage.RepairScheduleDAO
+	Segments  storage.RepairSegmentDAO
+	// LockNodes locks nodes for a segment of a run.
+	LockNodes func(t *testing.T, runID, segmentID core.UUID, nodes ...string)
 	// ExpireCaches makes the next read see every write; nil when nothing is cached.
 	ExpireCaches func()
-	Behaviour    Behaviour
+	// Now is the clock that the DAOs read.
+	Now       func() time.Time
+	Behaviour Behaviour
 }
 
 // Behaviour is where the Java DAOs of the two backends differ.
@@ -51,6 +56,13 @@ type Behaviour struct {
 	WritesMissingSchedules bool
 	// DropsRunHistory: the run history of a schedule is not stored.
 	DropsRunHistory bool
+	// DropsNewCoordinator: AddRepairSegments does not store the coordinator host.
+	DropsNewCoordinator bool
+	// UpdatesHostID: UpdateRepairSegment stores the host id too.
+	UpdatesHostID bool
+	// WritesMissingSegments: UpdateRepairSegment writes a segment that is not stored instead of
+	// returning false.
+	WritesMissingSegments bool
 }
 
 const partitioner = "org.apache.cassandra.dht.Murmur3Partitioner"

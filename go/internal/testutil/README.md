@@ -9,7 +9,7 @@ gives the Go ports the same short setups without a mocking library.
 |---|---|---|
 | `internal/testutil` | `FakeClock`, `Eventually` | A leaf package: `storage`'s in-package tests import it, so it must not import `storage`, `management` or `service`. |
 | `internal/testutil/enginetest` | `FakeProxy`, `FakeMetricsProxy`, `FakeConnectionFactory`, `FakeClusterFacade`, `MetricsRegistry`, rings, storage fixtures, `TestConfig`, `FixedNow` | Imports `storage` and `management`. Test support only: no production code imports it. |
-| `internal/testutil/storagetest` | `TestClusterDAO`, `TestRepairUnitDAO`, `TestRepairRunDAO`, `TestRepairScheduleDAO`: the DAO tests every storage backend runs | Exported, so that SQLite's and Cassandra's tests call them. |
+| `internal/testutil/storagetest` | `TestClusterDAO`, `TestRepairUnitDAO`, `TestRepairRunDAO`, `TestRepairScheduleDAO`, `TestRepairSegmentDAO`: the DAO tests every storage backend runs | Exported, so that SQLite's and Cassandra's tests call them. |
 | `internal/storage` (`faults.go`) | `WithFaults`, `Faults` | Wraps the DAO accessors of a real `Storage`. |
 | `internal/service` (`harness_test.go`) | `newTestContext(t)`, `testFactory`, `testFacade`, `testClock`, `testMetrics` | In package `service`, so engine tests reach unexported code; `enginetest` can't import `service` without an import cycle. |
 
