@@ -17,7 +17,7 @@ package service
 //   tablesToRepair                     |   tablesToRepair                  |
 // repairNo (volatile int)              | repairNo (atomic.Int64)           |
 // segmentFailed, successOrFailedNotified, completeNotified | same, atomic.Bool |
-// leaderElectionId                     | (none)                            | dropped: distributed-only (only IDistributedStorage lead election reads it).
+// leaderElectionId                     | (inline)                          | Only read for incremental (non-subrange) repairs, where it is the run's id.
 // <ctor>, create                       | NewSegmentRunner                  |
 // postponeSegment (static)             | postponeSegment                   | Returns the storage error Java throws as RuntimeException.
 // postpone (static)                    | postpone                          | Same.
@@ -35,11 +35,11 @@ package service
 // metricNameForRepairing, metricNameForRunRepair | same                    |
 // handle                               | Handle, handleLocked              | Java's checkArgument/checkState throw into the notifying thread; Go logs them at Error and returns (no caller to return to). handleLocked is the synchronized block.
 // (repairRunner…getRepairSegment.get()) | getSegment, getRepairSegment     | A missing segment is a *core.ReaperError "No value present" (Java's NoSuchElementException).
-// handleJmxNotificationForCassandra22  | handleJmxNotificationForCassandra22 | AssertionError catches dropped: distributed-only.
+// handleJmxNotificationForCassandra22  | handleJmxNotificationForCassandra22 | The AssertionErrors Java catches are a lost lead, which is false here.
 // tryClearSnapshots                    | tryClearSnapshots                 | Returns the storage error Java throws as RuntimeException.
 // (SnapshotProxy.clearSnapshot(String, String)) | clearSnapshot            | The rest of SnapshotProxy is dropped (snapshots).
 // intensityBasedDelayMillis            | intensityBasedDelayMillis         | Adds an error return for the storage read (Java's RuntimeException).
-// takeLead, renewLead, releaseLead     | same                              | IDistributedStorage branches dropped: distributed-only.
+// takeLead, renewLead, releaseLead     | same                              | A lead call that fails is logged and false, as the replica locks' (Java: RuntimeException).
 // countRunningReapers                  | (none)                            | Private and never called in Java; on single-instance storage it is always 1.
 // (Thread.currentThread().setName)     | (none)                            | Goroutines have no names.
 //
@@ -65,6 +65,7 @@ import (
 	"github.com/thelastpickle/cassandra-reaper/go/internal/logging"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/management"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/metrics"
+	"github.com/thelastpickle/cassandra-reaper/go/internal/storage"
 )
 
 // segmentRunnerLogger is the Java logger name of the code ported from SegmentRunner.
@@ -120,19 +121,18 @@ type segmentRunnerParent interface {
 //
 // Java: SegmentRunner
 type SegmentRunner struct {
-	appCtx                *AppContext
-	segmentID             core.UUID
-	condition             *simpleCondition
-	potentialCoordinators []string
-	timeout               time.Duration
-	intensity             float64
-	validationParallelism core.RepairParallelism
-	clusterName           string
-	parent                segmentRunnerParent
-	unit                  core.RepairUnit
-	repairNo              atomic.Int64
-	segmentFailed         atomic.Bool
-	// dropped: distributed-only (leaderElectionId)
+	appCtx                  *AppContext
+	segmentID               core.UUID
+	condition               *simpleCondition
+	potentialCoordinators   []string
+	timeout                 time.Duration
+	intensity               float64
+	validationParallelism   core.RepairParallelism
+	clusterName             string
+	parent                  segmentRunnerParent
+	unit                    core.RepairUnit
+	repairNo                atomic.Int64
+	segmentFailed           atomic.Bool
 	successOrFailedNotified atomic.Bool
 	completeNotified        atomic.Bool
 	clusterFacade           ClusterFacade
@@ -328,16 +328,16 @@ func (r *SegmentRunner) Run(ctx context.Context) {
 		logging.For(segmentRunnerLogger).Error(fmt.Sprintf("Failed to read segment %s", r.segmentID), "error", err)
 		return
 	}
-	if r.takeLead(segment) {
+	if r.takeLead(ctx, segment) {
 		if r.runRepair(ctx) {
 			// keep the lease to apply intensity based delay
-			r.renewLead(segment)
+			r.renewLead(ctx, segment)
 			if err := r.applyIntensityDelay(ctx, segment); err != nil {
 				logging.For(segmentRunnerLogger).Warn(fmt.Sprintf("Failed to apply intensity based delay after segment %s", r.segmentID),
 					"error", err)
 			}
 		}
-		r.releaseLead(segment)
+		r.releaseLead(ctx, segment)
 	}
 }
 
@@ -357,7 +357,7 @@ func (r *SegmentRunner) applyIntensityDelay(ctx context.Context, segment core.Re
 		}
 		// Renew lead every 1 minute
 		if (time.Since(endTime).Milliseconds()/1000)%60 == 0 {
-			r.renewLead(segment)
+			r.renewLead(ctx, segment)
 		}
 	}
 	return nil
@@ -578,7 +578,7 @@ func (r *SegmentRunner) processTriggeredSegment(ctx context.Context, segment cor
 	}
 	// Repair is still running, we'll renew lead on the segment when using Cassandra as storage
 	// backend
-	r.renewLead(segment)
+	r.renewLead(ctx, segment)
 	return waitErr
 }
 
@@ -607,7 +607,7 @@ func (r *SegmentRunner) waitForSegment(ctx context.Context, segment core.RepairS
 		if isDoneOrFailed {
 			break
 		}
-		r.renewLead(segment)
+		r.renewLead(ctx, segment)
 	}
 	return nil
 }
@@ -675,7 +675,7 @@ func (r *SegmentRunner) Handle(repairNo int, progress *management.ProgressEventT
 	}
 
 	if failOutsideSynchronizedBlock {
-		if r.takeLead(segment) || r.renewLead(segment) {
+		if r.takeLead(ctx, segment) || r.renewLead(ctx, segment) {
 			// if someone else does hold the lease, ie renewLead(..) was true,
 			// then their writes to repair_run table and any call to releaseLead(..) will throw an
 			// exception
@@ -684,7 +684,7 @@ func (r *SegmentRunner) Handle(repairNo int, progress *management.ProgressEventT
 			} else if err := r.tryClearSnapshots(ctx, message); err != nil {
 				log.Error(fmt.Sprintf("Failed to clear snapshots for segment %s", r.segmentID), "error", err)
 			}
-			r.releaseLead(segment)
+			r.releaseLead(ctx, segment)
 		}
 	}
 }
@@ -783,11 +783,10 @@ func (r *SegmentRunner) handleJmxNotificationForCassandra22(ctx context.Context,
 // setSegmentRunningOrFailed applies a START notification: it sets the segment RUNNING, or marks
 // it failed when the segment can no longer start. Called with r.condition held.
 func (r *SegmentRunner) setSegmentRunningOrFailed(ctx context.Context, currentSegment core.RepairSegment) error {
-	// dropped: distributed-only (catch AssertionError)
 	// avoid changing state to RUNNING if later notifications have already arrived
 	if !r.successOrFailedNotified.Load() &&
 		currentSegment.State == core.SegmentStateStarted &&
-		r.renewLead(currentSegment) {
+		r.renewLead(ctx, currentSegment) {
 
 		running, err := currentSegment.With().WithState(core.SegmentStateRunning).WithID(r.segmentID).Build()
 		if err != nil {
@@ -809,11 +808,10 @@ func (r *SegmentRunner) setSegmentRunningOrFailed(ctx context.Context, currentSe
 func (r *SegmentRunner) setSegmentDoneOrFailed(ctx context.Context, currentSegment core.RepairSegment, repairNumber int,
 	proxy management.CassandraManagementProxy) error {
 	log := logging.For(segmentRunnerLogger)
-	// dropped: distributed-only (catch AssertionError)
 	if r.segmentFailed.Load() {
 		log.Debug(fmt.Sprintf("Got SUCCESS for segment with id '%s' and repair number '%d', but it had already timed out",
 			r.segmentID, repairNumber))
-	} else if r.renewLead(currentSegment) {
+	} else if r.renewLead(ctx, currentSegment) {
 		log.Debug(fmt.Sprintf("repair session succeeded for segment with id '%s' and repair number '%d'",
 			r.segmentID, repairNumber))
 
@@ -953,14 +951,36 @@ func replicaNodes(segment core.RepairSegment) []string {
 	return nodes
 }
 
+// leadTimeout bounds a lead call. It is well below the 90 s that a lead lasts.
+const leadTimeout = 30 * time.Second
+
+// runLead makes call for the lead of the run, under which its segments run one at a time. It is true
+// on storage that is not shared, and false when call fails. The end of ctx does not stop it: a runner
+// that is stopped still gives its lead up.
+func (r *SegmentRunner) runLead(ctx context.Context, action string, call func(storage.Distributed, context.Context, core.UUID) (bool, error)) bool {
+	distributed, ok := storage.AsDistributed(r.appCtx.Storage)
+	if !ok {
+		return true
+	}
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), leadTimeout)
+	defer cancel()
+	leaderElectionID := r.parent.GetRepairRunID()
+	result, err := call(distributed, ctx, leaderElectionID)
+	if err != nil {
+		logging.For(segmentRunnerLogger).Error(fmt.Sprintf("Failed to %s the lead of %s", action, leaderElectionID), "error", err)
+		return false
+	}
+	return result
+}
+
 // Java: SegmentRunner.takeLead
-func (r *SegmentRunner) takeLead(segment core.RepairSegment) bool {
+func (r *SegmentRunner) takeLead(ctx context.Context, segment core.RepairSegment) bool {
 	stop := r.appCtx.Metrics.Timer(metrics.Name(segmentRunnerClass, "takeLead")).Time()
 	defer stop()
 
 	var result bool
 	if isIncrementalNonSubrange(r.unit) {
-		result = true // dropped: distributed-only (IDistributedStorage.takeLead)
+		result = r.runLead(ctx, "take", storage.Distributed.TakeLead)
 	} else {
 		result = r.appCtx.Storage.LockRunningRepairsForNodes(r.parent.GetRepairRunID(), segment.ID, replicaNodes(segment))
 	}
@@ -971,28 +991,35 @@ func (r *SegmentRunner) takeLead(segment core.RepairSegment) bool {
 }
 
 // Java: SegmentRunner.renewLead
-func (r *SegmentRunner) renewLead(segment core.RepairSegment) bool {
+func (r *SegmentRunner) renewLead(ctx context.Context, segment core.RepairSegment) bool {
 	stop := r.appCtx.Metrics.Timer(metrics.Name(segmentRunnerClass, "renewLead")).Time()
 	defer stop()
 
 	if isIncrementalNonSubrange(r.unit) {
-		return true // dropped: distributed-only (IDistributedStorage.renewLead)
+		result := r.runLead(ctx, "renew", storage.Distributed.RenewLead)
+		if !result {
+			r.appCtx.Metrics.Counter(metrics.Name(segmentRunnerClass, "renewLead", "failed")).Inc()
+		}
+		return result
 	}
 	resultLock2 := r.appCtx.Storage.RenewRunningRepairsForNodes(r.parent.GetRepairRunID(), segment.ID, replicaNodes(segment))
 	if !resultLock2 {
 		r.appCtx.Metrics.Counter(metrics.Name(segmentRunnerClass, "renewLead", "failed")).Inc()
-		r.releaseLead(segment)
+		r.releaseLead(ctx, segment)
 	}
 	return resultLock2
 }
 
 // Java: SegmentRunner.releaseLead
-func (r *SegmentRunner) releaseLead(segment core.RepairSegment) {
+func (r *SegmentRunner) releaseLead(ctx context.Context, segment core.RepairSegment) {
 	stop := r.appCtx.Metrics.Timer(metrics.Name(segmentRunnerClass, "releaseLead")).Time()
 	defer stop()
 
 	if isIncrementalNonSubrange(r.unit) {
-		return // dropped: distributed-only (IDistributedStorage.releaseLead)
+		r.runLead(ctx, "release", func(d storage.Distributed, ctx context.Context, id core.UUID) (bool, error) {
+			return true, d.ReleaseLead(ctx, id)
+		})
+		return
 	}
 	r.appCtx.Storage.ReleaseRunningRepairsForNodes(r.parent.GetRepairRunID(), segment.ID, replicaNodes(segment))
 }

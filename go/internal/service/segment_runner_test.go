@@ -939,7 +939,7 @@ func (c segmentNotificationCase) run(t *testing.T, failOutside bool) {
 	if !c.noStartTime {
 		segment.StartTime = f.ctx.Clock.Now()
 	}
-	if !c.noLead && !sr.takeLead(segment) {
+	if !c.noLead && !sr.takeLead(context.Background(), segment) {
 		t.Fatal("takeLead failed")
 	}
 	sr.successOrFailedNotified.Store(c.resultNotified)

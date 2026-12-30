@@ -70,7 +70,6 @@ name>, type=<class>)`, but `type` is the Dropwizard interface (`com.codahale.met
 | `io.cassandrareaper.service.Heart.runningThreadCount`, `activeThreadCount`, `queuedTaskCount`, `queuedSubmissionCount` | concurrency-caps decision: Heart's ForkJoinPool is gone (RGO-34). Java only has them with several instances in `LOCAL`, `EACH` or `SIDECAR` |
 | `ReaperApplication_scheduler_*` (`created_total`, `running`, `terminated_total`), `JobStatusPoller_*`, `TimeBoundHealthCheck_pool_*`, every `instrumented_scheduled_executor_service_<N>_*` and `instrumented_delegate_<N>_*` family (auto-numbered: the app scheduler, the per-proxy job-status poller of RGO-18, the snapshot executor) | executors; Go runs goroutines and tickers |
 | `SnapshotServiceSnapshotService_*` | snapshots are a dropped feature |
-| `io.cassandrareaper.service.RepairManager.takeLead`, `renewLead`, `releaseLead` timers and `takeLead.failed`, `renewLead.failed` counters | RepairManager's leader election is distributed-only (RGO-30). SegmentRunner's own names are kept |
 | `io.cassandrareaper.management.jmx.JmxManagementConnectionFactory.openJmxConnections`, `jmxConnectionsIntializer`, `...JmxCassandraManagementProxy.<c>.<h>.repairStatusHandlers` | JMX is a dropped feature |
 | Diagnostic events' executor families | diagnostic events are a dropped feature |
 

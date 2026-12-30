@@ -6,6 +6,9 @@ import (
 	"fmt"
 	"math/rand/v2"
 	"reflect"
+	"slices"
+	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -505,12 +508,190 @@ func managerStuckSegments(t *testing.T, f *repairRunnerFixture) (core.RepairRun,
 	return run, segs
 }
 
-func TestRepairManager_abortRunningSegmentWithNoLeader(t *testing.T) {
-	t.Skip("dropped: distributed-only: needs IDistributedStorage leader election")
+// managerCheckAborted checks that the stored segs were put back to NOT_STARTED where aborted says so,
+// and are as they were elsewhere.
+func managerCheckAborted(t *testing.T, f *repairRunnerFixture, segs []core.RepairSegment, aborted ...bool) {
+	t.Helper()
+	for i, s := range segs {
+		got := managerGetSegment(t, f.ctx, s.RunID, s.ID)
+		want, fails := s.State, s.FailCount
+		if aborted[i] {
+			want, fails = core.SegmentStateNotStarted, s.FailCount+1
+		}
+		if got.State != want || got.FailCount != fails {
+			t.Errorf("segment %d = %s, fail count %d; want %s, %d", i, got.State, got.FailCount, want, fails)
+		}
+	}
 }
 
+// Java spies on abortSegments ("invoked twice with a non-empty list"): Go checks both segments are
+// NOT_STARTED. A runner of the run does not matter on distributed storage.
+func TestRepairManager_abortRunningSegmentWithNoLeader(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	f := newRepairRunnerFixture(t, "reaper", 2)
+	run, segs := managerStuckSegments(t, f)
+	f.manager.addRunner(&RepairRunner{repairRunID: run.ID, clusterName: run.ClusterName})
+	distribute(f.ctx, 2)
+
+	if err := f.manager.ResumeRunningRepairRuns(context.Background()); err != nil {
+		t.Fatalf("ResumeRunningRepairRuns: %v", err)
+	}
+	managerCheckAborted(t, f, segs, true, true)
+}
+
+// Java: abortSegments is "invoked twice with an empty list".
 func TestRepairManager_doNotAbortRunningSegmentWithLeader(t *testing.T) {
-	t.Skip("dropped: distributed-only: needs IDistributedStorage leader election")
+	checkNoGoroutineLeak(t)
+	f := newRepairRunnerFixture(t, "reaper", 2)
+	run, segs := managerStuckSegments(t, f)
+	f.manager.addRunner(&RepairRunner{repairRunID: run.ID, clusterName: run.ClusterName})
+	distribute(f.ctx, 2)
+	for i, s := range segs {
+		if !f.ctx.Storage.LockRunningRepairsForNodes(run.ID, s.ID, []string{fmt.Sprintf("127.0.0.%d", i+1)}) {
+			t.Fatalf("segment %d not locked", i)
+		}
+	}
+
+	if err := f.manager.ResumeRunningRepairRuns(context.Background()); err != nil {
+		t.Fatalf("ResumeRunningRepairRuns: %v", err)
+	}
+	managerCheckAborted(t, f, segs, false, false)
+}
+
+// Java: abortSegmentsWithNoLeaderIncremental keeps the segments whose id, or whose run's, has a
+// leader.
+func TestRepairManager_abortIncrementalWithNoLeaderGoExtra(t *testing.T) {
+	for _, c := range []struct {
+		name    string
+		leaders func(run core.RepairRun, segs []core.RepairSegment) []core.UUID
+		aborted []bool
+	}{
+		{"none", func(core.RepairRun, []core.RepairSegment) []core.UUID { return nil }, []bool{true, true}},
+		{"the run", func(run core.RepairRun, _ []core.RepairSegment) []core.UUID { return []core.UUID{run.ID} }, []bool{false, false}},
+		{"a segment", func(_ core.RepairRun, segs []core.RepairSegment) []core.UUID { return []core.UUID{segs[0].ID} }, []bool{false, true}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			checkNoGoroutineLeak(t)
+			f := newRepairRunnerFixture(t, "reaper", 2, enginetest.UnitIncremental(true))
+			run, segs := managerStuckSegments(t, f)
+			f.manager.addRunner(&RepairRunner{repairRunID: run.ID, clusterName: run.ClusterName})
+			d := distribute(f.ctx, 2)
+			for _, id := range c.leaders(run, segs) {
+				d.leads[id] = false
+			}
+			if err := f.manager.ResumeRunningRepairRuns(context.Background()); err != nil {
+				t.Fatalf("ResumeRunningRepairRuns: %v", err)
+			}
+			managerCheckAborted(t, f, segs, c.aborted...)
+		})
+	}
+	t.Run("unknown", func(t *testing.T) {
+		checkNoGoroutineLeak(t)
+		f := newRepairRunnerFixture(t, "reaper", 2, enginetest.UnitIncremental(true))
+		_, segs := managerStuckSegments(t, f)
+		down := errors.New("storage down")
+		distribute(f.ctx, 2).leadErr = down
+		if err := f.manager.ResumeRunningRepairRuns(context.Background()); !errors.Is(err, down) {
+			t.Errorf("ResumeRunningRepairRuns = %v, want %v", err, down)
+		}
+		managerCheckAborted(t, f, segs, false, false)
+	})
+}
+
+// A segment that ends, or starts anew, after the running ones were read and before the leaders were is
+// not orphaned: whoever ran it gave its lead up. Java aborts it, so that it is repaired twice.
+func TestRepairManager_segmentEndsDuringCheckGoExtra(t *testing.T) {
+	for _, incremental := range []bool{false, true} {
+		for _, state := range []core.SegmentState{core.SegmentStateDone, core.SegmentStateRunning} {
+			t.Run(fmt.Sprint(incremental, state), func(t *testing.T) {
+				checkNoGoroutineLeak(t)
+				f := newRepairRunnerFixture(t, "reaper", 2, enginetest.UnitIncremental(incremental))
+				run, segs := managerStuckSegments(t, f)
+				f.manager.addRunner(&RepairRunner{repairRunID: run.ID, clusterName: run.ClusterName})
+				later := f.ctx.Clock.Now().Add(time.Second)
+				distribute(f.ctx, 2).onLeaders = sync.OnceFunc(func() {
+					segs[0] = managerSetSegment(t, f.ctx, segs[0], func(b core.RepairSegmentBuilder) core.RepairSegmentBuilder {
+						if state == core.SegmentStateDone {
+							return b.WithState(state).WithEndTime(later)
+						}
+						return b.WithStartTime(later)
+					})
+				})
+				if err := f.manager.ResumeRunningRepairRuns(context.Background()); err != nil {
+					t.Fatalf("ResumeRunningRepairRuns: %v", err)
+				}
+				managerCheckAborted(t, f, segs, false, true)
+			})
+		}
+	}
+}
+
+// A segment without a coordinator is aborted under its lead, or its run's for an incremental
+// repair. When another instance has the lead it is left alone, and the caller is told, as Java does
+// with assertions on.
+func TestRepairManager_abortSegmentLeadGoExtra(t *testing.T) {
+	down := errors.New("storage down")
+	for _, c := range []struct {
+		name    string
+		unit    []enginetest.UnitOption
+		byRun   bool // the lead is the run's
+		held    bool // an instance has the lead
+		mine    bool // it is this one
+		err     error
+		calls   []string
+		failed  []int // takeLead.failed, renewLead.failed
+		wantErr string
+	}{
+		{name: "full", calls: []string{"take", "release"}, failed: []int{0, 0}},
+		{name: "incremental", unit: []enginetest.UnitOption{enginetest.UnitIncremental(true)}, byRun: true,
+			calls: []string{"take", "release"}, failed: []int{0, 0}},
+		{name: "subrange incremental", unit: []enginetest.UnitOption{enginetest.UnitIncremental(true), enginetest.UnitSubrangeIncremental(true)},
+			calls: []string{"take", "release"}, failed: []int{0, 0}},
+		{name: "mine", held: true, mine: true, calls: []string{"take", "renew", "release"}, failed: []int{1, 0}},
+		{name: "another's", held: true, calls: []string{"take", "renew"}, failed: []int{1, 1}, wantErr: "lead is already taken on "},
+		{name: "storage down", err: down, calls: []string{"take"}, failed: []int{0, 0}, wantErr: "storage down"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			checkNoGoroutineLeak(t)
+			f := newRepairRunnerFixture(t, "test", 1, c.unit...)
+			segs, err := f.ctx.Storage.RepairSegmentDao().GetRepairSegmentsForRun(context.Background(), f.run.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			id := segs[0].ID
+			if c.byRun {
+				id = f.run.ID
+			}
+			d := distribute(f.ctx, 2)
+			if c.held {
+				d.leads[id] = c.mine
+			}
+			d.leadErr = c.err
+
+			_, err = f.manager.AbortSegment(context.Background(), f.run.ID, segs[0].ID)
+
+			if (err != nil) != (c.wantErr != "") || err != nil && !strings.Contains(err.Error(), c.wantErr) {
+				t.Errorf("AbortSegment = %v, want %q", err, c.wantErr)
+			}
+			managerCheckAborted(t, f, segs, c.wantErr == "")
+			var calls []string
+			for _, call := range c.calls {
+				calls = append(calls, call+" "+id.String())
+			}
+			if !slices.Equal(d.leadCalls, calls) {
+				t.Errorf("lead calls = %v, want %v", d.leadCalls, calls)
+			}
+			for i, name := range []string{"takeLead", "renewLead"} {
+				class := "io.cassandrareaper.service.RepairManager." + name
+				if n := testMetrics(t, f.ctx).CounterValue(class + ".failed"); int(n) != c.failed[i] {
+					t.Errorf("%s.failed = %d, want %d", name, n, c.failed[i])
+				}
+			}
+			if n := testMetrics(t, f.ctx).TimerCount("io.cassandrareaper.service.RepairManager.takeLead"); n != 1 {
+				t.Errorf("takeLead timer count = %d, want 1", n)
+			}
+		})
+	}
 }
 
 // Java spies on abortSegments ("never invoked"): Go checks both segments keep their states.

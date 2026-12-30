@@ -86,7 +86,7 @@ func TestSegmentRunner_startNotificationGoExtra(t *testing.T) {
 			}
 			sr := f.newRunner(t, time.Second, 0.5)
 			seg := f.segment(t)
-			if c.holdLead && !sr.takeLead(seg) {
+			if c.holdLead && !sr.takeLead(context.Background(), seg) {
 				t.Fatal("takeLead failed")
 			}
 			sr.successOrFailedNotified.Store(c.notified)
@@ -133,7 +133,7 @@ func TestSegmentRunner_nothingToRepairResultGoExtra(t *testing.T) {
 			}
 			sr := f.newRunner(t, time.Second, 0.5)
 			seg := f.segment(t)
-			if !sr.takeLead(seg) {
+			if !sr.takeLead(context.Background(), seg) {
 				t.Fatal("takeLead failed")
 			}
 
@@ -371,7 +371,7 @@ func TestSegmentRunner_waitRenewsLeadGoExtra(t *testing.T) {
 		h.Handle(1, progress(management.ProgressEventSuccess), "Repair session succeeded in command 1", f.proxy)
 	})
 	sr := f.newRunner(t, 5*time.Second, 0.5)
-	if !sr.takeLead(f.segment(t)) {
+	if !sr.takeLead(context.Background(), f.segment(t)) {
 		t.Fatal("takeLead failed")
 	}
 
@@ -436,7 +436,7 @@ func TestSegmentRunner_errorSnapshotCleanupLogGoExtra(t *testing.T) {
 			f.setSegment(t, func(b core.RepairSegmentBuilder) core.RepairSegmentBuilder {
 				return b.WithState(core.SegmentStateStarted).WithStartTime(f.ctx.Clock.Now())
 			})
-			if !sr.takeLead(f.segment(t)) {
+			if !sr.takeLead(context.Background(), f.segment(t)) {
 				t.Fatal("takeLead failed")
 			}
 
@@ -517,7 +517,7 @@ func TestSegmentRunner_applyIntensityDelayGoExtra(t *testing.T) {
 	})
 	sr := f.newRunner(t, time.Second, 0.5)
 	seg := f.segment(t)
-	if !sr.takeLead(seg) {
+	if !sr.takeLead(context.Background(), seg) {
 		t.Fatal("takeLead failed")
 	}
 	name := "io.cassandrareaper.service.SegmentRunner.renewLead"

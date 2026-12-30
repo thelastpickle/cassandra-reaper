@@ -110,6 +110,51 @@ func TestServer_cassandraHeartbeatFails(t *testing.T) {
 	}
 }
 
+// A distributed instance resumes the runs again and again, and logs a failure; one that is alone does
+// not.
+//
+// Java: ReaperApplication.scheduleRepairManager
+func TestServer_cassandraResumesRuns(t *testing.T) {
+	const failed = "Couldn't resume running repair runs"
+	start := func(keyspace, mode string, period time.Duration) *started {
+		path := rewriteFile(t, cassandraConfigFile(t, keyspace), "datacenterAvailability: ALL", "datacenterAvailability: "+mode)
+		return startServerDeps(t, path, nil, appDeps{resumePeriod: period})
+	}
+	// breakRuns makes resuming fail: with a cluster to look for runs of, and without their table.
+	breakRuns := func(s *started, keyspace string) {
+		if code, body, _ := do(t, "PUT", s.app+"/cluster/testcluster?seedHost="+seed, nil); code != 201 {
+			t.Fatalf("PUT /cluster = %d %s, want 201", code, body)
+		}
+		if strings.Contains(s.out.String(), failed) {
+			t.Errorf("resuming fails: %s", s.out)
+		}
+		if err := cassandratest.Session(t).Query("DROP TABLE " + keyspace + ".repair_run_by_cluster_v2").Exec(); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	t.Run("distributed", func(t *testing.T) {
+		keyspace := cassandratest.Keyspace(t)
+		sidecar := start(keyspace, "SIDECAR", 50*time.Millisecond) // distributed from the start
+		each := start(keyspace, "EACH", 0)                         // Java's 10 s; distributed as it finds SIDECAR's heartbeat
+		breakRuns(sidecar, keyspace)
+		waitForLog(t, sidecar.out, failed, 5)
+		if n := strings.Count(each.out.String(), failed); n > 1 {
+			t.Errorf("resumed %d times within a moment, want once in 10 s", n)
+		}
+		waitForLog(t, each.out, failed, 1)
+	})
+	t.Run("alone", func(t *testing.T) {
+		keyspace := cassandratest.Keyspace(t)
+		each := start(keyspace, "EACH", 10*time.Millisecond)
+		breakRuns(each, keyspace)
+		time.Sleep(500 * time.Millisecond)
+		if strings.Contains(each.out.String(), failed) {
+			t.Error("an instance that is alone resumes the runs")
+		}
+	})
+}
+
 // waitUntil waits until cond holds.
 func waitUntil(t *testing.T, what string, cond func() bool) {
 	t.Helper()

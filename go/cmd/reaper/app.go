@@ -30,6 +30,8 @@ const initializeStorageLogger = "io.cassandrareaper.storage.InitializeStorage"
 const (
 	// heartbeatPeriod is ReaperApplication.scheduleHeartbeat's scheduleAtFixedRate(..., 0, 10, SECONDS).
 	heartbeatPeriod = 10 * time.Second
+	// resumePeriod is ReaperApplication.scheduleRepairManager's scheduleWithFixedDelay(..., 10, 10, SECONDS).
+	resumePeriod = 10 * time.Second
 	// purgePeriod is ReaperApplication.schedulePurge's scheduleWithFixedDelay(..., 0, 1, HOURS).
 	purgePeriod = time.Hour
 	// shutdownTimeout is Kubernetes' default termination grace period (and Dropwizard's
@@ -50,6 +52,8 @@ type appDeps struct {
 	logClock func() time.Time
 	// storageRetry is the wait between two attempts to open Cassandra storage; 0: Java's.
 	storageRetry time.Duration
+	// resumePeriod is the wait before the runs are resumed again; 0: Java's.
+	resumePeriod time.Duration
 }
 
 // wallClock is the process clock, shared by every component.
@@ -222,8 +226,8 @@ func (a *app) start() (err error) {
 	// SIDECAR mode must be distributed. ALL, EACH and LOCAL are lazy: the heart waits until it sees
 	// several instances.
 	a.appCtx.IsDistributed.Store(cfg.DatacenterAvailability == config.DatacenterAvailabilitySidecar)
-	// Java: scheduleRepairManager resumes the runs every 10 s when distributed. Not ported yet: it
-	// needs the runs' leads (one instance resumes once, below).
+	// Java: scheduleRepairManager.
+	a.loops.Go(func() { a.resumeLoop(loopCtx) })
 	// Java: scheduleHeartbeat.
 	a.heart = service.NewHeart(a.appCtx)
 	a.loops.Go(func() { a.heartbeatLoop(loopCtx) })
@@ -291,6 +295,26 @@ func (a *app) openStorage(clock service.Clock) (storage.Store, error) {
 		case <-ctx.Done():
 			return nil, fmt.Errorf("stopped while waiting for the storage: %w", ctx.Err())
 		case <-time.After(cmp.Or(a.deps.storageRetry, storageRetry)):
+		}
+	}
+}
+
+// resumeLoop, while this instance is distributed, takes part in the runs that others started and takes
+// over what an instance that died left behind, resumePeriod after the last time, until ctx ends.
+//
+// Java: ReaperApplication.scheduleRepairManager
+func (a *app) resumeLoop(ctx context.Context) {
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(cmp.Or(a.deps.resumePeriod, resumePeriod)):
+		}
+		if !a.appCtx.IsDistributed.Load() {
+			continue
+		}
+		if err := a.repairManager.ResumeRunningRepairRuns(ctx); err != nil && ctx.Err() == nil {
+			a.logger.Error("Couldn't resume running repair runs", "error", err)
 		}
 	}
 }
