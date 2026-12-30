@@ -38,6 +38,14 @@ func TestServer_cassandraStorage(t *testing.T) {
 	if code, body, _ := do(t, "POST", first.app+"/cluster?seedHost="+seed, nil); code != 201 {
 		t.Fatalf("POST /cluster = %d %s, want 201", code, body)
 	}
+	reapers := func() (n int) {
+		t.Helper()
+		if err := cassandratest.Session(t).Query("SELECT count(*) FROM " + keyspace + ".running_reapers").Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	waitUntil(t, "the heartbeat", func() bool { return reapers() == 1 })
 	if code := first.stop(t, 10*time.Second); code != 0 {
 		t.Errorf("exit code = %d, want 0", code)
 	}
@@ -45,9 +53,70 @@ func TestServer_cassandraStorage(t *testing.T) {
 		t.Errorf("not stopped cleanly: %s", log)
 	}
 
+	if n := reapers(); n != 0 {
+		t.Errorf("%d running reapers after the stop, want 0", n)
+	}
+
 	second := startServer(t, cassandraEnviron(t, keyspace))
 	if code, body, _ := do(t, "GET", second.app+"/cluster", nil); code != 200 || body != `["testcluster"]` {
 		t.Errorf("GET /cluster after the restart = %d %s", code, body)
+	}
+}
+
+// SIDECAR is distributed from the start, so its first beat stores the nodes' compactions; EACH only
+// becomes so when it sees a second instance.
+func TestServer_cassandraDistributed(t *testing.T) {
+	keyspace := cassandratest.Keyspace(t)
+	stored := func(mode string) int {
+		t.Helper()
+		path := rewriteFile(t, cassandraConfigFile(t, keyspace), "datacenterAvailability: ALL", "datacenterAvailability: "+mode)
+		s := startServerFile(t, path, nil)
+		if code, body, _ := do(t, "PUT", s.app+"/cluster/testcluster?seedHost="+seed, nil); code != 201 && code != 204 {
+			t.Fatalf("PUT /cluster = %d %s, want 201 or 204", code, body)
+		}
+		s.stop(t, 10*time.Second)
+		s = startServerFile(t, path, nil) // the first beat finds the cluster
+		s.stop(t, 10*time.Second)         // and is waited for
+		var n int
+		if err := cassandratest.Session(t).Query("SELECT count(*) FROM " + keyspace + ".node_operations").Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	if n := stored("EACH"); n != 0 {
+		t.Errorf("EACH, alone: %d operations stored, want 0", n)
+	}
+	if n := stored("SIDECAR"); n == 0 {
+		t.Error("SIDECAR: no operations stored")
+	}
+}
+
+// A heartbeat that fails is logged, and the server goes on.
+//
+// Java: ReaperApplication.scheduleHeartbeat
+func TestServer_cassandraHeartbeatFails(t *testing.T) {
+	keyspace := cassandratest.Keyspace(t)
+	path := cassandraConfigFile(t, keyspace)
+	if code := startServerFile(t, path, nil).stop(t, 10*time.Second); code != 0 {
+		t.Fatalf("exit code = %d, want 0", code)
+	}
+	if err := cassandratest.Session(t).Query("DROP TABLE " + keyspace + ".running_reapers").Exec(); err != nil {
+		t.Fatal(err)
+	}
+	s := startServerFile(t, path, nil)
+	waitForLog(t, s.out, "Couldn't heartbeat", 1)
+	if code, body, _ := do(t, "GET", s.app+"/cluster", nil); code != 200 {
+		t.Errorf("GET /cluster = %d %s, want 200", code, body)
+	}
+}
+
+// waitUntil waits until cond holds.
+func waitUntil(t *testing.T, what string, cond func() bool) {
+	t.Helper()
+	for deadline := time.Now().Add(20 * time.Second); !cond(); time.Sleep(50 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatalf("timed out waiting for %s", what)
+		}
 	}
 }
 

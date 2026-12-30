@@ -5,7 +5,7 @@ package service
 // Java member                          | Go member                    | Notes
 // reaperInstanceId (Uuids.timeBased()) | ReaperInstanceID             | core.NewTimeUUID().
 // isRunning (AtomicBoolean, true)      | IsRunning                    | atomic.Bool, set true by NewAppContext.
-// isDistributed                        | (none)                       | dropped: distributed-only.
+// isDistributed                        | IsDistributed                | atomic.Bool. Set in SIDECAR mode at startup, else by Heart; never unset.
 // storage                              | Storage                      | storage.Store.
 // repairManager                        | RepairManager                | *RepairManager; RGO-25 ports the part RepairRunner calls, RGO-30 the rest.
 // schedulingManager                    | SchedulingManager            | RepairRunCompletionListener, what the engine calls; *SchedulingManager satisfies it. Nil: calls skipped.
@@ -48,6 +48,7 @@ func (wallClock) Now() time.Time { return time.Now() }
 type AppContext struct {
 	ReaperInstanceID            core.UUID
 	IsRunning                   atomic.Bool
+	IsDistributed               atomic.Bool // several instances share Storage
 	Config                      *config.Config
 	Storage                     storage.Store
 	ManagementConnectionFactory management.ConnectionFactory

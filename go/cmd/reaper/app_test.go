@@ -169,14 +169,16 @@ func do(t *testing.T, method, target string, form url.Values) (int, string, http
 	return resp.StatusCode, string(b), resp.Header
 }
 
-// TestMain sets the process zone to Europe/Paris before any test, standing in for TZ: the
-// first command must switch it to UTC. Setting it here, before any server runs, keeps the race
-// detector quiet; time.Local is never restored, as every command sets UTC. loggingtest.Install
-// checks the records logged before a command sets its own default logger.
+// TestMain sets the process zone to Europe/Paris before any test, standing in for TZ, and runs a
+// command that is refused: it must switch the zone to UTC. Doing both here, before any server or
+// Cassandra session runs, keeps the race detector quiet; time.Local is never restored, as every
+// command sets UTC. loggingtest.Install checks the records logged before a command sets its own
+// default logger.
 func TestMain(m *testing.M) {
 	if paris, err := time.LoadLocation("Europe/Paris"); err == nil {
 		time.Local = paris
 	}
+	run(context.Background(), []string{"server", "/missing.yaml"}, nil, io.Discard, io.Discard)
 	os.Exit(loggingtest.Install(m))
 }
 

@@ -527,3 +527,15 @@ func TestLoad_repairRunThreadCount(t *testing.T) {
 		t.Errorf(`REAPER_REPAIR_RUN_THREADS="abc": err = %v`, err)
 	}
 }
+
+// Java: DatacenterAvailability.isInCollocatedMode
+func TestDatacenterAvailability_IsInCollocatedMode(t *testing.T) {
+	for a, want := range map[DatacenterAvailability]bool{
+		DatacenterAvailabilityAll: false, DatacenterAvailabilityLocal: true,
+		DatacenterAvailabilityEach: true, DatacenterAvailabilitySidecar: true,
+	} {
+		if got := a.IsInCollocatedMode(); got != want {
+			t.Errorf("%s: %v, want %v", a, got, want)
+		}
+	}
+}

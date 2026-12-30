@@ -6,7 +6,9 @@ package service
 // service (which would be an import cycle once service's tests import enginetest).
 
 import (
+	"context"
 	"runtime"
+	"sync"
 	"testing"
 	"time"
 
@@ -128,4 +130,52 @@ func resetSegmentRunners(t *testing.T) {
 	}
 	empty()
 	t.Cleanup(empty)
+}
+
+// fakeDistributed is a storage that several instances share: the wrapped Store, and what the
+// heart calls of storage.Distributed. Every other Distributed method panics (nil interface).
+type fakeDistributed struct {
+	storage.Store
+	storage.Distributed
+	storage.OperationsDAO
+
+	mu         sync.Mutex
+	reapers    int // CountRunningReapers' answer
+	heartbeats int
+	saveErr    error
+	countErr   error
+	storeErr   error
+	operations []string // cluster, type, host and JSON of each StoreOperations
+}
+
+// distribute makes ctx's storage a fakeDistributed that counts reapers instances.
+func distribute(ctx *AppContext, reapers int) *fakeDistributed {
+	f := &fakeDistributed{Store: ctx.Storage, reapers: reapers}
+	ctx.Storage = f
+	return f
+}
+
+func (f *fakeDistributed) SaveHeartbeat(context.Context) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.heartbeats++
+	return f.saveErr
+}
+
+func (f *fakeDistributed) CountRunningReapers(context.Context) (int, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.reapers, f.countErr
+}
+
+func (f *fakeDistributed) OperationsDao() storage.OperationsDAO { return f }
+
+func (f *fakeDistributed) StoreOperations(_ context.Context, cluster string, opType storage.OpType, host, operationsJSON string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.storeErr != nil {
+		return f.storeErr
+	}
+	f.operations = append(f.operations, cluster+" "+string(opType)+" "+host+" "+operationsJSON)
+	return nil
 }

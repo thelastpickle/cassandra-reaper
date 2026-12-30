@@ -18,6 +18,14 @@ const (
 	DatacenterAvailabilitySidecar DatacenterAvailability = "SIDECAR"
 )
 
+// IsInCollocatedMode reports whether an instance may not reach every node, so that the instances
+// store for each other what they read from theirs.
+//
+// Java: DatacenterAvailability.isInCollocatedMode
+func (a DatacenterAvailability) IsInCollocatedMode() bool {
+	return a == DatacenterAvailabilityLocal || a == DatacenterAvailabilityEach || a == DatacenterAvailabilitySidecar
+}
+
 // Config is what ReaperApplicationConfiguration holds once the Java image has turned the
 // REAPER_* variables into cassandra-reaper.yml and Jackson has read it.
 type Config struct {

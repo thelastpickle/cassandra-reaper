@@ -219,8 +219,11 @@ func (a *app) start() (err error) {
 
 	loopCtx, stopLoops := context.WithCancel(context.Background())
 	a.stopLoops = stopLoops
-	// Java: scheduleRepairManager resumes the runs every 10 s only when distributed. Dropped:
-	// distributed-only (one instance resumes once, below).
+	// SIDECAR mode must be distributed. ALL, EACH and LOCAL are lazy: the heart waits until it sees
+	// several instances.
+	a.appCtx.IsDistributed.Store(cfg.DatacenterAvailability == config.DatacenterAvailabilitySidecar)
+	// Java: scheduleRepairManager resumes the runs every 10 s when distributed. Not ported yet: it
+	// needs the runs' leads (one instance resumes once, below).
 	// Java: scheduleHeartbeat.
 	a.heart = service.NewHeart(a.appCtx)
 	a.loops.Go(func() { a.heartbeatLoop(loopCtx) })
@@ -292,16 +295,18 @@ func (a *app) openStorage(clock service.Clock) (storage.Store, error) {
 	}
 }
 
-// heartbeatLoop beats at once, then every heartbeatPeriod until ctx ends. Beat returns at once
-// and skips a beat while one is still running, so beats never overlap, as with Java's
-// single-scheduler fixed rate.
+// heartbeatLoop beats at once, then every heartbeatPeriod until ctx ends. Beat waits for the
+// heartbeat only, and skips the metrics while the last beat's are still collected, so beats never
+// overlap, as with Java's single-scheduler fixed rate.
 //
 // Java: ReaperApplication.scheduleHeartbeat
 func (a *app) heartbeatLoop(ctx context.Context) {
 	t := time.NewTicker(heartbeatPeriod)
 	defer t.Stop()
 	for {
-		a.heart.Beat()
+		if err := a.heart.Beat(ctx); err != nil && ctx.Err() == nil {
+			a.logger.Error("Couldn't heartbeat", "error", err)
+		}
 		select {
 		case <-ctx.Done():
 			return

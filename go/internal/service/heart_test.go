@@ -3,18 +3,20 @@ package service
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/thelastpickle/cassandra-reaper/go/internal/config"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/core"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/management"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/testutil/enginetest"
 )
 
-// Java: HeartTest. Only testBeat_memoryStorage is ported; the distributed cases are skipped.
+// Java: HeartTest.
 
 func TestHeart_testBeat_memoryStorage(t *testing.T) {
 	checkNoGoroutineLeak(t)
@@ -22,7 +24,7 @@ func TestHeart_testBeat_memoryStorage(t *testing.T) {
 	enginetest.AddCluster(t, ctx.Storage, "test")
 
 	heart := NewHeart(ctx)
-	heart.Beat()
+	heartBeat(t, heart)
 	heart.Close()
 
 	// Java verifies getClusters() once on the mocked DAO; Go's storage is real, so it checks the
@@ -35,32 +37,216 @@ func TestHeart_testBeat_memoryStorage(t *testing.T) {
 	}
 }
 
+// heartBeat beats once and fails the test on an error.
+func heartBeat(t *testing.T, heart *Heart) {
+	t.Helper()
+	if err := heart.Beat(context.Background()); err != nil {
+		t.Fatalf("Beat: %v", err)
+	}
+}
+
+// heartDistributed beats once on distributed storage, already distributed when so, and returns
+// the storage after checking the one heartbeat that every distributed case of HeartTest verifies.
+func heartDistributed(t *testing.T, ctx *AppContext, availability config.DatacenterAvailability, distributed bool) *fakeDistributed {
+	t.Helper()
+	ctx.Config.DatacenterAvailability = availability
+	f := distribute(ctx, 1)
+	heart := NewHeart(ctx)
+	ctx.IsDistributed.Store(distributed)
+	heartBeat(t, heart)
+	heart.Close()
+	if f.heartbeats != 1 {
+		t.Errorf("heartbeats = %d, want 1", f.heartbeats)
+	}
+	return f
+}
+
+// Java: noDatacenterAvailability leaves the configuration's default, ALL.
 func TestHeart_testBeat_distributedStorage_noDatacenterAvailability(t *testing.T) {
-	t.Skip("dropped: distributed")
+	checkNoGoroutineLeak(t)
+	ctx := newTestContext(t)
+	enginetest.AddCluster(t, ctx.Storage, "test")
+	heartDistributed(t, ctx, ctx.Config.DatacenterAvailability, false)
+	if n := testFacade(t, ctx).CallCount("GetLiveNodes"); n != 1 {
+		t.Errorf("GetLiveNodes calls = %d, want 1", n)
+	}
 }
 
 func TestHeart_testBeat_distributedStorage_allDatacenterAvailability(t *testing.T) {
-	t.Skip("dropped: distributed")
+	checkNoGoroutineLeak(t)
+	ctx := newTestContext(t)
+	enginetest.AddCluster(t, ctx.Storage, "test")
+	heartDistributed(t, ctx, config.DatacenterAvailabilityAll, false)
+	if n := testFacade(t, ctx).CallCount("GetLiveNodes"); n != 1 {
+		t.Errorf("GetLiveNodes calls = %d, want 1", n)
+	}
 }
 
 func TestHeart_testBeat_distributedStorage_eachDatacenterAvailability(t *testing.T) {
-	t.Skip("dropped: distributed")
+	checkNoGoroutineLeak(t)
+	heartDistributed(t, newTestContext(t), config.DatacenterAvailabilityEach, true)
 }
 
+// Java's four "repairs" cases put two mocked runners in the repair manager, which the heart no
+// longer reads, and mock no cluster: they verify one heartbeat, and no connection to a node.
 func TestHeart_testBeat_distributedStorage_eachDatacenterAvailability_repairs(t *testing.T) {
-	t.Skip("dropped: distributed")
+	heartRepairs(t)
 }
 
 func TestHeart_testBeat_distributedStorage_eachDatacenterAvailability_repairs_noMetrics(t *testing.T) {
-	t.Skip("dropped: distributed")
+	heartRepairs(t)
 }
 
 func TestHeart_testBeat_distributedStorage_eachDatacenterAvailability_repairs_noRequests(t *testing.T) {
-	t.Skip("dropped: distributed")
+	heartRepairs(t)
 }
 
 func TestHeart_testBeat_distributedStorage_eachDatacenterAvailability_repairs_requests(t *testing.T) {
-	t.Skip("dropped: distributed")
+	heartRepairs(t)
+}
+
+func heartRepairs(t *testing.T) {
+	t.Helper()
+	checkNoGoroutineLeak(t)
+	ctx := newTestContext(t)
+	ctx.RepairManager = NewRepairManagerFromContext(ctx, 10*time.Second, 1, ctx.Storage.RepairRunDao())
+	t.Cleanup(ctx.RepairManager.Close)
+	for range 2 {
+		ctx.RepairManager.addRunner(&RepairRunner{repairRunID: core.NewTimeUUID()})
+	}
+	heartDistributed(t, ctx, config.DatacenterAvailabilityEach, true)
+	if n := testFacade(t, ctx).CallCount("GetLiveNodes"); n != 0 {
+		t.Errorf("GetLiveNodes calls = %d, want 0", n)
+	}
+}
+
+// The heart saves a heartbeat every maxBeatFrequency, and its instance is distributed from the
+// first count above one on, even once it is alone again.
+func TestHeart_becomesDistributedGoExtra(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	ctx := newTestContext(t)
+	f := distribute(ctx, 1)
+	heart := NewHeart(ctx)
+	defer heart.Close()
+	for _, step := range []struct {
+		advance     time.Duration
+		reapers     int
+		heartbeats  int
+		distributed bool
+	}{
+		{0, 1, 1, false},
+		{10 * time.Second, 2, 1, false}, // counted at a heartbeat only
+		{50 * time.Second, 2, 1, false}, // Java: lastBeat + 60 s < now
+		{time.Millisecond, 2, 2, true},
+		{61 * time.Second, 1, 3, true},
+	} {
+		testClock(t, ctx).Advance(step.advance)
+		f.mu.Lock()
+		f.reapers = step.reapers
+		f.mu.Unlock()
+		heartBeat(t, heart)
+		if f.heartbeats != step.heartbeats || ctx.IsDistributed.Load() != step.distributed {
+			t.Errorf("%+v: heartbeats = %d, distributed = %v", step, f.heartbeats, ctx.IsDistributed.Load())
+		}
+	}
+}
+
+// Java: an exception of the storage leaves beat before the metrics; ReaperApplication logs it.
+func TestHeart_heartbeatFailsGoExtra(t *testing.T) {
+	for name, fail := range map[string]func(*fakeDistributed, error){
+		"save":  func(f *fakeDistributed, err error) { f.saveErr = err },
+		"count": func(f *fakeDistributed, err error) { f.countErr = err },
+	} {
+		t.Run(name, func(t *testing.T) {
+			checkNoGoroutineLeak(t)
+			ctx := newTestContext(t)
+			enginetest.AddCluster(t, ctx.Storage, "test")
+			f, down := distribute(ctx, 2), errors.New("storage down")
+			fail(f, down)
+			heart := NewHeart(ctx)
+			if err := heart.Beat(context.Background()); !errors.Is(err, down) {
+				t.Errorf("Beat = %v, want %v", err, down)
+			}
+			heart.Close()
+			if n := testFacade(t, ctx).CallCount("GetLiveNodes"); n != 0 || ctx.IsDistributed.Load() {
+				t.Errorf("GetLiveNodes calls = %d, distributed = %v; want 0, false", n, ctx.IsDistributed.Load())
+			}
+		})
+	}
+}
+
+// Distributed and collocated, each beat stores every live node's compactions, as Java writes them
+// (captured from CompactionStats with Java's ObjectMapper).
+func TestHeart_compactionStatsGoExtra(t *testing.T) {
+	const wantJSON = `{"pendingCompactions":3,"activeCompactions":[{"id":"id1","type":"Validation","keyspace":"ks","table":"t","progress":1,"total":2,"unit":"bytes"}]}`
+	for _, tc := range []struct {
+		availability config.DatacenterAvailability
+		distributed  bool
+		want         int
+	}{
+		{config.DatacenterAvailabilityAll, true, 0},
+		{config.DatacenterAvailabilityEach, false, 0},
+		{config.DatacenterAvailabilityEach, true, 1},
+		{config.DatacenterAvailabilityLocal, true, 1},
+		{config.DatacenterAvailabilitySidecar, true, 1},
+	} {
+		t.Run(fmt.Sprint(tc.availability, tc.distributed), func(t *testing.T) {
+			checkNoGoroutineLeak(t)
+			ctx, sched := heartFixture(t)
+			fc := testFacade(t, ctx)
+			stubLiveNodes(fc, "127.0.0.1")
+			heartStubMetrics(fc, func() {}, heartByHost)
+			pending := 3
+			fc.ListCompactionStatsDirectFn = func(context.Context, core.Node) (core.CompactionStats, error) {
+				return core.CompactionStats{PendingCompactions: &pending, ActiveCompactions: []core.Compaction{
+					{ID: "id1", Type: "Validation", Keyspace: "ks", Table: "t", Progress: 1, Total: 2, Unit: "bytes"}}}, nil
+			}
+			f := heartDistributed(t, ctx, tc.availability, tc.distributed)
+			want := slices.Repeat([]string{"test compaction 127.0.0.1 " + wantJSON}, tc.want)
+			if !slices.Equal(f.operations, want) {
+				t.Errorf("stored operations = %q, want %q", f.operations, want)
+			}
+			if got := heartStored(ctx, sched); len(got) != 1 {
+				t.Errorf("percent repaired = %+v, want one", got)
+			}
+		})
+	}
+}
+
+// Java: whatever fails for a node is logged, and its percent repaired is not collected.
+func TestHeart_compactionStatsFailGoExtra(t *testing.T) {
+	for name, fail := range map[string]func(*fakeDistributed, *enginetest.FakeClusterFacade){
+		"node": func(_ *fakeDistributed, fc *enginetest.FakeClusterFacade) {
+			fc.ListCompactionStatsDirectFn = func(context.Context, core.Node) (core.CompactionStats, error) {
+				return core.CompactionStats{}, errors.New("node down")
+			}
+		},
+		"storage": func(f *fakeDistributed, _ *enginetest.FakeClusterFacade) { f.storeErr = errors.New("storage down") },
+	} {
+		t.Run(name, func(t *testing.T) {
+			checkNoGoroutineLeak(t)
+			logs := repairRunnerLogs(t)
+			ctx, sched := heartFixture(t)
+			fc := testFacade(t, ctx)
+			stubLiveNodes(fc, "127.0.0.1")
+			heartStubMetrics(fc, func() {}, heartByHost)
+			fc.ListCompactionStatsDirectFn = func(context.Context, core.Node) (core.CompactionStats, error) {
+				return core.CompactionStats{}, nil
+			}
+			ctx.Config.DatacenterAvailability = config.DatacenterAvailabilityEach
+			ctx.IsDistributed.Store(true)
+			fail(distribute(ctx, 2), fc)
+			heart := NewHeart(ctx)
+			heartBeat(t, heart)
+			heart.Close()
+			if n := logs.Count("Couldn't extract metrics for node 127.0.0.1 in cluster test"); n != 1 {
+				t.Errorf("failure logs = %d, want 1:\n%s", n, logs.String())
+			}
+			if got := heartStored(ctx, sched); len(got) != 0 {
+				t.Errorf("percent repaired = %+v, want none", got)
+			}
+		})
+	}
 }
 
 // heartFixture stores cluster "test", an incremental unit of keyspace "ks" on tables t1 and t2,
@@ -165,7 +351,7 @@ func TestHeart_percentRepairedGoExtra(t *testing.T) {
 		heartStubMetrics(f, heartBarrier(2), heartByHost)
 
 		heart := NewHeart(ctx)
-		heart.Beat()
+		heartBeat(t, heart)
 		heart.Close()
 
 		want := []core.PercentRepairedMetric{
@@ -186,7 +372,7 @@ func TestHeart_percentRepairedGoExtra(t *testing.T) {
 		testFactory(t, ctx).GetHostConnectionCounters().DecrementSuccessfulConnections("127.0.0.2")
 
 		heart := NewHeart(ctx)
-		heart.Beat()
+		heartBeat(t, heart)
 		heart.Close()
 
 		want := []core.PercentRepairedMetric{heartWant(sched, "127.0.0.1", "t2", 40)}
@@ -208,7 +394,7 @@ func TestHeart_percentRepairedGoExtra(t *testing.T) {
 		heartStubMetrics(f, heartBarrier(2), heartByHost, "127.0.0.2")
 
 		heart := NewHeart(ctx)
-		heart.Beat()
+		heartBeat(t, heart)
 		heart.Close()
 
 		want := []core.PercentRepairedMetric{heartWant(sched, "127.0.0.1", "t2", 40)}
@@ -240,14 +426,14 @@ func TestHeart_percentRepairedIntervalGoExtra(t *testing.T) {
 	heart := NewHeart(ctx)
 	defer heart.Close()
 
-	heart.Beat()
+	heartBeat(t, heart)
 	heartWaitIdle(t, heart)
 	if n := f.CallCount("CollectPercentRepairedMetrics"); n != 1 {
 		t.Fatalf("first beat: CollectPercentRepairedMetrics calls = %d, want 1", n)
 	}
 
 	testClock(t, ctx).Advance(29 * time.Minute)
-	heart.Beat()
+	heartBeat(t, heart)
 	heartWaitIdle(t, heart)
 	if n := f.CallCount("GetLiveNodes"); n != 2 {
 		t.Errorf("second beat: GetLiveNodes calls = %d, want 2", n)
@@ -257,7 +443,7 @@ func TestHeart_percentRepairedIntervalGoExtra(t *testing.T) {
 	}
 
 	testClock(t, ctx).Advance(time.Minute)
-	heart.Beat()
+	heartBeat(t, heart)
 	heartWaitIdle(t, heart)
 	if n := f.CallCount("CollectPercentRepairedMetrics"); n != 2 {
 		t.Errorf("beat after the interval: CollectPercentRepairedMetrics calls = %d, want 2", n)
@@ -284,7 +470,7 @@ func TestHeart_skipsNonIncrementalGoExtra(t *testing.T) {
 	heartStubMetrics(f, heartBarrier(1), heartByHost)
 
 	heart := NewHeart(ctx)
-	heart.Beat()
+	heartBeat(t, heart)
 	heart.Close()
 
 	calls := f.Calls("GetLiveNodes")
@@ -310,9 +496,9 @@ func TestHeart_beatWhileUpdatingGoExtra(t *testing.T) {
 	}
 
 	heart := NewHeart(ctx)
-	heart.Beat()
+	heartBeat(t, heart)
 	<-started
-	heart.Beat()
+	heartBeat(t, heart)
 	if !heart.isCurrentlyUpdatingNodeMetrics() {
 		t.Error("not updating node metrics while the first beat runs")
 	}
@@ -346,7 +532,7 @@ func TestHeart_closeTimeoutGoExtra(t *testing.T) {
 		t.Errorf("closeTimeout = %v, want 10s", heart.closeTimeout)
 	}
 	heart.closeTimeout = 50 * time.Millisecond
-	heart.Beat()
+	heartBeat(t, heart)
 	<-started
 
 	start := time.Now()
@@ -360,7 +546,7 @@ func TestHeart_closeTimeoutGoExtra(t *testing.T) {
 	close(release)
 	heartWaitIdle(t, heart)
 
-	heart.Beat()
+	heartBeat(t, heart)
 	heart.Close()
 	if n := f.CallCount("GetLiveNodes"); n != 1 {
 		t.Errorf("GetLiveNodes calls = %d, want 1 (no beat after Close)", n)
@@ -395,7 +581,7 @@ func TestHeart_lateNodeStillCollectedGoExtra(t *testing.T) {
 	}
 	heartStubMetrics(f, func() {}, heartByHost)
 
-	heart.Beat()
+	heartBeat(t, heart)
 	heart.Close()
 
 	if got := heartStored(ctx, sched); !slices.Equal(got, []core.PercentRepairedMetric{heartWant(sched, "127.0.0.1", "t2", 40)}) {
