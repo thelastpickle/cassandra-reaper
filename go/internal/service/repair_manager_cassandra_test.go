@@ -4,12 +4,15 @@ import (
 	"context"
 	"fmt"
 	"math/big"
+	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/thelastpickle/cassandra-reaper/go/internal/config"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/core"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/management"
+	"github.com/thelastpickle/cassandra-reaper/go/internal/storage"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/storage/cassandra"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/testutil"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/testutil/cassandratest"
@@ -140,6 +143,61 @@ func TestRepairManager_twoInstancesShareRunGoExtra(t *testing.T) {
 	stored, err := ctx.Storage.RepairSegmentDao().GetSegmentsWithState(bg, run.ID, core.SegmentStateDone)
 	if err != nil || len(stored) != segments {
 		t.Errorf("%d segments DONE, %v; want %d", len(stored), err, segments)
+	}
+}
+
+// In EACH an instance reaches the nodes of its own datacenter. It repairs a segment that has a replica
+// in another once the compactions stored for that one allow it, through a node of its own.
+func TestRepairRunner_eachDatacenterGoExtra(t *testing.T) {
+	const near, far = "127.0.0.1", "127.0.0.2"
+	keyspace, bg := cassandratest.Keyspace(t), context.Background()
+	resetSegmentRunners(t)
+	shortSleeps(t)
+	ctx := newTestContext(t)
+	store := onCassandra(t, ctx, keyspace)
+	ctx.Config.DatacenterAvailability = config.DatacenterAvailabilityEach
+	factory := testFactory(t, ctx)
+	factory.AccessibleDatacenters = []string{"dc1"}
+	factory.Fail(far)
+	real := management.NewClusterFacade(management.ClusterFacadeConfig{DatacenterAvailability: config.DatacenterAvailabilityEach, Operations: store.OperationsDao()},
+		factory, store.ClusterDao(), testClock(t, ctx))
+	real.SetAsync(func(fn func()) { fn() })
+	facade := &enginetest.FakeClusterFacade{Real: real}
+	facade.TokenRangeToEndpointFn = func(context.Context, core.Cluster, string, core.Segment) []string { return []string{far, near} }
+	ctx.ClusterFacade = facade
+	nearRepairs, farRepairs := segmentsRepairs(t, ctx, 0, nil, near), segmentsRepairs(t, ctx, 0, nil, far)
+	factory.Proxy(near).GetDatacenterFn = func(_ context.Context, host string) (string, error) {
+		return map[string]string{near: "dc1", far: "dc2"}[host], nil
+	}
+	factory.Proxy(near).GetUntranslatedHostFn = func(context.Context) (string, error) { return near, nil }
+	m := newRepairManagerForTest(t, ctx, 20*time.Millisecond)
+
+	cluster := enginetest.AddCluster(t, ctx.Storage, "test")
+	unit := enginetest.AddRepairUnit(t, ctx.Storage, cluster, "reaper", enginetest.UnitTables("reaper"), enginetest.UnitTimeout(30))
+	run, _ := enginetest.AddRunWithSegments(t, ctx.Storage, unit, 1)
+	segmentsSetRunning(t, ctx, run)
+	storePending := func(pending int) {
+		if err := store.OperationsDao().StoreOperations(bg, "test", storage.OpCompaction, far,
+			fmt.Sprintf(`{"pendingCompactions":%d,"activeCompactions":[]}`, pending)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	storePending(100)
+	if err := m.ResumeRunningRepairRuns(bg); err != nil {
+		t.Fatal(err)
+	}
+	testutil.Eventually(t, func() bool {
+		return strings.Contains(segmentsRunState(t, ctx, run.ID).LastEvent, "too many pending compactions")
+	}, 10*time.Second, "the far node's compactions did not postpone the segment")
+	if n := nearRepairs(); n != 0 {
+		t.Errorf("%d repairs while the far node is busy", n)
+	}
+
+	testClock(t, ctx).Advance(time.Second) // a newer row
+	storePending(0)
+	testutil.Eventually(t, func() bool { return segmentsRunState(t, ctx, run.ID).RunState == core.RunStateDone }, 20*time.Second, "the run did not finish")
+	if n, other := nearRepairs(), farRepairs(); n != 1 || other != 0 {
+		t.Errorf("repairs through dc1 = %d, dc2 = %d; want 1, 0", n, other)
 	}
 }
 

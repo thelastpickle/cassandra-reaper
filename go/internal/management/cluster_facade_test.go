@@ -5,6 +5,7 @@ import (
 	"errors"
 	"math/big"
 	"reflect"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -166,20 +167,71 @@ func TestClusterFacade_nodeIsAccessibleSidecarNeverDirect(t *testing.T) {
 	}
 }
 
+// javaCompaction is the compaction of the Java tests, as Java writes it.
+const javaCompaction = `{"id":"foo","type":"Validation","keyspace":"ks","table":"t","progress":64,"total":128,"unit":"unit"}`
+
+var storedCompaction = core.Compaction{ID: "foo", Type: "Validation", Keyspace: "ks", Table: "t", Progress: 64, Total: 128, Unit: "unit"}
+
 func TestClusterFacade_parseListCompactionTest(t *testing.T) {
-	t.Skip("dropped: distributed-only")
+	stats, err := parseCompactionStats("[" + javaCompaction + "]")
+	if err != nil || stats.PendingCompactions != nil || !slices.Equal(stats.ActiveCompactions, []core.Compaction{storedCompaction}) {
+		t.Fatalf("stats = %+v, %v", stats, err)
+	}
 }
 
 func TestClusterFacade_parseCompactionStatsTest(t *testing.T) {
-	t.Skip("dropped: distributed-only")
+	stats, err := parseCompactionStats(`{"pendingCompactions":42,"activeCompactions":[` + javaCompaction + `]}`)
+	if err != nil || stats.PendingCompactions == nil || *stats.PendingCompactions != 42 || !slices.Equal(stats.ActiveCompactions, []core.Compaction{storedCompaction}) {
+		t.Fatalf("stats = %+v, %v", stats, err)
+	}
 }
 
 func TestClusterFacade_parseCompactionStatsErrorTest(t *testing.T) {
-	t.Skip("dropped: distributed-only")
+	for _, text := range []string{`{"json": "thats_not_compactionstats"}`, `[{"json": 1}]`, `{"pendingCompactions":`} {
+		if stats, err := parseCompactionStats(text); err == nil {
+			t.Errorf("%s: %+v, want an error", text, stats)
+		}
+	}
 }
 
 func TestClusterFacade_parseEmptyCompactionStats(t *testing.T) {
-	t.Skip("dropped: distributed-only")
+	stats, err := parseCompactionStats("")
+	if err != nil || stats.PendingCompactions != nil || stats.ActiveCompactions == nil || len(stats.ActiveCompactions) != 0 {
+		t.Fatalf("stats = %+v, %v", stats, err)
+	}
+}
+
+// storedOperations answers ListOperations.
+type storedOperations struct {
+	storage.OperationsDAO
+	json  string
+	err   error
+	calls []string
+}
+
+func (o *storedOperations) ListOperations(_ context.Context, cluster string, opType storage.OpType, host string) (string, error) {
+	o.calls = append(o.calls, cluster+" "+string(opType)+" "+host)
+	return o.json, o.err
+}
+
+// The compactions of a node in another datacenter are those that an instance there stored.
+func TestClusterFacade_ListActiveCompactionsStored(t *testing.T) {
+	down := errors.New("storage down")
+	for _, avail := range []config.DatacenterAvailability{config.DatacenterAvailabilityEach, config.DatacenterAvailabilityLocal} {
+		for _, err := range []error{nil, down} {
+			proxy := &scriptedProxy{datacenters: map[string]string{"10.0.0.2": "dc2"}}
+			fx := newFixture(avail, proxy, "dc1")
+			stored := &storedOperations{json: `{"pendingCompactions":42,"activeCompactions":[` + javaCompaction + `]}`, err: err}
+			fx.f.cfg.Operations = stored
+			stats, got := fx.f.ListActiveCompactions(context.Background(), testCluster(), core.Node{ClusterName: "test", Hostname: "10.0.0.2"})
+			if !errors.Is(got, err) || err == nil && (stats.PendingCompactions == nil || *stats.PendingCompactions != 42 || len(stats.ActiveCompactions) != 1) {
+				t.Errorf("%s: %+v, %v; want 42 pending, %v", avail, stats, got, err)
+			}
+			if want := []string{"test " + string(storage.OpCompaction) + " 10.0.0.2"}; !slices.Equal(stored.calls, want) || proxy.callCount("GetCompactions") != 0 {
+				t.Errorf("%s: read %v, want %v and nothing from the node", avail, stored.calls, want)
+			}
+		}
+	}
 }
 
 func threeNodeClusterWithIps() RangeToEndpoints {

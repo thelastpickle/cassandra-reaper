@@ -160,25 +160,92 @@ func schedulingGetSchedule(t *testing.T, f *schedulingFixture, id core.UUID) cor
 	return s
 }
 
-// Java's case makes the current instance the eldest of the running Reapers in distributed mode.
-// Single instance: the current Reaper is always the leader.
+// schedulingLeads makes ctx distributed with the running reapers and answers whether it leads.
+func schedulingLeads(t *testing.T, f *schedulingFixture, reapers []core.UUID) bool {
+	t.Helper()
+	distribute(f.ctx, len(reapers)).running = reapers
+	f.ctx.IsDistributed.Store(true)
+	leads, err := f.sm.currentReaperIsSchedulingLeader(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return leads
+}
+
+// schedulingReapers are the ids of five instances.
+func schedulingReapers() []core.UUID {
+	ids := make([]core.UUID, 5)
+	for i := range ids {
+		ids[i] = core.NewTimeUUID()
+	}
+	return ids
+}
+
 func TestSchedulingManager_testCurrentReaperIsSchedulingLeader(t *testing.T) {
 	checkNoGoroutineLeak(t)
 	f := newSchedulingFixture(t)
-	if !f.sm.currentReaperIsSchedulingLeader() {
+	f.ctx.ReaperInstanceID = core.NewTimeUUID()
+	if !schedulingLeads(t, f, append(schedulingReapers(), f.ctx.ReaperInstanceID)) {
 		t.Fatal("The eldest Reaper instance should be the scheduling leader")
 	}
 }
 
 func TestSchedulingManager_testCurrentReaperIsNotSchedulingLeader(t *testing.T) {
 	checkNoGoroutineLeak(t)
-	t.Skip("dropped: distributed-only: needs IDistributedStorage.getRunningReapers")
+	f := newSchedulingFixture(t)
+	others := schedulingReapers()
+	f.ctx.ReaperInstanceID = core.NewTimeUUID()
+	if schedulingLeads(t, f, append(others, f.ctx.ReaperInstanceID)) {
+		t.Fatal("The eldest Reaper instance should be the scheduling leader")
+	}
 }
 
-// Java returns false for an empty list of running Reapers, in distributed mode only.
 func TestSchedulingManager_testCurrentReaperIsSchedulingLeaderEmptyList(t *testing.T) {
 	checkNoGoroutineLeak(t)
-	t.Skip("dropped: distributed-only: needs IDistributedStorage.getRunningReapers")
+	logs := repairRunnerLogs(t)
+	if schedulingLeads(t, newSchedulingFixture(t), nil) {
+		t.Fatal("If we cannot get the list of running reapers, none should be scheduling leader")
+	}
+	if want := "No running reapers found but running in distributed mode. No scheduling leader can be elected and no scheduled run will start."; logs.Count(want) != 1 {
+		t.Errorf("log lacks %q:\n%s", want, logs)
+	}
+}
+
+// The instances agree on Java's order of UUIDs, which compares signed numbers, so that Java and Go
+// instances on one keyspace have one leader. An instance that is alone leads whatever is stored.
+func TestSchedulingManager_leaderAsJavaGoExtra(t *testing.T) {
+	negative, positive := core.MustParseUUID("f0000000-0494-11f2-8d75-13a6748773c2"), core.MustParseUUID("10000000-0494-11f2-8d75-13a6748773c2")
+	for _, c := range []struct {
+		id    core.UUID
+		leads bool
+	}{{negative, true}, {positive, false}} {
+		f := newSchedulingFixture(t)
+		f.ctx.ReaperInstanceID = c.id
+		if got := schedulingLeads(t, f, []core.UUID{positive, negative}); got != c.leads {
+			t.Errorf("%s leads = %v, want %v", c.id, got, c.leads)
+		}
+		f.ctx.IsDistributed.Store(false)
+		if leads, err := f.sm.currentReaperIsSchedulingLeader(context.Background()); err != nil || !leads {
+			t.Errorf("%s alone: leads = %v, %v", c.id, leads, err)
+		}
+	}
+}
+
+// Without the list of instances no schedule is started; the failure is logged.
+func TestSchedulingManager_leaderUnknownGoExtra(t *testing.T) {
+	logs := repairRunnerLogs(t)
+	f := newSchedulingFixture(t)
+	schedulingAddSchedule(t, f, nil)
+	distribute(f.ctx, 2).countErr = errors.New("storage down")
+	f.ctx.IsDistributed.Store(true)
+	f.ctx.IsRunning.Store(true)
+	f.sm.Run(context.Background())
+	if n := f.registrar.callCount(); n != 0 {
+		t.Errorf("%d runs registered", n)
+	}
+	if logs.Count("Failed managing repair schedules") != 1 || logs.Count("storage down") != 1 {
+		t.Errorf("log:\n%s", logs)
+	}
 }
 
 func TestSchedulingManager_lastRepairRunIsOldEnoughTest(t *testing.T) {

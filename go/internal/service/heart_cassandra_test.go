@@ -12,6 +12,7 @@ import (
 	"github.com/thelastpickle/cassandra-reaper/go/internal/core"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/storage/cassandra"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/testutil/cassandratest"
+	"github.com/thelastpickle/cassandra-reaper/go/internal/testutil/enginetest"
 )
 
 // onCassandra replaces ctx's storage by Cassandra storage on keyspace, for ctx's instance.
@@ -74,4 +75,69 @@ func TestHeart_twoInstancesGoExtra(t *testing.T) {
 		return err == nil && slices.Equal(ids, []core.UUID{a.ReaperInstanceID})
 	})
 	check("B is gone", true, true)
+}
+
+// Of two instances one starts the schedules that are due; once it is gone the other does.
+func TestSchedulingManager_twoInstancesGoExtra(t *testing.T) {
+	keyspace, bg := cassandratest.Keyspace(t), context.Background()
+	type instance struct {
+		ctx       *AppContext
+		storage   *cassandra.Storage
+		registrar *schedulingRegistrar
+		sm        *SchedulingManager
+	}
+	var instances [2]instance
+	for i := range instances {
+		ctx := newTestContext(t)
+		s := onCassandra(t, ctx, keyspace)
+		newRepairManagerForTest(t, ctx, time.Hour)
+		segmentsBusyCluster(t, ctx)
+		if err := s.SaveHeartbeat(bg); err != nil {
+			t.Fatal(err)
+		}
+		ctx.IsDistributed.Store(true)
+		ctx.IsRunning.Store(true)
+		reg := &schedulingRegistrar{t: t, ctx: ctx}
+		instances[i] = instance{ctx, s, reg, newSchedulingManagerWith(ctx, reg, ctx.Storage.RepairRunDao())}
+	}
+	ctx := instances[0].ctx
+	unit := enginetest.AddRepairUnit(t, ctx.Storage, enginetest.AddCluster(t, ctx.Storage, "test"), "test")
+	if _, err := ctx.Storage.RepairScheduleDao().AddRepairSchedule(bg, core.NewRepairScheduleBuilder(unit.ID).WithDaysBetween(1).
+		WithNextActivation(ctx.Clock.Now().Add(-time.Minute)).WithRepairParallelism(core.RepairParallelismParallel).WithIntensity(1).WithSegmentCountPerNode(10)); err != nil {
+		t.Fatal(err)
+	}
+	started := func() [2]int { return [2]int{instances[0].registrar.callCount(), instances[1].registrar.callCount()} }
+
+	leader := 0
+	if instances[1].ctx.ReaperInstanceID.Compare(instances[0].ctx.ReaperInstanceID) < 0 {
+		leader = 1
+	}
+	want := [2]int{}
+	instances[1-leader].sm.Run(bg)
+	if got := started(); got != want {
+		t.Errorf("runs before the leader looked = %v, want none", got)
+	}
+	want[leader] = 1
+	for _, i := range instances {
+		i.sm.Run(bg)
+	}
+	if got := started(); got != want {
+		t.Errorf("runs = %v, want %v", got, want)
+	}
+
+	for _, run := range instances[leader].registrar.registered() { // or it blocks the next one
+		if _, _, err := ctx.Storage.RepairRunDao().DeleteRepairRun(bg, run.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := instances[leader].storage.Close(); err != nil {
+		t.Fatal(err)
+	}
+	other := instances[1-leader]
+	testClock(t, other.ctx).Advance(25 * time.Hour)
+	other.sm.Run(bg)
+	want[1-leader] = 1
+	if got := started(); got != want {
+		t.Errorf("runs after the leader left = %v, want %v", got, want)
+	}
 }

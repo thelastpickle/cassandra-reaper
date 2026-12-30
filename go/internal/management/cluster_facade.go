@@ -6,7 +6,7 @@ package management
 // create(context)                                     | NewClusterFacade                     | ported: one facade built at wiring and shared; the caches are instance fields, not static.
 // clearCaches()                                       | ClearCaches                          | ported; also empties the datacenter cache (Java never clears it).
 // maybeCleanupEndpointFromScylla(map) (protected)     | maybeCleanupEndpointFromScylla       | ported: keeps input order and appends the merged [first, last] entry last.
-// parseCompactionStats(json)                          | (none)                               | dropped (distributed-only: it only parses the operations DAO payload of the IDistributedStorage branch of listActiveCompactions).
+// parseCompactionStats(json)                          | parseCompactionStats                 | ported: the current format, else the old one (a list of compactions).
 // connectToManagementMechanism(cluster, endpoints)    | ConnectToManagementMechanism         | ported, without checkArgument(!sidecar): SIDECAR is refused at startup (RGO-03).
 // getClusterName(cluster, endpoints)                  | GetClusterName                       | ported.
 // getClusterName(node)                                | GetClusterNameForNode                | ported.
@@ -28,7 +28,7 @@ package management
 // getDatacenter(node)                                 | GetDatacenterForNode                 | ported.
 // getLocalEndpoint(node)                              | GetLocalEndpoint                     | ported.
 // getTokensByNode(cluster)                            | GetTokensByNode                      | ported; each node's tokens sorted numerically (Java: HashMap order).
-// listActiveCompactions(node)                         | ListActiveCompactions(ctx, cluster, node) | ported; takes the cluster (core.Node has none). The IDistributedStorage branch is dropped (distributed-only) and returns an error.
+// listActiveCompactions(node)                         | ListActiveCompactions(ctx, cluster, node) | ported; takes the cluster (core.Node has none). A node that is not accessible is an error on storage that is not shared (Java: ClassCastException).
 // listCompactionStatsDirect(node)                     | ListCompactionStatsDirect            | ported (with CompactionProxy.listActiveCompactions and getPendingCompactions).
 // nodeIsDirectlyAccessible(nodeDc, node)              | NodeIsDirectlyAccessible             | ported without the SIDECAR disjunct (refused at startup, RGO-03).
 // collectGenericMetrics(node)                         | (none)                               | dropped (generic metric storage is distributed-only; the HTTP proxy returns an empty list).
@@ -53,11 +53,13 @@ package management
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"math/big"
 	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -88,6 +90,9 @@ type ClusterFacadeConfig struct {
 	// ClusterTimeoutInDays is how long an ACTIVE cluster may go uncontacted before a failed
 	// connection marks it UNREACHABLE. 0 means Java's default, 7.
 	ClusterTimeoutInDays int
+	// Operations has what the other instances stored about the nodes they reach; nil when the
+	// storage is not shared.
+	Operations storage.OperationsDAO
 }
 
 // clusterKey is Java's Pair<Cluster, String>; Cluster.equals compares names.
@@ -484,8 +489,8 @@ func (f *ClusterFacade) GetTokensByNode(ctx context.Context, cluster core.Cluste
 	return getTokensByNode(ctx, proxy)
 }
 
-// ListActiveCompactions returns node's pending and running compactions when it is directly
-// accessible. cluster is node's cluster (Java reads node.getCluster()).
+// ListActiveCompactions returns node's pending and running compactions: from the node when it is
+// directly accessible, else as another instance stored them. cluster is node's cluster (Java reads node.getCluster()).
 //
 // Java: ClusterFacade.listActiveCompactions
 func (f *ClusterFacade) ListActiveCompactions(ctx context.Context, cluster core.Cluster, node core.Node) (core.CompactionStats, error) {
@@ -501,9 +506,42 @@ func (f *ClusterFacade) ListActiveCompactions(ctx context.Context, cluster core.
 		return f.ListCompactionStatsDirect(ctx, node)
 	}
 	log.Debug("Node is not accessible through jmx/http", "node", node.Hostname, "dc", nodeDc)
-	// dropped: distributed-only — Java reads the operations DAO of IDistributedStorage, which a
-	// SQLite store is not (ClassCastException).
+	if f.cfg.Operations != nil {
+		// We don't have access to the node, so we'll get data from the database
+		text, err := f.cfg.Operations.ListOperations(ctx, node.ClusterName, storage.OpCompaction, node.Hostname)
+		if err != nil {
+			return core.CompactionStats{}, err
+		}
+		return parseCompactionStats(text)
+	}
 	return core.CompactionStats{}, fmt.Errorf("node %s in DC %s is not accessible through the management API", node.Hostname, nodeDc)
+}
+
+// parseCompactionStats reads the JSON that an instance stored for a node; "" is no figures.
+//
+// Java: ClusterFacade.parseCompactionStats
+func parseCompactionStats(text string) (core.CompactionStats, error) {
+	stats := core.CompactionStats{ActiveCompactions: []core.Compaction{}}
+	if text == "" {
+		return stats, nil
+	}
+	if err := unmarshalStrictly(text, &stats); err == nil {
+		return stats, nil
+	}
+	// it can be that the storage had old format of compaction info, so we try to parse that
+	stats = core.CompactionStats{}
+	if err := unmarshalStrictly(text, &stats.ActiveCompactions); err != nil {
+		logging.For(clusterFacadeLogger).Error("Error parsing json", "error", err)
+		return core.CompactionStats{}, fmt.Errorf("parse the stored compactions: %w", err)
+	}
+	return stats, nil
+}
+
+// unmarshalStrictly is Jackson's readValue: an unknown field is an error.
+func unmarshalStrictly(text string, v any) error {
+	d := json.NewDecoder(strings.NewReader(text))
+	d.DisallowUnknownFields()
+	return d.Decode(v)
 }
 
 // ListCompactionStatsDirect connects to node and returns its pending (-1 when unreadable) and

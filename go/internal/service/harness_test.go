@@ -142,7 +142,10 @@ type fakeDistributed struct {
 	storage.OperationsDAO
 
 	mu         sync.Mutex
-	reapers    int // CountRunningReapers' answer
+	reapers    int         // CountRunningReapers' answer
+	running    []core.UUID // GetRunningReapers' answer
+	purges     []string
+	purgeErr   error
 	heartbeats int
 	saveErr    error
 	countErr   error
@@ -174,6 +177,18 @@ func (f *fakeDistributed) CountRunningReapers(context.Context) (int, error) {
 	defer f.mu.Unlock()
 	return f.reapers, f.countErr
 }
+
+func (f *fakeDistributed) GetRunningReapers(context.Context) ([]core.UUID, error) {
+	return f.running, f.countErr
+}
+
+func (f *fakeDistributed) purge(name string) error {
+	f.purges = append(f.purges, name)
+	return f.purgeErr
+}
+
+func (f *fakeDistributed) PurgeMetrics(context.Context) error        { return f.purge("metrics") }
+func (f *fakeDistributed) PurgeNodeOperations(context.Context) error { return f.purge("operations") }
 
 func (f *fakeDistributed) OperationsDao() storage.OperationsDAO { return f }
 

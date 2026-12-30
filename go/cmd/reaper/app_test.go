@@ -22,6 +22,7 @@ import (
 	"github.com/thelastpickle/cassandra-reaper/go/internal/core"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/logging/loggingtest"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/management"
+	"github.com/thelastpickle/cassandra-reaper/go/internal/storage"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/testutil/enginetest"
 )
 
@@ -354,16 +355,30 @@ func TestClusterFacadeConfig_fromConfig(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := management.ClusterFacadeConfig{DatacenterAvailability: cfg.DatacenterAvailability, ClusterTimeoutInDays: 7}
-	if got := clusterFacadeConfig(cfg); got != want {
+	if got := clusterFacadeConfig(cfg, nil); got != want {
 		t.Errorf("env defaults: %+v, want %+v", got, want)
 	}
 	cfg.ClusterTimeoutInDays = 3
 	cfg.DatacenterAvailability = config.DatacenterAvailabilityEach
 	want = management.ClusterFacadeConfig{DatacenterAvailability: config.DatacenterAvailabilityEach, ClusterTimeoutInDays: 3}
-	if got := clusterFacadeConfig(cfg); got != want {
+	if got := clusterFacadeConfig(cfg, nil); got != want {
 		t.Errorf("configured: %+v, want %+v", got, want)
 	}
+	shared := &sharedStore{}
+	want.Operations = shared
+	if got := clusterFacadeConfig(cfg, shared); got != want {
+		t.Errorf("shared storage: %+v, want %+v", got, want)
+	}
 }
+
+// sharedStore is a storage that several instances share, and its operations DAO.
+type sharedStore struct {
+	storage.Store
+	storage.Distributed
+	storage.OperationsDAO
+}
+
+func (s *sharedStore) OperationsDao() storage.OperationsDAO { return s }
 
 // startServerFile is startServer for reaper server <file>.
 func startServerFile(t *testing.T, file string, environ []string) *started {
