@@ -24,7 +24,7 @@ import (
 // daoTables are the tables that daoSession creates.
 var daoTables = []string{"cluster", "repair_unit_v1", "repair_run", "repair_run_by_cluster_v2", "repair_run_by_unit",
 	"repair_schedule_v1", "repair_schedule_by_cluster_and_keyspace", "percent_repaired_by_schedule",
-	"diagnostic_event_subscription"}
+	"diagnostic_event_subscription", "leader", "running_reapers", "running_repairs"}
 
 // daoSession opens a session on a new keyspace that holds daoTables, and their indexes, as Java's
 // script creates them.
@@ -134,7 +134,7 @@ type daos struct {
 	schedules *fakeSchedules
 	units     *RepairUnitDAO
 	clusters  *ClusterDAO
-	locks     *fakeLocks
+	locks     *ConcurrencyDAO
 	segments  *RepairSegmentDAO
 	runs      *RepairRunDAO
 	stored    *RepairScheduleDAO // schedules are the fake that clusters uses
@@ -149,7 +149,7 @@ func newDAOs(t *testing.T) daos {
 		schedules: &fakeSchedules{id: core.NewTimeUUID()}}
 	d.units = NewRepairUnitDAO(javaDefaultTimeout, d.session)
 	d.clusters = NewClusterDAO(d.schedules, d.units, d.session, d.clock)
-	d.locks = &fakeLocks{nodes: map[core.UUID][]string{}}
+	d.locks = NewConcurrencyDAO(context.Background(), core.NewTimeUUID(), d.session)
 	d.segments = NewRepairSegmentDAO(d.locks, d.session, d.clock)
 	d.runs = NewRepairRunDAO(d.units, d.clusters, d.segments, d.session)
 	d.stored = NewRepairScheduleDAO(d.units, d.session)
@@ -159,7 +159,10 @@ func newDAOs(t *testing.T) daos {
 func (d daos) backend() storagetest.Backend {
 	return storagetest.Backend{
 		Clusters: d.clusters, Units: d.units, Runs: d.runs, Schedules: d.stored,
-		Segments: d.segments, LockNodes: d.locks.lock,
+		Segments: d.segments, LockNodes: func(t *testing.T, runID, segmentID core.UUID, nodes ...string) {
+			t.Helper()
+			mustLock(t, d.locks, runID, segmentID, nodes...)
+		},
 		Now: d.clock.Now, ExpireCaches: func() { d.clock.Advance(time.Minute) },
 		Behaviour: storagetest.Behaviour{MissingCluster: "no such cluster: ", MissingUnit: "No repair unit exists for ",
 			WritesMissingRuns: true, KeepsState: true, DeletesBusyRuns: true, ReturnsDeletedAsStored: true,

@@ -20,21 +20,6 @@ import (
 
 var _ storage.RepairSegmentDAO = (*RepairSegmentDAO)(nil)
 
-// fakeLocks are the nodes locked for each run.
-type fakeLocks struct {
-	nodes map[core.UUID][]string
-	err   error
-}
-
-func (f *fakeLocks) GetLockedNodesForRun(_ context.Context, runID core.UUID) ([]string, error) {
-	return f.nodes[runID], f.err
-}
-
-func (f *fakeLocks) lock(t *testing.T, runID, _ core.UUID, nodes ...string) {
-	t.Helper()
-	f.nodes[runID] = append(f.nodes[runID], nodes...)
-}
-
 var javaHost = core.MustParseUUID("50554d6e-29bb-11e5-b345-feff819cdc9f")
 
 // mustAddSegments adds segments to a new run and returns them as stored, by start token.
@@ -110,8 +95,13 @@ func javaVerdicts(t *testing.T) map[string]string {
 	if err != nil {
 		t.Fatal(err)
 	}
+	return parseVerdicts(string(b))
+}
+
+// parseVerdicts splits lines of "== name: verdict".
+func parseVerdicts(text string) map[string]string {
 	verdicts := map[string]string{}
-	for line := range strings.Lines(string(b)) {
+	for line := range strings.Lines(text) {
 		name, verdict, _ := strings.Cut(strings.TrimPrefix(strings.TrimSpace(line), "== "), ": ")
 		verdicts[name] = verdict
 	}
@@ -341,7 +331,7 @@ func TestRepairSegmentDAO_nextFreeForRanges(t *testing.T) {
 		return core.RingRange{Start: big.NewInt(start), End: big.NewInt(end)}
 	}
 	check("free for ranges 0 10 and 200 210", r(0, 10), r(200, 210))
-	d.locks.lock(t, s[0].RunID, s[4].ID, "h2")
+	mustLock(t, d.locks, s[0].RunID, s[4].ID, "h2")
 	for _, q := range []core.RingRange{r(0, 10), r(0, 20), r(0, 15), r(0, 310), r(150, 250), r(250, 5), r(300, 310)} {
 		check(fmt.Sprintf("free for range %s %s", q.Start, q.End), q)
 	}
@@ -407,11 +397,10 @@ func TestRepairSegmentDAO_errors(t *testing.T) {
 	ctx := context.Background()
 	s := d.mustAddSegments(t, javaSegment(t, core.NewTimeUUID(), 0, 1, nil))[0]
 	run, id := s.RunID.String(), s.ID.String()
-	d.locks.err = context.DeadlineExceeded
+	mustExec(t, d.session, "DROP TABLE running_repairs")
 	if _, err := d.segments.GetNextFreeSegments(ctx, s.RunID); err == nil || !strings.Contains(err.Error(), run) || !strings.Contains(err.Error(), "locked") {
 		t.Errorf("GetNextFreeSegments without the locks: %v", err)
 	}
-	d.locks.err = nil
 	mustExec(t, d.session, "DROP TABLE repair_run")
 	for name, c := range map[string]struct {
 		call func() error

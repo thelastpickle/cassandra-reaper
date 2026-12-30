@@ -1,0 +1,38 @@
+== address is a host name or address: 9
+== a takes the lead: true [[50554d6e-29bb-11e5-b345-feff819cdc01, HOST, 00000000-0000-4000-8000-00000000000a, TTL 90]]
+== a takes the lead again: false
+== b takes the lead: false
+== b renews the lead: false
+== a renews the lead for 30 s: true [[50554d6e-29bb-11e5-b345-feff819cdc01, HOST, 00000000-0000-4000-8000-00000000000a, TTL 30]]
+== a renews the lead: true [[50554d6e-29bb-11e5-b345-feff819cdc01, HOST, 00000000-0000-4000-8000-00000000000a, TTL 90]]
+== b releases the lead: [[50554d6e-29bb-11e5-b345-feff819cdc01, HOST, 00000000-0000-4000-8000-00000000000a, TTL 90]]
+== leaders: [50554d6e-29bb-11e5-b345-feff819cdc01]
+== a releases the lead: []
+== a releases the lead again: []
+== a renews a lead that is gone: false []
+== b takes the lead for 2 s: true
+== a takes the expired lead: true
+== a locks n1 n2: true [[n1, HOST, 00000000-0000-4000-8000-00000000000a, 50554d6e-29bb-11e5-b345-feff819cdc11, TTL 90], [n2, HOST, 00000000-0000-4000-8000-00000000000a, 50554d6e-29bb-11e5-b345-feff819cdc11, TTL 90]]
+== a locks n1 n2 again: java.lang.IllegalStateException: This method must be called before consuming all the rows
+== a locks n2 n3 for another segment: java.lang.IllegalStateException: This method must be called before consuming all the rows
+== b locks n2 n3: java.lang.IllegalStateException: This method must be called before consuming all the rows
+== b locks n3: true [[n1, HOST, 00000000-0000-4000-8000-00000000000a, 50554d6e-29bb-11e5-b345-feff819cdc11, TTL 90], [n2, HOST, 00000000-0000-4000-8000-00000000000a, 50554d6e-29bb-11e5-b345-feff819cdc11, TTL 90], [n3, HOST, 00000000-0000-4000-8000-00000000000b, 50554d6e-29bb-11e5-b345-feff819cdc12, TTL 90]]
+== b locks n1 for another run: true [[n1, HOST, 00000000-0000-4000-8000-00000000000b, 50554d6e-29bb-11e5-b345-feff819cdc12, TTL 90]]
+== a renews n1 n2: true [[n1, HOST, 00000000-0000-4000-8000-00000000000a, 50554d6e-29bb-11e5-b345-feff819cdc11, TTL 90], [n2, HOST, 00000000-0000-4000-8000-00000000000a, 50554d6e-29bb-11e5-b345-feff819cdc11, TTL 90], [n3, HOST, 00000000-0000-4000-8000-00000000000b, 50554d6e-29bb-11e5-b345-feff819cdc12, TTL 90]]
+== a renews n1 for another segment: true [[n1, HOST, 00000000-0000-4000-8000-00000000000a, 50554d6e-29bb-11e5-b345-feff819cdc12, TTL 90], [n2, HOST, 00000000-0000-4000-8000-00000000000a, 50554d6e-29bb-11e5-b345-feff819cdc11, TTL 90], [n3, HOST, 00000000-0000-4000-8000-00000000000b, 50554d6e-29bb-11e5-b345-feff819cdc12, TTL 90]]
+== a renews n1 n3: java.lang.IllegalStateException: This method must be called before consuming all the rows
+== a renews n1 n9: java.lang.IllegalStateException: This method must be called before consuming all the rows
+== locked nodes: [n1, n2, n3]
+== locked segments: [50554d6e-29bb-11e5-b345-feff819cdc11, 50554d6e-29bb-11e5-b345-feff819cdc12]
+== b releases n1 n2: java.lang.IllegalStateException: This method must be called before consuming all the rows
+== a releases n1 n2: true [[n3, HOST, 00000000-0000-4000-8000-00000000000b, 50554d6e-29bb-11e5-b345-feff819cdc12, TTL 90]]
+== a releases n1 n2 again: java.lang.IllegalStateException: This method must be called before consuming all the rows
+== locked nodes after the release: [n3]
+== locked nodes of no run: []
+== a row without an instance: [] [] lock true
+== lock no node: true
+== renew no node: true
+== release no node: true
+== reapers, none: [] 1
+== reapers, two: [00000000-0000-4000-8000-00000000000a, 00000000-0000-4000-8000-00000000000b] 2
+== heartbeat lifetime: true

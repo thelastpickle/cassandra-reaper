@@ -1,0 +1,83 @@
+// Two instances take leads and lock nodes with Java Reaper's own CassandraConcurrencyDao (master
+// 86623305); prints what each call returns and the rows. Usage: java -cp <reaper jar>:. LockRows <port> <keyspace>
+import com.datastax.oss.driver.api.core.*;
+import com.datastax.oss.driver.api.core.cql.*;
+import com.datastax.oss.driver.api.core.uuid.Uuids;
+import io.cassandrareaper.AppContext;
+import io.cassandrareaper.storage.cassandra.CassandraConcurrencyDao;
+import java.net.InetSocketAddress;
+import java.util.*;
+import java.util.stream.*;
+
+public class LockRows {
+  static CqlSession s;
+  static final UUID A = UUID.fromString("00000000-0000-4000-8000-00000000000a"), B = UUID.fromString("00000000-0000-4000-8000-00000000000b");
+  static final UUID L = UUID.fromString("50554d6e-29bb-11e5-b345-feff819cdc01"), R = UUID.fromString("50554d6e-29bb-11e5-b345-feff819cdc02"),
+      G1 = UUID.fromString("50554d6e-29bb-11e5-b345-feff819cdc11"), G2 = UUID.fromString("50554d6e-29bb-11e5-b345-feff819cdc12");
+  interface F { Object run() throws Exception; }
+  static void show(String name, F f) {
+    String r;
+    try { r = String.valueOf(f.run()); }
+    catch (Throwable t) { while (t.getCause() != null) t = t.getCause(); r = t.getClass().getName() + ": " + t.getMessage(); }
+    System.out.println("== " + name + ": " + r);
+  }
+  static String rows(String q) {
+    return s.execute(q).all().stream().map(r -> {
+      List<String> l = new ArrayList<>();
+      for (int i = 0; i < r.size(); i++) l.add(String.valueOf(r.getObject(i)).replace(AppContext.REAPER_INSTANCE_ADDRESS, "HOST"));
+      return l.toString(); }).sorted().collect(Collectors.toList()).toString();
+  }
+  static String locks(UUID run) { return rows("SELECT node, reaper_instance_host, reaper_instance_id, segment_id, ttl(segment_id) FROM running_repairs WHERE repair_id = " + run).replaceAll(", (8[5-9]|90)]", ", TTL 90]"); }
+  static String lead() { return rows("SELECT leader_id, reaper_instance_host, reaper_instance_id, ttl(reaper_instance_id) FROM leader").replaceAll(", (8[5-9]|90)]", ", TTL 90]").replaceAll(", (2[5-9]|30)]", ", TTL 30]"); }
+  static Set<String> n(String... v) { return new LinkedHashSet<>(Arrays.asList(v)); }
+
+  public static void main(String[] x) throws Exception {
+    s = CqlSession.builder().addContactPoint(new InetSocketAddress("127.0.0.1", Integer.parseInt(x[0]))).withLocalDatacenter("dc1").withKeyspace(x[1]).build();
+    CassandraConcurrencyDao a = new CassandraConcurrencyDao(Version.parse("4.1.0"), A, s), b = new CassandraConcurrencyDao(Version.parse("4.1.0"), B, s);
+    System.out.println("== address is a host name or address: " + AppContext.REAPER_INSTANCE_ADDRESS.length());
+
+    show("a takes the lead", () -> a.takeLead(L) + " " + lead());
+    show("a takes the lead again", () -> a.takeLead(L));
+    show("b takes the lead", () -> b.takeLead(L));
+    show("b renews the lead", () -> b.renewLead(L));
+    show("a renews the lead for 30 s", () -> a.renewLead(L, 30) + " " + lead());
+    show("a renews the lead", () -> a.renewLead(L) + " " + lead());
+    show("b releases the lead", () -> { b.releaseLead(L); return lead(); });
+    show("leaders", () -> a.getLeaders());
+    show("a releases the lead", () -> { a.releaseLead(L); return lead(); });
+    show("a releases the lead again", () -> { a.releaseLead(L); return lead(); });
+    show("a renews a lead that is gone", () -> a.renewLead(L) + " " + lead());
+    show("b takes the lead for 2 s", () -> b.takeLead(L, 2));
+    Thread.sleep(3500);
+    show("a takes the expired lead", () -> a.takeLead(L));
+
+    show("a locks n1 n2", () -> a.lockRunningRepairsForNodes(R, G1, n("n1", "n2")) + " " + locks(R));
+    show("a locks n1 n2 again", () -> a.lockRunningRepairsForNodes(R, G1, n("n1", "n2")));
+    show("a locks n2 n3 for another segment", () -> a.lockRunningRepairsForNodes(R, G2, n("n2", "n3")) + " " + locks(R));
+    show("b locks n2 n3", () -> b.lockRunningRepairsForNodes(R, G2, n("n2", "n3")) + " " + locks(R));
+    show("b locks n3", () -> b.lockRunningRepairsForNodes(R, G2, n("n3")) + " " + locks(R));
+    show("b locks n1 for another run", () -> b.lockRunningRepairsForNodes(L, G2, n("n1")) + " " + locks(L));
+    show("a renews n1 n2", () -> a.renewRunningRepairsForNodes(R, G1, n("n1", "n2")) + " " + locks(R));
+    show("a renews n1 for another segment", () -> a.renewRunningRepairsForNodes(R, G2, n("n1")) + " " + locks(R));
+    show("a renews n1 n3", () -> a.renewRunningRepairsForNodes(R, G1, n("n1", "n3")) + " " + locks(R));
+    show("a renews n1 n9", () -> a.renewRunningRepairsForNodes(R, G1, n("n1", "n9")) + " " + locks(R));
+    show("locked nodes", () -> new TreeSet<>(a.getLockedNodesForRun(R)));
+    show("locked segments", () -> new TreeSet<>(a.getLockedSegmentsForRun(R)));
+    show("b releases n1 n2", () -> b.releaseRunningRepairsForNodes(R, G1, n("n1", "n2")) + " " + locks(R));
+    show("a releases n1 n2", () -> a.releaseRunningRepairsForNodes(R, G1, n("n1", "n2")) + " " + locks(R));
+    show("a releases n1 n2 again", () -> a.releaseRunningRepairsForNodes(R, G1, n("n1", "n2")));
+    show("locked nodes after the release", () -> a.getLockedNodesForRun(R));
+    show("locked nodes of no run", () -> a.getLockedNodesForRun(G1));
+    s.execute("INSERT INTO running_repairs(repair_id, node) VALUES (" + G1 + ", 'n1')");
+    show("a row without an instance", () -> a.getLockedNodesForRun(G1) + " " + a.getLockedSegmentsForRun(G1) + " lock " + b.lockRunningRepairsForNodes(G1, G2, n("n1")));
+    show("lock no node", () -> a.lockRunningRepairsForNodes(R, G1, n()));
+    show("renew no node", () -> a.renewRunningRepairsForNodes(R, G1, n()));
+    show("release no node", () -> a.releaseRunningRepairsForNodes(R, G1, n()));
+
+    show("reapers, none", () -> a.getRunningReapers() + " " + a.countRunningReapers());
+    for (UUID u : List.of(A, B)) s.execute("INSERT INTO running_reapers(reaper_instance_id, reaper_instance_host, last_heartbeat) VALUES(" + u + ",'h',toTimestamp(now()))");
+    show("reapers, two", () -> new TreeSet<>(a.getRunningReapers()) + " " + a.countRunningReapers());
+    show("heartbeat lifetime", () -> s.execute("SELECT ttl(last_heartbeat) FROM running_reapers LIMIT 1").one().getInt(0) > 170);
+    s.close();
+  }
+}

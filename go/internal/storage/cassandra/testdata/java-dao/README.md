@@ -32,3 +32,10 @@ the rows>`): `repair_segment.jsonl` (the rows of `repair_run`; ids vary) and `se
 LOCAL_QUORUM; `updateRepairSegment` is a batch, at EACH_QUORUM for STARTED and otherwise at LOCAL_ONE,
 although prepared at LOCAL_QUORUM (Go: LOCAL_QUORUM); the list of the STARTED segments is read at
 LOCAL_QUORUM, the other lists and the counts at LOCAL_ONE.
+
+`LockRows.java.txt` has two instances take leads and lock nodes with `CassandraConcurrencyDao`
+(`LockRows <port> <keyspace>`): `lock-behaviour.txt` (`HOST` is the instance's address, `TTL 90` a
+lifetime of 90 s, less the time since). Traced: leads and the read of the locks run at QUORUM, with SERIAL for the
+conditions; the batches that lock nodes at LOCAL_ONE, although prepared at QUORUM (Go: QUORUM); leaders and
+reapers are listed at LOCAL_ONE. A lock that is not granted throws `IllegalStateException`: Java logs
+the rows of the result before it asks whether the batch was applied.
