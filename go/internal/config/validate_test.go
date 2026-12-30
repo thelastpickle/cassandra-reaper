@@ -191,8 +191,8 @@ func TestIgnoredVarWarnings(t *testing.T) {
 	warns := []struct {
 		name, value, reason string
 	}{
-		{"REAPER_CASS_KEYSPACE", "other", "Cassandra storage is not supported"},
-		{"REAPER_CASS_SOMETHING_NEW", "x", "Cassandra storage is not supported"},
+		{"REAPER_CASS_KEYSPACE", "other", "the storage is not Cassandra"},
+		{"REAPER_CASS_SOMETHING_NEW", "x", "the storage is not Cassandra"},
 		{"REAPER_JMX_PORTS", "{a: 7199}", "JMX is not supported"},
 		{"REAPER_DB_URL", "jdbc:x", "external database storage is not supported"},
 		{"REAPER_METRICS_ENABLED", "true", "Dropwizard metrics reporters are not supported; use the Prometheus endpoint"},

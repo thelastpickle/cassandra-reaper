@@ -31,7 +31,7 @@ func w(path, reason string) Warning {
 const (
 	wantJMX      = "JMX is not supported"
 	wantSidecar  = "sidecar mode is not supported"
-	wantCass     = "Cassandra storage is not supported"
+	wantCass     = "the storage is not Cassandra"
 	wantHTTP     = "diagnostic events are not supported"
 	wantHCPool   = "Go has no health-check thread pool"
 	wantTasks    = "Go serves no admin tasks"

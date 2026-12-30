@@ -77,9 +77,8 @@ acceptance-test configurations, goes through Go's file mode in
 (`internal/config/testdata/java-samples`). Go reads each file as Java does: the two Java refuses
 (an unknown key), Go refuses with the same message; the sixteen it accepts, Go reads too. Go's
 validation refuses most of them as shipped, for the reasons below; `check` does not show the
-last one, since Java refuses it only when the storage starts. The two Cassandra files Go
-validation accepts (`cassandra-reaper-http-at.yaml`, `cassandra-reaper-https-at.yaml`) are then
-refused at startup: Cassandra storage is read and validated, and not wired yet.
+last one, since Java refuses it only when the storage starts. Go starts on the two Cassandra files
+that its validation accepts (`cassandra-reaper-http-at.yaml`, `cassandra-reaper-https-at.yaml`).
 
 - **JMX**: `httpManagement.enabled` is false or absent; Go Reaper needs the Management API.
 - **No storage directory**: `persistenceStoragePath` absent or `""` with memory storage, which
@@ -94,7 +93,7 @@ refused at startup: Cassandra storage is read and validated, and not wired yet.
 | `packaging/cassandra-reaper-cassandra-sidecar.yaml` | OK | `httpManagement.enabled` (JMX) |
 | `test/cassandra-reaper.yaml`, `cassandra-reaper-at.yaml`, `cassandra-reaper-access-control-enabled-at.yaml`, `cassandra-reaper-metrics-test.yaml` | OK | `httpManagement.enabled` (JMX), `persistenceStoragePath` (`""`) |
 | `test/cassandra-reaper-cassandra-at.yaml` | OK | `httpManagement.enabled` (JMX) |
-| `test/cassandra-reaper-http-at.yaml`, `cassandra-reaper-https-at.yaml` | OK | none (then `storageType` at startup: not wired yet) |
+| `test/cassandra-reaper-http-at.yaml`, `cassandra-reaper-https-at.yaml` | OK | none |
 | `test/reaper-cassandra-each1-at.yaml`, `each2-at.yaml` | OK | `httpManagement.enabled` (JMX) |
 | `test/reaper-cassandra-sidecar1-at.yaml`, `sidecar2-at.yaml`, `sidecar4-at.yaml` | OK | `httpManagement.enabled` (JMX) |
 | `test/reaper-cassandra-sidecar3-at.yaml` | Unrecognized field at: `ccassandra` | the same error |
@@ -123,7 +122,7 @@ the JMX keys when `httpManagement.enabled` is true, and, with Cassandra storage,
 | `repairThreadCount` | Integer | 1 | — | supported | the thread count of a repair unit when `POST /repair_run` or `POST /repair_schedule` omits `repairThreadCount`, and of auto-scheduled units. `~` is 1. As in Java, an existing unit for the same keyspace, tables, nodes and datacenters is reused with its own count |
 | `maxParallelRepairs` | Integer (int setter) | 2 | `REAPER_MAX_PARALLEL_REPAIRS` | supported | |
 | `hangingRepairTimeoutMins` | Integer, `@NotNull` | required | `REAPER_HANGING_REPAIR_TIMEOUT_MINS` | supported | `~` is 0 |
-| `storageType` | String, `@NotEmpty` | required | `REAPER_STORAGE_TYPE` | supported | `memory`, `sqlite` and `cassandra`, in any case (Java's `equalsIgnoreCase`). Any other value is refused by Validate. `cassandra` is read and validated, then refused at startup: Cassandra storage is not wired yet |
+| `storageType` | String, `@NotEmpty` | required | `REAPER_STORAGE_TYPE` | supported | `memory`, `sqlite` and `cassandra`, in any case (Java's `equalsIgnoreCase`). Any other value is refused by Validate. With `cassandra`, run a single Reaper instance for now (see the release notes) |
 | `persistenceStoragePath` | String | null | `REAPER_MEMORY_STORAGE_DIRECTORY` | supported | required for SQLite storage |
 | `enableCrossOrigin` | String | null | `REAPER_ENABLE_CROSS_ORIGIN` | supported | on only when it is `true` in any case |
 | `enableDynamicSeedList` | Boolean | true | `REAPER_ENABLE_DYNAMIC_SEED_LIST` | supported | `~` is false |

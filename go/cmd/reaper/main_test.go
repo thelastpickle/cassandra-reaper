@@ -278,39 +278,3 @@ func TestRun_serverRefusedFile(t *testing.T) {
 		t.Errorf("stderr = %q, want %q", errOut.String(), want)
 	}
 }
-
-// Cassandra storage passes the configuration's validation and is refused at startup until it
-// is wired: by the server, in file mode and in Docker mode. schema-migration runs on it in both
-// (TestRun_schemaMigrationCassandra, TestRun_schemaMigrationCassandraDocker).
-func TestRun_cassandraStorageNotWired(t *testing.T) {
-	path := configFile(t, `cassandra:
-  type: basic
-  sessionKeyspaceName: reaper_db
-  contactPoints: [{host: 127.0.0.1, port: 9042}]
-  loadBalancingPolicy: {type: default, localDataCenter: dc1}
-`)
-	b, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(path, []byte(strings.Replace(string(b), "storageType: memory", "storageType: Cassandra", 1)), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	const message = `storage type "Cassandra" is not wired yet in Go Reaper: use memory (SQLite) storage until a release supports Cassandra storage.`
-	var out, errOut bytes.Buffer
-	if code := run(context.Background(), []string{"server", path}, nil, &out, &errOut); code != 1 {
-		t.Fatalf("exit code = %d, want 1; stderr %q", code, errOut.String())
-	}
-	if want := "reaper: storageType: " + message + "\n"; errOut.String() != want {
-		t.Errorf("stderr = %q, want %q", errOut.String(), want)
-	}
-	env := []string{"REAPER_STORAGE_TYPE=cassandra", "REAPER_HTTP_MANAGEMENT_ENABLE=true",
-		"REAPER_CASS_CONTACT_POINTS=[{host: 127.0.0.1, port: 9042}]", "REAPER_CASS_LOCAL_DC=dc1"}
-	errOut.Reset()
-	if code := run(context.Background(), nil, env, &out, &errOut); code != 1 {
-		t.Fatalf("Docker mode: exit code = %d, want 1; stderr %q", code, errOut.String())
-	}
-	if want := "reaper: REAPER_STORAGE_TYPE: " + strings.Replace(message, `"Cassandra"`, `"cassandra"`, 1) + "\n"; errOut.String() != want {
-		t.Errorf("Docker mode: stderr = %q, want %q", errOut.String(), want)
-	}
-}

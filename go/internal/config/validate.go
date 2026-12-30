@@ -127,7 +127,7 @@ func hasEclipseStoreOnly(dir string) bool {
 
 // ignoredReasons gives, per IgnoredVars entry name, why Go Reaper ignores it.
 var ignoredReasons = map[string]string{
-	"REAPER_CASS_":                 "Cassandra storage is not supported",
+	"REAPER_CASS_":                 "the storage is not Cassandra",
 	"REAPER_JMX_":                  "JMX is not supported",
 	"JMX_ADDRESS_TRANSLATOR_":      "JMX is not supported",
 	"REAPER_DB_":                   "external database storage is not supported",

@@ -140,8 +140,9 @@ func TestRun_schemaMigrationCassandraTLS(t *testing.T) {
 	}
 }
 
-func TestRun_schemaMigrationCassandraRefused(t *testing.T) {
-	keyspace := cassandratest.Keyspace(t)
+// schemaAt33 makes keyspace look like that of an older Java Reaper.
+func schemaAt33(t *testing.T, keyspace string) {
+	t.Helper()
 	s := cassandratest.Session(t)
 	for _, q := range []string{
 		"CREATE TABLE " + keyspace + ".schema_migration (applied_successful boolean, version int, script_name varchar, " +
@@ -153,6 +154,11 @@ func TestRun_schemaMigrationCassandraRefused(t *testing.T) {
 			t.Fatalf("%s: %v", q, err)
 		}
 	}
+}
+
+func TestRun_schemaMigrationCassandraRefused(t *testing.T) {
+	keyspace := cassandratest.Keyspace(t)
+	schemaAt33(t, keyspace)
 	path := cassandraConfigFile(t, keyspace)
 	var out, errOut bytes.Buffer
 	if code := run(context.Background(), []string{"schema-migration", path}, nil, &out, &errOut); code != 1 {

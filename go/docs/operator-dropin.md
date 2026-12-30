@@ -80,7 +80,7 @@ differs). Secret-backed variables show the secret's name, never the value.
 | `REAPER_STORAGE_TYPE` | `memory` | supported: SQLite in `REAPER_MEMORY_STORAGE_DIRECTORY` (image default `/var/lib/cassandra-reaper/storage`, the PVC) |
 | `REAPER_ENABLE_DYNAMIC_SEED_LIST` | `false` | supported |
 | `REAPER_DATACENTER_AVAILABILITY` | `ALL` | supported (`EACH`, set for `PER_DC` with several DCs, is refused) |
-| `REAPER_CASS_LOCAL_DC` | `dc1` | ignored with a warning (Cassandra storage) |
+| `REAPER_CASS_LOCAL_DC` | `dc1` | ignored with a warning (read with Cassandra storage) |
 | `REAPER_CASS_KEYSPACE` | `reaper_db` | ignored silently (equals the image default) |
 | `REAPER_CASS_CONTACT_POINTS` | `[{"host": "dropin-dc1-service", "port": 9042}]` | ignored with a warning |
 | `REAPER_AUTO_SCHEDULING_ENABLED` | `true` | supported |
@@ -110,7 +110,7 @@ Set by `pkg/reaper` only in other configurations (all `config.IsKnownVar`):
 (supported, RGO-14), `REAPER_SERVER_TLS_*` with `encryption.serverCertName` (supported),
 `REAPER_AUTH_ENABLED=false` when there is no UI secret (supported), and `JAVA_OPTS` plus
 `REAPER_CASS_NATIVE_PROTOCOL_SSL_ENCRYPTION_ENABLED` for Cassandra storage with client
-encryption (Go reads its `-Djavax.net.ssl.*` flags; the server still refuses that storage). `additionalEnvVars` can add anything.
+encryption (Go reads its `-Djavax.net.ssl.*` flags). `additionalEnvVars` can add anything.
 
 Not set in the configurations above, reachable through `additionalEnvVars`, and changed by
 CFG-15:

@@ -150,7 +150,7 @@ var javaSamples = []javaSample{
 			StorageType: "memory", Datacenter: DatacenterAvailabilityAll,
 			App: anyHost(8080), Admin: anyHost(8081), AccessControl: true, Users: packagedUsers, Appenders: packagedAppenders,
 		},
-		warnings: []string{"activateQueryLogger: activateQueryLogger is set but ignored by Go Reaper (Cassandra storage"},
+		warnings: []string{"activateQueryLogger: activateQueryLogger is set but ignored by Go Reaper (the storage is not Cassandra"},
 		refused:  memoryJMX,
 	},
 	{

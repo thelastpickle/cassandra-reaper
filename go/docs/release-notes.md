@@ -20,6 +20,18 @@
   Java image.
 - The zone database is built into the binary (the image has no `/usr/share/zoneinfo`).
 
+## Cassandra storage
+
+- `storageType: cassandra` (`REAPER_STORAGE_TYPE=cassandra`) works, in both modes, with **one Reaper
+  instance**. Several instances do not work yet: stop every other Reaper on the keyspace, Java ones
+  included, before starting Go Reaper. The instances would not see each other and could repair the
+  same nodes at once. This also rules out `EACH` and `SIDECAR`, which are accepted, for now.
+- Go Reaper opens the keyspace of Java Reaper 4.2.6 to 5.2.1 (schema version 34) as it is, and Java
+  Reaper can take it back. An empty keyspace is initialised. An older one is refused: start the
+  latest Java Reaper on it first. The storage cluster needs Cassandra 4.0 or later.
+- As Java, Go Reaper waits for Cassandra: it tries 61 times, 10 s apart, then exits 1. It stops
+  waiting on SIGTERM. A schema version it does not know, or TLS stores it cannot read, stop it at once.
+
 ## Configuration
 
 Go Reaper reads Java's `cassandra-reaper.yml` (epic CFG): Dropwizard's `server` and `logging`
@@ -51,9 +63,9 @@ See [configuration.md](configuration.md), "Commands and file mode".
   choosing the key as Jetty does), and there is no SNI host check, so with
   `disableSniHostCheck: false` Go serves a request whose Host the served certificate does not
   name, where Jetty answers 400.
-- Java's 18 sample and test configurations read in Go as Java's `check` reads them; none starts
-  in Go as shipped (Cassandra storage, JMX, several instances, no storage directory): the table
-  is in [configuration.md](configuration.md), "Java's sample files".
+- Java's 18 sample and test configurations read in Go as Java's `check` reads them; only
+  the two that enable the Management API on Cassandra storage start in Go as shipped (the others: JMX,
+  no storage directory): the table is in [configuration.md](configuration.md), "Java's sample files".
 - Every key, its treatment (supported, warned or refused) and the full list of known
   differences from Java: [configuration.md](configuration.md).
 

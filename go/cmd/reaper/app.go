@@ -1,12 +1,14 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"io"
 	"log/slog"
 	"net"
+	"strings"
 	"sync"
 	"time"
 
@@ -19,7 +21,11 @@ import (
 	"github.com/thelastpickle/cassandra-reaper/go/internal/metrics"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/service"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/storage"
+	"github.com/thelastpickle/cassandra-reaper/go/internal/storage/cassandra"
 )
+
+// initializeStorageLogger is the Java logger name of the code ported from InitializeStorage.
+const initializeStorageLogger = "io.cassandrareaper.storage.InitializeStorage"
 
 const (
 	// heartbeatPeriod is ReaperApplication.scheduleHeartbeat's scheduleAtFixedRate(..., 0, 10, SECONDS).
@@ -29,6 +35,9 @@ const (
 	// shutdownTimeout is Kubernetes' default termination grace period (and Dropwizard's
 	// shutdownGracePeriod): the whole shutdown finishes within it.
 	shutdownTimeout = 30 * time.Second
+	// storageRetry and maxStorageFailures are ReaperApplication.tryInitializeStorage's.
+	storageRetry       = 10 * time.Second
+	maxStorageFailures = 60
 )
 
 // appDeps are the parts tests replace; a zero field is the real one.
@@ -39,6 +48,8 @@ type appDeps struct {
 	ready func(app, admin net.Addr)
 	// logClock is the log files' clock (config.StartupOptions.LogClock); nil: the wall clock.
 	logClock func() time.Time
+	// storageRetry is the wait between two attempts to open Cassandra storage; 0: Java's.
+	storageRetry time.Duration
 }
 
 // wallClock is the process clock, shared by every component.
@@ -49,9 +60,11 @@ func (wallClock) Now() time.Time { return time.Now() }
 // app holds every component of a running server, so that shutdown can stop them in order.
 // Every field is nil until start has built it.
 type app struct {
-	cfg    *config.Config
-	root   *slog.Logger // unnamed: handed to the components, which name their records
-	logger *slog.Logger // ReaperApplication
+	cfg     *config.Config
+	environ []string
+	stop    <-chan struct{} // closed on SIGTERM; start only watches it while it waits for the storage
+	root    *slog.Logger    // unnamed: handed to the components, which name their records
+	logger  *slog.Logger    // ReaperApplication
 	// requestLog is server.requestLog's (nil: none); the log closer closes its files.
 	requestLog *logging.RequestLog
 	deps       appDeps
@@ -74,14 +87,14 @@ type app struct {
 //
 // Java: ReaperApplication.run, then Dropwizard's lifecycle at shutdown
 func runServer(ctx context.Context, file string, environ []string, stdout, stderr io.Writer, deps appDeps) int {
-	cfg, root, requestLog, closer := startup(file, environ, stdout, stderr, deps.logClock, false)
+	cfg, root, requestLog, closer := startup(file, environ, stdout, stderr, deps.logClock)
 	if cfg == nil {
 		return 1
 	}
 	// Last, after the shutdown's lines: the HTTP servers and the engine have stopped by then.
 	defer closeLogs(closer, stderr)
 	logger := logging.Named(root, reaperApplicationLogger)
-	a := &app{cfg: cfg, root: root, logger: logger, requestLog: requestLog, deps: deps}
+	a := &app{stop: ctx.Done(), cfg: cfg, environ: environ, root: root, logger: logger, requestLog: requestLog, deps: deps}
 	if err := a.start(); err != nil { //nolint:contextcheck // what start builds outlives ctx: shutdown stops it, in order, once ctx has ended
 		logger.Error("Reaper failed to start", "error", err)
 		return 1
@@ -125,15 +138,11 @@ func (a *app) start() (err error) {
 	// Java: "initializing runner thread pool with {} threads and {} repair runners" is not
 	// logged: the RepairRunner pool is gone (REAPER_REPAIR_RUN_THREADS is ignored).
 
-	// Java: tryInitializeStorage. SQLite opens at once or fails; there is no retry loop for a
-	// remote backend to come up. NewStorage migrates.
+	a.appCtx = service.NewAppContext()
 	logger.Info("initializing storage of type: " + cfg.StorageType)
-	sqlite, err := storage.NewStorage(cfg.PersistenceStoragePath, storage.Options{Clock: clock})
-	if err != nil {
+	if a.store, err = a.openStorage(clock); err != nil {
 		return err
 	}
-	a.store = sqlite // assigned only on success: a nil *Storage in the interface is not nil
-	a.appCtx = service.NewAppContext()
 	a.appCtx.Config = cfg
 	a.appCtx.Storage = a.store
 	a.appCtx.Metrics = reg
@@ -233,6 +242,54 @@ func (a *app) start() (err error) {
 		a.deps.ready(a.srv.AppAddr(), a.srv.AdminAddr())
 	}
 	return nil
+}
+
+// openStorage opens the storage and migrates it. SQLite opens at once or fails. Cassandra may still
+// be starting: any failure is tried again, up to maxStorageFailures times, until stop. Not tried
+// again (Go only): TLS stores that cannot be read, and a schema that Go does not migrate.
+//
+// Java: ReaperApplication.tryInitializeStorage, InitializeStorage.initializeStorageBackend
+func (a *app) openStorage(clock service.Clock) (storage.Store, error) {
+	if !strings.EqualFold(a.cfg.StorageType, "cassandra") {
+		s, err := storage.NewStorage(a.cfg.PersistenceStoragePath, storage.Options{Clock: clock})
+		if err != nil {
+			return nil, err // not s: a nil *Storage in the interface is not nil
+		}
+		return s, nil
+	}
+	tlsConfig, err := cassandraTLS(*a.cfg.Cassandra, a.environ)
+	if err != nil {
+		return nil, err
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go func() {
+		select {
+		case <-a.stop:
+			cancel()
+		case <-ctx.Done():
+		}
+	}()
+	for failures := 1; ; failures++ {
+		logging.For(initializeStorageLogger).Info("Initializing the database and performing schema migrations")
+		s, err := cassandra.Open(ctx, *a.cfg.Cassandra, cassandra.Options{InstanceID: a.appCtx.ReaperInstanceID, Clock: clock, TLS: tlsConfig,
+			HangingRepairTimeoutMins: a.cfg.HangingRepairTimeoutMins, SkipMigration: skipSchemaMigration(a.environ)})
+		if err == nil {
+			return s, nil
+		}
+		if _, ok := errors.AsType[*cassandra.SchemaVersionError](err); ok {
+			return nil, err
+		}
+		a.logger.Error("Storage is not ready yet, trying again to connect shortly...", "error", err)
+		if failures > maxStorageFailures {
+			return nil, errors.New("Too many failures when trying to connect storage. Exiting :'(") //lint:ignore ST1005 Java's text
+		}
+		select {
+		case <-ctx.Done():
+			return nil, fmt.Errorf("stopped while waiting for the storage: %w", ctx.Err())
+		case <-time.After(cmp.Or(a.deps.storageRetry, storageRetry)):
+		}
+	}
 }
 
 // heartbeatLoop beats at once, then every heartbeatPeriod until ctx ends. Beat returns at once

@@ -203,7 +203,7 @@ func TestCassandra_sqliteAnyShape(t *testing.T) {
 		if cfg.Cassandra != nil {
 			t.Errorf("%s: decoded with SQLite storage", block)
 		}
-		if len(warnings) != 1 || warnings[0].Var != "cassandra" || !strings.Contains(warnings[0].Message, "Cassandra storage is not supported") {
+		if len(warnings) != 1 || warnings[0].Var != "cassandra" || !strings.Contains(warnings[0].Message, "the storage is not Cassandra") {
 			t.Errorf("%s: warnings %v", block, warnings)
 		}
 	}

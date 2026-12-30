@@ -105,9 +105,7 @@ func fileArgs(args []string, stderr io.Writer) bool {
 // records, and commands name theirs with logging.Named. The request log is nil when there is none. The closer closes
 // the log files (the request log's too): the command closes it last, once nothing logs any more.
 // On error it prints the error to stderr and returns nil.
-//
-// migration says the caller is schema-migration, which runs on Cassandra storage.
-func startup(file string, environ []string, stdout, stderr io.Writer, logClock func() time.Time, migration bool) (*config.Config, *slog.Logger, *logging.RequestLog, io.Closer) {
+func startup(file string, environ []string, stdout, stderr io.Writer, logClock func() time.Time) (*config.Config, *slog.Logger, *logging.RequestLog, io.Closer) {
 	// The JVM's default zone, read before it is forced to UTC: logback's %d without a zone and
 	// archive names use it, since DateTimeZone.setDefault changes Joda's zone only (CFG-16).
 	system := time.Local
@@ -125,29 +123,9 @@ func startup(file string, environ []string, stdout, stderr io.Writer, logClock f
 		fmt.Fprintf(stderr, "reaper: %v\n", err)
 		return nil, nil, nil, nil
 	}
-	if err := refuseUnwiredStorage(cfg, file, migration); err != nil {
-		fmt.Fprintf(stderr, "reaper: %v\n", err)
-		closeLogs(closer, stderr)
-		return nil, nil, nil, nil
-	}
 	slog.SetDefault(logger)
 	logging.Named(logger, reaperApplicationLogger).Info("reaper " + version)
 	return cfg, logger, requestLog, closer
-}
-
-// refuseUnwiredStorage refuses Cassandra storage, which the configuration accepts and the server
-// does not serve yet: StorageType names the setting of file ("" for Docker mode). schema-migration
-// (migration) runs on it.
-func refuseUnwiredStorage(cfg *config.Config, file string, migration bool) error {
-	if !strings.EqualFold(cfg.StorageType, "cassandra") || migration {
-		return nil
-	}
-	name := "storageType"
-	if file == "" {
-		name = "REAPER_STORAGE_TYPE"
-	}
-	return &config.StartupError{Var: name, Message: fmt.Sprintf("storage type %q is not wired yet in Go Reaper: use memory (SQLite) "+
-		"storage until a release supports Cassandra storage.", cfg.StorageType)}
 }
 
 // runSchemaMigration opens the storage of file ("" for Docker mode), which runs the
@@ -156,7 +134,7 @@ func refuseUnwiredStorage(cfg *config.Config, file string, migration bool) error
 // Java: ReaperDbMigrationCommand.run (InitializeStorage...initializeStorageBackend, then
 // System.exit(0))
 func runSchemaMigration(file string, environ []string, stdout, stderr io.Writer) int {
-	cfg, logger, _, closer := startup(file, environ, stdout, stderr, nil, true)
+	cfg, logger, _, closer := startup(file, environ, stdout, stderr, nil)
 	if cfg == nil {
 		return 1
 	}
