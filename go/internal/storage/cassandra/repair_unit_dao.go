@@ -182,6 +182,13 @@ func (d *RepairUnitDAO) forget(id core.UUID) {
 	delete(d.cache, id)
 }
 
+// forgetAll empties the cache.
+func (d *RepairUnitDAO) forgetAll() {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	clear(d.cache)
+}
+
 // cloneUnit copies u's sets, so that no caller shares them with the cache.
 func cloneUnit(u core.RepairUnit) core.RepairUnit {
 	u.ColumnFamilies, u.Nodes = slices.Clone(u.ColumnFamilies), slices.Clone(u.Nodes)

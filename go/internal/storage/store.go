@@ -8,9 +8,9 @@ import (
 )
 
 // Store is IStorageDao as Go uses it: what the engine, the API and the app call on their
-// storage. *Storage (SQLite) implements it.
+// storage. *Storage (SQLite) and the Cassandra storage implement it.
 //
-// The lock and percent-repaired calls keep the SQLite signatures (no context, no error), as
+// The calls that take locks and the percent-repaired calls keep the SQLite signatures (no context, no error), as
 // Java's do: an implementation that does I/O bounds them itself and returns the fail-safe value
 // (false, or an empty slice) on failure.
 //
@@ -33,9 +33,8 @@ type Store interface {
 	// Java: IStorageDao.releaseRunningRepairsForNodes
 	ReleaseRunningRepairsForNodes(runID, segmentID core.UUID, replicas []string) bool
 	// Java: IStorageDao.getLockedSegmentsForRun
-	GetLockedSegmentsForRun(runID core.UUID) []core.UUID
-	// Java: MemoryStorageFacade.getLockedNodesForRun
-	GetLockedNodesForRun(runID core.UUID) []string
+	// An error is not "no locks": the segments of another instance would look abandoned.
+	GetLockedSegmentsForRun(ctx context.Context, runID core.UUID) ([]core.UUID, error)
 	// Java: IMetricsDao.getPercentRepairedMetrics
 	GetPercentRepairedMetrics(clusterName string, scheduleID core.UUID, since int64) []core.PercentRepairedMetric
 	// Java: IMetricsDao.storePercentRepairedMetric

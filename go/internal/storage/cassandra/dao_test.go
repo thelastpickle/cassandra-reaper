@@ -24,7 +24,8 @@ import (
 // daoTables are the tables that daoSession creates.
 var daoTables = []string{"cluster", "repair_unit_v1", "repair_run", "repair_run_by_cluster_v2", "repair_run_by_unit",
 	"repair_schedule_v1", "repair_schedule_by_cluster_and_keyspace", "percent_repaired_by_schedule",
-	"diagnostic_event_subscription", "leader", "running_reapers", "running_repairs"}
+	"diagnostic_event_subscription", "leader", "running_reapers", "running_repairs",
+	"node_operations"}
 
 // daoSession opens a session on a new keyspace that holds daoTables, and their indexes, as Java's
 // script creates them.
@@ -156,19 +157,23 @@ func newDAOs(t *testing.T) daos {
 	return d
 }
 
+// newDAOBehaviour is a backend without DAOs that behaves as Java's Cassandra storage.
+func newDAOBehaviour() storagetest.Backend {
+	return storagetest.Backend{Now: time.Now, Behaviour: storagetest.Behaviour{MissingCluster: "no such cluster: ", MissingUnit: "No repair unit exists for ",
+		WritesMissingRuns: true, KeepsState: true, DeletesBusyRuns: true, ReturnsDeletedAsStored: true,
+		WritesMissingSchedules: true, DropsRunHistory: true,
+		DropsNewCoordinator: true, UpdatesHostID: true, WritesMissingSegments: true}}
+}
+
 func (d daos) backend() storagetest.Backend {
-	return storagetest.Backend{
-		Clusters: d.clusters, Units: d.units, Runs: d.runs, Schedules: d.stored,
-		Segments: d.segments, LockNodes: func(t *testing.T, runID, segmentID core.UUID, nodes ...string) {
-			t.Helper()
-			mustLock(t, d.locks, runID, segmentID, nodes...)
-		},
-		Now: d.clock.Now, ExpireCaches: func() { d.clock.Advance(time.Minute) },
-		Behaviour: storagetest.Behaviour{MissingCluster: "no such cluster: ", MissingUnit: "No repair unit exists for ",
-			WritesMissingRuns: true, KeepsState: true, DeletesBusyRuns: true, ReturnsDeletedAsStored: true,
-			WritesMissingSchedules: true, DropsRunHistory: true,
-			DropsNewCoordinator: true, UpdatesHostID: true, WritesMissingSegments: true},
+	b := newDAOBehaviour()
+	b.Clusters, b.Units, b.Runs, b.Schedules, b.Segments = d.clusters, d.units, d.runs, d.stored, d.segments
+	b.Now, b.ExpireCaches = d.clock.Now, func() { d.clock.Advance(time.Minute) }
+	b.LockNodes = func(t *testing.T, runID, segmentID core.UUID, nodes ...string) {
+		t.Helper()
+		mustLock(t, d.locks, runID, segmentID, nodes...)
 	}
+	return b
 }
 
 func TestSuite(t *testing.T) {

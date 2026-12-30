@@ -39,3 +39,7 @@ lifetime of 90 s, less the time since). Traced: leads and the read of the locks 
 conditions; the batches that lock nodes at LOCAL_ONE, although prepared at QUORUM (Go: QUORUM); leaders and
 reapers are listed at LOCAL_ONE. A lock that is not granted throws `IllegalStateException`: Java logs
 the rows of the result before it asks whether the batch was applied.
+
+`OperationRows.java.txt` stores and lists node operations with `CassandraOperationsDao`
+(`java -Duser.timezone=Asia/Tokyo ... OperationRows <port> <keyspace>`): `operation-behaviour.txt`. Everything
+runs at LOCAL_ONE. Go names the minutes in UTC, as the buckets of percent repaired.

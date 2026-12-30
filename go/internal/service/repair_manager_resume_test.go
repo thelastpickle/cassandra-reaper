@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/thelastpickle/cassandra-reaper/go/internal/core"
@@ -80,6 +81,29 @@ func TestRepairManager_keepsSegmentWithLeaderGoExtra(t *testing.T) {
 
 	managerAssertSegments(t, f, run, segs[:1], core.SegmentStateRunning)
 	managerAssertSegments(t, f, run, segs[1:], core.SegmentStateNotStarted)
+}
+
+// managerNoLocksStore cannot read the locks.
+type managerNoLocksStore struct{ storage.Store }
+
+func (managerNoLocksStore) GetLockedSegmentsForRun(context.Context, core.UUID) ([]core.UUID, error) {
+	return nil, errors.New("no quorum")
+}
+
+// Without the locks no segment is known to have no leader: another instance may be repairing it.
+func TestRepairManager_keepsSegmentsWithoutTheLocksGoExtra(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	f := newRepairRunnerFixture(t, "reaper", 1)
+	segmentsBusyCluster(t, f.ctx)
+	run, segs := managerAddStuckRun(t, f, core.RunStateRunning, 2, 2)
+	real := f.ctx.Storage
+	f.ctx.Storage = managerNoLocksStore{real}
+	err := f.manager.abortAllRunningSegmentsWithNoLeader(context.Background(), []core.RepairRun{run})
+	f.ctx.Storage = real
+	if err == nil || !strings.Contains(err.Error(), "no quorum") {
+		t.Errorf("abort = %v, want the storage error", err)
+	}
+	managerAssertSegments(t, f, run, segs, core.SegmentStateRunning)
 }
 
 type managerFailingSegmentDao struct{ storage.RepairSegmentDAO }

@@ -15,13 +15,15 @@ import (
 // what was stored.
 
 // AddCluster stores an ACTIVE cluster named name with seeds (default 127.0.0.1), as Java's
-// Cluster.builder().withName(..).withSeedHosts(..).withState(ACTIVE) then addCluster.
+// Cluster.builder().withName(..).withSeedHosts(..).withState(ACTIVE) then addCluster. It has a
+// partitioner, which the Cassandra storage asks for.
 func AddCluster(t testing.TB, s storage.Store, name string, seeds ...string) core.Cluster {
 	t.Helper()
 	if len(seeds) == 0 {
 		seeds = []string{"127.0.0.1"}
 	}
-	c, err := core.NewClusterBuilder().WithName(name).WithSeedHosts(seeds).WithState(core.ClusterStateActive).Build()
+	c, err := core.NewClusterBuilder().WithName(name).WithSeedHosts(seeds).WithState(core.ClusterStateActive).
+		WithPartitioner("org.apache.cassandra.dht.Murmur3Partitioner").Build()
 	if err != nil {
 		t.Fatalf("AddCluster(%q): %v", name, err)
 	}

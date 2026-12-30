@@ -70,6 +70,18 @@ func (e *SchemaVersionError) Error() string {
 		e.Keyspace, e.Found)
 }
 
+// MigrateKeyspace is Migrate of the block's keyspace, on a session of its own.
+//
+// Java: CassandraStorageFacade.<ctor> (MigrationManager.initializeAndUpgradeSchema)
+func MigrateKeyspace(ctx context.Context, cfg config.Cassandra, opts MigrateOptions) error {
+	session, err := NewSession(cfg, SessionOptions{SessionName: "migration-" + randomUUID(), NoKeyspace: true, TLS: opts.TLS})
+	if err != nil {
+		return err
+	}
+	defer session.Close()
+	return Migrate(ctx, session, cfg, cfg.SessionKeyspaceName, opts)
+}
+
 // Migrate opens keyspace only at LatestSchemaVersion: it initialises an empty keyspace with
 // Java's script and the rows Java's migration library writes, and refuses a missing keyspace,
 // any other version, and a storage cluster below Cassandra 4.0. session may be opened with or

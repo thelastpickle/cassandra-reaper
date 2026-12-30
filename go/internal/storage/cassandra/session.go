@@ -99,7 +99,7 @@ func clusterConfig(cfg config.Cassandra, opts SessionOptions) (*gocql.ClusterCon
 	case opts.Keyspace != "":
 		cc.Keyspace = opts.Keyspace
 	default:
-		cc.Keyspace = cfg.SessionKeyspaceName
+		cc.Keyspace = internalName(cfg.SessionKeyspaceName)
 	}
 
 	if cfg.LocalDataCenter != "" {

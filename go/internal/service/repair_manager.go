@@ -407,7 +407,10 @@ func (m *RepairManager) abortSegmentsWithNoLeaderNonIncremental(ctx context.Cont
 	}
 	// When multiple Reapers are in use, we can get stuck segments when one instance is rebooted
 	// Any segment in RUNNING or STARTED state but with no leader should be killed
-	leaders := m.appCtx.Storage.GetLockedSegmentsForRun(repairRun.ID)
+	leaders, err := m.appCtx.Storage.GetLockedSegmentsForRun(ctx, repairRun.ID)
+	if err != nil {
+		return err
+	}
 	var orphanedSegments []core.RepairSegment
 	for _, segment := range runningSegments {
 		if !slices.Contains(leaders, segment.ID) {

@@ -268,7 +268,7 @@ func TestStorage_nextFreeSegmentsHonourLocks(t *testing.T) {
 		if !s.LockRunningRepairsForNodes(sd.run.ID, seg1.ID, []string{"127.0.0.1"}) {
 			t.Fatal("lock = false")
 		}
-		if got := s.GetLockedSegmentsForRun(sd.run.ID); !reflect.DeepEqual(got, []core.UUID{seg1.ID}) {
+		if got, err := s.GetLockedSegmentsForRun(context.Background(), sd.run.ID); err != nil || !reflect.DeepEqual(got, []core.UUID{seg1.ID}) {
 			t.Fatalf("GetLockedSegmentsForRun = %v, want [%v]", got, seg1.ID)
 		}
 		if n := free(); n != 1 {
@@ -332,7 +332,7 @@ func TestStorage_noDeadlockUnderLoad(t *testing.T) {
 					case 3:
 						clock.Advance(10 * time.Second)
 						s.locks.CleanupExpiredLocks()
-						_ = s.GetLockedSegmentsForRun(sd.run.ID)
+						_, _ = s.GetLockedSegmentsForRun(context.Background(), sd.run.ID)
 						_ = s.GetLockedNodesForRun(sd.run.ID)
 					}
 				}
@@ -389,7 +389,7 @@ func TestStorage_defaultLeadTTL(t *testing.T) {
 	if got := s.GetLockedNodesForRun(run); len(got) != 0 {
 		t.Fatalf("locked nodes at 90000ms = %v, want none", got)
 	}
-	if got := s.GetLockedSegmentsForRun(run); len(got) != 0 {
+	if got, err := s.GetLockedSegmentsForRun(context.Background(), run); err != nil || len(got) != 0 {
 		t.Fatalf("locked segments at 90000ms = %v, want none", got)
 	}
 }

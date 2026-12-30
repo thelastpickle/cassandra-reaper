@@ -19,8 +19,6 @@ import (
 	"time"
 	_ "time/tzdata" // the image has no /usr/share/zoneinfo: zone IDs in timeZone and %d load (CFG-15)
 
-	gocql "github.com/apache/cassandra-gocql-driver/v2"
-
 	"github.com/thelastpickle/cassandra-reaper/go/internal/config"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/logging"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/storage"
@@ -186,21 +184,11 @@ func runSchemaMigration(file string, environ []string, stdout, stderr io.Writer)
 //
 // Java: CassandraStorageFacade(...) (REAPER_SKIP_SCHEMA_MIGRATION, MigrationManager)
 func migrateCassandra(cfg config.Cassandra, environ []string) error {
-	uuid, err := gocql.RandomUUID()
-	if err != nil {
-		return err
-	}
 	tlsConfig, err := cassandraTLS(cfg, environ)
 	if err != nil {
 		return err
 	}
-	session, err := cassandra.NewSession(cfg, cassandra.SessionOptions{SessionName: "migration-" + uuid.String(), NoKeyspace: true, TLS: tlsConfig})
-	if err != nil {
-		return err
-	}
-	defer session.Close()
-	return cassandra.Migrate(context.Background(), session, cfg, cfg.SessionKeyspaceName,
-		cassandra.MigrateOptions{SkipMigration: skipSchemaMigration(environ), TLS: tlsConfig})
+	return cassandra.MigrateKeyspace(context.Background(), cfg, cassandra.MigrateOptions{SkipMigration: skipSchemaMigration(environ), TLS: tlsConfig})
 }
 
 // cassandraTLS is the TLS configuration of the Cassandra sessions, nil without cassandra.ssl. The

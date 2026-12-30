@@ -22,11 +22,11 @@ package storage
 // IDistributedMetrics.getMetrics / storeMetrics     | (dropped: no caller in Go; spec Goal 3)    |
 // IOperationsDao (all members)                      | OperationsDAO (store.go)                   | Declared in store.go; implemented by the Cassandra storage, not by SQLite.
 // OpType                                            | OpType (store.go)                          | Values are Java's getName(): "streaming", "compaction".
-// MemoryStorageFacade.getRepairRunDao               | Storage.RepairRunDao                       |
-// MemoryStorageFacade.getRepairSegmentDao           | Storage.RepairSegmentDao                   |
-// MemoryStorageFacade.getRepairUnitDao              | Storage.RepairUnitDao                      |
-// MemoryStorageFacade.getRepairScheduleDao          | Storage.RepairScheduleDao                  |
-// MemoryStorageFacade.getClusterDao                 | Storage.ClusterDao                         | All five DAO accessors return the WithFaults wrapper when one is set (tests only).
+// MemoryStorageFacade.getRepairRunDao               | DAOs.RepairRunDao (faults.go)              |
+// MemoryStorageFacade.getRepairSegmentDao           | DAOs.RepairSegmentDao (faults.go)          |
+// MemoryStorageFacade.getRepairUnitDao              | DAOs.RepairUnitDao (faults.go)             |
+// MemoryStorageFacade.getRepairScheduleDao          | DAOs.RepairScheduleDao (faults.go)         |
+// MemoryStorageFacade.getClusterDao                 | DAOs.ClusterDao (faults.go)                | All five DAO accessors return the WithFaults wrapper when one is set (tests only).
 // MemoryStorageFacade.lockRunningRepairsForNodes    | Storage.LockRunningRepairsForNodes         |
 // MemoryStorageFacade.renewRunningRepairsForNodes   | Storage.RenewRunningRepairsForNodes        |
 // MemoryStorageFacade.releaseRunningRepairsForNodes | Storage.ReleaseRunningRepairsForNodes      | Logs Java's Info line first.
@@ -66,15 +66,10 @@ type Options struct {
 // Storage is MemoryStorageFacade: the SQLite database, its DAOs, the per-run replica locks and
 // the in-memory percent-repaired metrics.
 type Storage struct {
-	db        *DB
-	locks     *ReplicaLockManager
-	metrics   PercentRepairedStore
-	units     *SQLRepairUnitDAO
-	segments  *SQLRepairSegmentDAO
-	runs      *SQLRepairRunDAO
-	schedules *SQLRepairScheduleDAO
-	clusters  *SQLClusterDAO
-	faults    atomic.Pointer[Faults] // WithFaults; nil when none
+	*DAOs
+	db      *DB
+	locks   *ReplicaLockManager
+	metrics PercentRepairedStore
 
 	connected   atomic.Bool
 	closeMu     sync.Mutex
@@ -100,11 +95,11 @@ func NewStorage(dir string, opts Options) (*Storage, error) {
 		return nil, err
 	}
 	s := &Storage{db: db, locks: NewReplicaLockManager(opts.LeadTTL, opts.Clock)}
-	s.units = NewRepairUnitDAO(db)
-	s.segments = NewRepairSegmentDAO(db, s.locks)
-	s.runs = NewRepairRunDAO(db, s.units, s.segments)
-	s.schedules = NewRepairScheduleDAO(db, s.units)
-	s.clusters = NewClusterDAO(db, s.units, s.schedules, s.runs)
+	units := NewRepairUnitDAO(db)
+	segments := NewRepairSegmentDAO(db, s.locks)
+	runs := NewRepairRunDAO(db, units, segments)
+	schedules := NewRepairScheduleDAO(db, units)
+	s.DAOs = NewDAOs(NewClusterDAO(db, units, schedules, runs), units, runs, schedules, segments)
 
 	ctx, cancel := context.WithCancel(context.Background())
 	s.stopCleanup = cancel
@@ -129,56 +124,6 @@ func (s *Storage) cleanupLoop(ctx context.Context) {
 			s.locks.CleanupExpiredLocks()
 		}
 	}
-}
-
-// ClusterDao returns the cluster DAO.
-//
-// Java: MemoryStorageFacade.getClusterDao
-func (s *Storage) ClusterDao() ClusterDAO {
-	if f := s.faults.Load(); f != nil && f.ClusterDao != nil {
-		return f.ClusterDao(s.clusters)
-	}
-	return s.clusters
-}
-
-// RepairUnitDao returns the repair unit DAO.
-//
-// Java: MemoryStorageFacade.getRepairUnitDao
-func (s *Storage) RepairUnitDao() RepairUnitDAO {
-	if f := s.faults.Load(); f != nil && f.RepairUnitDao != nil {
-		return f.RepairUnitDao(s.units)
-	}
-	return s.units
-}
-
-// RepairRunDao returns the repair run DAO.
-//
-// Java: MemoryStorageFacade.getRepairRunDao
-func (s *Storage) RepairRunDao() RepairRunDAO {
-	if f := s.faults.Load(); f != nil && f.RepairRunDao != nil {
-		return f.RepairRunDao(s.runs)
-	}
-	return s.runs
-}
-
-// RepairScheduleDao returns the repair schedule DAO.
-//
-// Java: MemoryStorageFacade.getRepairScheduleDao
-func (s *Storage) RepairScheduleDao() RepairScheduleDAO {
-	if f := s.faults.Load(); f != nil && f.RepairScheduleDao != nil {
-		return f.RepairScheduleDao(s.schedules)
-	}
-	return s.schedules
-}
-
-// RepairSegmentDao returns the repair segment DAO.
-//
-// Java: MemoryStorageFacade.getRepairSegmentDao
-func (s *Storage) RepairSegmentDao() RepairSegmentDAO {
-	if f := s.faults.Load(); f != nil && f.RepairSegmentDao != nil {
-		return f.RepairSegmentDao(s.segments)
-	}
-	return s.segments
 }
 
 // LockRunningRepairsForNodes locks replicas for segmentID of runID; false if any of them is
@@ -209,8 +154,8 @@ func (s *Storage) ReleaseRunningRepairsForNodes(runID, segmentID core.UUID, repl
 // GetLockedSegmentsForRun returns the segments of runID holding locks, sorted by UUID.Compare.
 //
 // Java: MemoryStorageFacade.getLockedSegmentsForRun
-func (s *Storage) GetLockedSegmentsForRun(runID core.UUID) []core.UUID {
-	return s.locks.GetLockedSegmentsForRun(runID)
+func (s *Storage) GetLockedSegmentsForRun(_ context.Context, runID core.UUID) ([]core.UUID, error) {
+	return s.locks.GetLockedSegmentsForRun(runID), nil
 }
 
 // GetLockedNodesForRun returns the lock keys (replica + runID) of runID, sorted.

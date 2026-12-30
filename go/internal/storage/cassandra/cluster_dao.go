@@ -87,6 +87,13 @@ func (d *ClusterDAO) GetClusters(ctx context.Context) ([]core.Cluster, error) {
 	return out, nil
 }
 
+// forgetAll makes the next GetClusters read the list.
+func (d *ClusterDAO) forgetAll() {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.clusters, d.readAt = nil, time.Time{}
+}
+
 func (d *ClusterDAO) readClusters(ctx context.Context) ([]core.Cluster, error) {
 	iter := d.session.Query(selectCluster).Idempotent(true).IterContext(ctx)
 	var clusters []core.Cluster

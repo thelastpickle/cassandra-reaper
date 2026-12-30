@@ -135,10 +135,10 @@ func (f *segmentRunnerFixture) assertState(t *testing.T, state core.SegmentState
 // assertLocksReleased checks no replica lock of the run is left (Review Focus 4).
 func (f *segmentRunnerFixture) assertLocksReleased(t *testing.T) {
 	t.Helper()
-	if got := f.ctx.Storage.GetLockedSegmentsForRun(f.runID); len(got) != 0 {
-		t.Fatalf("locked segments after run: %v", got)
+	if got, err := f.ctx.Storage.GetLockedSegmentsForRun(context.Background(), f.runID); err != nil || len(got) != 0 {
+		t.Fatalf("locked segments after run: %v, %v", got, err)
 	}
-	if got := f.ctx.Storage.GetLockedNodesForRun(f.runID); len(got) != 0 {
+	if got := testStorage(t, f.ctx).GetLockedNodesForRun(f.runID); len(got) != 0 {
 		t.Fatalf("locked nodes after run: %v", got)
 	}
 }

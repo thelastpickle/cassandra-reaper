@@ -875,7 +875,10 @@ func (r *RepairRunner) segmentReadyForRepair(ctx context.Context, segment core.R
 		return true, nil
 	}
 	log.Debug(fmt.Sprintf("Not ready for segment %s: %s", segment.ID, javaList(replicas)))
-	lockedSegments := r.appCtx.Storage.GetLockedSegmentsForRun(r.repairRunID)
+	lockedSegments, err := r.appCtx.Storage.GetLockedSegmentsForRun(ctx, r.repairRunID)
+	if err != nil {
+		return false, err
+	}
 	log.Debug(fmt.Sprintf("Locked segments for run %s: %s", r.repairRunID, javaList(lockedSegments)))
 	return false, nil
 }

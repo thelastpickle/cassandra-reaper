@@ -171,6 +171,17 @@ func TestClusterConfig_tls(t *testing.T) {
 	}
 }
 
+// The keyspace is the one that Migrate initialises, as the Java driver reads the name.
+func TestClusterConfig_keyspaceName(t *testing.T) {
+	for name, want := range map[string]string{"reaper_db": "reaper_db", "Reaper_DB": "reaper_db", `"Reaper_DB"`: "Reaper_DB"} {
+		cfg := minimal()
+		cfg.SessionKeyspaceName = name
+		if cc := mustClusterConfig(t, cfg, SessionOptions{}); cc.Keyspace != want {
+			t.Errorf("%s: Keyspace = %q, want %q", name, cc.Keyspace, want)
+		}
+	}
+}
+
 func TestClusterConfig_keyspaceOverride(t *testing.T) {
 	if cc := mustClusterConfig(t, minimal(), SessionOptions{Keyspace: "other"}); cc.Keyspace != "other" {
 		t.Errorf("Keyspace = %q, want other", cc.Keyspace)
