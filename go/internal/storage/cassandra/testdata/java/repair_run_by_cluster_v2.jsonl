@@ -1,0 +1,8 @@
+{"cluster_name": "bare", "id": "0e883b40-045f-11f2-bc7f-ed4fd364028b", "repair_run_state": "NOT_STARTED"}
+{"cluster_name": "bare", "id": "0e804c00-045f-11f2-bc7f-ed4fd364028b", "repair_run_state": "ERROR"}
+{"cluster_name": "full", "id": "0e863f70-045f-11f2-bc7f-ed4fd364028b", "repair_run_state": "DELETED"}
+{"cluster_name": "full", "id": "0e841c90-045f-11f2-bc7f-ed4fd364028b", "repair_run_state": "ABORTED"}
+{"cluster_name": "full", "id": "0e8220c0-045f-11f2-bc7f-ed4fd364028b", "repair_run_state": "DONE"}
+{"cluster_name": "full", "id": "0e7e0210-045f-11f2-bc7f-ed4fd364028b", "repair_run_state": "NOT_STARTED"}
+{"cluster_name": "full", "id": "0e7bdf30-045f-11f2-bc7f-ed4fd364028b", "repair_run_state": "PAUSED"}
+{"cluster_name": "full", "id": "0e6b3d60-045f-11f2-bc7f-ed4fd364028b", "repair_run_state": "RUNNING"}

@@ -1,0 +1,41 @@
+segmentCountPerNode: 16
+repairParallelism: DATACENTER_AWARE
+repairIntensity: 0.9
+scheduleDaysBetween: 7
+hangingRepairTimeoutMins: 30
+repairRunThreadCount: 15
+jmxConnectionTimeoutInSeconds: 5
+storageType: cassandra
+enableCrossOrigin: true
+incrementalRepair: false
+blacklistTwcsTables: true
+enableDynamicSeedList: true
+repairManagerSchedulingIntervalSeconds: 10
+useAddressTranslator: false
+maxParallelRepairs: 2
+datacenterAvailability: ALL
+server:
+  type: default
+  applicationConnectors:
+    - type: http
+      port: @PORT@
+      bindHost: 127.0.0.1
+  adminConnectors:
+    - type: http
+      port: @ADMIN_PORT@
+      bindHost: 127.0.0.1
+  requestLog:
+    appenders: []
+autoScheduling:
+  enabled: false
+accessControl:
+  enabled: false
+logging:
+  level: INFO
+  appenders:
+    - type: console
+cassandra:
+  type: basic
+  sessionKeyspaceName: @KEYSPACE@
+  contactPoints: [{host: 127.0.0.1, port: @CQL_PORT@}]
+  loadBalancingPolicy: {type: default, localDataCenter: dc1}

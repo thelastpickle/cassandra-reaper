@@ -1,0 +1,135 @@
+// Fills a keyspace with one of everything through Java Reaper's own DAOs (master 86623305), then saves
+// what a running Java Reaper answers about it, and the rows. See README.md.
+// Usage: java -cp <reaper jar>:. Fixture <CQL port> <keyspace> <Reaper URL> <out dir>
+import com.datastax.oss.driver.api.core.*;
+import com.datastax.oss.driver.api.core.cql.*;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.google.common.collect.ImmutableList;
+import io.cassandrareaper.core.*;
+import io.cassandrareaper.service.RingRange;
+import io.cassandrareaper.storage.cassandra.CassandraConcurrencyDao;
+import io.cassandrareaper.storage.cluster.CassandraClusterDao;
+import io.cassandrareaper.storage.events.CassandraEventsDao;
+import io.cassandrareaper.storage.repairrun.CassandraRepairRunDao;
+import io.cassandrareaper.storage.repairschedule.CassandraRepairScheduleDao;
+import io.cassandrareaper.storage.repairsegment.CassandraRepairSegmentDao;
+import io.cassandrareaper.storage.repairunit.CassandraRepairUnitDao;
+import io.cassandrareaper.storage.snapshot.CassandraSnapshotDao;
+import java.math.BigInteger;
+import java.net.*;
+import java.net.http.*;
+import java.nio.file.*;
+import java.time.LocalDate;
+import java.util.*;
+import org.apache.cassandra.repair.RepairParallelism;
+import org.joda.time.*;
+
+public class Fixture {
+  static final DateTime T = new DateTime(2026, 1, 2, 3, 4, 5, 678, DateTimeZone.UTC);
+  static final DateTime NEVER = new DateTime(2099, 1, 1, 0, 0, 0, 0, DateTimeZone.UTC);
+  static final ObjectMapper JSON = new ObjectMapper();
+
+  static RepairUnit.Builder unit(String cluster, String ks, boolean incremental, boolean subrange) {
+    return RepairUnit.builder().clusterName(cluster).keyspaceName(ks).columnFamilies(Set.of("t2", "t1"))
+        .incrementalRepair(incremental).subrangeIncrementalRepair(subrange).repairThreadCount(2).timeout(31);
+  }
+
+  static RepairSegment.Builder segment(UUID unit, int from, int ranges, Map<String, String> replicas) {
+    List<RingRange> l = new ArrayList<>();
+    for (int i = 0; i < ranges; i++) l.add(new RingRange(BigInteger.valueOf(from + 10L * i), BigInteger.valueOf(from + 10L * i + 10)));
+    return RepairSegment.builder(Segment.builder().withTokenRanges(l).withReplicas(replicas).build(), unit);
+  }
+
+  static RepairSchedule.Builder schedule(UUID unit, String owner) {
+    return RepairSchedule.builder(unit).daysBetween(7).nextActivation(NEVER).repairParallelism(RepairParallelism.DATACENTER_AWARE)
+        .intensity(0.75).creationTime(T).owner(owner).segmentCountPerNode(16);
+  }
+
+  public static void main(String[] a) throws Exception {
+    CqlSession s = CqlSession.builder().addContactPoint(new InetSocketAddress("127.0.0.1", Integer.parseInt(a[0]))).withLocalDatacenter("dc1").withKeyspace(a[1]).build();
+    CassandraRepairUnitDao units = new CassandraRepairUnitDao(45, s);
+    CassandraEventsDao events = new CassandraEventsDao(s);
+    CassandraRepairScheduleDao schedules = new CassandraRepairScheduleDao(units, s);
+    CassandraClusterDao clusters = new CassandraClusterDao(schedules, units, events, s, new ObjectMapper());
+    CassandraRepairSegmentDao segments = new CassandraRepairSegmentDao(new CassandraConcurrencyDao(Version.parse("4.1.0"), UUID.randomUUID(), s), units, s);
+    CassandraRepairRunDao runs = new CassandraRepairRunDao(units, clusters, segments, s, new ObjectMapper());
+
+    // Clusters.
+    clusters.addCluster(Cluster.builder().withName("full").withSeedHosts(Set.of("127.0.0.1", "127.0.0.2")).withState(Cluster.State.ACTIVE)
+        .withPartitioner("org.apache.cassandra.dht.Murmur3Partitioner").withLastContact(LocalDate.of(2026, 1, 2)).withJmxPort(7100)
+        .withJmxCredentials(JmxCredentials.builder().withUsername("a user").withPassword("a password").build()).build());
+    clusters.addCluster(Cluster.builder().withName("bare").withSeedHosts(Set.of("127.0.0.3")).withState(Cluster.State.UNREACHABLE)
+        .withPartitioner("org.apache.cassandra.dht.RandomPartitioner").withLastContact(LocalDate.of(2026, 1, 3)).build());
+
+    // Units.
+    UUID full = units.addRepairUnit(unit("full", "ks_full", false, false)).getId();
+    UUID incremental = units.addRepairUnit(unit("full", "ks_incremental", true, false).nodes(Set.of("h2", "h1")).repairThreadCount(1)).getId();
+    UUID subrange = units.addRepairUnit(unit("full", "ks_subrange", true, true).datacenters(Set.of("dc2", "dc1"))).getId();
+    UUID blacklist = units.addRepairUnit(unit("bare", "ks_blacklist", false, false).columnFamilies(Set.of()).blacklistedTables(Set.of("b2", "b1"))).getId();
+    UUID[] unitOf = {full, incremental, subrange, blacklist};
+
+    // One run in every state, each with a segment in every state.
+    int i = 0;
+    for (RepairRun.RunState state : RepairRun.RunState.values()) {
+      UUID u = unitOf[i % 4];
+      RepairRun.Builder b = RepairRun.builder(i % 4 == 3 ? "bare" : "full", u).intensity(0.5 + i / 100.0).segmentCount(4)
+          .repairParallelism(RepairParallelism.values()[i % 3]).cause("cause " + state).owner("owner " + state).lastEvent("event " + state)
+          .creationTime(T.plusMinutes(i)).tables(Set.of("t2", "t1")).adaptiveSchedule(i % 2 == 0).runState(state);
+      if (state != RepairRun.RunState.NOT_STARTED) b.startTime(T.plusHours(1));
+      if (state == RepairRun.RunState.PAUSED) b.pauseTime(T.plusHours(2));
+      if (state.isTerminated()) b.endTime(T.plusHours(3));
+      List<RepairSegment.Builder> l = new ArrayList<>();
+      for (RepairSegment.State ss : RepairSegment.State.values())
+        l.add(segment(u, 100 * ss.ordinal(), 1 + ss.ordinal() % 2, Map.of("h1", "dc1", "h2", "dc2")));
+      RepairRun run = runs.addRepairRun(b, l);
+      for (RepairSegment x : segments.getRepairSegmentsForRun(run.getId())) {
+        RepairSegment.State ss = RepairSegment.State.values()[x.getStartToken().intValue() / 100];
+        if (ss == RepairSegment.State.NOT_STARTED) continue;
+        RepairSegment.Builder sb = x.with().withState(ss).withCoordinatorHost("h1").withFailCount(ss.ordinal())
+            .withHostID(UUID.fromString("50554d6e-29bb-11e5-b345-feff819cdc9f")).withStartTime(T.plusMinutes(70));
+        if (ss == RepairSegment.State.DONE) sb.withEndTime(T.plusMinutes(75));
+        segments.updateRepairSegmentUnsafe(sb.withId(x.getId()).build());
+      }
+      i++;
+    }
+    runs.addRepairRun(RepairRun.builder("bare", blacklist).intensity(1).segmentCount(0).repairParallelism(RepairParallelism.PARALLEL)
+        .creationTime(T.plusHours(1)).tables(Set.of()), List.of());
+
+    // Schedules.
+    UUID done = runs.getRepairRunsWithState(RepairRun.RunState.DONE).iterator().next().getId();
+    schedules.addRepairSchedule(schedule(full, "active").runHistory(ImmutableList.of(done)).lastRun(done));
+    schedules.addRepairSchedule(schedule(incremental, "paused").state(RepairSchedule.State.PAUSED).pauseTime(T.plusHours(1)));
+    schedules.addRepairSchedule(schedule(subrange, "adaptive").adaptive(true).percentUnrepairedThreshold(15));
+
+    // What Go does not read.
+    events.addEventSubscription(new DiagEventSubscription(Optional.of(UUID.randomUUID()), "full", Optional.of("a description"), Set.of("h1", "h2"), Set.of("e1", "e2"), true, "a.logger", "http://127.0.0.1/"));
+    new CassandraSnapshotDao(s).saveSnapshot(Snapshot.builder().withClusterName("full").withName("a snapshot").withOwner("an owner").withCause("a cause").withCreationDate(T).build());
+
+    // The answers.
+    Thread.sleep(11000); // Reaper caches the clusters for 10 s
+    List<String> paths = new ArrayList<>(List.of("/cluster", "/cluster?seedHost=127.0.0.3",
+        "/repair_run", "/repair_run?state=RUNNING,DONE", "/repair_run?cluster_name=bare", "/repair_run?keyspace_name=ks_full", "/repair_run?limit=3",
+        "/repair_run/cluster/full", "/repair_run/cluster/bare", "/repair_schedule", "/repair_schedule?clusterName=full&keyspace=ks_subrange", "/repair_schedule/cluster/full"));
+    for (String c : List.of("full", "bare"))
+      for (RepairRun r : runs.getRepairRunsForCluster(c, Optional.empty())) paths.addAll(List.of("/repair_run/" + r.getId(), "/repair_run/" + r.getId() + "/segments"));
+    for (RepairSchedule r : schedules.getAllRepairSchedules()) paths.add("/repair_schedule/" + r.getId());
+    List<String> answers = new ArrayList<>();
+    for (String path : paths) {
+      HttpResponse<String> r = HttpClient.newHttpClient().send(HttpRequest.newBuilder(URI.create(a[2] + path)).build(), HttpResponse.BodyHandlers.ofString());
+      ObjectNode o = JSON.createObjectNode().put("path", path).put("status", r.statusCode());
+      try { o.set("body", JSON.readTree(r.body())); } catch (Exception e) { o.put("body", r.body()); }
+      answers.add(JSON.writeValueAsString(o));
+    }
+    Files.write(Path.of(a[3], "api.jsonl"), answers);
+
+    // The rows.
+    for (String table : List.of("cluster", "repair_unit_v1", "repair_run", "repair_run_by_cluster_v2", "repair_run_by_unit", "repair_schedule_v1",
+        "repair_schedule_by_cluster_and_keyspace", "diagnostic_event_subscription", "snapshot")) {
+      List<String> l = new ArrayList<>();
+      for (Row r : s.execute("SELECT JSON * FROM " + table)) l.add(r.getString(0));
+      Files.write(Path.of(a[3], table + ".jsonl"), l);
+    }
+    s.close();
+  }
+}

@@ -1,0 +1,1 @@
+{"id": "a86bc436-a0bc-45ea-b635-c71d8090abb6", "cluster": "full", "description": "a description", "events": ["e1", "e2"], "export_file_logger": "a.logger", "export_http_endpoint": "http://127.0.0.1/", "export_sse": true, "nodes": ["h1", "h2"]}
