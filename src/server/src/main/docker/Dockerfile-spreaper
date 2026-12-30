@@ -96,7 +96,7 @@ RUN apk add --update \
     bash \
     curl \
     py3-requests \
-  && apk upgrade --no-cache openssl \
+  && apk upgrade --no-cache \
   && rm -rf /var/cache/apk/*
 
 

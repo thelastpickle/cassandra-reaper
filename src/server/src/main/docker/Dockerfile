@@ -95,7 +95,7 @@ ENV REAPER_SEGMENT_COUNT_PER_NODE=64 \
 
 RUN apk add --update \
     bash curl \
-  && apk upgrade --no-cache openssl \
+  && apk upgrade --no-cache \
   && rm -rf /var/cache/apk/*
 
 ADD src/server/src/main/docker/cassandra-reaper.yml /etc/cassandra-reaper/cassandra-reaper.yml
