@@ -881,7 +881,8 @@ func TestSchedulingManager_manageScheduleSideEffectsGoExtra(t *testing.T) {
 		unrepaired = "DEBUG Current unrepaired percent for schedule SCHEDULE is 10 and threshold is 5"
 		shouldRun  = "INFO repair unit 'UNIT' should be repaired based on RepairSchedule with id 'SCHEDULE'"
 	)
-	checked := []string{"GetRepairUnit", unrepaired}
+	// Java: DateTime.now().minusMinutes(..), for the metrics it reads
+	checked := []string{"GetRepairUnit", "clock", unrepaired}
 	due := slices.Concat(checked, []string{"clock", shouldRun, "GetRepairRunsForUnit"})
 	moved := slices.Concat(due, []string{"UpdateRepairSchedule"})
 	registered := slices.Concat(moved, []string{"GetCluster", "RegisterRepairRun"})
@@ -916,7 +917,7 @@ func TestSchedulingManager_manageScheduleSideEffectsGoExtra(t *testing.T) {
 		{name: "deleted, although due", in: -time.Minute, state: core.ScheduleStateDeleted,
 			events: checked, err: "illegal schedule state in call to manageSchedule(..): DELETED"},
 		{name: "not due, under the threshold", in: time.Hour, threshold: 11,
-			events: []string{"GetRepairUnit", "DEBUG Current unrepaired percent for schedule SCHEDULE is 10 and threshold is 11",
+			events: []string{"GetRepairUnit", "clock", "DEBUG Current unrepaired percent for schedule SCHEDULE is 10 and threshold is 11",
 				"clock"},
 			remembered: true},
 		{name: "not due, last run read fails", in: time.Hour, fail: "GetRepairRun",

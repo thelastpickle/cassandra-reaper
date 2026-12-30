@@ -18,3 +18,9 @@ with `034_init_reaper_db.cql`:
 Traced with `nodetool settraceprobability 1`: every batch of `CassandraRepairRunDao` runs at
 LOCAL_ONE, although its statements are prepared at QUORUM; the reads of `repair_run` and
 `updateRepairRun(run, false)` run at QUORUM, everything else at LOCAL_ONE.
+
+`ScheduleRows.java.txt` does the same for repair schedules and percent repaired (`ScheduleRows <port>
+<keyspace> <directory of the rows>`): `repair_schedule_v1.jsonl`,
+`repair_schedule_by_cluster_and_keyspace.jsonl`, `percent_repaired_by_schedule.jsonl` (without `ts`,
+the real time) and `schedule-behaviour.txt`. Traced: `repair_schedule_v1` is written and read by id at
+QUORUM, everything else at LOCAL_ONE.

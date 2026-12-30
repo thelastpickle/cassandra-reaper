@@ -1,0 +1,4 @@
+{"cluster_name": "c1", "repair_schedule_id": "50554d6e-29bb-11e5-b345-feff819cdc9f", "time_bucket": "202601020330", "node": "n1", "keyspace_name": "ks", "percent_repaired": 12, "table_name": "t"}
+{"cluster_name": "c1", "repair_schedule_id": "50554d6e-29bb-11e5-b345-feff819cdc9f", "time_bucket": "202601020310", "node": "n1", "keyspace_name": "ks", "percent_repaired": 11, "table_name": "t"}
+{"cluster_name": "c1", "repair_schedule_id": "50554d6e-29bb-11e5-b345-feff819cdc9f", "time_bucket": "202601020300", "node": "n1", "keyspace_name": "ks", "percent_repaired": 10, "table_name": "t"}
+{"cluster_name": "c1", "repair_schedule_id": "50554d6e-29bb-11e5-b345-feff819cdc9f", "time_bucket": "202601020300", "node": "n2", "keyspace_name": "ks", "percent_repaired": 20, "table_name": "t"}

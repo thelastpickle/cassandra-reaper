@@ -228,19 +228,10 @@ func runLists(ctx context.Context, t *testing.T, b Backend) {
 	wantRuns(t, "GetRepairRunsForUnit of no unit", got, err)
 }
 
-// wantSameRuns checks a list of runs in any order.
+// wantSameRuns checks a list of runs, in any order.
 func wantSameRuns(t *testing.T, name string, got []core.RepairRun, err error, want ...core.RepairRun) {
 	t.Helper()
-	byID := func(runs []core.RepairRun) map[core.UUID]core.RepairRun {
-		m := map[core.UUID]core.RepairRun{}
-		for _, r := range runs {
-			m[r.ID] = r
-		}
-		return m
-	}
-	if err != nil || len(got) != len(want) || !reflect.DeepEqual(byID(got), byID(want)) {
-		t.Errorf("%s = %+v, %v; want %+v", name, got, err, want)
-	}
+	wantSame(t, name, func(r core.RepairRun) core.UUID { return r.ID }, got, err, want)
 }
 
 func runWithState(ctx context.Context, t *testing.T, b Backend) {
@@ -301,7 +292,7 @@ func runDelete(ctx context.Context, t *testing.T, b Backend) {
 	if err != nil || !ok || got.ID != gone.ID {
 		t.Fatalf("DeleteRepairRun = %+v, %v, %v", got, ok, err)
 	}
-	if asStored := reflect.DeepEqual(got, gone); asStored != b.Behaviour.ReturnsRunAsStored || !asStored && got.RunState != core.RunStateDeleted {
+	if asStored := reflect.DeepEqual(got, gone); asStored != b.Behaviour.ReturnsDeletedAsStored || !asStored && got.RunState != core.RunStateDeleted {
 		t.Errorf("deleted run returned as %+v, from %+v", got, gone)
 	}
 	wantNoRun(ctx, t, b, gone.ID)

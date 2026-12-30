@@ -1,9 +1,7 @@
 package cassandra
 
 import (
-	"bytes"
 	"context"
-	"log/slog"
 	"math/big"
 	"os"
 	"path/filepath"
@@ -83,6 +81,16 @@ func runRows(t *testing.T, lines []string, causes map[string]string) map[string]
 	return rows
 }
 
+// capturedLines are the rows of table that Java wrote.
+func capturedLines(t *testing.T, table string) []string {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join("testdata", "java-dao", table+".jsonl"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return strings.Split(strings.TrimSpace(string(b)), "\n")
+}
+
 func selectLines(t *testing.T, session *gocql.Session, table string) []string {
 	t.Helper()
 	iter := session.Query("SELECT JSON * FROM " + table).Iter()
@@ -134,16 +142,9 @@ func TestRepairRunDAO_rowsAsJava(t *testing.T) {
 		t.Fatalf("UpdateRepairRunKeepingState = %v, %v", ok, err)
 	}
 
-	captured := func(table string) []string {
-		b, err := os.ReadFile(filepath.Join("testdata", "java-dao", table+".jsonl"))
-		if err != nil {
-			t.Fatal(err)
-		}
-		return strings.Split(strings.TrimSpace(string(b)), "\n")
-	}
-	javaCauses, goCauses := runCauses(t, captured("repair_run")), runCauses(t, selectLines(t, d.session, "repair_run"))
+	javaCauses, goCauses := runCauses(t, capturedLines(t, "repair_run")), runCauses(t, selectLines(t, d.session, "repair_run"))
 	for _, table := range []string{"repair_run", "repair_run_by_cluster_v2", "repair_run_by_unit"} {
-		want, got := runRows(t, captured(table), javaCauses), runRows(t, selectLines(t, d.session, table), goCauses)
+		want, got := runRows(t, capturedLines(t, table), javaCauses), runRows(t, selectLines(t, d.session, table), goCauses)
 		if len(want) < 7 || len(got) != len(want) {
 			t.Errorf("%s: %d rows, Java %d", table, len(got), len(want))
 		}
@@ -206,10 +207,7 @@ func TestBatchParts(t *testing.T) {
 func TestRepairRunDAO_oddRows(t *testing.T) {
 	d := newDAOs(t)
 	ctx := context.Background()
-	var log bytes.Buffer
-	before := slog.Default()
-	slog.SetDefault(slog.New(slog.NewTextHandler(&log, nil)))
-	t.Cleanup(func() { slog.SetDefault(before) })
+	log := captureLog(t)
 
 	missing, zombie, bare := core.NewTimeUUID(), core.NewTimeUUID(), core.NewTimeUUID()
 	mustExec(t, d.session, "INSERT INTO repair_run(id, segment_id, segment_state) VALUES (?, now(), 0)", gocql.UUID(zombie))
@@ -230,7 +228,7 @@ func TestRepairRunDAO_oddRows(t *testing.T) {
 	if ok, err := d.runs.UpdateRepairRunLastEvent(ctx, zombie, "x"); err != nil || ok {
 		t.Errorf("last event of a zombie segment: %v, %v; want false", ok, err)
 	}
-	if log.Len() != 0 {
+	if strings.Contains(log.String(), repairRunDaoLogger) {
 		t.Errorf("logged %s", log.String())
 	}
 	if _, ok, err := d.runs.DeleteRepairRun(ctx, zombie); err != nil || ok {

@@ -22,13 +22,16 @@ import (
 
 // daoTables are the tables that daoSession creates.
 var daoTables = []string{"cluster", "repair_unit_v1", "repair_run", "repair_run_by_cluster_v2", "repair_run_by_unit",
+	"repair_schedule_v1", "repair_schedule_by_cluster_and_keyspace", "percent_repaired_by_schedule",
 	"diagnostic_event_subscription"}
 
 // daoSession opens a session on a new keyspace that holds daoTables, and their indexes, as Java's
 // script creates them.
 func daoSession(t *testing.T) *gocql.Session {
 	t.Helper()
-	session, err := NewSession(nodeConfig(t), SessionOptions{SessionName: "main-test", Keyspace: cassandratest.Keyspace(t)})
+	cfg := nodeConfig(t)
+	cfg.RequestTimeout = 30 * time.Second // a busy machine takes seconds to create a table
+	session, err := NewSession(cfg, SessionOptions{SessionName: "main-test", Keyspace: cassandratest.Keyspace(t)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -132,6 +135,7 @@ type daos struct {
 	clusters  *ClusterDAO
 	segments  *RepairSegmentDAO
 	runs      *RepairRunDAO
+	stored    *RepairScheduleDAO // schedules are the fake that clusters uses
 }
 
 // javaDefaultTimeout is the hangingRepairTimeoutMins of the Java capture.
@@ -145,15 +149,17 @@ func newDAOs(t *testing.T) daos {
 	d.clusters = NewClusterDAO(d.schedules, d.units, d.session, d.clock)
 	d.segments = NewRepairSegmentDAO(d.session)
 	d.runs = NewRepairRunDAO(d.units, d.clusters, d.segments, d.session)
+	d.stored = NewRepairScheduleDAO(d.units, d.session)
 	return d
 }
 
 func (d daos) backend() storagetest.Backend {
 	return storagetest.Backend{
-		Clusters: d.clusters, Units: d.units, Runs: d.runs,
+		Clusters: d.clusters, Units: d.units, Runs: d.runs, Schedules: d.stored,
 		ExpireCaches: func() { d.clock.Advance(time.Minute) },
 		Behaviour: storagetest.Behaviour{MissingCluster: "no such cluster: ", MissingUnit: "No repair unit exists for ",
-			WritesMissingRuns: true, KeepsState: true, DeletesBusyRuns: true, ReturnsRunAsStored: true},
+			WritesMissingRuns: true, KeepsState: true, DeletesBusyRuns: true, ReturnsDeletedAsStored: true,
+			WritesMissingSchedules: true, DropsRunHistory: true},
 	}
 }
 
@@ -162,6 +168,7 @@ func TestSuite(t *testing.T) {
 	t.Run("cluster", func(t *testing.T) { storagetest.TestClusterDAO(t, b) })
 	t.Run("repair unit", func(t *testing.T) { storagetest.TestRepairUnitDAO(t, b) })
 	t.Run("repair run", func(t *testing.T) { storagetest.TestRepairRunDAO(t, b) })
+	t.Run("repair schedule", func(t *testing.T) { storagetest.TestRepairScheduleDAO(t, b) })
 }
 
 func buildCluster(t *testing.T, b core.ClusterBuilder) core.Cluster {

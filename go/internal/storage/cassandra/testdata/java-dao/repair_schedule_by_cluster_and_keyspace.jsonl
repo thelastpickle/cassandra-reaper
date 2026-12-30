@@ -1,0 +1,9 @@
+{"cluster_name": "c1", "keyspace_name": "ks1", "repair_schedule_id": "37809e90-0444-11f2-8d3c-db6f35a2a554"}
+{"cluster_name": " ", "keyspace_name": "ks2", "repair_schedule_id": "37829a60-0444-11f2-8d3c-db6f35a2a554"}
+{"cluster_name": "c1", "keyspace_name": " ", "repair_schedule_id": "37809e90-0444-11f2-8d3c-db6f35a2a554"}
+{"cluster_name": "c1", "keyspace_name": " ", "repair_schedule_id": "37829a60-0444-11f2-8d3c-db6f35a2a554"}
+{"cluster_name": "c2", "keyspace_name": "ks1", "repair_schedule_id": "378384c0-0444-11f2-8d3c-db6f35a2a554"}
+{"cluster_name": "c2", "keyspace_name": " ", "repair_schedule_id": "378384c0-0444-11f2-8d3c-db6f35a2a554"}
+{"cluster_name": "c1", "keyspace_name": "ks2", "repair_schedule_id": "37829a60-0444-11f2-8d3c-db6f35a2a554"}
+{"cluster_name": " ", "keyspace_name": "ks1", "repair_schedule_id": "37809e90-0444-11f2-8d3c-db6f35a2a554"}
+{"cluster_name": " ", "keyspace_name": "ks1", "repair_schedule_id": "378384c0-0444-11f2-8d3c-db6f35a2a554"}

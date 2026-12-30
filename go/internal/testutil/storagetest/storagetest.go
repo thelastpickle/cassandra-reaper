@@ -16,9 +16,10 @@ import (
 // Backend is one storage backend under test. A suite only relies on the rows it writes, so the
 // backend may hold others.
 type Backend struct {
-	Clusters storage.ClusterDAO
-	Units    storage.RepairUnitDAO
-	Runs     storage.RepairRunDAO
+	Clusters  storage.ClusterDAO
+	Units     storage.RepairUnitDAO
+	Runs      storage.RepairRunDAO
+	Schedules storage.RepairScheduleDAO
 	// ExpireCaches makes the next read see every write; nil when nothing is cached.
 	ExpireCaches func()
 	Behaviour    Behaviour
@@ -42,8 +43,14 @@ type Behaviour struct {
 	KeepsState bool
 	// DeletesBusyRuns: DeleteRepairRun deletes a run with RUNNING segments too.
 	DeletesBusyRuns bool
-	// ReturnsRunAsStored: DeleteRepairRun returns the run as it was, not as DELETED.
-	ReturnsRunAsStored bool
+	// ReturnsDeletedAsStored: DeleteRepairRun and DeleteRepairSchedule return what they deleted as
+	// it was, not as DELETED.
+	ReturnsDeletedAsStored bool
+	// WritesMissingSchedules: UpdateRepairSchedule adds a schedule that is not stored instead of
+	// returning false.
+	WritesMissingSchedules bool
+	// DropsRunHistory: the run history of a schedule is not stored.
+	DropsRunHistory bool
 }
 
 const partitioner = "org.apache.cassandra.dht.Murmur3Partitioner"
@@ -86,6 +93,21 @@ func wantMissing(t *testing.T, err error, text string) {
 	t.Helper()
 	if !errors.Is(err, storage.ErrNotFound) || err.Error() != text {
 		t.Errorf("err = %v, want the NotFoundError %q", err, text)
+	}
+}
+
+// wantSame checks that got, in any order, is want.
+func wantSame[T any](t *testing.T, name string, id func(T) core.UUID, got []T, err error, want []T) {
+	t.Helper()
+	byID := func(list []T) map[core.UUID]T {
+		m := map[core.UUID]T{}
+		for _, v := range list {
+			m[id(v)] = v
+		}
+		return m
+	}
+	if err != nil || len(got) != len(want) || !reflect.DeepEqual(byID(got), byID(want)) {
+		t.Errorf("%s = %+v, %v; want %+v", name, got, err, want)
 	}
 }
 
