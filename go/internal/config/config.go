@@ -10,7 +10,8 @@ import (
 // DatacenterAvailability mirrors ReaperApplicationConfiguration.DatacenterAvailability.
 type DatacenterAvailability string
 
-// DatacenterAvailability values. FromYAML accepts all four; RGO-03 refuses EACH and SIDECAR.
+// DatacenterAvailability values. FromYAML accepts all four; Validate refuses EACH and SIDECAR
+// without Cassandra storage.
 const (
 	DatacenterAvailabilityAll     DatacenterAvailability = "ALL"
 	DatacenterAvailabilityLocal   DatacenterAvailability = "LOCAL"

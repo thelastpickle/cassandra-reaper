@@ -355,18 +355,20 @@ func TestClusterFacadeConfig_fromConfig(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := management.ClusterFacadeConfig{DatacenterAvailability: cfg.DatacenterAvailability, ClusterTimeoutInDays: 7}
-	if got := clusterFacadeConfig(cfg, nil); got != want {
+	if got := clusterFacadeConfig(cfg, nil, core.Node{}); got != want {
 		t.Errorf("env defaults: %+v, want %+v", got, want)
 	}
 	cfg.ClusterTimeoutInDays = 3
 	cfg.DatacenterAvailability = config.DatacenterAvailabilityEach
 	want = management.ClusterFacadeConfig{DatacenterAvailability: config.DatacenterAvailabilityEach, ClusterTimeoutInDays: 3}
-	if got := clusterFacadeConfig(cfg, nil); got != want {
+	if got := clusterFacadeConfig(cfg, nil, core.Node{}); got != want {
 		t.Errorf("configured: %+v, want %+v", got, want)
 	}
 	shared := &sharedStore{}
 	want.Operations = shared
-	if got := clusterFacadeConfig(cfg, shared); got != want {
+	cfg.EnforcedLocalNode = "10.0.0.7"
+	want.EnforcedLocalNode, want.LocalNode = "10.0.0.7", "10.0.0.8"
+	if got := clusterFacadeConfig(cfg, shared, core.Node{Hostname: "10.0.0.8"}); got != want {
 		t.Errorf("shared storage: %+v, want %+v", got, want)
 	}
 }

@@ -62,6 +62,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/thelastpickle/cassandra-reaper/go/internal/config"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/core"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/logging"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/management"
@@ -467,8 +468,10 @@ func (r *SegmentRunner) tryRunRepair(ctx context.Context, segment *core.RepairSe
 	r.condition.Lock()
 	defer r.condition.Unlock()
 
-	// dropped: SIDECAR is refused at startup (RGO-03), so the coordinator is always the proxy's host.
 	coordinatorHost := coordinator.GetHost()
+	if r.appCtx.Config.DatacenterAvailability == config.DatacenterAvailabilitySidecar {
+		coordinatorHost = r.appCtx.LocalNode.Hostname
+	}
 	started, err := segment.With().
 		WithState(core.SegmentStateStarted).
 		WithCoordinatorHost(coordinatorHost).

@@ -10,12 +10,12 @@ the run history.
 
 Drop-in conditions (both are the spec's deployment scope, not operator changes):
 
-- `spec.reaper.storageType: local`. The operator's default is `cassandra`, which Go refuses
-  (`REAPER_STORAGE_TYPE=cassandra`). Local storage makes the operator create a StatefulSet with a
+- `spec.reaper.storageType: local`. The operator's default is `cassandra`, which Go
+  supports but this check does not cover. Local storage makes the operator create a StatefulSet with a
   PVC at `/var/lib/cassandra-reaper/storage` (SQLite `reaper.db`).
 - `spec.reaper.deploymentMode: SINGLE`, or a single DC. With `PER_DC` and more than one DC the
-  operator sets `REAPER_DATACENTER_AVAILABILITY=EACH`, which needs one Reaper per DC; Go refuses
-  it (single instance only).
+  operator sets `REAPER_DATACENTER_AVAILABILITY=EACH`, which needs one Reaper per DC on
+  Cassandra storage: Go supports it, and this check does not cover it.
 
 `spec.reaper.httpManagement.enabled: true` is needed as well (Go has no JMX); the operator's
 own fixtures set it.

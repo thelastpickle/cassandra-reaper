@@ -12,7 +12,7 @@ package service
 // managementConnectionFactory          | ManagementConnectionFactory  |
 // config                               | Config                       |
 // metricRegistry (new MetricRegistry)  | Metrics                      | metrics.NewNoop() until RGO-41's registry.
-// localNodeAddress, getLocalNodeAddress| (none)                       | dropped: SIDECAR only, refused at startup (RGO-03).
+// localNodeAddress, getLocalNodeAddress| LocalNode                    | With the cluster, MetricsService.localClusterName in Java. The zero Node outside SIDECAR.
 // REAPER_INSTANCE_ADDRESS              | (none yet)                   | Added with its first user.
 // (ClusterFacade.create(context))      | ClusterFacade                | One facade built at wiring; Java creates one per use.
 // (DateTime.now())                     | Clock                        | Injected so tests control time (porting rule 4).
@@ -55,6 +55,7 @@ type AppContext struct {
 	ClusterFacade               ClusterFacade
 	Metrics                     metrics.Registry
 	Clock                       Clock
+	LocalNode                   core.Node // the local node and its cluster, in SIDECAR only
 	RepairManager               *RepairManager
 	SchedulingManager           RepairRunCompletionListener
 }
@@ -102,6 +103,7 @@ type ClusterFacade interface {
 	GetKeyspaces(ctx context.Context, cluster core.Cluster) ([]string, error)
 	GetEndpointToHostID(ctx context.Context, cluster core.Cluster) (map[string]string, error)
 	TokenRangeToEndpoint(ctx context.Context, cluster core.Cluster, keyspace string, segment core.Segment) []string
+	GetRangesForLocalEndpoint(ctx context.Context, cluster core.Cluster, keyspace string) ([]core.RingRange, error)
 	GetDatacenter(ctx context.Context, cluster core.Cluster, endpoint string) (string, error)
 	GetDatacenterForNode(ctx context.Context, node core.Node) (string, error)
 	GetLocalEndpoint(ctx context.Context, node core.Node) (string, error)

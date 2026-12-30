@@ -15,6 +15,7 @@ import (
 	"github.com/thelastpickle/cassandra-reaper/go/internal/api"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/auth"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/config"
+	"github.com/thelastpickle/cassandra-reaper/go/internal/core"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/logging"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/management"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/management/httpproxy"
@@ -161,9 +162,22 @@ func (a *app) start() (err error) {
 		factory = httpproxy.NewFactory(fctx, cfg.HTTPManagement, reg)
 	}
 	a.appCtx.ManagementConnectionFactory = factory
+	// Java: maybeInitializeSidecarMode, after the scheduling manager's start. Here nothing runs before
+	// the local node is known.
+	if isSidecar(cfg) {
+		if a.appCtx.LocalNode, err = a.findLocalNode(context.Background(), factory); err != nil {
+			return err
+		}
+	}
 	// Java builds a ClusterFacade per caller (ClusterFacade.create(context)); one per process
 	// shares its caches, as Java's static ones are.
-	a.appCtx.ClusterFacade = management.NewClusterFacade(clusterFacadeConfig(cfg, a.store), factory, a.store.ClusterDao(), clock)
+	a.appCtx.ClusterFacade = management.NewClusterFacade(clusterFacadeConfig(cfg, a.store, a.appCtx.LocalNode), factory, a.store.ClusterDao(), clock)
+
+	if isSidecar(cfg) {
+		if err := a.registerSidecarCluster(context.Background()); err != nil {
+			return err
+		}
+	}
 
 	// Java: context.repairManager = RepairManager.create(...)
 	a.repairManager = service.NewRepairManagerFromContext(a.appCtx,
@@ -217,15 +231,15 @@ func (a *app) start() (err error) {
 		a.asm.Start(context.Background())
 	}
 
-	// Java: maybeInitializeSidecarMode, and the two checkStates refusing SIDECAR and EACH
-	// without distributed storage: config.Validate (RGO-03) already refused both at startup.
+	// Java: the two checkStates refusing SIDECAR and EACH without distributed storage:
+	// config.Validate already refused both.
 	logger.Info("resuming pending repair runs")
 
 	loopCtx, stopLoops := context.WithCancel(context.Background())
 	a.stopLoops = stopLoops
 	// SIDECAR mode must be distributed. ALL, EACH and LOCAL are lazy: the heart waits until it sees
 	// several instances.
-	a.appCtx.IsDistributed.Store(cfg.DatacenterAvailability == config.DatacenterAvailabilitySidecar)
+	a.appCtx.IsDistributed.Store(isSidecar(cfg))
 	// Java: scheduleRepairManager.
 	a.loops.Go(func() { a.resumeLoop(loopCtx) })
 	// Java: scheduleHeartbeat.
@@ -418,12 +432,14 @@ func (a *app) stopAll(ctx context.Context) error {
 	return errors.Join(errs...)
 }
 
-// clusterFacadeConfig is what the cluster facade reads of cfg and store (Java's ClusterFacade reads
+// clusterFacadeConfig is what the cluster facade reads of cfg, store and the local node (Java's ClusterFacade reads
 // context.config). A clusterTimeoutInDays of 0 takes the facade's fallback of 7.
-func clusterFacadeConfig(cfg *config.Config, store storage.Store) management.ClusterFacadeConfig {
+func clusterFacadeConfig(cfg *config.Config, store storage.Store, localNode core.Node) management.ClusterFacadeConfig {
 	facade := management.ClusterFacadeConfig{
 		DatacenterAvailability: cfg.DatacenterAvailability,
 		ClusterTimeoutInDays:   cfg.ClusterTimeoutInDays,
+		EnforcedLocalNode:      cfg.EnforcedLocalNode,
+		LocalNode:              localNode.Hostname,
 	}
 	if distributed, ok := storage.AsDistributed(store); ok {
 		facade.Operations = distributed.OperationsDao()

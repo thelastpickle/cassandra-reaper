@@ -13,6 +13,7 @@ import (
 	"github.com/thelastpickle/cassandra-reaper/go/internal/config"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/core"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/management"
+	"github.com/thelastpickle/cassandra-reaper/go/internal/testutil"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/testutil/enginetest"
 )
 
@@ -193,6 +194,7 @@ func TestHeart_compactionStatsGoExtra(t *testing.T) {
 		t.Run(fmt.Sprint(tc.availability, tc.distributed), func(t *testing.T) {
 			checkNoGoroutineLeak(t)
 			ctx, sched := heartFixture(t)
+			ctx.LocalNode = core.Node{ClusterName: "test", Hostname: "127.0.0.1"} // read in SIDECAR only
 			fc := testFacade(t, ctx)
 			stubLiveNodes(fc, "127.0.0.1")
 			heartStubMetrics(fc, func() {}, heartByHost)
@@ -594,5 +596,75 @@ func TestHeart_lateNodeStillCollectedGoExtra(t *testing.T) {
 	}
 	if heart.lastPercentRepairedBeat.Load() == initial {
 		t.Error("the beat timestamp was not set after the beat")
+	}
+}
+
+// In SIDECAR a beat collects the metrics of the local node only, for the schedules of its cluster,
+// whatever other clusters the storage holds. The percent repaired waits for its interval.
+//
+// Java: Heart.updateMetricsForCollocatedModes, which takes the storage's first cluster
+func TestHeart_sidecarLocalNodeGoExtra(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	ctx, sched := heartFixture(t)
+	other := enginetest.AddCluster(t, ctx.Storage, "another")
+	otherSched := heartAddSchedule(t, ctx, enginetest.AddRepairUnit(t, ctx.Storage, other, "ks",
+		enginetest.UnitTables("t1"), enginetest.UnitIncremental(true)))
+	ctx.Config.DatacenterAvailability = config.DatacenterAvailabilitySidecar
+	ctx.Config.PercentRepairedCheckIntervalMinutes = 10
+	ctx.IsDistributed.Store(true)
+	ctx.LocalNode = core.Node{ClusterName: "test", Hostname: "127.0.0.2"}
+	fc := testFacade(t, ctx)
+	stubLiveNodes(fc, "127.0.0.1", "127.0.0.2")
+	heartStubMetrics(fc, func() {}, heartByHost)
+	fc.ListCompactionStatsDirectFn = func(context.Context, core.Node) (core.CompactionStats, error) {
+		return core.CompactionStats{ActiveCompactions: []core.Compaction{}}, nil
+	}
+	f := distribute(ctx, 1)
+	heart := NewHeart(ctx)
+	defer heart.Close()
+	beat := func() {
+		t.Helper()
+		heartBeat(t, heart)
+		testutil.Eventually(t, func() bool { return !heart.isCurrentlyUpdatingNodeMetrics() }, 5*time.Second, "the beat did not end")
+	}
+	for range 2 {
+		beat()
+	}
+	if len(f.operations) != 2 || !strings.HasPrefix(f.operations[0], "test compaction 127.0.0.2 ") || f.operations[1] != f.operations[0] {
+		t.Errorf("stored operations = %q, want the local node's at each beat", f.operations)
+	}
+	if got, want := heartStored(ctx, sched), []core.PercentRepairedMetric{heartWant(sched, "127.0.0.2", "t1", 55)}; !slices.Equal(got, want) {
+		t.Errorf("percent repaired = %+v, want %+v", got, want)
+	}
+	if got := ctx.Storage.GetPercentRepairedMetrics("another", otherSched.ID, 0); len(got) != 0 {
+		t.Errorf("percent repaired of another cluster = %+v, want none", got)
+	}
+	if n := fc.CallCount("CollectPercentRepairedMetrics"); n != 1 {
+		t.Errorf("percent repaired read %d times within the interval, want 1", n)
+	}
+	testClock(t, ctx).Advance(10 * time.Minute)
+	beat()
+	if n := fc.CallCount("CollectPercentRepairedMetrics"); n != 2 {
+		t.Errorf("percent repaired read %d times after the interval, want 2", n)
+	}
+	if n := fc.CallCount("GetLiveNodes"); n != 0 {
+		t.Errorf("live nodes listed %d times, want 0", n)
+	}
+}
+
+// Java: Heart.updateMetricsForCollocatedModes logs what fails at WARN.
+func TestHeart_sidecarFailsGoExtra(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	logs := repairRunnerLogs(t)
+	ctx, _ := heartFixture(t)
+	ctx.LocalNode = core.Node{ClusterName: "test", Hostname: "127.0.0.1"}
+	fc := testFacade(t, ctx)
+	heartStubMetrics(fc, func() {}, heartByHost)
+	fc.ListCompactionStatsDirectFn = func(context.Context, core.Node) (core.CompactionStats, error) {
+		return core.CompactionStats{}, errors.New("node down")
+	}
+	heartDistributed(t, ctx, config.DatacenterAvailabilitySidecar, true)
+	if got := logs.String(); strings.Count(got, "Failed metric collection during heartbeat") != 1 || !strings.Contains(got, "node down") {
+		t.Errorf("log = %s", got)
 	}
 }

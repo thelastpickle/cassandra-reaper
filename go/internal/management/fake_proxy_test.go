@@ -14,31 +14,32 @@ import (
 type scriptedProxy struct {
 	CassandraManagementProxy
 
-	host            string
-	untranslated    string
-	untranslatedErr error
-	clusterName     string
-	partitioner     string
-	partitionerErr  error
-	liveNodes       []string
-	liveNodesErr    error
-	nodesStatus     view.NodesStatus
-	version         string
-	tokens          []*big.Int
-	rangeMap        RangeToEndpoints
-	rangeMapErr     error
-	tables          []core.Table
-	tablesErr       error
-	tablesByKs      map[string][]string
-	keyspaces       []string
-	hostIDs         map[string]string
-	localEndpoint   string
-	datacenters     map[string]string
-	datacenterErr   error
-	tokenToEndpoint map[string]string
-	pending         int
-	pendingErr      error
-	compactions     []map[string]string
+	host             string
+	untranslated     string
+	untranslatedErr  error
+	clusterName      string
+	partitioner      string
+	partitionerErr   error
+	liveNodes        []string
+	liveNodesErr     error
+	nodesStatus      view.NodesStatus
+	version          string
+	tokens           []*big.Int
+	rangeMap         RangeToEndpoints
+	rangeMapErr      error
+	tables           []core.Table
+	tablesErr        error
+	tablesByKs       map[string][]string
+	keyspaces        []string
+	hostIDs          map[string]string
+	localEndpoint    string
+	localEndpointErr error
+	datacenters      map[string]string
+	datacenterErr    error
+	tokenToEndpoint  map[string]string
+	pending          int
+	pendingErr       error
+	compactions      []map[string]string
 
 	mu    sync.Mutex
 	calls map[string]int
@@ -110,7 +111,7 @@ func (p *scriptedProxy) GetEndpointToHostID(context.Context) map[string]string {
 }
 func (p *scriptedProxy) GetLocalEndpoint(context.Context) (string, error) {
 	p.count("GetLocalEndpoint")
-	return p.localEndpoint, nil
+	return p.localEndpoint, p.localEndpointErr
 }
 func (p *scriptedProxy) GetDatacenter(_ context.Context, host string) (string, error) {
 	p.count("GetDatacenter")

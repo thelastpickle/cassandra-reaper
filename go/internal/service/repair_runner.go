@@ -13,7 +13,7 @@ package service
 // metricNameForMillisSinceLastRepair(PerKeyspace) | same                   |
 // cluster, repairUnit, repairRunDao    | same                              |
 // repairProgress, segmentsDone, segmentsTotal (float) | same (atomic.Uint32) | float32 bits: the gauges read them from other goroutines.
-// localEndpointRanges                  | (none)                            | dropped: SIDECAR only, refused at startup (RGO-03).
+// localEndpointRanges                  | localEndpointRanges               | SIDECAR only.
 // isRunning (AtomicBoolean)            | isRunning (atomic.Bool)           |
 // synchronized (this)                  | mu                                | Not reentrant: UpdateLastEvent must not be called holding it.
 // (the thread running run())           | cancelRun                         | killAndCleanupRunner cancels the current Run's context (Java interrupts its thread).
@@ -90,13 +90,13 @@ type RepairRunner struct {
 	metricNameForMillisSinceLastRepairPerKeyspace string
 	metricNameForMillisSinceLastRepair            string
 	cluster                                       core.Cluster
-	repairProgress                                atomic.Uint32 // float32 bits
-	segmentsDone                                  atomic.Uint32 // float32 bits
-	segmentsTotal                                 atomic.Uint32 // float32 bits
-	// dropped: SIDECAR only, refused at startup (RGO-03) (localEndpointRanges)
-	repairUnit   core.RepairUnit
-	isRunning    atomic.Bool
-	repairRunDao storage.RepairRunDAO
+	repairProgress                                atomic.Uint32    // float32 bits
+	segmentsDone                                  atomic.Uint32    // float32 bits
+	segmentsTotal                                 atomic.Uint32    // float32 bits
+	localEndpointRanges                           []core.RingRange // what the local node replicates; SIDECAR only
+	repairUnit                                    core.RepairUnit
+	isRunning                                     atomic.Bool
+	repairRunDao                                  storage.RepairRunDAO
 
 	// mu is Java's synchronized (this). Not reentrant.
 	mu sync.Mutex
@@ -165,7 +165,11 @@ func newRepairRunnerWithService(ctx context.Context, appCtx *AppContext, repairR
 	r.clusterName = r.cluster.Name
 	r.repairRunDao = repairRunDao
 
-	// dropped: SIDECAR only, refused at startup (RGO-03) (localEndpointRanges)
+	if appCtx.Config.DatacenterAvailability == config.DatacenterAvailabilitySidecar {
+		if r.localEndpointRanges, err = clusterFacade.GetRangesForLocalEndpoint(ctx, r.cluster, r.repairUnit.KeyspaceName); err != nil {
+			return nil, err
+		}
+	}
 
 	repairUnitClusterName := r.repairUnit.ClusterName
 	repairUnitKeyspaceName := r.repairUnit.KeyspaceName
@@ -771,8 +775,7 @@ func (r *RepairRunner) startNextSegment(ctx context.Context) error {
 
 	// We have an empty slot, so let's start new segment runner if possible.
 	log.Info("Attempting to run new segment...")
-	// dropped: SIDECAR only, refused at startup (RGO-03) (getNextFreeSegmentsForRanges)
-	nextRepairSegments, err := segmentDao.GetNextFreeSegments(ctx, r.repairRunID)
+	nextRepairSegments, err := r.nextFreeSegments(ctx)
 	if err != nil {
 		return err
 	}
@@ -825,6 +828,19 @@ func (r *RepairRunner) startNextSegment(ctx context.Context) error {
 		r.appCtx.RepairManager.scheduleRetry(r)
 	}
 	return nil
+}
+
+// nextFreeSegments returns the run's segments that may start: in SIDECAR only those within the ranges
+// that the local node replicates.
+func (r *RepairRunner) nextFreeSegments(ctx context.Context) ([]core.RepairSegment, error) {
+	if r.appCtx.Config.DatacenterAvailability != config.DatacenterAvailabilitySidecar {
+		return r.appCtx.Storage.RepairSegmentDao().GetNextFreeSegments(ctx, r.repairRunID)
+	}
+	distributed, ok := storage.AsDistributed(r.appCtx.Storage)
+	if !ok {
+		return nil, errors.New("SIDECAR needs storage that several instances share") // Java: ClassCastException
+	}
+	return distributed.GetNextFreeSegmentsForRanges(ctx, r.repairRunID, r.localEndpointRanges)
 }
 
 // chooseSegmentReadyForRepair returns the first of candidates whose nodes are ready for a repair,

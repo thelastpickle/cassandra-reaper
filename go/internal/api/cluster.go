@@ -31,6 +31,7 @@ import (
 
 	"github.com/thelastpickle/cassandra-reaper/go/internal/api/view"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/core"
+	"github.com/thelastpickle/cassandra-reaper/go/internal/logging"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/service"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/storage"
 )
@@ -429,6 +430,13 @@ func writeLocation(w http.ResponseWriter, status int, location string) {
 		w.Header().Set("Content-Length", "0")
 	}
 	w.WriteHeader(status)
+}
+
+// FindClusterWithSeedHost is findClusterWithSeedHost for the start in SIDECAR, where Java calls the
+// resource's method.
+func FindClusterWithSeedHost(ctx context.Context, app *service.AppContext, root *slog.Logger, seedHost string) (cluster core.Cluster, found bool, err error) {
+	c := &clusterResource{appCtx: app, logger: logging.Named(root, clusterResourceLogger)}
+	return c.findClusterWithSeedHost(ctx, seedHost)
 }
 
 // findClusterWithSeedHost asks the node(s) of seedHost for their cluster name, partitioner and

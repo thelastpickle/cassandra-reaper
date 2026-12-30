@@ -91,8 +91,7 @@ does:
 - **What Go needs in the file**, besides what Java needs: `httpManagement.enabled: true` (Go has
   no JMX) and, with `storageType: memory` (or `sqlite`), `persistenceStoragePath` (the directory of
   `reaper.db`). `EACH` and `SIDECAR` are refused at startup on that storage, naming the key. On
-  `storageType: cassandra` several instances may share the keyspace (see `docs/release-notes.md`);
-  `SIDECAR` does not work yet.
+  `storageType: cassandra` several instances may share the keyspace (see `docs/release-notes.md`).
 - **The environment counts only through `${…}`**, as in Dropwizard: `password:
   "${REAPER_AUTH_PASSWORD}"` takes the variable, and `REAPER_*` variables the file does not name
   do nothing. Substitution also runs in comments, so every `${X}` in the file must be set (Java's

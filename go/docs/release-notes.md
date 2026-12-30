@@ -23,10 +23,14 @@
 ## Cassandra storage
 
 - `storageType: cassandra` (`REAPER_STORAGE_TYPE=cassandra`) works, in both modes.
-- **Several instances** may share a keyspace with `datacenterAvailability` `ALL`, `LOCAL` and `EACH`,
+- **Several instances** may share a keyspace with `datacenterAvailability` `ALL`, `LOCAL`, `EACH` and `SIDECAR`,
   as in Java: they share the repair runs, one starts the scheduled repairs, and the others take over
   the runs of one that died. Stop every Java Reaper on the keyspace before starting Go Reaper.
-  `SIDECAR` is accepted but does not work yet.
+- **`SIDECAR`**: each instance reaches only the Cassandra node next to it, at `enforcedLocalNode` or
+  127.0.0.1, and repairs what that node replicates. It registers the node's cluster at startup, and
+  does not start when the node does not answer. As in Java, the other nodes' compactions come from
+  what their instances store under the address each node gives: leave `enforcedLocalNode` out, or set
+  it to that address.
 - An instance updates a segment only while it has the locks of the segment's nodes. Java checks so in
   its packages, not in its Docker image.
 - Go Reaper opens the keyspace of Java Reaper 4.2.6 to 5.2.1 (schema version 34) as it is, and Java

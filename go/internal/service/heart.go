@@ -1,8 +1,5 @@
 package service
 
-// Heart's SIDECAR branch, which reads the local node only, is not ported yet: SIDECAR reads every
-// live node, as the other collocated modes.
-//
 // Java member                          | Go member                        | Notes
 // GAUGES_REGISTERED, registerGauges    | (none)                           | Dropped: the ForkJoinPool gauges (runningThreadCount, activeThreadCount, queuedTaskCount, queuedSubmissionCount) describe a pool Go does not have.
 // LOG                                  | logging.For(heartLogger)         | Java's message texts.
@@ -19,9 +16,9 @@ package service
 // beat (synchronized)                  | Beat                             | mu. Returns the storage's error, for the caller to log; ctx bounds the storage calls only. After Close: does nothing (Java: RejectedExecutionException out of beat). A GetClusters error is logged (Go-only line; Java's is lost in the swallowed ForkJoinTask).
 // isCurrentlyUpdatingNodeMetrics       | isCurrentlyUpdatingNodeMetrics   | Returns a bool (Java: a fresh AtomicBoolean copy).
 // close                                | Close                            | Waits for the beat at most closeTimeout (10 s, awaitTermination), then cancels its context (shutdownNow). Idempotent.
-// updateMetricsForCollocatedModes      | Beat                             | The same task as in the other modes, which stores the compactions too.
+// updateMetricsForCollocatedModes      | Beat, updateMetricsForLocalNode  | SIDECAR reads the local node only; the other modes' task stores the compactions too. Deviation: SIDECAR takes the schedules of the local node's cluster (Java: of the storage's first cluster).
 // updateMetricsForClusters             | updateMetricsForClusters         | parallelStream → one goroutine per cluster and per node, waited for.
-// updatePercentRepairedForNode         | updatePercentRepairedForNode     | The node is always given (the empty Optional is SIDECAR only: dropped). Java bug fixed (2026-12-16): the interval check and timestamp move to updateMetricsForClusters, once per beat.
+// updatePercentRepairedForNode         | updatePercentRepairedForNode     | The node is always given (SIDECAR: AppContext.LocalNode). Java bug fixed (2026-12-16): the interval check and timestamp move to updateMetricsForClusters, once per beat.
 // updateMetricsForNode                 | updateMetricsForNode             | Compaction stats only (see lastMetricBeat).
 // canPerformBeat                       | canPerformBeat                   |
 // isDistributedAndCollocated           | isDistributedAndCollocated       |
@@ -34,6 +31,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/thelastpickle/cassandra-reaper/go/internal/config"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/core"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/logging"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/metrics"
@@ -53,7 +51,7 @@ const maxBeatFrequency = 60 * time.Second
 
 // Heart tells the other instances that share the storage that this one runs, and finds out whether
 // there are others. It also collects, on each beat, the percent-repaired metrics of the incremental
-// schedules of every ACTIVE cluster, from every live node, and those nodes' compactions when other
+// schedules of every ACTIVE cluster, from every live node (in SIDECAR, from the local node only), and those nodes' compactions when other
 // instances may not reach them.
 //
 // Java: Heart
@@ -79,7 +77,7 @@ type Heart struct {
 //
 // Java: Heart.create(context)
 func NewHeart(appCtx *AppContext) *Heart {
-	ctx, cancel := context.WithCancel(context.Background()) //nolint:gosec // G118: cancel is kept in h.cancel and Close calls it
+	ctx, cancel := context.WithCancel(context.Background())
 	h := &Heart{
 		appCtx:         appCtx,
 		metricsService: NewMetricsService(appCtx),
@@ -116,6 +114,12 @@ func (h *Heart) Beat(ctx context.Context) error {
 				stop()
 				h.updatingNodeMetrics.Store(false)
 			}()
+			if distributed, ok := storage.AsDistributed(h.appCtx.Storage); ok && h.appCtx.Config.DatacenterAvailability == config.DatacenterAvailabilitySidecar {
+				if err := h.updateMetricsForLocalNode(h.ctx, distributed); err != nil {
+					logging.For(heartLogger).Warn("Failed metric collection during heartbeat", "error", err)
+				}
+				return
+			}
 			clusters, err := h.appCtx.Storage.ClusterDao().GetClusters(h.ctx)
 			if err != nil {
 				logging.For(heartLogger).Error("Failed listing clusters for heartbeat", "error", err)
@@ -185,6 +189,26 @@ func (h *Heart) Close() {
 	h.closeOnce.Do(h.cancel)
 }
 
+// updateMetricsForLocalNode collects the local node's percent repaired, when due, and its compactions.
+//
+// Java: the SIDECAR branch of Heart.updateMetricsForCollocatedModes
+func (h *Heart) updateMetricsForLocalNode(ctx context.Context, distributed storage.Distributed) error {
+	node := h.appCtx.LocalNode
+	if h.percentRepairedDue() {
+		if err := h.updatePercentRepairedForNode(ctx, node, core.Cluster{Name: node.ClusterName}); err != nil {
+			return err
+		}
+		h.lastPercentRepairedBeat.Store(h.appCtx.Clock.Now().UnixMilli())
+	}
+	return h.metricsService.GrabAndStoreCompactionStats(ctx, distributed, node)
+}
+
+// percentRepairedDue reports whether PercentRepairedCheckIntervalMinutes have passed since the last check.
+func (h *Heart) percentRepairedDue() bool {
+	interval := time.Duration(h.appCtx.Config.PercentRepairedCheckIntervalMinutes) * time.Minute
+	return h.canPerformBeat(&h.lastPercentRepairedBeat, interval.Milliseconds())
+}
+
 // updateMetricsForClusters collects the metrics of every live node of every ACTIVE cluster, one
 // goroutine per cluster and per node, and returns when all are done: the compactions each time,
 // percent repaired at most once per PercentRepairedCheckIntervalMinutes.
@@ -196,8 +220,7 @@ func (h *Heart) Close() {
 //
 // Java: Heart.updateMetricsForClusters
 func (h *Heart) updateMetricsForClusters(ctx context.Context, clusterFacade ClusterFacade, clusters []core.Cluster) {
-	interval := time.Duration(h.appCtx.Config.PercentRepairedCheckIntervalMinutes) * time.Minute
-	percentRepairedDue := h.canPerformBeat(&h.lastPercentRepairedBeat, interval.Milliseconds())
+	percentRepairedDue := h.percentRepairedDue()
 	var clustersWG sync.WaitGroup
 	for _, cluster := range clusters {
 		if cluster.State != core.ClusterStateActive {

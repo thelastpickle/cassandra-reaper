@@ -6,7 +6,7 @@ import (
 
 // The reasons a key is read and ignored, next to ignoredReasons' (the REAPER_* variables).
 const (
-	reasonSidecar      = "sidecar mode is not supported"
+	reasonSidecar      = "sidecar mode needs Cassandra storage"
 	reasonDiagnostics  = "diagnostic events are not supported"
 	reasonHealthPool   = "Go has no health-check thread pool"
 	reasonAdminTasks   = "Go serves no admin tasks"
