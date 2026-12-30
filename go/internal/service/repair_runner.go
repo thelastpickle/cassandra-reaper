@@ -1252,8 +1252,8 @@ func (r *RepairRunner) fixMissingRepairRunTables(ctx context.Context, run core.R
 	if err != nil {
 		return core.RepairRun{}, err
 	}
-	// Java: updateRepairRun(run, Optional.of(false)), which the DAO treats as updateRepairRun.
-	if _, err := r.repairRunDao.UpdateRepairRun(ctx, newRepairRun); err != nil {
+	// Java: updateRepairRun(run, Optional.of(false))
+	if _, err := r.repairRunDao.UpdateRepairRunKeepingState(ctx, newRepairRun); err != nil {
 		return core.RepairRun{}, err
 	}
 	return newRepairRun, nil

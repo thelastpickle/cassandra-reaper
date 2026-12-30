@@ -5,7 +5,7 @@ package storage
 // MemoryRepairRunDao(storage, segmentDao, unitDao)     | NewRepairRunDAO(db, units, segments)             | The segment DAO (RGO-10) is behind runSegmentStore. A now field stands in for DateTime.now().
 // MemoryRepairRunDao.addRepairRun                      | SQLRepairRunDAO.AddRepairRun                     | Insert, then segments.AddRepairSegments, under db.mu. No transaction, as in Java.
 // MemoryRepairRunDao.updateRepairRun(run)              | SQLRepairRunDAO.UpdateRepairRun                  | Missing id: false, nothing written.
-// MemoryRepairRunDao.updateRepairRun(run, Optional)    | SQLRepairRunDAO.UpdateRepairRun                  | The Memory implementation ignores the flag (plan decision 3).
+// MemoryRepairRunDao.updateRepairRun(run, Optional)    | SQLRepairRunDAO.UpdateRepairRunKeepingState      | The Memory implementation ignores the flag (plan decision 3): same as UpdateRepairRun.
 // (none)                                                | SQLRepairRunDAO.UpdateRepairRunLastEvent         | Deviation (decision 2026-12-16): RepairRunner.updateLastEvent's whole-row write lost a concurrent abort or pause.
 // MemoryRepairRunDao.getRepairRun                      | SQLRepairRunDAO.GetRepairRun                     | Optional becomes (run, found, err).
 // MemoryRepairRunDao.getRepairRunsForCluster           | SQLRepairRunDAO.GetRepairRunsForCluster          | Cluster name lower-cased (Locale.ROOT). limit <= 0 is Optional.empty(): 1000.
@@ -30,6 +30,9 @@ import (
 type RepairRunDAO interface {
 	AddRepairRun(ctx context.Context, b core.RepairRunBuilder, segments []core.RepairSegmentBuilder) (core.RepairRun, error)
 	UpdateRepairRun(ctx context.Context, run core.RepairRun) (bool, error)
+	// UpdateRepairRunKeepingState is Java's updateRepairRun(run, Optional.of(false)). On Cassandra
+	// it leaves the state and the start, end and pause times to whoever writes them meanwhile.
+	UpdateRepairRunKeepingState(ctx context.Context, run core.RepairRun) (bool, error)
 	// UpdateRepairRunLastEvent writes only the last event of a run that is not terminated.
 	UpdateRepairRunLastEvent(ctx context.Context, id core.UUID, lastEvent string) (bool, error)
 	GetRepairRun(ctx context.Context, id core.UUID) (core.RepairRun, bool, error)
@@ -191,7 +194,7 @@ func (d *SQLRepairRunDAO) AddRepairRun(ctx context.Context, b core.RepairRunBuil
 // UpdateRepairRun writes run over the row with its id. It returns false, writing nothing, when
 // there is no such row.
 //
-// Java: MemoryRepairRunDao.updateRepairRun(RepairRun), updateRepairRun(RepairRun, Optional<Boolean>)
+// Java: MemoryRepairRunDao.updateRepairRun(RepairRun)
 func (d *SQLRepairRunDAO) UpdateRepairRun(ctx context.Context, run core.RepairRun) (bool, error) {
 	d.db.mu.Lock()
 	defer d.db.mu.Unlock()
@@ -224,6 +227,13 @@ func (d *SQLRepairRunDAO) UpdateRepairRun(ctx context.Context, run core.RepairRu
 		return false, sqlError("Failed to update repair run", err)
 	}
 	return n > 0, nil
+}
+
+// UpdateRepairRunKeepingState is UpdateRepairRun: Java's in-memory storage writes the state too.
+//
+// Java: MemoryRepairRunDao.updateRepairRun(RepairRun, Optional<Boolean>)
+func (d *SQLRepairRunDAO) UpdateRepairRunKeepingState(ctx context.Context, run core.RepairRun) (bool, error) {
+	return d.UpdateRepairRun(ctx, run)
 }
 
 // UpdateRepairRunLastEvent stores lastEvent on the run with id, unless the run is missing or

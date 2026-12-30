@@ -495,7 +495,11 @@ func (m *RepairManager) startRepairRunLocked(ctx context.Context, runToBeStarted
 
 // updateRepairRun stores run; Java's false answer is a *core.ReaperError.
 func (m *RepairManager) updateRepairRun(ctx context.Context, run core.RepairRun) error {
-	ok, err := m.repairRunDao.UpdateRepairRun(ctx, run)
+	return updateRunWith(ctx, m.repairRunDao.UpdateRepairRun, run)
+}
+
+func updateRunWith(ctx context.Context, update func(context.Context, core.RepairRun) (bool, error), run core.RepairRun) error {
+	ok, err := update(ctx, run)
 	if err != nil {
 		return err
 	}
@@ -547,9 +551,8 @@ func (m *RepairManager) UpdateRepairRunIntensity(ctx context.Context, repairRun 
 	if err != nil {
 		return core.RepairRun{}, err
 	}
-	// Java passes Optional.of(false) (do not update the segments); the Go DAO's UpdateRepairRun
-	// never updates them.
-	if err := m.updateRepairRun(ctx, updatedRun); err != nil {
+	// Java: updateRepairRun(run, Optional.of(false))
+	if err := updateRunWith(ctx, m.repairRunDao.UpdateRepairRunKeepingState, updatedRun); err != nil {
 		return core.RepairRun{}, err
 	}
 	return updatedRun, nil

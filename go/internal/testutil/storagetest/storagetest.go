@@ -18,6 +18,7 @@ import (
 type Backend struct {
 	Clusters storage.ClusterDAO
 	Units    storage.RepairUnitDAO
+	Runs     storage.RepairRunDAO
 	// ExpireCaches makes the next read see every write; nil when nothing is cached.
 	ExpireCaches func()
 	Behaviour    Behaviour
@@ -35,6 +36,14 @@ type Behaviour struct {
 	// FindsByTarget: FindRepairUnit compares the cluster, keyspace, tables, nodes and datacenters.
 	// Otherwise it compares every field.
 	FindsByTarget bool
+	// WritesMissingRuns: UpdateRepairRun adds a run that is not stored instead of returning false.
+	WritesMissingRuns bool
+	// KeepsState: UpdateRepairRunKeepingState leaves the state and the times as stored.
+	KeepsState bool
+	// DeletesBusyRuns: DeleteRepairRun deletes a run with RUNNING segments too.
+	DeletesBusyRuns bool
+	// ReturnsRunAsStored: DeleteRepairRun returns the run as it was, not as DELETED.
+	ReturnsRunAsStored bool
 }
 
 const partitioner = "org.apache.cassandra.dht.Murmur3Partitioner"

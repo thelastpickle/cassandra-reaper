@@ -422,3 +422,44 @@ func repairRunnerMarkDone(t *testing.T, ctx *AppContext, segs ...core.RepairSegm
 		}
 	}
 }
+
+// repairRunnerNoStateRunDao fails the test on an update that writes the run's state.
+type repairRunnerNoStateRunDao struct {
+	storage.RepairRunDAO
+	t    *testing.T
+	kept atomic.Int32
+}
+
+func (d *repairRunnerNoStateRunDao) UpdateRepairRun(context.Context, core.RepairRun) (bool, error) {
+	d.t.Error("the update writes the run's state")
+	return true, nil
+}
+
+func (d *repairRunnerNoStateRunDao) UpdateRepairRunKeepingState(ctx context.Context, run core.RepairRun) (bool, error) {
+	d.kept.Add(1)
+	return d.RepairRunDAO.UpdateRepairRunKeepingState(ctx, run)
+}
+
+// Java passes Optional.of(false) to updateRepairRun in these two places, so that on Cassandra they
+// do not undo a pause or an abort by another instance.
+func TestRepairRunner_updatesThatKeepStateGoExtra(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	f := newRepairRunnerFixture(t, "test", 1)
+	dao := &repairRunnerNoStateRunDao{RepairRunDAO: f.ctx.Storage.RepairRunDao(), t: t}
+	f.manager.repairRunDao = dao
+	if _, err := f.manager.UpdateRepairRunIntensity(context.Background(), f.run, 0.1); err != nil {
+		t.Fatal(err)
+	}
+	r, err := NewRepairRunner(context.Background(), f.ctx, f.run.ID, f.ctx.ClusterFacade, dao)
+	if err != nil {
+		t.Fatal(err)
+	}
+	run := f.run
+	run.Tables = nil
+	if _, err := r.fixMissingRepairRunTables(context.Background(), run, f.unit); err != nil {
+		t.Fatal(err)
+	}
+	if n := dao.kept.Load(); n != 2 {
+		t.Errorf("%d updates that keep the state, want 2", n)
+	}
+}
