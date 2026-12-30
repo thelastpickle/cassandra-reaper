@@ -217,6 +217,7 @@ func nodeConfig(t *testing.T) config.Cassandra {
 	}
 	cfg := minimal()
 	cfg.ContactPoints = []config.ContactPoint{{Host: host, Port: port}}
+	cfg.RequestTimeout = 30 * time.Second // the default of 2 s is too short for DDL on a busy machine
 	return cfg
 }
 

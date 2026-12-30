@@ -32,7 +32,6 @@ var daoTables = []string{"cluster", "repair_unit_v1", "repair_run", "repair_run_
 func daoSession(t *testing.T) *gocql.Session {
 	t.Helper()
 	cfg := nodeConfig(t)
-	cfg.RequestTimeout = 30 * time.Second // a busy machine takes seconds to create a table
 	session, err := NewSession(cfg, SessionOptions{SessionName: "main-test", Keyspace: cassandratest.Keyspace(t)})
 	if err != nil {
 		t.Fatal(err)

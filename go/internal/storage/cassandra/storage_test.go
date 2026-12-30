@@ -26,7 +26,7 @@ var (
 func openStorage(t *testing.T, keyspace string, instance core.UUID) *Storage {
 	t.Helper()
 	cfg := nodeConfig(t)
-	cfg.SessionKeyspaceName, cfg.RequestTimeout = keyspace, 30*time.Second
+	cfg.SessionKeyspaceName = keyspace
 	s, err := Open(context.Background(), cfg, Options{InstanceID: instance, HangingRepairTimeoutMins: javaDefaultTimeout,
 		LeadWait: 200 * time.Millisecond})
 	if err != nil {

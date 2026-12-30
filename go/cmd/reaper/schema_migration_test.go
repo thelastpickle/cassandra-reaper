@@ -22,7 +22,9 @@ func cassandraConfigFile(t *testing.T, keyspace string) string {
 	}
 	path := configFile(t, "cassandra:\n  type: basic\n  sessionKeyspaceName: "+keyspace+"\n"+
 		"  contactPoints: [{host: "+host+", port: "+port+"}]\n"+
-		"  loadBalancingPolicy: {type: default, localDataCenter: dc1}\n")
+		"  loadBalancingPolicy: {type: default, localDataCenter: dc1}\n"+
+		// Without it a request has 2 s, too short for DDL on a busy CI node.
+		"  requestOptionsFactory: {requestTimeout: 30s}\n")
 	return rewriteFile(t, path, "storageType: memory", "storageType: cassandra")
 }
 
