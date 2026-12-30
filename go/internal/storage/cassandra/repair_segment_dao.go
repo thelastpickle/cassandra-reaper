@@ -25,6 +25,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"math/big"
 	"math/rand/v2"
 	"slices"
@@ -61,21 +62,29 @@ const (
 	stateToOther   = "UPDATE repair_run SET segment_state = ?" + ifState
 )
 
-// lockedNodes are the nodes of a run that repair a segment, whichever instance runs it.
-type lockedNodes interface {
+// segmentLocks are the locks of the nodes that repair a segment, and the leads.
+type segmentLocks interface {
 	GetLockedNodesForRun(ctx context.Context, runID core.UUID) ([]string, error)
+	RenewRunningRepairsForNodes(ctx context.Context, runID, segmentID core.UUID, nodes []string) (bool, error)
+	RenewLead(ctx context.Context, leaderID core.UUID) (bool, error)
+}
+
+// storedUnits reads the units of the segments.
+type storedUnits interface {
+	GetRepairUnit(ctx context.Context, id core.UUID) (core.RepairUnit, error)
 }
 
 // RepairSegmentDAO is CassandraRepairSegmentDao.
 type RepairSegmentDAO struct {
-	locks   lockedNodes
+	locks   segmentLocks
+	units   storedUnits
 	session *gocql.Session
 	clock   storage.Clock
 }
 
 // NewRepairSegmentDAO returns the DAO on session, which is open on Reaper's keyspace.
-func NewRepairSegmentDAO(locks lockedNodes, session *gocql.Session, clock storage.Clock) *RepairSegmentDAO {
-	return &RepairSegmentDAO{locks: locks, session: session, clock: clock}
+func NewRepairSegmentDAO(locks segmentLocks, units storedUnits, session *gocql.Session, clock storage.Clock) *RepairSegmentDAO {
+	return &RepairSegmentDAO{locks: locks, units: units, session: session, clock: clock}
 }
 
 // nullable is a pointer to v, or nil, which is written as NULL, for the zero value.
@@ -120,11 +129,35 @@ func (d *RepairSegmentDAO) AddRepairSegments(ctx context.Context, segments []cor
 }
 
 // UpdateRepairSegment writes the state, coordinator host, times, fail count and host id of s,
-// whether or not it is stored. The caller holds the locks of its nodes.
+// whether or not it is stored. It fails with storage.ErrNotLeader unless this instance has the locks
+// of all of its nodes, or the lead of its run when the repair is incremental; it renews them.
 //
-// Java: CassandraRepairSegmentDao.updateRepairSegment
+// Java: CassandraRepairSegmentDao.updateRepairSegment, whose check is an assertion: only with -ea.
 func (d *RepairSegmentDAO) UpdateRepairSegment(ctx context.Context, s core.RepairSegment) (bool, error) {
+	leads, err := d.leads(ctx, s)
+	if err != nil {
+		return false, fmt.Errorf("update segment %s of repair run %s: %w", s.ID, s.RunID, err)
+	}
+	if !leads {
+		return false, fmt.Errorf("%w trying to update repair segment %s of run %s", storage.ErrNotLeader, s.ID, s.RunID)
+	}
 	return d.UpdateRepairSegmentUnsafe(ctx, s)
+}
+
+// leads reports whether this instance may update s.
+//
+// Java: CassandraConcurrencyDao.hasLeadOnSegment
+func (d *RepairSegmentDAO) leads(ctx context.Context, s core.RepairSegment) (bool, error) {
+	locked, err := d.locks.RenewRunningRepairsForNodes(ctx, s.RunID, s.ID, slices.Sorted(maps.Keys(s.Replicas)))
+	if err != nil || locked {
+		return locked, err
+	}
+	lead, err := d.locks.RenewLead(ctx, s.RunID)
+	if err != nil || !lead {
+		return false, err
+	}
+	unit, err := d.units.GetRepairUnit(ctx, s.RepairUnitID)
+	return unit.IncrementalRepair, err
 }
 
 // UpdateRepairSegmentUnsafe is UpdateRepairSegment for a caller without the locks.

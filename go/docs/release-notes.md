@@ -23,9 +23,11 @@
 ## Cassandra storage
 
 - `storageType: cassandra` (`REAPER_STORAGE_TYPE=cassandra`) works, in both modes, with **one Reaper
-  instance**. Several instances do not work yet: stop every other Reaper on the keyspace, Java ones
-  included, before starting Go Reaper. The instances would not see each other and could repair the
-  same nodes at once. This also rules out `EACH` and `SIDECAR`, which are accepted, for now.
+  instance**. Several instances share a repair run safely, but are not supported yet: each would
+  start every scheduled repair. Stop every other Reaper on the keyspace, Java ones included, before
+  starting Go Reaper. This also rules out `EACH` and `SIDECAR`, which are accepted, for now.
+- An instance updates a segment only while it has the locks of the segment's nodes. Java checks so in
+  its packages, not in its Docker image.
 - Go Reaper opens the keyspace of Java Reaper 4.2.6 to 5.2.1 (schema version 34) as it is, and Java
   Reaper can take it back. An empty keyspace is initialised. An older one is refused: start the
   latest Java Reaper on it first. The storage cluster needs Cassandra 4.0 or later.

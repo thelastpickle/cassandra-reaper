@@ -35,7 +35,7 @@ package service
 // metricNameForRepairing, metricNameForRunRepair | same                    |
 // handle                               | Handle, handleLocked              | Java's checkArgument/checkState throw into the notifying thread; Go logs them at Error and returns (no caller to return to). handleLocked is the synchronized block.
 // (repairRunner…getRepairSegment.get()) | getSegment, getRepairSegment     | A missing segment is a *core.ReaperError "No value present" (Java's NoSuchElementException).
-// handleJmxNotificationForCassandra22  | handleJmxNotificationForCassandra22 | The AssertionErrors Java catches are a lost lead, which is false here.
+// handleJmxNotificationForCassandra22  | handleJmxNotificationForCassandra22 | The AssertionErrors Java catches are a lost lead (false here) and storage.ErrNotLeader.
 // tryClearSnapshots                    | tryClearSnapshots                 | Returns the storage error Java throws as RuntimeException.
 // (SnapshotProxy.clearSnapshot(String, String)) | clearSnapshot            | The rest of SnapshotProxy is dropped (snapshots).
 // intensityBasedDelayMillis            | intensityBasedDelayMillis         | Adds an error return for the storage read (Java's RuntimeException).
@@ -50,6 +50,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math"
 	"os"
@@ -404,8 +405,11 @@ func (r *SegmentRunner) runRepair(ctx context.Context) bool {
 	}
 
 	ran, err := r.tryRunRepair(ctx, &segment)
-	result := ran
-	if err != nil {
+	switch {
+	case errors.Is(err, storage.ErrNotLeader):
+		// Another instance may have the segment by now. Java: the AssertionError escapes runRepair.
+		log.Warn(fmt.Sprintf("Lost the locks of segment %s", r.segmentID), "error", err)
+	case err != nil:
 		log.Warn(fmt.Sprintf("Failed to connect to a coordinator node for segment %s", r.segmentID), "error", err)
 		msg := "Postponed a segment because no coordinator was reachable"
 		r.parent.UpdateLastEvent(msg)
@@ -414,11 +418,10 @@ func (r *SegmentRunner) runRepair(ctx context.Context) bool {
 		} else {
 			log.Warn(fmt.Sprintf("Open files amount for process: %d", getOpenFilesAmount()))
 		}
-		result = false
 	}
 	segmentRunnersRemove(segment.ID)
 	r.appCtx.Metrics.Histogram(metrics.Name(segmentRunnerClass, "openFiles")).Update(getOpenFilesAmount())
-	return result
+	return ran
 }
 
 // tryRunRepair is the try block of Java's runRepair: false, nil is its early "return false";
@@ -793,7 +796,7 @@ func (r *SegmentRunner) setSegmentRunningOrFailed(ctx context.Context, currentSe
 			return err
 		}
 		if _, err := r.appCtx.Storage.RepairSegmentDao().UpdateRepairSegment(ctx, running); err != nil {
-			return err
+			return r.failIfNotLeader(err, "START")
 		}
 
 		logging.For(segmentRunnerLogger).Debug(fmt.Sprintf("updated segment %s with state %s", r.segmentID, core.SegmentStateRunning))
@@ -824,7 +827,7 @@ func (r *SegmentRunner) setSegmentDoneOrFailed(ctx context.Context, currentSegme
 			return err
 		}
 		if _, err := r.appCtx.Storage.RepairSegmentDao().UpdateRepairSegment(ctx, done); err != nil {
-			return err
+			return r.failIfNotLeader(err, "SUCCESS")
 		}
 
 		// Since we can get out of order notifications,
@@ -837,6 +840,17 @@ func (r *SegmentRunner) setSegmentDoneOrFailed(ctx context.Context, currentSegme
 		}
 		return nil
 	}
+	r.segmentFailed.Store(true)
+	return nil
+}
+
+// failIfNotLeader marks the segment failed when err, of an update for a notification, says that this
+// instance lost its locks; it returns any other error. Java catches the update's AssertionError.
+func (r *SegmentRunner) failIfNotLeader(err error, notification string) error {
+	if !errors.Is(err, storage.ErrNotLeader) {
+		return err
+	}
+	logging.For(segmentRunnerLogger).Debug(fmt.Sprintf("Failed processing %s notification for segment %s", notification, r.segmentID), "error", err)
 	r.segmentFailed.Store(true)
 	return nil
 }

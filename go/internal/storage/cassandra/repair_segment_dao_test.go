@@ -2,6 +2,7 @@ package cassandra
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math/big"
 	"os"
@@ -43,8 +44,8 @@ func (d daos) mustUpdateSegment(t *testing.T, b core.RepairSegmentBuilder) core.
 	if err != nil {
 		t.Fatal(err)
 	}
-	if ok, err := d.segments.UpdateRepairSegment(context.Background(), s); err != nil || !ok {
-		t.Fatalf("UpdateRepairSegment = %v, %v", ok, err)
+	if ok, err := d.segments.UpdateRepairSegmentUnsafe(context.Background(), s); err != nil || !ok {
+		t.Fatalf("UpdateRepairSegmentUnsafe = %v, %v", ok, err)
 	}
 	return s
 }
@@ -389,6 +390,86 @@ func TestRepairSegmentDAO_consistency(t *testing.T) {
 	}
 	if n, err := d.segments.GetSegmentAmountForRepairRun(ctx, s.RunID); err != nil || n != 1 {
 		t.Errorf("GetSegmentAmountForRepairRun at LOCAL_ONE: %d, %v", n, err)
+	}
+}
+
+// Only the instance that has the locks of all of a segment's nodes updates it, or the lead of its run
+// when the repair is incremental. Java asserts so, in its packages (-ea); its image does not check.
+func TestRepairSegmentDAO_updateNeedsLocks(t *testing.T) {
+	d := newDAOs(t)
+	ctx := context.Background()
+	a, b := twoInstances(t, d.session)
+	d.segments = NewRepairSegmentDAO(a, d.units, d.session, d.clock)
+	take := func(t *testing.T, instance *ConcurrencyDAO, id core.UUID) {
+		if ok, err := instance.TakeLead(ctx, id); err != nil || !ok {
+			t.Fatalf("TakeLead = %v, %v", ok, err)
+		}
+	}
+	for _, c := range []struct {
+		name        string
+		incremental bool
+		nodes       []string
+		hold        func(t *testing.T, s core.RepairSegment)
+		want        bool
+	}{
+		{"all the nodes", false, []string{"n1", "n2"}, func(t *testing.T, s core.RepairSegment) { mustLock(t, a, s.RunID, s.ID, "n1", "n2") }, true},
+		{"no node to lock", false, nil, func(*testing.T, core.RepairSegment) {}, true},
+		{"no lock", false, []string{"n1"}, func(*testing.T, core.RepairSegment) {}, false},
+		{"one node of two", false, []string{"n1", "n2"}, func(t *testing.T, s core.RepairSegment) { mustLock(t, a, s.RunID, s.ID, "n1") }, false},
+		{"another's locks", false, []string{"n1"}, func(t *testing.T, s core.RepairSegment) { mustLock(t, b, s.RunID, s.ID, "n1") }, false},
+		{"lead of the run", true, []string{"n1"}, func(t *testing.T, s core.RepairSegment) { take(t, a, s.RunID) }, true},
+		{"another's lead", true, []string{"n1"}, func(t *testing.T, s core.RepairSegment) { take(t, b, s.RunID) }, false},
+		{"lead of a full repair", false, []string{"n1"}, func(t *testing.T, s core.RepairSegment) { take(t, a, s.RunID) }, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			unit, err := d.units.AddRepairUnit(ctx, javaUnit().WithIncrementalRepair(c.incremental))
+			if err != nil {
+				t.Fatal(err)
+			}
+			replicas := map[string]string{}
+			for _, node := range c.nodes {
+				replicas[node] = "dc1"
+			}
+			s := d.mustAddSegments(t, javaSegment(t, unit.ID, 0, 1, replicas))[0]
+			c.hold(t, s)
+			running := s
+			running.State, running.StartTime = core.SegmentStateRunning, javaCreated
+
+			ok, err := d.segments.UpdateRepairSegment(ctx, running)
+			if ok != c.want || errors.Is(err, storage.ErrNotLeader) == c.want || c.want && err != nil {
+				t.Errorf("UpdateRepairSegment = %v, %v; want %v", ok, err, c.want)
+			}
+			if text := "non-leader trying to update repair segment " + s.ID.String() + " of run " + s.RunID.String(); !c.want && (err == nil || err.Error() != text) {
+				t.Errorf("err = %v, want %s", err, text)
+			}
+			if got, _, err := d.segments.GetRepairSegment(ctx, s.RunID, s.ID); err != nil || (got.State == core.SegmentStateRunning) != c.want {
+				t.Errorf("stored %s, %v; written: want %v", got.State, err, c.want)
+			}
+			if ok, err := d.segments.UpdateRepairSegmentUnsafe(ctx, running); err != nil || !ok {
+				t.Errorf("UpdateRepairSegmentUnsafe = %v, %v", ok, err)
+			}
+		})
+	}
+
+	// Locks that can't be read are no refusal.
+	unit, err := d.units.AddRepairUnit(ctx, javaUnit().WithIncrementalRepair(true))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		unit   core.UUID
+		broken string
+	}{{core.NewTimeUUID(), ""}, {unit.ID, "leader"}, {unit.ID, "running_repairs"}} {
+		s := d.mustAddSegments(t, javaSegment(t, c.unit, 0, 1, map[string]string{"n1": "dc1"}))[0]
+		if c.broken != "running_repairs" { // the locks are read first
+			take(t, a, s.RunID)
+		}
+		if c.broken != "" {
+			mustExec(t, d.session, "DROP TABLE "+c.broken)
+		}
+		if ok, err := d.segments.UpdateRepairSegment(ctx, s); ok || err == nil || errors.Is(err, storage.ErrNotLeader) || !strings.Contains(err.Error(), "update segment "+s.ID.String()) {
+			t.Errorf("unit %s, without %q: %v, %v; want the failure", c.unit, c.broken, ok, err)
+		}
 	}
 }
 

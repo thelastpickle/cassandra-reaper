@@ -322,7 +322,7 @@ func managerSetSegment(t *testing.T, ctx *AppContext, seg core.RepairSegment,
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := ctx.Storage.RepairSegmentDao().UpdateRepairSegment(context.Background(), updated); err != nil {
+	if _, err := ctx.Storage.RepairSegmentDao().UpdateRepairSegmentUnsafe(context.Background(), updated); err != nil {
 		t.Fatal(err)
 	}
 	return updated

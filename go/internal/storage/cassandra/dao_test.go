@@ -150,7 +150,7 @@ func newDAOs(t *testing.T) daos {
 	d.units = NewRepairUnitDAO(javaDefaultTimeout, d.session)
 	d.clusters = NewClusterDAO(d.schedules, d.units, d.session, d.clock)
 	d.locks = NewConcurrencyDAO(context.Background(), core.NewTimeUUID(), d.session)
-	d.segments = NewRepairSegmentDAO(d.locks, d.session, d.clock)
+	d.segments = NewRepairSegmentDAO(d.locks, d.units, d.session, d.clock)
 	d.runs = NewRepairRunDAO(d.units, d.clusters, d.segments, d.session)
 	d.stored = NewRepairScheduleDAO(d.units, d.session)
 	return d

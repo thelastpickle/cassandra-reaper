@@ -133,6 +133,7 @@ func segmentUpdate(ctx context.Context, t *testing.T, b Backend) {
 	unitID, host := segmentUnit(ctx, t, b), core.NewTimeUUID()
 	s := addSegments(ctx, t, b, unitID, newSegment(t, unitID, []int64{0}, "h1"), newSegment(t, unitID, []int64{10}, "h1"))
 	started := runCreated.Add(time.Hour)
+	b.LockNodes(t, s[0].RunID, s[0].ID, "h1")
 	for _, update := range []func(context.Context, core.RepairSegment) (bool, error){b.Segments.UpdateRepairSegment, b.Segments.UpdateRepairSegmentUnsafe} {
 		for _, c := range []struct {
 			name    string
@@ -248,8 +249,8 @@ func segmentNextFree(ctx context.Context, t *testing.T, b Backend) {
 	s := addSegments(ctx, t, b, unitID, newSegment(t, unitID, []int64{0}, "h1", "h2"), newSegment(t, unitID, []int64{10}, "h2", "h3"),
 		newSegment(t, unitID, []int64{20}, "h4"), newSegment(t, unitID, []int64{30}), newSegment(t, unitID, []int64{40}, "h5"))
 	running := buildSegment(t, s[4].With().WithState(core.SegmentStateRunning).WithStartTime(runCreated))
-	if ok, err := b.Segments.UpdateRepairSegment(ctx, running); err != nil || !ok {
-		t.Fatalf("UpdateRepairSegment = %v, %v", ok, err)
+	if ok, err := b.Segments.UpdateRepairSegmentUnsafe(ctx, running); err != nil || !ok {
+		t.Fatalf("UpdateRepairSegmentUnsafe = %v, %v", ok, err)
 	}
 	free := func(name string, want ...core.RepairSegment) {
 		t.Helper()
@@ -291,8 +292,8 @@ func segmentInState(ctx context.Context, t *testing.T, b Backend, unitID core.UU
 		builder = builder.WithEndTime(runCreated.Add(time.Hour))
 	}
 	s = buildSegment(t, builder)
-	if ok, err := b.Segments.UpdateRepairSegment(ctx, s); err != nil || !ok {
-		t.Fatalf("UpdateRepairSegment = %v, %v", ok, err)
+	if ok, err := b.Segments.UpdateRepairSegmentUnsafe(ctx, s); err != nil || !ok {
+		t.Fatalf("UpdateRepairSegmentUnsafe = %v, %v", ok, err)
 	}
 	return s
 }

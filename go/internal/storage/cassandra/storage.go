@@ -93,7 +93,7 @@ func Open(ctx context.Context, cfg config.Cassandra, opts Options) (*Storage, er
 	units := NewRepairUnitDAO(opts.HangingRepairTimeoutMins, session)
 	schedules := NewRepairScheduleDAO(units, session)
 	clusters := NewClusterDAO(schedules, units, session, opts.Clock)
-	segments := NewRepairSegmentDAO(locks, session, opts.Clock)
+	segments := NewRepairSegmentDAO(locks, units, session, opts.Clock)
 	runs := NewRepairRunDAO(units, clusters, segments, session)
 	return &Storage{
 		DAOs:        storage.NewDAOs(clusters, units, runs, schedules, segments),

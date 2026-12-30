@@ -2,16 +2,146 @@ package service
 
 import (
 	"context"
+	"fmt"
 	"math/big"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/thelastpickle/cassandra-reaper/go/internal/core"
+	"github.com/thelastpickle/cassandra-reaper/go/internal/management"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/storage/cassandra"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/testutil"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/testutil/cassandratest"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/testutil/enginetest"
 )
+
+// replicaWatch finds repairs that overlap on a node, whichever instance runs them.
+type replicaWatch struct {
+	mu       sync.Mutex
+	busy     map[string]string // node: who repairs it
+	overlaps []string
+	repairs  map[string][]string // range: the instances that repaired it
+}
+
+func (w *replicaWatch) start(instance, tokens string, nodes []string) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.repairs[tokens] = append(w.repairs[tokens], instance)
+	for _, node := range nodes {
+		if other, ok := w.busy[node]; ok {
+			w.overlaps = append(w.overlaps, fmt.Sprintf("%s: %s and %s %s", node, other, instance, tokens))
+		}
+		w.busy[node] = instance + " " + tokens
+	}
+}
+
+func (w *replicaWatch) end(nodes []string) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	for _, node := range nodes {
+		delete(w.busy, node)
+	}
+}
+
+// Two instances repair the segments of one run, whose replicas overlap: no node is ever in two
+// repairs, both instances take part, and each segment is repaired once.
+func TestRepairManager_twoInstancesShareRunGoExtra(t *testing.T) {
+	keyspace, bg := cassandratest.Keyspace(t), context.Background()
+	resetSegmentRunners(t)
+	shortSleeps(t)
+	nodes := []string{"127.0.0.1", "127.0.0.2", "127.0.0.3", "127.0.0.4"}
+	const segments = 12
+	replicasOf := func(start int64) []string { // two of the four nodes, as in a ring
+		i := int(start / 100)
+		return []string{nodes[i%4], nodes[(i+1)%4]}
+	}
+	watch := &replicaWatch{busy: map[string]string{}, repairs: map[string][]string{}}
+	var repairs sync.WaitGroup
+	t.Cleanup(repairs.Wait)
+	var instances [2]*AppContext
+	var managers [2]*RepairManager
+	for i := range instances {
+		ctx, name := newTestContext(t), fmt.Sprintf("instance %d", i)
+		onCassandra(t, ctx, keyspace)
+		ctx.IsDistributed.Store(true)
+		segmentsStubRing(t, ctx, 0, nodes...)
+		facade := testFacade(t, ctx)
+		facade.TokenRangeToEndpointFn = func(_ context.Context, _ core.Cluster, _ string, s core.Segment) []string {
+			return replicasOf(s.BaseRange.Start.Int64())
+		}
+		for _, node := range nodes {
+			p := testFactory(t, ctx).Proxy(node)
+			p.TriggerRepairFn = func(_ context.Context, _ string, _ core.RepairParallelism, _ []string, _ core.RepairType, _ []string,
+				handler management.RepairStatusHandler, ranges []core.RingRange, _ int) (int, error) {
+				replicas := replicasOf(ranges[0].Start.Int64())
+				watch.start(name, ranges[0].String(), replicas)
+				repairs.Go(func() {
+					awaitRepairNo(handler, 1)
+					start, success, complete := management.ProgressEventStart, management.ProgressEventSuccess, management.ProgressEventComplete
+					handler.Handle(1, &start, "", p)
+					time.Sleep(100 * time.Millisecond)
+					watch.end(replicas) // before the instance may give the locks up
+					handler.Handle(1, &success, "", p)
+					handler.Handle(1, &complete, "", p)
+				})
+				return 1, nil
+			}
+		}
+		instances[i], managers[i] = ctx, newRepairManagerForTest(t, ctx, 20*time.Millisecond)
+	}
+
+	ctx := instances[0]
+	cluster := enginetest.AddCluster(t, ctx.Storage, "test")
+	unit := enginetest.AddRepairUnit(t, ctx.Storage, cluster, "reaper", enginetest.UnitTables("reaper"), enginetest.UnitTimeout(30))
+	var builders []core.RepairSegmentBuilder
+	for i := range int64(segments) {
+		replicas := map[string]string{}
+		for _, node := range replicasOf(100 * i) {
+			replicas[node] = "dc1"
+		}
+		seg, err := core.NewSegmentBuilder().WithTokenRange(core.NewRingRange(big.NewInt(100*i), big.NewInt(100*i+100))).WithReplicas(replicas).Build()
+		if err != nil {
+			t.Fatal(err)
+		}
+		builders = append(builders, core.NewRepairSegmentBuilder(seg, unit.ID))
+	}
+	run, err := ctx.Storage.RepairRunDao().AddRepairRun(bg, core.NewRepairRunBuilder(cluster.Name, unit.ID).WithIntensity(1).
+		WithSegmentCount(segments).WithRepairParallelism(core.RepairParallelismParallel).WithTables([]string{"reaper"}), builders)
+	if err != nil {
+		t.Fatal(err)
+	}
+	segmentsSetRunning(t, ctx, run)
+
+	testutil.Eventually(t, func() bool {
+		for _, m := range managers {
+			if err := m.ResumeRunningRepairRuns(bg); err != nil {
+				t.Fatalf("ResumeRunningRepairRuns: %v", err)
+			}
+		}
+		return segmentsRunState(t, ctx, run.ID).RunState == core.RunStateDone
+	}, 90*time.Second, "the run did not finish")
+
+	watch.mu.Lock()
+	defer watch.mu.Unlock()
+	if len(watch.overlaps) > 0 {
+		t.Errorf("nodes in two repairs at once: %v", watch.overlaps)
+	}
+	took := map[string]int{}
+	for tokens, by := range watch.repairs {
+		if len(by) != 1 {
+			t.Errorf("%s repaired by %v, want once", tokens, by)
+		}
+		took[by[0]]++
+	}
+	if len(watch.repairs) != segments || len(took) != 2 {
+		t.Errorf("%d segments repaired, by %v; want %d, by both", len(watch.repairs), took, segments)
+	}
+	stored, err := ctx.Storage.RepairSegmentDao().GetSegmentsWithState(bg, run.ID, core.SegmentStateDone)
+	if err != nil || len(stored) != segments {
+		t.Errorf("%d segments DONE, %v; want %d", len(stored), err, segments)
+	}
+}
 
 // An instance dies while it repairs a segment. Another leaves the segment alone as long as the dead
 // one's locks or lead last, then aborts it and finishes the run. Java's 90 s are cut to 3 s.
