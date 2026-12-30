@@ -18,8 +18,9 @@ package cassandra
 // executeAsync                             | inParallel                                  |
 //
 // Consistency, as traced from Java: QUORUM to read repair_run and for the updates that are not
-// batches, LOCAL_ONE otherwise. Java prepares the batched statements at QUORUM, but its driver
-// ignores the level of a statement in a batch.
+// batches, LOCAL_ONE otherwise. Deviation (decision 2026-12-30): the batches run at QUORUM too.
+// Java prepares their statements at QUORUM, but its driver ignores the level of a statement in a
+// batch and runs them at LOCAL_ONE, so that the next read may miss a pause or an abort.
 
 import (
 	"context"
@@ -97,7 +98,7 @@ func (d *RepairRunDAO) AddRepairRun(ctx context.Context, b core.RepairRunBuilder
 	}
 	parts := batchParts(built)
 	if err := inParallel(ctx, len(parts), func(ctx context.Context, i int) error {
-		batch := d.session.Batch(gocql.UnloggedBatch)
+		batch := d.quorumBatch(gocql.UnloggedBatch)
 		if i == 0 {
 			batch.Query(insertRun, runValues(run)...)
 		}
@@ -116,6 +117,11 @@ func (d *RepairRunDAO) AddRepairRun(ctx context.Context, b core.RepairRunBuilder
 		return core.RepairRun{}, fmt.Errorf("write repair run %s of unit %s: %w", run.ID, run.RepairUnitID, err)
 	}
 	return run, nil
+}
+
+// quorumBatch is a new batch whose writes the next read of the run sees.
+func (d *RepairRunDAO) quorumBatch(kind gocql.BatchType) *gocql.Batch {
+	return d.session.Batch(kind).Consistency(gocql.Quorum)
 }
 
 // batchParts cuts segments into one part or more, each ending with the segment that brings it to
@@ -138,7 +144,7 @@ func batchParts(segments []core.RepairSegment) [][]core.RepairSegment {
 //
 // Java: CassandraRepairRunDao.updateRepairRun(RepairRun)
 func (d *RepairRunDAO) UpdateRepairRun(ctx context.Context, run core.RepairRun) (bool, error) {
-	if err := d.session.Batch(gocql.LoggedBatch).
+	if err := d.quorumBatch(gocql.LoggedBatch).
 		Query(insertRunByCluster, runByClusterValues(run)...).
 		Query(insertRun, runValues(run)...).
 		ExecContext(ctx); err != nil {

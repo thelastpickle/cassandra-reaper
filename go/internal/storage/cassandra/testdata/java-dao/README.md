@@ -18,6 +18,7 @@ with `034_init_reaper_db.cql`:
 Traced with `nodetool settraceprobability 1`: every batch of `CassandraRepairRunDao` runs at
 LOCAL_ONE, although its statements are prepared at QUORUM; the reads of `repair_run` and
 `updateRepairRun(run, false)` run at QUORUM, everything else at LOCAL_ONE.
+Go runs these batches at QUORUM (decision 2026-12-30), so that the next read sees them.
 
 `ScheduleRows.java.txt` does the same for repair schedules and percent repaired (`ScheduleRows <port>
 <keyspace> <directory of the rows>`): `repair_schedule_v1.jsonl`,

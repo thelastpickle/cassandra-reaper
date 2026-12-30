@@ -3,6 +3,7 @@ package cassandra
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -501,4 +502,25 @@ func TestDAO_errors(t *testing.T) {
 	want("GetCluster", err, "read cluster full")
 	_, err = d.clusters.GetClusters(ctx)
 	want("GetClusters", err, "read the clusters")
+}
+
+// threeReplicas makes the keyspace of session ask for three replicas. The node is alone, so that it
+// refuses every statement that needs a quorum, and names the level.
+func threeReplicas(t *testing.T, session *gocql.Session) {
+	t.Helper()
+	iter := session.Query("SELECT id FROM repair_run LIMIT 1").Iter()
+	keyspace := iter.Columns()[0].Keyspace
+	if err := iter.Close(); err != nil {
+		t.Fatal(err)
+	}
+	mustExec(t, session, "ALTER KEYSPACE "+keyspace+" WITH replication = {'class': 'SimpleStrategy', 'replication_factor': 3}")
+}
+
+// wantLevel checks that err is the refusal of a statement at level.
+func wantLevel(t *testing.T, name string, err error, level gocql.Consistency) {
+	t.Helper()
+	var unavailable *gocql.RequestErrUnavailable
+	if !errors.As(err, &unavailable) || unavailable.Consistency != level {
+		t.Errorf("%s: err = %v, want a refusal at %s", name, err, level)
+	}
 }

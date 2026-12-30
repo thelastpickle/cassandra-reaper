@@ -298,6 +298,18 @@ func TestRepairRunDAO_deleteLeavesNothing(t *testing.T) {
 	}
 }
 
+// Java runs these batches at LOCAL_ONE (a deviation, see repair_run_dao.go).
+func TestRepairRunDAO_batchesAtQuorum(t *testing.T) {
+	d := newDAOs(t)
+	ctx := context.Background()
+	run := d.mustAddRun(t, javaRun(core.NewTimeUUID(), "x"))
+	threeReplicas(t, d.session)
+	_, err := d.runs.AddRepairRun(ctx, javaRun(run.RepairUnitID, "y"), nil)
+	wantLevel(t, "AddRepairRun", err, gocql.Quorum)
+	_, err = d.runs.UpdateRepairRun(ctx, run)
+	wantLevel(t, "UpdateRepairRun", err, gocql.Quorum)
+}
+
 func TestRepairRunDAO_errors(t *testing.T) {
 	d := newDAOs(t)
 	ctx := context.Background()
