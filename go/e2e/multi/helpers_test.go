@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -183,7 +184,8 @@ func (m *mode) waitSegmentsDone(t *testing.T, id string, n int) {
 	}
 }
 
-// deleteRuns stops and deletes every run of the cluster.
+// deleteRuns stops and deletes every run of the cluster. An aborted run finishes the segment it is
+// repairing, and until then Reaper refuses to delete the run: as Java's steps, ask again for a minute.
 func (m *mode) deleteRuns(t *testing.T) {
 	t.Helper()
 	var runs []run
@@ -192,7 +194,25 @@ func (m *mode) deleteRuns(t *testing.T) {
 		if r.State == "RUNNING" || r.State == "PAUSED" {
 			m.setRunState(t, r.ID, "ABORTED")
 		}
-		m.any().do(t, http.MethodDelete, "/repair_run/"+r.ID, url.Values{"owner": {owner}}, http.StatusAccepted, http.StatusOK, http.StatusNoContent)
+		if err := e2e.Poll(context.Background(), "run "+r.ID+" deleted", time.Second, time.Minute, func() (bool, error) {
+			i := m.any()
+			ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+			defer cancel()
+			status, body, err := i.client.Do(ctx, http.MethodDelete, "/repair_run/"+r.ID, url.Values{"owner": {owner}})
+			if err != nil {
+				return false, err
+			}
+			switch {
+			case status == http.StatusAccepted:
+				return true, nil
+			case status == http.StatusConflict && strings.Contains(string(body), "has running segments"):
+				t.Logf("%s: %s", i.service, body)
+				return false, nil
+			}
+			return false, fmt.Errorf("%s: DELETE /repair_run/%s: %d %s", i.service, r.ID, status, body)
+		}); err != nil {
+			t.Fatal(err)
+		}
 	}
 }
 
