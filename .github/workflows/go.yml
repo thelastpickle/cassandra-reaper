@@ -173,6 +173,9 @@ jobs:
       - name: Smoke test
         run: go/internal/tools/imagecheck/smoke.sh "$LOCAL_IMAGE"
 
+      - name: Smoke test on Cassandra storage
+        run: go/internal/tools/imagecheck/smoke-cassandra.sh "$LOCAL_IMAGE"
+
       # ignore-unfixed: a finding with no fixed version can't be acted on here, and would
       # block every build until the distro or module ships a fix. Fixable HIGH/CRITICAL fail.
       - name: Scan (Trivy)

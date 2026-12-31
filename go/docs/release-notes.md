@@ -44,6 +44,12 @@
 - Go Reaper opens the keyspace of Java Reaper 4.2.6 to 5.2.1 (schema version 34) as it is, and Java
   Reaper can take it back. An empty keyspace is initialised. An older one is refused: start the
   latest Java Reaper on it first. The storage cluster needs Cassandra 4.0 or later.
+- **To switch**, stop every Java instance, then start Go; the reverse goes back. The steps:
+  [README](../README.md#switching-from-java-reaper).
+- **TLS** to the storage cluster takes its stores from `JAVA_OPTS`
+  ([configuration.md](configuration.md#cassandra-tls-java_opts)). The image of Java 5.3.0-SNAPSHOT fails to start with it.
+- **Not supported**: JMX, snapshots, diagnostic events, Java and Go instances on one keyspace at the
+  same time, keyspaces below schema version 34, and Cassandra before 4.0.
 - As Java, Go Reaper waits for Cassandra: it tries 61 times, 10 s apart, then exits 1. It stops
   waiting on SIGTERM. A schema version it does not know, or TLS stores it cannot read, stop it at once.
 
