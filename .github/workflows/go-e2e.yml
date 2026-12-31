@@ -14,7 +14,8 @@
 
 # End-to-end repairs (go/e2e, RGO-48): three Cassandra nodes with the Management API and the Go
 # Reaper image built here run full, incremental, paused, restarted and scheduled repairs to DONE.
-# See go/e2e/README.md.
+# See go/e2e/README.md. Then several Reapers share Cassandra storage in each datacenterAvailability
+# (go/e2e/multi/README.md).
 name: Go e2e
 
 on:
@@ -67,4 +68,45 @@ jobs:
         with:
           name: e2e-logs
           path: go/e2e/e2e-logs.txt
+          if-no-files-found: warn
+
+  multi:
+    name: Several instances (${{ matrix.mode }})
+    runs-on: ubuntu-latest
+    # A mode takes up to 25 minutes locally with the Cassandra nodes' start, plus the image build.
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [ALL, LOCAL, EACH, SIDECAR]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go/go.mod
+          cache-dependency-path: go/go.mod
+
+      - name: make e2e-multi
+        env:
+          E2E_KEEP: '1'
+          E2E_LOGS: ${{ runner.temp }}/e2e-logs
+          MODE: ${{ matrix.mode }}
+        run: |
+          mkdir -p "$E2E_LOGS"
+          make -C go e2e-multi E2E_RUN="Test$MODE"
+
+      - name: Collect the logs of Cassandra
+        if: failure()
+        working-directory: go/e2e/multi
+        run: docker compose -f compose.yaml -p reaper-e2e-multi logs --no-color --timestamps > "$RUNNER_TEMP/e2e-logs/cassandra.log" 2>&1 || true
+
+      - name: Upload the logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-multi-logs-${{ matrix.mode }}
+          path: ${{ runner.temp }}/e2e-logs
           if-no-files-found: warn

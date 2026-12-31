@@ -15,7 +15,7 @@ make e2e E2E_SKIP_IMAGE=1   # reuse the image already tagged cassandra-reaper:e2
 
 Needs Docker with Compose v2 and about 5 GiB of memory for Docker (three nodes with a 500 MB
 heap each). `make e2e` runs `make image VERSION=e2e IMAGE=cassandra-reaper:e2e-go` (skipped with
-`E2E_SKIP_IMAGE=1`), then `go test -tags e2e -count=1 -timeout 60m -v ./e2e/...`.
+`E2E_SKIP_IMAGE=1`), then `go test -tags e2e -count=1 -timeout 60m -v ./e2e`.
 
 `TestMain` ([env_test.go](env_test.go)) runs `docker compose down -v`, then `up -d` on
 [compose.yaml](compose.yaml) (project `reaper-e2e`), waits for each node's readiness probe, for

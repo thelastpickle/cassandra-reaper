@@ -34,6 +34,8 @@
 - **Incremental repair in `SIDECAR`** (not subrange): each instance repairs its own node, once. In Java an
   instance may take another node's segment and repair its own node for it: the run ends `DONE` although some
   nodes were repaired twice and others not at all. A node whose Reaper is down keeps the run waiting.
+- **Incremental repair in `LOCAL`** (not subrange): as in Java, a run waits forever for the nodes that
+  Reaper does not reach, whatever `nodes` and `datacenters` say. Use subrange incremental repair.
 - An instance updates a segment only while it has the locks of the segment's nodes. Java checks so in
   its packages, not in its Docker image.
 - Go Reaper opens the keyspace of Java Reaper 4.2.6 to 5.2.1 (schema version 34) as it is, and Java

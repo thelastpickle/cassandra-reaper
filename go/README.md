@@ -24,6 +24,7 @@ make fuzz                  # every fuzz target for 1 minute each (FUZZTIME=2m to
 make race-repeat           # every test 5 times, in one random order, with -race (RACE_COUNT=1 to change it)
 make mutation PKG=internal/core   # mutation testing of one package (needs jq)
 make e2e                   # end-to-end repairs on three Cassandra nodes (needs docker)
+make e2e-multi             # several Reapers on Cassandra storage, in two DCs (needs docker)
 make image-equivalence     # Docker mode's rendered config against the Java image's scripts (needs docker)
 go run ./cmd/reaper        # run without building
 ```
@@ -262,7 +263,9 @@ master change to those scripts, copy them and recapture with
 `go run ./internal/config/testdata/java-image/capture`.
 
 [`.github/workflows/go-e2e.yml`](../.github/workflows/go-e2e.yml) runs `make e2e` (see
-[e2e/README.md](e2e/README.md)) nightly, by hand, and on pushes to `go` touching `go/e2e/**`.
+[e2e/README.md](e2e/README.md)) nightly, by hand, and on pushes to `go` touching `go/e2e/**`. It
+runs `make e2e-multi` too, one job per `datacenterAvailability` (see
+[e2e/multi/README.md](e2e/multi/README.md)).
 
 [`.github/workflows/go-quality.yml`](../.github/workflows/go-quality.yml) runs the slower gates
 nightly, by hand, and on pushes to `go` and pull requests touching `go/**`. The nightly run starts

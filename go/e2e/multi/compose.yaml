@@ -1,0 +1,215 @@
+# Several Go Reapers on Cassandra storage (CAS-21): four Cassandra nodes with the Management API in
+# two DCs, which hold both the data to repair and Reaper's keyspace, and one compose profile of
+# Reapers per datacenterAvailability. Started and stopped by env_test.go (project
+# reaper-e2e-multi); see README.md.
+#
+# The nodes bootstrap one at a time, as in ../compose.yaml.
+name: reaper-e2e-multi
+
+x-cassandra: &cassandra
+  image: ${E2E_CASSANDRA_IMAGE:-k8ssandra/cass-management-api:4.1.12@sha256:30d9e7a47526d8951b50747ea7ad04126bbd5f98852ed4c81d70a1812a95fabf}
+  healthcheck:
+    test: ["CMD-SHELL", "nodetool netstats | grep -q 'Mode: NORMAL'"]
+    interval: 5s
+    timeout: 30s
+    retries: 60
+    start_period: 30s
+  # 9042 for the test's own session; 8090 and 8091 for the SIDECAR Reaper that shares this network.
+  ports:
+    - "127.0.0.1::9042"
+    - "127.0.0.1::8080"
+    - "127.0.0.1::8090"
+    - "127.0.0.1::8091"
+
+# No USE_MGMT_API: see ../compose.yaml.
+x-dc1: &dc1
+  MAX_HEAP_SIZE: 400M
+  HEAP_NEWSIZE: 80M
+  CASSANDRA_SEEDS: cassandra-1
+  CASSANDRA_ENDPOINT_SNITCH: GossipingPropertyFileSnitch
+  CASSANDRA_NUM_TOKENS: "4"
+  CASSANDRA_DC: dc1
+  CASSANDRA_RACK: rack1
+
+x-dc2: &dc2
+  <<: *dc1
+  CASSANDRA_DC: dc2
+
+# The network of a Reaper that cannot reach the nodes of one DC, as behind a firewall: every packet
+# to them is refused. The Reaper joins it with network_mode, so it never runs without the routes.
+x-isolated: &isolated
+  image: ${E2E_CASSANDRA_IMAGE:-k8ssandra/cass-management-api:4.1.12@sha256:30d9e7a47526d8951b50747ea7ad04126bbd5f98852ed4c81d70a1812a95fabf}
+  user: root
+  cap_add: [NET_ADMIN]
+  init: true
+  entrypoint:
+    - bash
+    - -ec
+    - |
+      for node in $$UNREACHABLE; do
+        ip route add unreachable "$$(getent hosts "$$node" | cut -d' ' -f1)"
+      done
+      touch /tmp/isolated
+      sleep infinity
+  healthcheck:
+    test: ["CMD", "test", "-e", "/tmp/isolated"]
+    interval: 1s
+    retries: 30
+  ports:
+    - "127.0.0.1::8080"
+    - "127.0.0.1::8081"
+  depends_on:
+    cassandra-4:
+      condition: service_healthy
+
+x-reaper: &reaper
+  image: ${E2E_GO_IMAGE:-cassandra-reaper:e2e-go}
+  stop_grace_period: 30s
+
+x-reaper-env: &reaper-env
+  REAPER_STORAGE_TYPE: cassandra
+  REAPER_CASS_CLUSTER_NAME: Test Cluster
+  REAPER_CASS_CONTACT_POINTS: '[{"host": "cassandra-1", "port": 9042}, {"host": "cassandra-2", "port": 9042}]'
+  REAPER_CASS_LOCAL_DC: dc1
+  REAPER_CASS_KEYSPACE: reaper_db
+  REAPER_HTTP_MANAGEMENT_ENABLE: "true"
+  REAPER_AUTH_ENABLED: "false"
+  TZ: UTC
+  # Default 30 s: a shorter interval shortens the waits for segments to start.
+  REAPER_REPAIR_MANAGER_SCHEDULING_INTERVAL_SECONDS: "5"
+
+x-reaper-env-dc2: &reaper-env-dc2
+  <<: *reaper-env
+  REAPER_CASS_CONTACT_POINTS: '[{"host": "cassandra-3", "port": 9042}, {"host": "cassandra-4", "port": 9042}]'
+  REAPER_CASS_LOCAL_DC: dc2
+
+# Next to its node: it reaches the Management API and CQL at 127.0.0.1, and leaves 8080 to the node.
+x-sidecar-env: &sidecar-env
+  REAPER_DATACENTER_AVAILABILITY: SIDECAR
+  REAPER_CASS_CONTACT_POINTS: '[{"host": "127.0.0.1", "port": 9042}]'
+  REAPER_SERVER_APP_PORT: "8090"
+  REAPER_SERVER_ADMIN_PORT: "8091"
+
+services:
+  cassandra-1:
+    <<: *cassandra
+    environment: *dc1
+
+  cassandra-2:
+    <<: *cassandra
+    environment: *dc1
+    depends_on:
+      cassandra-1:
+        condition: service_healthy
+
+  cassandra-3:
+    <<: *cassandra
+    environment: *dc2
+    depends_on:
+      cassandra-2:
+        condition: service_healthy
+
+  cassandra-4:
+    <<: *cassandra
+    environment: *dc2
+    depends_on:
+      cassandra-3:
+        condition: service_healthy
+
+  # ALL: every instance reaches every node.
+  all-1: &all
+    <<: *reaper
+    profiles: ["all"]
+    environment:
+      <<: *reaper-env
+      REAPER_DATACENTER_AVAILABILITY: ALL
+    ports:
+      - "127.0.0.1::8080"
+      - "127.0.0.1::8081"
+  all-2:
+    <<: *all
+  all-3:
+    <<: *all
+
+  # LOCAL: both instances are in dc1 and cannot reach dc2.
+  local-net-1: &local-net
+    <<: *isolated
+    profiles: ["local"]
+    environment:
+      UNREACHABLE: cassandra-3 cassandra-4
+  local-net-2:
+    <<: *local-net
+  local-1: &local
+    <<: *reaper
+    profiles: ["local"]
+    environment:
+      <<: *reaper-env
+      REAPER_DATACENTER_AVAILABILITY: LOCAL
+    network_mode: service:local-net-1
+    depends_on:
+      local-net-1:
+        condition: service_healthy
+  local-2:
+    <<: *local
+    network_mode: service:local-net-2
+    depends_on:
+      local-net-2:
+        condition: service_healthy
+
+  # EACH: one instance per DC, which cannot reach the other DC.
+  each-net-1:
+    <<: *isolated
+    profiles: ["each"]
+    environment:
+      UNREACHABLE: cassandra-3 cassandra-4
+  each-net-2:
+    <<: *isolated
+    profiles: ["each"]
+    environment:
+      UNREACHABLE: cassandra-1 cassandra-2
+  each-1:
+    <<: *reaper
+    profiles: ["each"]
+    environment:
+      <<: *reaper-env
+      REAPER_DATACENTER_AVAILABILITY: EACH
+    network_mode: service:each-net-1
+    depends_on:
+      each-net-1:
+        condition: service_healthy
+  each-2:
+    <<: *reaper
+    profiles: ["each"]
+    environment:
+      <<: *reaper-env-dc2
+      REAPER_DATACENTER_AVAILABILITY: EACH
+    network_mode: service:each-net-2
+    depends_on:
+      each-net-2:
+        condition: service_healthy
+
+  # SIDECAR: one instance per node, in the node's network.
+  sidecar-1:
+    <<: *reaper
+    profiles: ["sidecar"]
+    environment:
+      <<: [*sidecar-env, *reaper-env]
+    network_mode: service:cassandra-1
+  sidecar-2:
+    <<: *reaper
+    profiles: ["sidecar"]
+    environment:
+      <<: [*sidecar-env, *reaper-env]
+    network_mode: service:cassandra-2
+  sidecar-3:
+    <<: *reaper
+    profiles: ["sidecar"]
+    environment:
+      <<: [*sidecar-env, *reaper-env-dc2]
+    network_mode: service:cassandra-3
+  sidecar-4:
+    <<: *reaper
+    profiles: ["sidecar"]
+    environment:
+      <<: [*sidecar-env, *reaper-env-dc2]
+    network_mode: service:cassandra-4
