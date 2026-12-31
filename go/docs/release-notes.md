@@ -34,6 +34,9 @@
 - **Incremental repair in `SIDECAR`** (not subrange): each instance repairs its own node, once. In Java an
   instance may take another node's segment and repair its own node for it: the run ends `DONE` although some
   nodes were repaired twice and others not at all. A node whose Reaper is down keeps the run waiting.
+- **Nodes that Reaper cannot reach** count as failed connections until they answer. Java counts a
+  success before it sends anything, so in `LOCAL` and `EACH` it logs an error for each such node at
+  every heartbeat (10 s). Go tries them every `percentRepairedCheckIntervalMinutes` (30 by default).
 - **Incremental repair in `LOCAL`** (not subrange): as in Java, a run waits forever for the nodes that
   Reaper does not reach, whatever `nodes` and `datacenters` say. Use subrange incremental repair.
 - An instance updates a segment only while it has the locks of the segment's nodes. Java checks so in

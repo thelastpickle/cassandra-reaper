@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"sync"
@@ -215,6 +216,47 @@ func TestHeart_compactionStatsGoExtra(t *testing.T) {
 	}
 }
 
+// A beat skips a node with failed connections, and tries it again when percent repaired is due.
+func TestHeart_failedNodeSkippedBetweenChecksGoExtra(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	ctx, _ := heartFixture(t)
+	ctx.Config.DatacenterAvailability = config.DatacenterAvailabilityLocal
+	distribute(ctx, 2)
+	ctx.IsDistributed.Store(true)
+	fc := testFacade(t, ctx)
+	stubLiveNodes(fc, "127.0.0.1", "127.0.0.2")
+	heartStubMetrics(fc, func() {}, heartByHost)
+	var mu sync.Mutex
+	tried := map[string]int{}
+	fc.ListCompactionStatsDirectFn = func(_ context.Context, node core.Node) (core.CompactionStats, error) {
+		mu.Lock()
+		defer mu.Unlock()
+		tried[node.Hostname]++
+		return core.CompactionStats{}, nil
+	}
+	testFactory(t, ctx).GetHostConnectionCounters().DecrementSuccessfulConnections("127.0.0.2")
+	heart := NewHeart(ctx)
+	defer heart.Close()
+
+	for i, step := range []struct {
+		advance time.Duration
+		want    map[string]int
+	}{
+		{0, map[string]int{"127.0.0.1": 1, "127.0.0.2": 1}},
+		{29 * time.Minute, map[string]int{"127.0.0.1": 2, "127.0.0.2": 1}},
+		{time.Minute, map[string]int{"127.0.0.1": 3, "127.0.0.2": 2}},
+	} {
+		testClock(t, ctx).Advance(step.advance)
+		heartBeat(t, heart)
+		heartWaitIdle(t, heart)
+		mu.Lock()
+		if !maps.Equal(tried, step.want) {
+			t.Errorf("beat %d: tried = %v, want %v", i+1, tried, step.want)
+		}
+		mu.Unlock()
+	}
+}
+
 // Java: whatever fails for a node is logged, and its percent repaired is not collected.
 func TestHeart_compactionStatsFailGoExtra(t *testing.T) {
 	for name, fail := range map[string]func(*fakeDistributed, *enginetest.FakeClusterFacade){
@@ -365,24 +407,25 @@ func TestHeart_percentRepairedGoExtra(t *testing.T) {
 		}
 	})
 
-	t.Run("host with failed connections skipped", func(t *testing.T) {
+	// A node that failed may be back: the check, when due, tries it too.
+	t.Run("host with failed connections tried", func(t *testing.T) {
 		checkNoGoroutineLeak(t)
 		ctx, sched := heartFixture(t)
 		f := testFacade(t, ctx)
 		stubLiveNodes(f, "127.0.0.1", "127.0.0.2")
-		heartStubMetrics(f, heartBarrier(1), heartByHost)
+		heartStubMetrics(f, heartBarrier(2), heartByHost)
 		testFactory(t, ctx).GetHostConnectionCounters().DecrementSuccessfulConnections("127.0.0.2")
 
 		heart := NewHeart(ctx)
 		heartBeat(t, heart)
 		heart.Close()
 
-		want := []core.PercentRepairedMetric{heartWant(sched, "127.0.0.1", "t2", 40)}
+		want := []core.PercentRepairedMetric{
+			heartWant(sched, "127.0.0.1", "t2", 40),
+			heartWant(sched, "127.0.0.2", "t1", 55),
+		}
 		if got := heartStored(ctx, sched); !slices.Equal(got, want) {
 			t.Errorf("stored = %+v, want %+v", got, want)
-		}
-		if n := f.CallCount("CollectPercentRepairedMetrics"); n != 1 {
-			t.Errorf("CollectPercentRepairedMetrics calls = %d, want 1", n)
 		}
 	})
 

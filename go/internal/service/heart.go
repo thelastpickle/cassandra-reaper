@@ -218,6 +218,11 @@ func (h *Heart) percentRepairedDue() bool {
 // skipped until the next interval. Go decides once per beat whether the check is due, collects
 // every node, and sets the timestamp when all are done.
 //
+// Deviation (decision 2026-12-31): a node with more failed than successful connections is skipped,
+// except when the check is due. Over HTTP Java's counters never get there (see httpproxy.Factory),
+// so it tries every node at each beat; without the exception, a node that is back could stay
+// skipped.
+//
 // Java: Heart.updateMetricsForClusters
 func (h *Heart) updateMetricsForClusters(ctx context.Context, clusterFacade ClusterFacade, clusters []core.Cluster) {
 	percentRepairedDue := h.percentRepairedDue()
@@ -234,7 +239,8 @@ func (h *Heart) updateMetricsForClusters(ctx context.Context, clusterFacade Clus
 			}
 			var nodesWG sync.WaitGroup
 			for _, hostname := range liveNodes {
-				if h.appCtx.ManagementConnectionFactory.GetHostConnectionCounters().GetSuccessfulConnections(hostname) < 0 {
+				if !percentRepairedDue &&
+					h.appCtx.ManagementConnectionFactory.GetHostConnectionCounters().GetSuccessfulConnections(hostname) < 0 {
 					continue
 				}
 				node := core.Node{ClusterName: cluster.Name, Hostname: hostname}

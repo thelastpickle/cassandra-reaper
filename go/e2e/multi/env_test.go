@@ -236,9 +236,12 @@ var expected = []*regexp.Regexp{
 	regexp.MustCompile(`segment \S+ of repair run \S+: no repair unit`),
 }
 
-// unreachable are the errors of an instance that does not reach every node. All as in Java.
+var heartError = regexp.MustCompile(`Couldn't extract metrics for node (\S+) in cluster`)
+
+// unreachable are the errors of an instance that does not reach every node.
 var unreachable = []*regexp.Regexp{
-	// The heart tries every live node at each beat.
+	// The heart tries such a node when it starts, and then every percentRepairedCheckIntervalMinutes.
+	// checkLog limits their number.
 	regexp.MustCompile(`Couldn't extract metrics for node \S+ in cluster \S+ *\n\s*no host could be reached`),
 	// The instance chose a segment that only the other DC's instance can repair, and tries again.
 	regexp.MustCompile(`RepairRun FAILURE, scheduling retry[^\n]*\n\s*no host could be reached`),
@@ -324,6 +327,17 @@ func checkLog(t *testing.T, service string, ofMode []*regexp.Regexp) {
 			t.Error(err)
 		}
 	}
+	starts := strings.Count(logs, "Reaper is ready to get things done!")
+	perNode := map[string]int{}
+	for _, m := range heartError.FindAllStringSubmatch(logs, -1) {
+		perNode[m[1]]++
+	}
+	for node, n := range perNode {
+		if n > 2*starts {
+			t.Errorf("%s: %d heart errors for node %s in %d starts, want at most 2 for each start", service, n, node, starts)
+		}
+	}
+	t.Logf("%s: heart errors by node: %v, in %d starts", service, perNode, starts)
 	if bad := e2e.UnexpectedErrors(logs, time.Time{}, slices.Concat(expected, ofMode)); len(bad) > 0 {
 		t.Errorf("unexpected errors in the log of %s:\n%s", service, strings.Join(bad, "\n"))
 	}
