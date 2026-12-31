@@ -95,6 +95,9 @@ func startServerOf(t *testing.T, file string, environ []string, stub func(*engin
 	return startServerDeps(t, file, environ, appDeps{factory: factory})
 }
 
+// startTimeout is long: on a busy CI machine, creating the tables of a keyspace alone has taken 10 s.
+const startTimeout = time.Minute
+
 // startServerDeps is startServerOf with deps (the fake cluster when deps.factory is nil); it
 // sets deps.ready.
 func startServerDeps(t *testing.T, file string, environ []string, deps appDeps) *started {
@@ -114,9 +117,9 @@ func startServerDeps(t *testing.T, file string, environ []string, deps appDeps) 
 		s.app, s.admin = "http://"+addrs[0].String(), "http://"+addrs[1].String()
 	case code := <-s.done:
 		t.Fatalf("runServer returned %d before ready; stderr %q; log %s", code, errOut.String(), s.out)
-	case <-time.After(10 * time.Second):
+	case <-time.After(startTimeout):
 		cancel()
-		t.Fatalf("not ready after 10s; log %s", s.out)
+		t.Fatalf("not ready after %v; log %s", startTimeout, s.out)
 	}
 	t.Cleanup(func() {
 		cancel()
