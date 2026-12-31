@@ -13,7 +13,7 @@ package service
 // metricNameForMillisSinceLastRepair(PerKeyspace) | same                   |
 // cluster, repairUnit, repairRunDao    | same                              |
 // repairProgress, segmentsDone, segmentsTotal (float) | same (atomic.Uint32) | float32 bits: the gauges read them from other goroutines.
-// localEndpointRanges                  | localEndpointRanges               | SIDECAR only.
+// localEndpointRanges                  | localEndpointRanges               | SIDECAR only. Not used for non-subrange incremental repair (deviation: nextFreeSegmentsOfLocalNode).
 // isRunning (AtomicBoolean)            | isRunning (atomic.Bool)           |
 // synchronized (this)                  | mu                                | Not reentrant: UpdateLastEvent must not be called holding it.
 // (the thread running run())           | cancelRun                         | killAndCleanupRunner cancels the current Run's context (Java interrupts its thread).
@@ -831,7 +831,7 @@ func (r *RepairRunner) startNextSegment(ctx context.Context) error {
 }
 
 // nextFreeSegments returns the run's segments that may start: in SIDECAR only those within the ranges
-// that the local node replicates.
+// that the local node replicates, or the local node's own for non-subrange incremental repair.
 func (r *RepairRunner) nextFreeSegments(ctx context.Context) ([]core.RepairSegment, error) {
 	if r.appCtx.Config.DatacenterAvailability != config.DatacenterAvailabilitySidecar {
 		return r.appCtx.Storage.RepairSegmentDao().GetNextFreeSegments(ctx, r.repairRunID)
@@ -840,7 +840,50 @@ func (r *RepairRunner) nextFreeSegments(ctx context.Context) ([]core.RepairSegme
 	if !ok {
 		return nil, errors.New("SIDECAR needs storage that several instances share") // Java: ClassCastException
 	}
+	if isIncrementalNonSubrange(r.repairUnit) {
+		return r.nextFreeSegmentsOfLocalNode(ctx)
+	}
 	return distributed.GetNextFreeSegmentsForRanges(ctx, r.repairRunID, r.localEndpointRanges)
+}
+
+// nextFreeSegmentsOfLocalNode returns the segments that may start of a non-subrange incremental run
+// in SIDECAR. Such a segment is all of one node, named by its host ID, and this instance can only
+// repair the local node. Without a segment of the local node, it returns those of nodes that left
+// the cluster: no other instance would take them, and they fail the run.
+//
+// deviation: Java takes any segment whose base range the local node replicates, and repairs the
+// local node for it: some nodes are repaired twice, others never, and the run is DONE.
+func (r *RepairRunner) nextFreeSegmentsOfLocalNode(ctx context.Context) ([]core.RepairSegment, error) {
+	localEndpoint, err := r.clusterFacade.GetLocalEndpoint(ctx, r.appCtx.LocalNode)
+	if err != nil {
+		return nil, err
+	}
+	endpointToHostID, err := r.clusterFacade.GetEndpointToHostID(ctx, r.cluster)
+	if err != nil {
+		return nil, err
+	}
+	localHostID, ok := endpointToHostID[localEndpoint]
+	if !ok { // the map is empty when the node did not answer
+		return nil, core.NewReaperError("no host ID for the local node " + localEndpoint)
+	}
+	segments, err := r.appCtx.Storage.RepairSegmentDao().GetNextFreeSegments(ctx, r.repairRunID)
+	if err != nil {
+		return nil, err
+	}
+	var own, orphans []core.RepairSegment
+	hostIDs := slices.Collect(maps.Values(endpointToHostID))
+	for _, s := range segments {
+		switch id := s.HostID.String(); {
+		case id == localHostID:
+			own = append(own, s)
+		case !slices.Contains(hostIDs, id):
+			orphans = append(orphans, s)
+		}
+	}
+	if len(own) > 0 {
+		return own, nil
+	}
+	return orphans, nil
 }
 
 // chooseSegmentReadyForRepair returns the first of candidates whose nodes are ready for a repair,

@@ -31,6 +31,9 @@
   does not start when the node does not answer. As in Java, the other nodes' compactions come from
   what their instances store under the address each node gives: leave `enforcedLocalNode` out, or set
   it to that address.
+- **Incremental repair in `SIDECAR`** (not subrange): each instance repairs its own node, once. In Java an
+  instance may take another node's segment and repair its own node for it: the run ends `DONE` although some
+  nodes were repaired twice and others not at all. A node whose Reaper is down keeps the run waiting.
 - An instance updates a segment only while it has the locks of the segment's nodes. Java checks so in
   its packages, not in its Docker image.
 - Go Reaper opens the keyspace of Java Reaper 4.2.6 to 5.2.1 (schema version 34) as it is, and Java

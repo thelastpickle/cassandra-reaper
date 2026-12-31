@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"math/big"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -304,18 +305,10 @@ func TestRepairManager_takesOverGoExtra(t *testing.T) {
 	}
 }
 
-// Three SIDECAR instances, each next to one node of a three-node cluster and unable to reach the
-// others, repair one run together: each the segments its own node replicates, through that node.
-func TestRepairManager_sidecarsRepairOwnRangesGoExtra(t *testing.T) {
-	keyspace, bg := cassandratest.Keyspace(t), context.Background()
-	resetSegmentRunners(t)
-	shortSleeps(t)
-	nodes := []string{"127.0.0.1", "127.0.0.2", "127.0.0.3"}
-	ring := management.RangeToEndpoints{
-		{Range: []string{"0", "100"}, Endpoints: nodes[:1]},
-		{Range: []string{"100", "200"}, Endpoints: nodes[1:2]},
-		{Range: []string{"200", "300"}, Endpoints: nodes[2:]},
-	}
+// sidecars starts one SIDECAR instance on keyspace next to each of nodes, unable to reach the others.
+// watch records the repairs their nodes run; hostIDs are the nodes' host ids.
+func sidecars(t *testing.T, keyspace string, nodes []string, hostIDs map[string]string, ring management.RangeToEndpoints) ([]*AppContext, []*RepairManager, *replicaWatch) {
+	t.Helper()
 	watch := &replicaWatch{busy: map[string]string{}, repairs: map[string][]string{}}
 	var repairs sync.WaitGroup
 	t.Cleanup(repairs.Wait)
@@ -342,6 +335,7 @@ func TestRepairManager_sidecarsRepairOwnRangesGoExtra(t *testing.T) {
 		p.GetHostFn = func() string { return "proxy-of-" + node }
 		p.GetLocalEndpointFn = func(context.Context) (string, error) { return node, nil }
 		p.GetUntranslatedHostFn = func(context.Context) (string, error) { return node, nil }
+		p.GetEndpointToHostIDFn = func(context.Context) map[string]string { return hostIDs }
 		p.GetDatacenterFn = func(context.Context, string) (string, error) { return "dc1", nil }
 		p.GetRangeToEndpointMapFn = func(context.Context, string) (management.RangeToEndpoints, error) { return ring, nil }
 		p.TriggerRepairFn = func(_ context.Context, _ string, _ core.RepairParallelism, _ []string, _ core.RepairType, _ []string,
@@ -359,6 +353,22 @@ func TestRepairManager_sidecarsRepairOwnRangesGoExtra(t *testing.T) {
 		}
 		instances, managers = append(instances, ctx), append(managers, newRepairManagerForTest(t, ctx, 20*time.Millisecond))
 	}
+	return instances, managers, watch
+}
+
+// Three SIDECAR instances, each next to one node of a three-node cluster and unable to reach the
+// others, repair one run together: each the segments its own node replicates, through that node.
+func TestRepairManager_sidecarsRepairOwnRangesGoExtra(t *testing.T) {
+	keyspace, bg := cassandratest.Keyspace(t), context.Background()
+	resetSegmentRunners(t)
+	shortSleeps(t)
+	nodes := []string{"127.0.0.1", "127.0.0.2", "127.0.0.3"}
+	ring := management.RangeToEndpoints{
+		{Range: []string{"0", "100"}, Endpoints: nodes[:1]},
+		{Range: []string{"100", "200"}, Endpoints: nodes[1:2]},
+		{Range: []string{"200", "300"}, Endpoints: nodes[2:]},
+	}
+	instances, managers, watch := sidecars(t, keyspace, nodes, nil, ring)
 
 	ctx := instances[0]
 	cluster := enginetest.AddCluster(t, ctx.Storage, "test")
@@ -409,6 +419,143 @@ func TestRepairManager_sidecarsRepairOwnRangesGoExtra(t *testing.T) {
 		if want := owner[s.TokenRange.BaseRange.String()]; s.CoordinatorHost != want {
 			t.Errorf("%s: coordinator %q, want %s", s.TokenRange.BaseRange, s.CoordinatorHost, want)
 		}
+	}
+}
+
+// With non-subrange incremental repair a segment is all of one node: although every node replicates
+// every range, each of three SIDECAR instances repairs its own node's segment and no other.
+func TestRepairManager_sidecarsRepairOwnNodeIncrementallyGoExtra(t *testing.T) {
+	keyspace, bg := cassandratest.Keyspace(t), context.Background()
+	resetSegmentRunners(t)
+	shortSleeps(t)
+	nodes, hostIDs := []string{"127.0.0.1", "127.0.0.2", "127.0.0.3"}, map[string]string{}
+	owner := map[string]string{} // by range
+	var ring management.RangeToEndpoints
+	var ranges []NodeRange
+	for i, node := range nodes {
+		hostIDs[node] = core.NewTimeUUID().String()
+		tokens := core.NewRingRange(big.NewInt(int64(100*i)), big.NewInt(int64(100*i+100)))
+		owner[tokens.String()] = node
+		ring = append(ring, management.RangeEndpoints{Range: []string{tokens.Start.String(), tokens.End.String()}, Endpoints: nodes})
+		ranges = append(ranges, NodeRange{Node: node, Range: tokens})
+	}
+	instances, managers, watch := sidecars(t, keyspace, nodes, hostIDs, ring)
+
+	ctx := instances[0]
+	cluster := enginetest.AddCluster(t, ctx.Storage, "test")
+	unit := enginetest.AddRepairUnit(t, ctx.Storage, cluster, "reaper", enginetest.UnitTables("reaper"), enginetest.UnitTimeout(30),
+		enginetest.UnitIncremental(true))
+	builders, err := createRepairSegmentsForIncrementalRepair(bg, ranges, unit, cluster, ctx.ClusterFacade)
+	if err != nil {
+		t.Fatal(err)
+	}
+	run, err := ctx.Storage.RepairRunDao().AddRepairRun(bg, core.NewRepairRunBuilder(cluster.Name, unit.ID).WithIntensity(1).
+		WithSegmentCount(len(nodes)).WithRepairParallelism(core.RepairParallelismParallel).WithTables([]string{"reaper"}), builders)
+	if err != nil {
+		t.Fatal(err)
+	}
+	segmentsSetRunning(t, ctx, run)
+
+	testutil.Eventually(t, func() bool {
+		for _, m := range managers {
+			if err := m.ResumeRunningRepairRuns(bg); err != nil {
+				t.Fatalf("ResumeRunningRepairRuns: %v", err)
+			}
+		}
+		return segmentsRunState(t, ctx, run.ID).RunState == core.RunStateDone
+	}, 90*time.Second, "the run did not finish")
+
+	watch.mu.Lock()
+	defer watch.mu.Unlock()
+	if len(watch.repairs) != len(nodes) {
+		t.Errorf("%d segments repaired, want %d", len(watch.repairs), len(nodes))
+	}
+	for tokens, by := range watch.repairs {
+		if len(by) != 1 || by[0] != owner[tokens] {
+			t.Errorf("%s repaired by %v, want once by %s", tokens, by, owner[tokens])
+		}
+	}
+}
+
+// The segments a SIDECAR instance may start in a non-subrange incremental run: its own node's, or
+// when there is none, those of nodes that left the cluster, which fail the run.
+func TestRepairRunner_sidecarIncrementalSegmentsGoExtra(t *testing.T) {
+	const node, other, left = "127.0.0.1", "127.0.0.2", "127.0.0.3"
+	ids := map[string]core.UUID{node: core.NewTimeUUID(), other: core.NewTimeUUID(), left: core.NewTimeUUID()}
+	present := map[string]string{node: ids[node].String(), other: ids[other].String()}
+	down := errors.New("node down")
+	for _, c := range []struct {
+		name     string
+		segments []string // the node of each
+		hostIDs  map[string]string
+		hostErr  error
+		localErr error
+		want     []string
+		wantErr  string
+	}{
+		{name: "own node only", segments: []string{node, other}, hostIDs: present, want: []string{node}},
+		{name: "another node's", segments: []string{other}, hostIDs: present},
+		{name: "own before a gone node's", segments: []string{left, node, other}, hostIDs: present, want: []string{node}},
+		{name: "a gone node's", segments: []string{other, left}, hostIDs: present, want: []string{left}},
+		{name: "host ids unknown", segments: []string{node, other}, hostIDs: map[string]string{}, wantErr: "no host ID for the local node " + node},
+		{name: "host ids fail", segments: []string{node}, hostErr: down, wantErr: down.Error()},
+		{name: "local endpoint fails", segments: []string{node}, hostIDs: present, localErr: down, wantErr: down.Error()},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			bg := context.Background()
+			ctx := newTestContext(t)
+			onCassandra(t, ctx, cassandratest.Keyspace(t))
+			ctx.Config.DatacenterAvailability = config.DatacenterAvailabilitySidecar
+			ctx.LocalNode = core.Node{ClusterName: "test", Hostname: "localhost"} // enforcedLocalNode may be another name of the node
+			cluster := enginetest.AddCluster(t, ctx.Storage, "test")
+			unit := enginetest.AddRepairUnit(t, ctx.Storage, cluster, "reaper", enginetest.UnitTables("reaper"), enginetest.UnitIncremental(true))
+			var builders []core.RepairSegmentBuilder
+			for i, owner := range c.segments {
+				seg, err := core.NewSegmentBuilder().WithTokenRange(core.NewRingRange(big.NewInt(int64(100*i)), big.NewInt(int64(100*i+100)))).Build()
+				if err != nil {
+					t.Fatal(err)
+				}
+				builders = append(builders, core.NewRepairSegmentBuilder(seg, unit.ID).WithReplicas(map[string]string{}).
+					WithCoordinatorHost(owner).WithHostID(ids[owner]))
+			}
+			run, err := ctx.Storage.RepairRunDao().AddRepairRun(bg, core.NewRepairRunBuilder(cluster.Name, unit.ID).WithIntensity(1).
+				WithSegmentCount(len(builders)).WithRepairParallelism(core.RepairParallelismParallel).WithTables([]string{"reaper"}), builders)
+			if err != nil {
+				t.Fatal(err)
+			}
+			facade := testFacade(t, ctx)
+			facade.GetRangesForLocalEndpointFn = func(context.Context, core.Cluster, string) ([]core.RingRange, error) {
+				return []core.RingRange{core.NewRingRange(big.NewInt(0), big.NewInt(1000))}, nil
+			}
+			facade.GetEndpointToHostIDFn = func(context.Context, core.Cluster) (map[string]string, error) { return c.hostIDs, c.hostErr }
+			facade.GetLocalEndpointFn = func(_ context.Context, n core.Node) (string, error) {
+				if n != ctx.LocalNode {
+					t.Errorf("local endpoint of %v", n)
+				}
+				return node, c.localErr
+			}
+			runner, err := NewRepairRunner(bg, ctx, run.ID, facade, ctx.Storage.RepairRunDao())
+			if err != nil {
+				t.Fatal(err)
+			}
+			free, err := runner.nextFreeSegments(bg)
+			if c.wantErr != "" {
+				if err == nil || !strings.Contains(err.Error(), c.wantErr) {
+					t.Errorf("error = %v, want %q", err, c.wantErr)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			var got []string
+			for _, s := range free {
+				got = append(got, s.CoordinatorHost)
+			}
+			if !slices.Equal(got, c.want) {
+				t.Errorf("segments of %v, want %v", got, c.want)
+			}
+		})
 	}
 }
 
