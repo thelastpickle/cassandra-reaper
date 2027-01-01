@@ -45,7 +45,8 @@
   Reaper can take it back. An empty keyspace is initialised. An older one is refused: start the
   latest Java Reaper on it first. The storage cluster needs Cassandra 4.0 or later.
 - **To switch**, stop every Java instance, then start Go; the reverse goes back. The steps:
-  [README](../README.md#switching-from-java-reaper).
+  [README](../README.md#switching-from-java-reaper). With k8ssandra-operator, changing only the image
+  runs both for a while: [stop Java first](operator-dropin.md#switching-on-cassandra-storage).
 - **TLS** to the storage cluster takes its stores from `JAVA_OPTS`
   ([configuration.md](configuration.md#cassandra-tls-java_opts)). The image of Java 5.3.0-SNAPSHOT fails to start with it.
 - **Not supported**: JMX, snapshots, diagnostic events, Java and Go instances on one keyspace at the

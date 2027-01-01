@@ -150,19 +150,21 @@ endif
 # k8ssandra-operator drop-in test (RGO-49, needs kind, helm, kubectl, jq and docker with about
 # 8 GiB): builds the Go image (skip with OPERATOR_SKIP_IMAGE=1), creates a kind cluster with
 # k8ssandra-operator and a 3-node K8ssandraCluster with the Java Reaper image, checks Java, swaps
-# Java -> Go -> Java, checks Go, then deletes the cluster (KEEP=1 keeps it). See
-# docs/operator-dropin.md.
+# Java -> Go -> Java, checks Go, then deletes the cluster (KEEP=1 keeps it). Reaper's storage is
+# local, or Cassandra with OPERATOR_STORAGE=cassandra. See docs/operator-dropin.md.
+OPERATOR_STORAGE ?= local
 OPERATOR_GO_IMAGE ?= cassandra-reaper:dropin-go
 operator-dropin:
 ifneq ($(OPERATOR_SKIP_IMAGE),1)
 	$(MAKE) image VERSION=dropin IMAGE=$(OPERATOR_GO_IMAGE)
 endif
 	@trap '[ "$(KEEP)" = 1 ] || e2e/operator/down.sh' EXIT; \
-	export GO_IMAGE_LOCAL=$(OPERATOR_GO_IMAGE); \
+	export GO_IMAGE_LOCAL=$(OPERATOR_GO_IMAGE) STORAGE=$(OPERATOR_STORAGE); \
 	e2e/operator/up.sh || exit 1; rc=0; \
 	e2e/operator/check.sh java || rc=1; \
 	e2e/operator/upgrade.sh || rc=1; \
 	e2e/operator/check.sh go || rc=1; \
+	[ $(OPERATOR_STORAGE) != cassandra ] || e2e/operator/fresh.sh || rc=1; \
 	exit $$rc
 
 # Mutation testing of one package: make mutation PKG=internal/core [DIFF=<git ref>]

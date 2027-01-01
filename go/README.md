@@ -152,6 +152,8 @@ Go instances must never run on the same keyspace at the same time.
 2. Check that Java Reaper reaches the nodes through the Management API (`REAPER_HTTP_MANAGEMENT_ENABLE=true`):
    Go has no JMX.
 3. Stop **every** Java instance on the keyspace. Runs may stay `RUNNING`.
+   With k8ssandra-operator, do not change only the image, which runs both for a while:
+   [stop Java first](docs/operator-dropin.md#switching-on-cassandra-storage).
 4. Start the Go instances with the same settings. They take over the runs, the schedules and the
    clusters. The segments that Java was repairing are repaired again.
 

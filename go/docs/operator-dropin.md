@@ -2,29 +2,51 @@
 
 The Go image runs under k8ssandra-operator v1.35.0 with **no operator change**: the Java and Go
 deployments differ only in `spec.reaper.containerImage`. In a `kind` cluster the operator deploys
-a 1 DC × 3 node `K8ssandraCluster` with Reaper (local storage, HTTP management,
+a 1 DC × 3 node `K8ssandraCluster` with Reaper (local or Cassandra storage, HTTP management,
 auto-scheduling). With the Go image the Reaper pod becomes Ready, the operator registers the
 cluster, auto-scheduling creates schedules, a repair completes, UI login works with the
 operator's credentials, and a Java → Go → Java image swap keeps the cluster, the schedules and
 the run history.
 
-Drop-in conditions (both are the spec's deployment scope, not operator changes):
+Both of `spec.reaper.storageType` are covered:
 
-- `spec.reaper.storageType: local`. The operator's default is `cassandra`, which Go
-  supports but this check does not cover. Local storage makes the operator create a StatefulSet with a
-  PVC at `/var/lib/cassandra-reaper/storage` (SQLite `reaper.db`).
-- `spec.reaper.deploymentMode: SINGLE`, or a single DC. With `PER_DC` and more than one DC the
-  operator sets `REAPER_DATACENTER_AVAILABILITY=EACH`, which needs one Reaper per DC on
-  Cassandra storage: Go supports it, and this check does not cover it.
+- `local`: the operator creates a StatefulSet with a PVC at `/var/lib/cassandra-reaper/storage`
+  (SQLite `reaper.db`).
+- `cassandra`, the operator's default: a Deployment that stores its data in the keyspace `reaper_db` of
+  the cluster it repairs. **Stop Java before changing the image**: see
+  [Switching on Cassandra storage](#switching-on-cassandra-storage).
+
+Not covered: `spec.reaper.deploymentMode: PER_DC` with more than one DC, where the operator sets
+`REAPER_DATACENTER_AVAILABILITY=EACH` and starts one Reaper per DC (Go supports it, see `make e2e-multi`),
+and client encryption (`JAVA_OPTS`; the image's smoke test covers it without the operator).
 
 `spec.reaper.httpManagement.enabled: true` is needed as well (Go has no JMX); the operator's
 own fixtures set it.
+
+## Switching on Cassandra storage
+
+Java and Go must never run on one keyspace at the same time, and changing only
+`spec.reaper.containerImage` breaks that rule: the operator sets no update strategy on its Deployment, so
+Kubernetes starts the new pod and stops the old one only when the new one is Ready, about 50 s later.
+Stop the old Reaper first:
+
+```sh
+kubectl scale deployment <cluster>-<dc>-reaper --replicas=0
+kubectl wait --for=delete pod -l k8ssandra.io/reaper=<cluster>-<dc>-reaper --timeout=5m
+kubectl patch k8ssandracluster <cluster> --type merge -p '{"spec":{"reaper":{"containerImage":{…}}}}'
+```
+
+The operator leaves the 0 replicas alone until the image changes; then it writes the Deployment anew, and
+it has 1 replica again. Runs may stay `RUNNING`: the new Reaper finishes them. The same steps go back to
+Java. With `PER_DC`, stop the Deployment of every DC before the patch. Local storage needs none of this:
+a StatefulSet stops the old pod first.
 
 ## How to reproduce
 
 ```sh
 cd go
 make operator-dropin          # about 37 minutes; KEEP=1 leaves the kind cluster up
+make operator-dropin OPERATOR_STORAGE=cassandra   # Reaper on Cassandra storage, about 55 minutes
 make operator-dropin OPERATOR_SKIP_IMAGE=1   # reuse cassandra-reaper:dropin-go
 ```
 
@@ -36,11 +58,13 @@ from [`e2e/operator/`](../e2e/operator/):
 |---|---|
 | `up.sh` | kind cluster `reaper-dropin` ([`kind.yaml`](../e2e/operator/kind.yaml): 1 control plane + 3 workers), loads the Go image as `docker.io/local/cassandra-reaper:dropin-go`, cert-manager, the operator's Helm chart, then [`k8ssandra.yaml`](../e2e/operator/k8ssandra.yaml) with the Java image; waits for the datacenter and the Reaper pod Ready. Reuses an existing cluster |
 | `check.sh java\|go` | switches the image if needed (a merge patch of `spec.reaper.containerImage` only), then the checks below; PASS/FAIL per check, exit 1 on any FAIL |
-| `upgrade.sh` | on Java: a schedule and a completed run on `dropin_upgrade`; saves clusters, schedules and runs; swaps to Go and compares; swaps back to Java and compares again |
+| `upgrade.sh` | on Java: a schedule and a completed run on `dropin_upgrade`; saves clusters, schedules and runs; swaps to Go and compares; swaps back to Java and compares again. On Cassandra storage it stops the old Reaper before each swap, in the middle of a run that the new one must finish |
+| `fresh.sh` | Cassandra storage only: Go as the first Reaper, on an empty keyspace |
 | `down.sh` | deletes the kind cluster |
 
-`make operator-dropin` runs `up.sh`, `check.sh java`, `upgrade.sh`, `check.sh go`, and `down.sh`
-on exit (unless `KEEP=1`). Scripts can be run one by one against a cluster left by `KEEP=1`.
+`make operator-dropin` runs `up.sh`, `check.sh java`, `upgrade.sh`, `check.sh go`, `fresh.sh` (Cassandra
+storage) and `down.sh` on exit (unless `KEEP=1`). Scripts can be run one by one against a cluster left by
+`KEEP=1`, with `STORAGE=cassandra` if it has that storage.
 `WORK` (default `$TMPDIR/reaper-dropin`) receives the logs, the env dumps, the snapshots and
 the browser screenshots; `PORT` (default 18080) is the port-forward's local port.
 
@@ -79,7 +103,7 @@ differs). Secret-backed variables show the secret's name, never the value.
 |---|---|---|
 | `REAPER_STORAGE_TYPE` | `memory` | supported: SQLite in `REAPER_MEMORY_STORAGE_DIRECTORY` (image default `/var/lib/cassandra-reaper/storage`, the PVC) |
 | `REAPER_ENABLE_DYNAMIC_SEED_LIST` | `false` | supported |
-| `REAPER_DATACENTER_AVAILABILITY` | `ALL` | supported (`EACH`, set for `PER_DC` with several DCs, is refused) |
+| `REAPER_DATACENTER_AVAILABILITY` | `ALL` | supported (also `EACH`, set for `PER_DC` with several DCs; only with Cassandra storage) |
 | `REAPER_CASS_LOCAL_DC` | `dc1` | ignored with a warning (read with Cassandra storage) |
 | `REAPER_CASS_KEYSPACE` | `reaper_db` | ignored silently (equals the image default) |
 | `REAPER_CASS_CONTACT_POINTS` | `[{"host": "dropin-dc1-service", "port": 9042}]` | ignored with a warning |
@@ -101,6 +125,12 @@ differs). Secret-backed variables show the secret's name, never the value.
 | `REAPER_AUTH_ENABLED` | `true` | supported |
 | `REAPER_AUTH_USER`, `REAPER_AUTH_PASSWORD` | from secret `dropin-reaper-ui` | supported (the UI and REST login) |
 
+With Cassandra storage the list is the same, on the Deployment `dropin-dc1-reaper`, except
+`REAPER_STORAGE_TYPE=cassandra`. Go then uses every `REAPER_CASS_*` variable and
+`REAPER_SKIP_SCHEMA_MIGRATION` (the init container creates the tables), and ignores only
+`REAPER_HEAP_SIZE` and `REAPER_JMX_AUTH_*`, with a warning. It also warns, as Java does, that it
+overrides `cassandra.retryPolicy`, which the image's template sets.
+
 No variable is refused. The init container `reaper-schema-init` gets the same list without
 `REAPER_SKIP_SCHEMA_MIGRATION`. `JWT_SECRET` is not set: both servers use the image default.
 
@@ -121,7 +151,7 @@ CFG-15:
 | `REAPER_LOGGING_APPENDERS_CONSOLE_LOG_FORMAT` | supported (was ignored with a warning); a pattern Go does not print as logback does is warned and replaced by the image's default pattern |
 | `JMX_ADDRESS_TRANSLATOR_*` (`_TYPE`, `_MAPPING`) | ignored with a warning (JMX is not supported) |
 
-The warnings Go logs at startup with this config, one per variable:
+The warnings Go logs at startup with this config on local storage, one per variable:
 `REAPER_CASS_AUTH_ENABLED`, `REAPER_CASS_AUTH_PASSWORD`, `REAPER_CASS_AUTH_USERNAME`,
 `REAPER_CASS_CONTACT_POINTS`, `REAPER_CASS_LOCAL_DC`, `REAPER_HEAP_SIZE`,
 `REAPER_JMX_AUTH_PASSWORD`, `REAPER_JMX_AUTH_USERNAME`, `REAPER_SKIP_SCHEMA_MIGRATION`
@@ -202,6 +232,25 @@ an image swap the cluster is already in storage and the first poll creates them.
 
 Both directions open the same `reaper.db` on the PVC; the pods run as 1000:1000 with `fsGroup:
 1000`, so nothing needs re-owning (RGO-44 note).
+
+### Cassandra storage (2027-01-01)
+
+`STORAGE=cassandra`, same versions, Java 5.1.0. The checks of the table above give the same results for
+both images, and also:
+
+| Check | Java 5.1.0 | Go |
+|---|---|---|
+| `reaper_db` has 3 replicas, and holds the run as `DONE` | PASS | PASS |
+| no `REAPER_CASS_*` variable ignored | — | PASS |
+| browser check | SKIP | PASS (31 checks) |
+| a run of 7 segments | 221 s | 211 s |
+| takes over the other image's run, left at 1/7, and finishes it | PASS | PASS |
+| keeps the other image's cluster, 4 schedules and 5 or 6 runs (ids, states) | PASS | PASS |
+| first Reaper on an empty keyspace (`fresh.sh`) | — | PASS |
+
+A swap takes about 70 s from stopping the old Reaper to the new one Ready. Auto-scheduling also schedules
+`reaper_db` itself, in Java and Go alike. A plain rolling update (measured from Go to Go) had both pods running
+for 48 s.
 
 ### Timings (Docker Desktop, 12 CPUs, 7.75 GiB)
 

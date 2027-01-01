@@ -10,8 +10,8 @@ metadata:
 spec:
   reaper:
     deploymentMode: SINGLE
-    # The operator's default is "cassandra", which Go Reaper refuses: drop-in needs local
-    # storage (a StatefulSet with a PVC at /var/lib/cassandra-reaper/storage).
+    # local: a StatefulSet with a PVC at /var/lib/cassandra-reaper/storage. With STORAGE=cassandra
+    # (the operator's default) manifest() of lib.sh changes storageType and drops storageConfig.
     storageType: local
     storageConfig:
       storageClassName: standard

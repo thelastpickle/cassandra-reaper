@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# upgrade.sh: the Java → Go → Java image swap on one PVC (local storage), changing only
+# upgrade.sh: the Java → Go → Java image swap on one PVC (local storage) or one keyspace (Cassandra
+# storage, where the old Reaper is stopped first and leaves a run half done to the new one), changing only
 # spec.reaper.containerImage. On Java it creates a schedule and completes a run on the keyspace
 # dropin_upgrade, saves the clusters, schedules and runs, swaps to Go and checks that every saved
 # cluster, schedule (id, keyspace, state) and run (id; state too when it had ended) is still
@@ -46,6 +47,27 @@ connect() {
   CLUSTER=$(cluster_name)
 }
 
+# half_done: on Cassandra storage, leaves a run on $KS with some of its segments repaired → $HALF.
+HALF=""
+segments_repaired() { api GET "/repair_run/$1" | jq -r .segments_repaired; }
+one_repaired() { (( $(segments_repaired "$HALF") >= 1 )); }
+half_done() {
+  [[ "$STORAGE" == cassandra ]] || return 0
+  HALF=$(start_repair "$CLUSTER" "$KS") || die "no run started"
+  wait_until 300 "a segment of run $HALF repaired" one_repaired || die "run $HALF repairs nothing"
+  log "run $HALF left $(run_state "$HALF") with $(segments_repaired "$HALF") segments repaired"
+}
+
+# finish_half java|go: the image now running finishes the run that the other left.
+finish_half() {
+  [[ -n "$HALF" ]] || return 0
+  if wait_repair "$HALF"; then
+    pass "$1 finished run $HALF, left half done: $(api GET "/repair_run/$HALF" | jq -r '"\(.segments_repaired)/\(.total_segments) segments"')"
+  else
+    fail "$1 did not finish run $HALF: $(api GET "/repair_run/$HALF" | jq -c '{state, segments_repaired, total_segments, last_event}')"
+  fi
+}
+
 # swap <from-label> <to-image> <to-label>: the snapshot <from-label> must survive the swap.
 swap() {
   local from=$1 to=$2 label=$3
@@ -65,7 +87,7 @@ swap() {
   fi
 }
 
-log "== upgrade.sh"
+log "== upgrade.sh ($STORAGE storage)"
 set_image java
 connect
 make_keyspace "$KS" >/dev/null
@@ -82,10 +104,15 @@ else
   fail "Java: no schedule on $KS"
 fi
 if id=$(repair "$CLUSTER" "$KS"); then pass "Java: repair run $id on $KS DONE"; else fail "Java: repair run ${id:-?} on $KS did not reach DONE"; fi
+half_done
 snapshot "$CLUSTER" java
 
 swap java go go
+finish_half go
+half_done
+snapshot "$CLUSTER" go
 swap go java java-rollback
+finish_half java
 
 log "== upgrade.sh: $FAILS failure(s) in $((SECONDS - T0))s; snapshots in $WORK"
 (( FAILS == 0 ))
