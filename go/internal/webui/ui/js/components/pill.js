@@ -1,17 +1,16 @@
-// A status pill with a leading dot, coloured by state.
+// A state with its colour. Colour is only ever used for state in this UI, and always with words.
 import { html } from '../vendor/preact-htm.js';
 
-const KINDS = {
-  RUNNING: 'running', ACTIVE: 'running',
-  PAUSED: 'paused',
-  DONE: 'done',
-  ERROR: 'error', ABORTED: 'error', DELETED: 'error',
+const STATES = {
+  RUNNING: ['running', 'Running'], STARTED: ['running', 'Running'], ACTIVE: ['done', 'Active'],
+  PAUSED: ['paused', 'Paused'], DONE: ['done', 'Done'], NOT_STARTED: ['neutral', 'Not started'],
+  ERROR: ['error', 'Failed'], ABORTED: ['neutral', 'Aborted'], DELETED: ['neutral', 'Deleted'],
 };
 
-export function pillKind(state) {
-  return KINDS[String(state || '').toUpperCase()] || 'neutral';
+export function stateLabel(state) {
+  return (STATES[state] || [])[1] || String(state || '');
 }
 
 export function Pill({ state, children }) {
-  return html`<span class="pill pill-${pillKind(state)}">${children ?? state}</span>`;
+  return html`<span class="pill pill-${(STATES[state] || ['neutral'])[0]}">${children ?? stateLabel(state)}</span>`;
 }

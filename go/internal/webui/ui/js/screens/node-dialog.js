@@ -9,6 +9,17 @@ export function nodeUp(node) {
   return String(node.status || '').endsWith('UP');
 }
 
+// clusterNodes is every node of a GET /cluster/{name} answer.
+export function clusterNodes(status) {
+  return Object.values(nodeTree(status)).flatMap(racks => Object.values(racks).flat());
+}
+
+// nodeTree is its nodes by datacenter, then rack.
+export function nodeTree(status) {
+  const state = status && status.nodes_status && status.nodes_status.endpointStates && status.nodes_status.endpointStates[0];
+  return (state && state.endpoints) || {};
+}
+
 export function NodeDialog({ cluster, node, onClose }) {
   const [tokens, setTokens] = useState(null);
   const [tokenError, setTokenError] = useState('');
@@ -29,21 +40,19 @@ export function NodeDialog({ cluster, node, onClose }) {
   }, [cluster, node.endpoint]);
 
   return html`
-    <${Dialog} open=${true} title=${'Endpoint ' + node.endpoint + (stargate ? ' (Stargate)' : '')} onClose=${onClose} className="node-dialog">
-      ${availability !== 'ALL' && html`<p class="alert alert-warning">Reaper is configured with datacenterAvailability=${availability}: nodes in unreachable datacenters may show no live data.</p>`}
-      <dl class="fields">
+    <${Dialog} open=${true} title=${(stargate ? 'Stargate node ' : 'Node ') + node.endpoint} onClose=${onClose} className="node-dialog">
+      ${availability !== 'ALL' && html`<p class="alert alert-note">Reaper is configured with datacenterAvailability=${availability}: nodes in unreachable datacenters may show no live data.</p>`}
+      <dl class="facts">
         <div><dt>Host id</dt><dd>${node.hostId}</dd></div>
-        <div><dt>Address</dt><dd>${node.endpoint}</dd></div>
-        <div><dt>Datacenter / Rack</dt><dd>${node.dc} / ${node.rack}</dd></div>
-        <div><dt>Node type</dt><dd>${stargate ? 'Stargate' : 'Cassandra'}</dd></div>
-        <div><dt>Release version</dt><dd>${node.releaseVersion}</dd></div>
+        <div><dt>Datacenter and rack</dt><dd>${node.dc}, ${node.rack}</dd></div>
+        <div><dt>Version</dt><dd>${node.releaseVersion}</dd></div>
         ${!stargate && html`
-          <div><dt>Status</dt><dd><${Pill} state=${nodeUp(node) ? 'DONE' : 'ERROR'}>${node.status}<//></dd></div>
+          <div><dt>Status</dt><dd><${Pill} state=${nodeUp(node) ? 'DONE' : 'ERROR'}>${nodeUp(node) ? 'Up' : 'Down'}<//> <span class="muted">${node.status}</span></dd></div>
           <div><dt>Severity</dt><dd>${node.severity}</dd></div>
           <div><dt>Data size on disk</dt><dd>${fmtBytes(node.load)}</dd></div>`}
       </dl>
       ${!stargate && html`
-        <h3 class="section-title">Tokens${tokens ? ` (${tokens.length})` : ''}</h3>
+        <h3>Tokens${tokens ? ` (${tokens.length})` : ''}</h3>
         <div class="tokens">${tokenError ? 'Could not load the tokens: ' + tokenError : tokens === null ? 'Loading...' : tokens.length === 0 ? 'No tokens' : tokens.map(t => html`<div key=${t}>${t}</div>`)}</div>`}
     <//>`;
 }

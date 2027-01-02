@@ -1,9 +1,9 @@
-// The edit dialog of a schedule (src/ui schedule-list.jsx EditRowModal and
-// repair-schedule-form.jsx): the editable values and PATCH /repair_schedule/{id}.
+// The edit dialog of a schedule: the values PATCH /repair_schedule/{id} takes. What it cannot change
+// is in the schedule's details.
 import { html, useState } from '../vendor/preact-htm.js';
 import { api } from '../lib/api.js';
-import { fmtDate } from '../lib/format.js';
 import { Dialog } from '../components/dialog.js';
+import { Field } from '../components/field.js';
 
 const isSet = v => v !== undefined && v !== null && v !== '';
 
@@ -45,21 +45,11 @@ function initialForm(row) {
   };
 }
 
-function Row({ label, htmlFor, children }) {
-  return html`<div class="form-row"><label for=${htmlFor}>${label}</label>${children}</div>`;
-}
-
-function ReadOnly({ id, label, value }) {
-  return html`<${Row} label=${label} htmlFor=${id}><input type="text" id=${id} readOnly value=${value} /><//>`;
-}
-
 export function EditSchedule({ row, onClose, onSaved }) {
   const [form, setForm] = useState(() => initialForm(row));
-  const [advanced, setAdvanced] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const set = name => e => setForm(f => ({ ...f, [name]: e.target.value }));
-  const list = v => (v || []).join(', ');
 
   const save = async () => {
     if (saving) return;
@@ -74,62 +64,47 @@ export function EditSchedule({ row, onClose, onSaved }) {
     }
   };
 
+  const incremental = row.incremental_repair;
   return html`
-    <${Dialog} open=${true} title=${`Edit Schedule: ${row.cluster_name}/${row.keyspace_name}`}
-      onClose=${onClose} dismissable=${!saving} className="schedule-edit">
+    <${Dialog} open=${true} title=${`Edit the schedule of ${row.keyspace_name} on ${row.cluster_name}`}
+      onClose=${onClose} dismissable=${!saving} className="schedule-edit form-dialog">
       <form class="repair-form" onSubmit=${e => { e.preventDefault(); if (scheduleValid(form)) save(); }}>
-        ${error && html`<div class="alert alert-error" role="alert">${error}</div>`}
-        <${ReadOnly} id="in_id" label="ID" value=${row.id} />
-        <${ReadOnly} id="in_clusterName" label="Cluster*" value=${row.cluster_name} />
-        <${ReadOnly} id="in_keyspace" label="Keyspace*" value=${row.keyspace_name} />
-        <${Row} label="Owner*" htmlFor="in_owner">
-          <input type="text" id="in_owner" required value=${form.owner} onInput=${set('owner')}
-            placeholder="owner name for the schedule run (any string)" />
-        <//>
-        <${ReadOnly} id="in_startTime" label="Start time*" value=${fmtDate(row.next_activation)} />
-        <${Row} label="Interval in days*" htmlFor="in_intervalDays">
-          <input type="number" id="in_intervalDays" required min="0" max="31" value=${form.intervalDays} onInput=${set('intervalDays')}
-            placeholder="The number of days to wait between scheduling new repairs, (e.g. 7 for weekly)" />
-        <//>
-        <${Row} label="Percent unrepaired threshold" htmlFor="in_percentUnrepairedThreshold">
-          <input type="number" id="in_percentUnrepairedThreshold" min="0" max="99" value=${form.percentUnrepairedThreshold}
-            onInput=${set('percentUnrepairedThreshold')} placeholder="% of unrepaired data over which repair should be started (optional)" />
-        <//>
-        <${Row} label="Adaptive" htmlFor="in_adaptive">
-          <select id="in_adaptive" value=${form.adaptive} onChange=${set('adaptive')}>
-            <option value="true">True</option>
-            <option value="false">False</option>
-          </select>
-        <//>
-        <button type="button" class="link-button" aria-expanded=${advanced} onClick=${() => setAdvanced(!advanced)}>
-          Advanced settings ${advanced ? '▴' : '▾'}
-        </button>
-        ${advanced && html`
-          <div class="advanced">
-            <${ReadOnly} id="in_tables" label="Tables" value=${list(row.column_families)} />
-            <${ReadOnly} id="in_blacklistedTables" label="Blacklist" value=${list(row.blacklisted_tables)} />
-            <${ReadOnly} id="in_nodes" label="Nodes" value=${list(row.nodes)} />
-            <${ReadOnly} id="in_datacenters" label="Datacenters" value=${list(row.datacenters)} />
-            <${Row} label="Segments per node" htmlFor="in_segments">
-              <input type="number" id="in_segments" min="0" max="1000" value=${form.segments} onInput=${set('segments')}
-                placeholder="Number of segments per node to create for the repair run" />
-            <//>
-            <${Row} label="Parallelism" htmlFor="in_parallelism">
-              <select id="in_parallelism" value=${form.parallelism} onChange=${set('parallelism')}>
-                <option value="SEQUENTIAL">Sequential</option>
-                <option value="PARALLEL">Parallel</option>
-                <option value="DATACENTER_AWARE">DC-Aware</option>
-              </select>
-            <//>
-            <${Row} label="Repair Intensity" htmlFor="in_intensity">
-              <input type="number" id="in_intensity" min="0" max="1" step="any" value=${form.intensity} onInput=${set('intensity')} />
-            <//>
-            <${ReadOnly} id="in_incrementalRepair" label="Incremental" value=${row.incremental_repair ? 'True' : 'False'} />
-            <${ReadOnly} id="in_repairThreadCount" label="Repair Threads" value=${row.repair_thread_count ?? ''} />
-          </div>`}
+        <div class="form-grid">
+          <${Field} label="Repair every (days)" id="in_intervalDays" hint=${incremental ? 'Up to 31. 0 leaves it to the unrepaired data threshold.' : 'Up to 31.'}>
+            <input type="number" id="in_intervalDays" required min="0" max="31" value=${form.intervalDays} onInput=${set('intervalDays')} />
+          <//>
+          <${Field} label="Owner" id="in_owner">
+            <input type="text" id="in_owner" required value=${form.owner} onInput=${set('owner')} />
+          <//>
+          <${Field} label="Intensity" id="in_intensity" hint="1 repairs without a break; lower values rest between segments.">
+            <input type="number" id="in_intensity" required min="0" max="1" step="any" value=${form.intensity} onInput=${set('intensity')} />
+          <//>
+          <${Field} label="Parallelism" id="in_parallelism" hint=${incremental ? 'Incremental repairs always run in parallel.' : ''}>
+            <select id="in_parallelism" disabled=${incremental} value=${form.parallelism} onChange=${set('parallelism')}>
+              <option value="SEQUENTIAL">Sequential</option>
+              <option value="DATACENTER_AWARE">Datacenter aware</option>
+              <option value="PARALLEL">Parallel</option>
+            </select>
+          <//>
+          <${Field} label="Segments per node" id="in_segments" hint="More segments make each one shorter.">
+            <input type="number" id="in_segments" required min="0" max="1000" value=${form.segments} onInput=${set('segments')} />
+          <//>
+          <${Field} label="Adaptive" id="in_adaptive" hint="Reaper adjusts the segment count and timeout after each run.">
+            <select id="in_adaptive" value=${form.adaptive} onChange=${set('adaptive')}>
+              <option value="false">Off</option>
+              <option value="true">On</option>
+            </select>
+          <//>
+          ${(incremental || form.percentUnrepairedThreshold !== '') && html`
+            <${Field} label="Also repair when unrepaired data reaches (%)" id="in_percentUnrepairedThreshold">
+              <input type="number" id="in_percentUnrepairedThreshold" min="0" max="99" value=${form.percentUnrepairedThreshold}
+                onInput=${set('percentUnrepairedThreshold')} placeholder="Off" />
+            <//>`}
+        </div>
+        ${error && html`<div class="alert" role="alert">${error}</div>`}
         <div class="form-actions">
-          <button type="submit" class="button button-primary" disabled=${saving || !scheduleValid(form)}>${saving ? 'Saving...' : 'Save'}</button>
-          <button type="button" class="button button-ghost" disabled=${saving} onClick=${onClose}>Cancel</button>
+          <button type="button" class="button" disabled=${saving} onClick=${onClose}>Cancel</button>
+          <button type="submit" class="button button-primary" disabled=${saving || !scheduleValid(form)}>${saving ? 'Saving...' : 'Save changes'}</button>
         </div>
       </form>
     <//>`;

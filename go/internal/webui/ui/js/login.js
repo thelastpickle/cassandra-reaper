@@ -62,19 +62,19 @@ function LoginForm() {
   return html`
     <main class="login">
       <form class="login-card" onSubmit=${submit}>
-        <div class="login-brand"><${LogoIcon} /> <span>Reaper</span></div>
-        <label for="in_username">Username</label>
+        <div class="login-brand"><${LogoIcon} /> <h1>Reaper</h1></div>
+        <div class="form-row"><label for="in_username">Username</label>
         <input id="in_username" type="text" autocomplete="username" required value=${username}
-          onInput=${e => setUsername(e.target.value)} />
-        <label for="in_password">Password</label>
+          onInput=${e => setUsername(e.target.value)} /></div>
+        <div class="form-row"><label for="in_password">Password</label>
         <input id="in_password" type="password" autocomplete="current-password" required value=${password}
-          onInput=${e => setPassword(e.target.value)} />
+          onInput=${e => setPassword(e.target.value)} /></div>
         <label class="check">
           <input id="in_rememberMe" type="checkbox" checked=${rememberMe} onChange=${e => setRememberMe(e.target.checked)} />
-          Remember me
+          Keep me logged in for 30 days
         </label>
-        ${error && html`<div class="alert alert-error" role="alert">${error}</div>`}
-        <button type="submit" class="button button-primary" disabled=${busy}>Login</button>
+        ${error && html`<div class="alert" role="alert">${error}</div>`}
+        <button type="submit" class="button button-primary" disabled=${busy}>Log in</button>
       </form>
     </main>`;
 }

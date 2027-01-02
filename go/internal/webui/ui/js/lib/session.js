@@ -40,5 +40,5 @@ export function toLogin() {
 
 // safeNext keeps a return location only when it is a hash route of the app.
 export function safeNext(next) {
-  return typeof next === 'string' && SAFE_NEXT.test(next) ? next : '#/clusters';
+  return typeof next === 'string' && SAFE_NEXT.test(next) ? next : '#/overview';
 }

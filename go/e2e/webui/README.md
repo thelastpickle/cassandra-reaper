@@ -1,8 +1,8 @@
 # Web UI browser check
 
 `check.spec.js` drives the web UI in headless Chromium against Go Reaper: login and the return
-location (including an invalid token and an unsafe `next`), the sidebar without Snapshots and Live
-Diagnostic, the version dialog, the server-down banner, the theme toggle, the old page names
+location (including an invalid token and an unsafe `next`), the Overview and dismissing one of its alerts, the navigation without Snapshots and Live
+Diagnostic, the typed confirmation to forget a cluster, the version dialog, the server-down banner, the theme toggle, the old page names
 redirecting to hash routes, the cluster, repair and schedule screens, and that no request 404s or
 hits a dropped feature. It is a plain Node script on Playwright's library API, not part of
 `make test`.

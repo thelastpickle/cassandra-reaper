@@ -1,81 +1,80 @@
-// The Clusters screen: one card per cluster, nodes grouped by datacenter and rack.
+// The Clusters screen: each cluster with its nodes by datacenter and rack.
 import { html, useState } from '../vendor/preact-htm.js';
 import { api } from '../lib/api.js';
 import { usePoll } from '../lib/poll.js';
 import { fmtBytes } from '../lib/format.js';
 import { hashFor, navigate } from '../lib/router.js';
+import { plural } from '../lib/repairs.js';
+import { Confirm } from '../components/confirm.js';
 import { Dialog } from '../components/dialog.js';
-import { Progress } from '../components/progress.js';
+import { Menu } from '../components/menu.js';
 import { toast } from '../components/toast.js';
 import { ClusterForm } from './cluster-form.js';
-import { NodeDialog, nodeUp } from './node-dialog.js';
+import { NodeDialog, clusterNodes, nodeTree, nodeUp } from './node-dialog.js';
 
-function sum(list, f) {
-  return list.reduce((t, x) => t + (f(x) || 0), 0);
-}
+const LABELLED = 48; // nodes: a larger cluster gets unlabelled squares
 
-function Rack({ name, nodes, avg, onPick, nodeFilter }) {
+const load = nodes => nodes.reduce((t, n) => t + (n.load || 0), 0);
+
+function Node({ n, max, compact, onPick }) {
+  const down = n.type !== 'STARGATE' && !nodeUp(n);
+  const text = `${n.endpoint}, ${down ? 'down' : 'up'}, ${fmtBytes(n.load)}`;
   return html`
-    <div class="rack">
-      <div class="rack-name">${name} <span class="muted">${fmtBytes(sum(nodes, n => n.load))}</span></div>
-      <div class="nodes">
-        ${nodes.filter(n => n.endpoint.includes(nodeFilter)).map(n => {
-          const kind = n.type === 'STARGATE' ? 'info' : nodeUp(n) ? 'up' : 'down';
-          const opacity = avg > 0 ? Math.min(1, Math.max(0.35, 0.7 * (n.load / avg))) : 1;
-          return html`<button type="button" key=${n.endpoint} class=${'node node-' + kind}
-            style=${{ opacity }} title=${n.endpoint + ' (' + fmtBytes(n.load) + ')'}
-            aria-label=${n.endpoint} onClick=${() => onPick(n.endpoint)}></button>`;
-        })}
-      </div>
-    </div>`;
-}
-
-function Datacenter({ name, racks, onPick, nodeFilter }) {
-  const all = Object.values(racks).flat();
-  const avg = all.length ? sum(all, n => n.load) / all.length : 0;
-  return html`
-    <div class="datacenter">
-      <div class="dc-name">${name} <span class="muted">${fmtBytes(sum(all, n => n.load))}</span></div>
-      ${Object.keys(racks).sort().map(r => html`<${Rack} key=${r} name=${r} nodes=${racks[r]} avg=${avg} onPick=${onPick} nodeFilter=${nodeFilter} />`)}
-    </div>`;
+    <button type="button" class=${'node' + (down ? ' node-down' : '') + (compact ? ' node-compact' : '')} title=${text} aria-label=${text}
+      onClick=${() => onPick(n.endpoint)}>
+      ${!compact && html`<span>${n.endpoint}</span><small>${down ? 'Down' : fmtBytes(n.load)}</small>
+        <i style=${{ width: (max > 0 ? (100 * n.load) / max : 0) + '%' }}></i>`}
+    </button>`;
 }
 
 function ClusterCard({ name, onForget, nodeFilter }) {
-  const { data, error } = usePoll(() => api('GET', '/cluster/' + encodeURIComponent(name)), 2000, [name]);
+  const { data, error } = usePoll(() => api('GET', '/cluster/' + encodeURIComponent(name), { query: { limit: 50 } }), 5000, [name]);
   const [picked, setPicked] = useState(null);
-  const [confirm, setConfirm] = useState(false);
+  const [asking, setAsking] = useState(false);
 
-  const state = data && data.nodes_status && data.nodes_status.endpointStates && data.nodes_status.endpointStates[0];
-  const dcs = (state && state.endpoints) || {};
-  const nodes = Object.values(dcs).flatMap(racks => Object.values(racks).flat());
+  const tree = nodeTree(data);
+  const nodes = clusterNodes(data);
+  const down = nodes.filter(n => n.type !== 'STARGATE' && !nodeUp(n));
   const node = picked && nodes.find(n => n.endpoint === picked);
-  const running = ((data && data.repair_runs) || []).filter(r => r.state === 'RUNNING');
+  const running = ((data && data.repair_runs) || []).filter(r => r.state === 'RUNNING').length;
+  const schedules = ((data && data.repair_schedules) || []).length;
+  const max = Math.max(0, ...nodes.map(n => n.load || 0));
+  const to = path => hashFor(path, { currentCluster: name });
 
   return html`
-    <section class="card cluster-card">
-      <header class="card-header">
+    <section class="cluster-card">
+      <header>
         <h3 class="cluster-name">${name}</h3>
-        <button type="button" class="button button-ghost" onClick=${() => navigate(hashFor('/repairs', { currentCluster: name }))}>Repairs</button>
-        <button type="button" class="button button-danger" onClick=${() => setConfirm(true)}>Forget cluster</button>
+        ${data && html`<p>
+          ${down.length ? html`<span class="pill pill-error">${down.length} of ${plural(nodes.length, 'node')} down</span>`
+            : html`<span class="pill pill-done">${nodes.length === 1 ? 'Its node is up' : `All ${nodes.length} nodes up`}</span>`}
+          <span>${fmtBytes(load(nodes))} of data</span>
+          <a href=${to('/repairs')}>${running ? plural(running, 'repair') + ' running' : 'No repair running'}</a>
+          <a href=${to('/schedules')}>${schedules ? plural(schedules, 'schedule') : 'No schedules'}</a>
+        </p>`}
+        <${Menu} label=${`More actions for ${name}`} items=${[{ label: 'Forget cluster', danger: true, onSelect: () => setAsking(true) }]} />
       </header>
-      ${error && html`<div class="alert alert-error">Could not load the cluster status${data ? ' (showing the last data)' : ''}: ${error.message}</div>`}
-      <div class="cluster-stats">
-        <span>Nodes <b>${nodes.length}</b></span>
-        <span>Total load <b>${fmtBytes(state ? state.totalLoad : 0)}</b></span>
-        <span>Running repairs <b>${running.length}</b></span>
+      ${error && html`<div class="alert">Could not load the cluster status${data ? ' (showing the last data)' : ''}: ${error.message}</div>`}
+      <div class="datacenters">${Object.keys(tree).sort().map(dc => html`
+        <div class="datacenter" key=${dc}>
+          <h4>${dc} <span class="muted">${fmtBytes(load(Object.values(tree[dc]).flat()))}</span></h4>
+          ${Object.keys(tree[dc]).sort().map(rack => html`
+            <div class="rack" key=${rack}>
+              <span class="muted">${rack}</span>
+              <div class="nodes">${tree[dc][rack].filter(n => n.endpoint.includes(nodeFilter)).map(n => html`
+                <${Node} key=${n.endpoint} n=${n} max=${max} compact=${nodes.length > LABELLED} onPick=${setPicked} />`)}</div>
+            </div>`)}
+        </div>`)}
       </div>
-      <div class="datacenters">
-        ${Object.keys(dcs).sort().map(dc => html`<${Datacenter} key=${dc} name=${dc} racks=${dcs[dc]} onPick=${setPicked} nodeFilter=${nodeFilter} />`)}
-      </div>
-      ${running.map(r => html`<div class="running-repair" key=${r.id}><span>${r.keyspace_name}</span><${Progress} value=${r.segments_repaired} max=${r.total_segments} /></div>`)}
       ${node && html`<${NodeDialog} cluster=${name} node=${node} onClose=${() => setPicked(null)} />`}
-      <${Dialog} open=${confirm} title="Forget cluster" onClose=${() => setConfirm(false)}>
-        <p>Forget cluster ${name}? Its repair runs and schedules are removed from Reaper; Cassandra is untouched.</p>
-        <div class="form-actions">
-          <button type="button" class="button button-danger" onClick=${() => { setConfirm(false); onForget(name); }}>Forget</button>
-          <button type="button" class="button button-ghost" onClick=${() => setConfirm(false)}>Cancel</button>
-        </div>
-      <//>
+      ${asking && (running ? html`
+        <${Dialog} open=${true} title=${`${name} is being repaired`} onClose=${() => setAsking(false)} className="confirm-dialog">
+          <p>Reaper cannot forget a cluster while a repair runs on it. Pause the running repairs first.</p>
+          <div class="form-actions"><button type="button" class="button button-primary" onClick=${() => navigate(to('/repairs'))}>View repairs</button></div>
+        <//>` : html`
+        <${Confirm} title=${`Forget ${name}?`} action="Forget cluster" typed=${name} onClose=${() => setAsking(false)} onConfirm=${() => onForget(name)}>
+          <p>Reaper deletes ${schedules ? `its ${plural(schedules, 'schedule')} and` : ''} its repair history, and stops repairing it. The cluster and its data are not touched.</p>
+        <//>`)}
     </section>`;
 }
 
@@ -87,7 +86,8 @@ export function Clusters({ params }) {
 
   const forget = async name => {
     try {
-      await api('DELETE', '/cluster/' + encodeURIComponent(name));
+      // Without force Reaper refuses a cluster that has any run or schedule.
+      await api('DELETE', '/cluster/' + encodeURIComponent(name), { query: { force: true } });
       toast('Cluster forgotten', 'success');
       if (current === name) navigate(hashFor('/clusters', {}));
       refresh();
@@ -100,12 +100,12 @@ export function Clusters({ params }) {
   const list = Array.isArray(names) ? names.slice().sort() : null;
   const shown = list && (current ? list.filter(n => n === current) : list).filter(n => n.includes(clusterFilter));
   return html`
-    <div class="page-header"><span class="muted">${current ? 'Cluster ' + current : 'All clusters'}</span><${ClusterForm} onAdded=${refresh} /></div>
+    <div class="page-header"><h1>Clusters</h1><${ClusterForm} onAdded=${refresh} /></div>
     <div class="filters">
-      <input type="text" id="in_clusterFilter" placeholder="Start typing to filter clusters..." value=${clusterFilter} onInput=${e => setClusterFilter(e.target.value)} />
-      <input type="text" id="in_nodeFilter" placeholder="Start typing to filter nodes..." value=${nodeFilter} onInput=${e => setNodeFilter(e.target.value)} />
+      ${!current && html`<input type="search" id="in_clusterFilter" aria-label="Find a cluster" placeholder="Find a cluster" value=${clusterFilter} onInput=${e => setClusterFilter(e.target.value)} />`}
+      <input type="search" id="in_nodeFilter" aria-label="Find a node" placeholder="Find a node by address" value=${nodeFilter} onInput=${e => setNodeFilter(e.target.value)} />
     </div>
-    ${error && html`<div class="alert alert-error">Could not load the clusters${names ? ' (showing the last data)' : ''}: ${error.message}</div>`}
-    ${shown && shown.length === 0 && html`<p class="muted">No clusters found</p>`}
+    ${error && html`<div class="alert">Could not load the clusters${names ? ' (showing the last data)' : ''}: ${error.message}</div>`}
+    ${shown && shown.length === 0 && html`<p class="empty">${list.length ? 'No cluster matches.' : 'No clusters yet. Add one with the address of any of its nodes.'}</p>`}
     ${shown && shown.map(n => html`<${ClusterCard} key=${n} name=${n} onForget=${forget} nodeFilter=${nodeFilter} />`)}`;
 }

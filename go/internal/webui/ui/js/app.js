@@ -3,6 +3,7 @@ import { html, render } from './vendor/preact-htm.js';
 import { applyTheme } from './lib/theme.js';
 import { useRoute, hashFor } from './lib/router.js';
 import { Shell } from './components/shell.js';
+import { Overview } from './screens/overview.js';
 import { Clusters } from './screens/clusters.js';
 import { Repairs } from './screens/repairs.js';
 import { Schedules } from './screens/schedules.js';
@@ -22,9 +23,10 @@ function migrateSearch() {
 }
 migrateSearch();
 
-// Routes: pattern on the hash path, the sidebar entry it highlights, and the screen. A
+// Routes: pattern on the hash path, the navigation entry it highlights, and the screen. A
 // pattern's capture groups are passed to the screen as `args`.
 const ROUTES = [
+  { pattern: /^\/overview$/, active: 'overview', screen: ({ params }) => html`<${Overview} params=${params} />` },
   { pattern: /^\/clusters$/, active: 'clusters', screen: ({ params }) => html`<${Clusters} params=${params} />` },
   { pattern: /^\/repairs$/, active: 'repairs', screen: ({ params }) => html`<${Repairs} params=${params} />` },
   { pattern: /^\/repairs\/([^/]+)\/segments$/, active: 'repairs', screen: ({ params, args }) => html`<${Repairs} params=${params} segmentsOf=${args[0]} />` },
@@ -42,7 +44,7 @@ function App() {
         args = m.slice(1).map(decodeURIComponent);
         route = r;
       } catch {
-        // A malformed %-escape in the hash: show the clusters route instead of throwing.
+        // A malformed %-escape in the hash: show the overview instead of throwing.
       }
       break;
     }

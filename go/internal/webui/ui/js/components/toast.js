@@ -1,4 +1,5 @@
-// toast(message, kind) shows a short notice in #toasts (created if index.html lacks it).
+// toast(message, kind) shows a short notice in #toasts (created if index.html lacks it). That is a
+// popover, shown anew for each notice, so that notices sit above an open dialog.
 import { html, render } from '../vendor/preact-htm.js';
 
 const LIFETIME = { success: 3000, info: 3000, error: 6000 };
@@ -10,6 +11,7 @@ function container() {
   if (!el) {
     el = document.createElement('div');
     el.id = 'toasts';
+    el.popover = 'manual';
     document.body.appendChild(el);
   }
   return el;
@@ -30,5 +32,8 @@ export function toast(message, kind = 'info') {
   const id = nextId++;
   items = [...items, { id, message: String(message), kind }];
   draw();
+  const el = container();
+  if (el.matches(':popover-open')) el.hidePopover();
+  el.showPopover();
   setTimeout(() => dismiss(id), LIFETIME[kind] || 3000);
 }
