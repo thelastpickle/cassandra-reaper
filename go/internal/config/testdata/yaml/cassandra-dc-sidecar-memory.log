@@ -1,0 +1,317 @@
+INFO  [2026-12-28 12:59:43,729] io.dropwizard.core.server.DefaultServerFactory: Registering jersey handler with root path prefix: /
+INFO  [2026-12-28 12:59:43,731] io.dropwizard.core.server.DefaultServerFactory: Registering admin handler with root path prefix: /
+INFO  [2026-12-28 12:59:43,732] io.dropwizard.assets.AssetsBundle: Registering AssetBundle with name: assets for path /webui/*
+INFO  [2026-12-28 12:59:43,745] io.cassandrareaper.ReaperApplication: initializing runner thread pool with 15 threads and 2 repair runners
+INFO  [2026-12-28 12:59:43,745] io.cassandrareaper.ReaperApplication: initializing storage of type: memory
+INFO  [2026-12-28 12:59:43,745] io.cassandrareaper.storage.InitializeStorage: Initializing the database and performing schema migrations
+INFO  [2026-12-28 12:59:43,750] io.cassandrareaper.storage.MemoryStorageFacade: Using memory storage backend with SQLite. Persistence storage path: data-sidecar
+INFO  [2026-12-28 12:59:43,750] io.cassandrareaper.storage.MemoryStorageFacade: Using persistent SQLite mode: <cwd>/data-sidecar/reaper.db
+INFO  [2026-12-28 12:59:44,173] io.cassandrareaper.storage.MemoryStorageFacade: SQLite autocommit enabled: true
+INFO  [2026-12-28 12:59:44,178] io.cassandrareaper.storage.sqlite.SqliteMigrationManager: Initializing new SQLite schema version 1
+INFO  [2026-12-28 12:59:44,178] io.cassandrareaper.storage.sqlite.SqliteMigrationManager: Running migration: /db/sqlite/001_init_schema.sql
+INFO  [2026-12-28 12:59:44,200] io.cassandrareaper.storage.sqlite.SqliteMigrationManager: Migration 1 completed successfully
+INFO  [2026-12-28 12:59:44,200] io.cassandrareaper.storage.sqlite.SqliteMigrationManager: SQLite schema initialization complete
+INFO  [2026-12-28 12:59:44,210] io.cassandrareaper.ReaperApplication: no management connection factory given in context, creating default
+INFO  [2026-12-28 12:59:44,210] io.cassandrareaper.ReaperApplication: HTTP management connection config not set, or set disabled. Creating JMX connection factory instead
+INFO  [2026-12-28 12:59:44,214] io.cassandrareaper.management.jmx.JmxManagementConnectionFactory: Initializing JMX seed list for all clusters...
+INFO  [2026-12-28 12:59:44,217] io.cassandrareaper.management.jmx.JmxManagementConnectionFactory: Initialized JMX seed list for all clusters.
+INFO  [2026-12-28 12:59:44,233] io.cassandrareaper.ReaperApplication: creating and registering health checks
+INFO  [2026-12-28 12:59:44,233] io.cassandrareaper.ReaperApplication: creating resources and registering endpoints
+ERROR [2026-12-28 12:59:44,309] io.cassandrareaper.management.jmx.JmxManagementConnectionFactory: Failed creating a new JMX connection to 127.0.0.1:7199
+! java.net.ConnectException: Connection refused
+! at java.base/sun.nio.ch.Net.connect0(Native Method)
+! at java.base/sun.nio.ch.Net.connect(Net.java:579)
+! at java.base/sun.nio.ch.Net.connect(Net.java:568)
+! at java.base/sun.nio.ch.NioSocketImpl.connect(NioSocketImpl.java:588)
+! at java.base/java.net.SocksSocketImpl.connect(SocksSocketImpl.java:327)
+! at java.base/java.net.Socket.connect(Socket.java:633)
+! at java.base/java.net.Socket.connect(Socket.java:583)
+! at java.base/java.net.Socket.<init>(Socket.java:507)
+! at java.base/java.net.Socket.<init>(Socket.java:287)
+! at java.rmi/sun.rmi.transport.tcp.TCPDirectSocketFactory.createSocket(TCPDirectSocketFactory.java:40)
+! at java.rmi/sun.rmi.transport.tcp.TCPEndpoint.newSocket(TCPEndpoint.java:620)
+! ... 16 common frames omitted
+! Causing: java.rmi.ConnectException: Connection refused to host: 127.0.0.1; nested exception is: 
+! java.net.ConnectException: Connection refused
+! at java.rmi/sun.rmi.transport.tcp.TCPEndpoint.newSocket(TCPEndpoint.java:626)
+! at java.rmi/sun.rmi.transport.tcp.TCPChannel.createConnection(TCPChannel.java:217)
+! at java.rmi/sun.rmi.transport.tcp.TCPChannel.newConnection(TCPChannel.java:204)
+! at java.rmi/sun.rmi.server.UnicastRef.newCall(UnicastRef.java:344)
+! at java.rmi/sun.rmi.registry.RegistryImpl_Stub.lookup(RegistryImpl_Stub.java:116)
+! at jdk.naming.rmi/com.sun.jndi.rmi.registry.RegistryContext.lookup(RegistryContext.java:134)
+! ... 11 common frames omitted
+! Causing: javax.naming.ServiceUnavailableException [Root exception is java.rmi.ConnectException: Connection refused to host: 127.0.0.1; nested exception is: 
+! java.net.ConnectException: Connection refused]
+! at jdk.naming.rmi/com.sun.jndi.rmi.registry.RegistryContext.lookup(RegistryContext.java:138)
+! at java.naming/com.sun.jndi.toolkit.url.GenericURLContext.lookup(GenericURLContext.java:207)
+! at java.naming/javax.naming.InitialContext.lookup(InitialContext.java:409)
+! at java.management.rmi/javax.management.remote.rmi.RMIConnector.findRMIServerJNDI(RMIConnector.java:1839)
+! at java.management.rmi/javax.management.remote.rmi.RMIConnector.findRMIServer(RMIConnector.java:1813)
+! at java.management.rmi/javax.management.remote.rmi.RMIConnector.connect(RMIConnector.java:302)
+! ... 6 common frames omitted
+! Causing: java.io.IOException: Failed to retrieve RMIServer stub: javax.naming.ServiceUnavailableException [Root exception is java.rmi.ConnectException: Connection refused to host: 127.0.0.1; nested exception is: 
+! java.net.ConnectException: Connection refused]
+! at java.management.rmi/javax.management.remote.rmi.RMIConnector.connect(RMIConnector.java:370)
+! at java.management/javax.management.remote.JMXConnectorFactory.connect(JMXConnectorFactory.java:270)
+! at io.cassandrareaper.management.jmx.JmxCassandraManagementProxy.lambda$connectWithTimeout$0(JmxCassandraManagementProxy.java:323)
+! at java.base/java.util.concurrent.FutureTask.run(FutureTask.java:264)
+! at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1136)
+! at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:635)
+! at java.base/java.lang.Thread.run(Thread.java:833)
+! Causing: java.util.concurrent.ExecutionException: java.io.IOException: Failed to retrieve RMIServer stub: javax.naming.ServiceUnavailableException [Root exception is java.rmi.ConnectException: Connection refused to host: 127.0.0.1; nested exception is: 
+! java.net.ConnectException: Connection refused]
+! at java.base/java.util.concurrent.FutureTask.report(FutureTask.java:122)
+! at java.base/java.util.concurrent.FutureTask.get(FutureTask.java:205)
+! at io.cassandrareaper.management.jmx.JmxCassandraManagementProxy.connectWithTimeout(JmxCassandraManagementProxy.java:324)
+! at io.cassandrareaper.management.jmx.JmxCassandraManagementProxy.connect(JmxCassandraManagementProxy.java:239)
+! ... 19 common frames omitted
+! Causing: io.cassandrareaper.ReaperException: Failure when establishing JMX connection to 127.0.0.1:7199 in cluster 
+! at io.cassandrareaper.management.jmx.JmxCassandraManagementProxy.connect(JmxCassandraManagementProxy.java:300)
+! at io.cassandrareaper.management.jmx.JmxCassandraManagementProxy.connect(JmxCassandraManagementProxy.java:178)
+! at io.cassandrareaper.management.jmx.JmxManagementConnectionFactory$JmxConnectionProvider.apply(JmxManagementConnectionFactory.java:293)
+! ... 17 common frames omitted
+! Causing: java.lang.RuntimeException: io.cassandrareaper.ReaperException: Failure when establishing JMX connection to 127.0.0.1:7199 in cluster 
+! at io.cassandrareaper.management.jmx.JmxManagementConnectionFactory$JmxConnectionProvider.apply(JmxManagementConnectionFactory.java:303)
+! at java.base/java.util.concurrent.ConcurrentHashMap.computeIfAbsent(ConcurrentHashMap.java:1708)
+! at io.cassandrareaper.management.jmx.JmxManagementConnectionFactory.connectImpl(JmxManagementConnectionFactory.java:158)
+! at io.cassandrareaper.management.jmx.JmxManagementConnectionFactory.connectAny(JmxManagementConnectionFactory.java:200)
+! at io.cassandrareaper.management.jmx.JmxManagementConnectionFactory.connectAny(JmxManagementConnectionFactory.java:49)
+! at io.cassandrareaper.management.ClusterFacade.connectImpl(ClusterFacade.java:944)
+! at io.cassandrareaper.management.ClusterFacade.connect(ClusterFacade.java:912)
+! at io.cassandrareaper.management.ClusterFacade.getClusterName(ClusterFacade.java:243)
+! at io.cassandrareaper.service.MetricsService.<init>(MetricsService.java:71)
+! at io.cassandrareaper.service.MetricsService.create(MetricsService.java:87)
+! at io.cassandrareaper.resources.NodeStatsResource.<init>(NodeStatsResource.java:54)
+! at io.cassandrareaper.ReaperApplication.run(ReaperApplication.java:252)
+! at io.cassandrareaper.ReaperApplication.run(ReaperApplication.java:98)
+! at io.dropwizard.core.cli.EnvironmentCommand.run(EnvironmentCommand.java:66)
+! at io.dropwizard.core.cli.ConfiguredCommand.run(ConfiguredCommand.java:98)
+! at io.dropwizard.core.cli.Cli.run(Cli.java:78)
+! at io.dropwizard.core.Application.run(Application.java:94)
+! at io.cassandrareaper.ReaperApplication.main(ReaperApplication.java:110)
+INFO  [2026-12-28 12:59:44,310] io.cassandrareaper.management.jmx.JmxManagementConnectionFactory: Unreachable host: 
+! java.net.ConnectException: Connection refused
+! at java.base/sun.nio.ch.Net.connect0(Native Method)
+! at java.base/sun.nio.ch.Net.connect(Net.java:579)
+! at java.base/sun.nio.ch.Net.connect(Net.java:568)
+! at java.base/sun.nio.ch.NioSocketImpl.connect(NioSocketImpl.java:588)
+! at java.base/java.net.SocksSocketImpl.connect(SocksSocketImpl.java:327)
+! at java.base/java.net.Socket.connect(Socket.java:633)
+! at java.base/java.net.Socket.connect(Socket.java:583)
+! at java.base/java.net.Socket.<init>(Socket.java:507)
+! at java.base/java.net.Socket.<init>(Socket.java:287)
+! at java.rmi/sun.rmi.transport.tcp.TCPDirectSocketFactory.createSocket(TCPDirectSocketFactory.java:40)
+! at java.rmi/sun.rmi.transport.tcp.TCPEndpoint.newSocket(TCPEndpoint.java:620)
+! ... 16 common frames omitted
+! Causing: java.rmi.ConnectException: Connection refused to host: 127.0.0.1; nested exception is: 
+! java.net.ConnectException: Connection refused
+! at java.rmi/sun.rmi.transport.tcp.TCPEndpoint.newSocket(TCPEndpoint.java:626)
+! at java.rmi/sun.rmi.transport.tcp.TCPChannel.createConnection(TCPChannel.java:217)
+! at java.rmi/sun.rmi.transport.tcp.TCPChannel.newConnection(TCPChannel.java:204)
+! at java.rmi/sun.rmi.server.UnicastRef.newCall(UnicastRef.java:344)
+! at java.rmi/sun.rmi.registry.RegistryImpl_Stub.lookup(RegistryImpl_Stub.java:116)
+! at jdk.naming.rmi/com.sun.jndi.rmi.registry.RegistryContext.lookup(RegistryContext.java:134)
+! ... 11 common frames omitted
+! Causing: javax.naming.ServiceUnavailableException [Root exception is java.rmi.ConnectException: Connection refused to host: 127.0.0.1; nested exception is: 
+! java.net.ConnectException: Connection refused]
+! at jdk.naming.rmi/com.sun.jndi.rmi.registry.RegistryContext.lookup(RegistryContext.java:138)
+! at java.naming/com.sun.jndi.toolkit.url.GenericURLContext.lookup(GenericURLContext.java:207)
+! at java.naming/javax.naming.InitialContext.lookup(InitialContext.java:409)
+! at java.management.rmi/javax.management.remote.rmi.RMIConnector.findRMIServerJNDI(RMIConnector.java:1839)
+! at java.management.rmi/javax.management.remote.rmi.RMIConnector.findRMIServer(RMIConnector.java:1813)
+! at java.management.rmi/javax.management.remote.rmi.RMIConnector.connect(RMIConnector.java:302)
+! ... 6 common frames omitted
+! Causing: java.io.IOException: Failed to retrieve RMIServer stub: javax.naming.ServiceUnavailableException [Root exception is java.rmi.ConnectException: Connection refused to host: 127.0.0.1; nested exception is: 
+! java.net.ConnectException: Connection refused]
+! at java.management.rmi/javax.management.remote.rmi.RMIConnector.connect(RMIConnector.java:370)
+! at java.management/javax.management.remote.JMXConnectorFactory.connect(JMXConnectorFactory.java:270)
+! at io.cassandrareaper.management.jmx.JmxCassandraManagementProxy.lambda$connectWithTimeout$0(JmxCassandraManagementProxy.java:323)
+! at java.base/java.util.concurrent.FutureTask.run(FutureTask.java:264)
+! at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1136)
+! at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:635)
+! at java.base/java.lang.Thread.run(Thread.java:833)
+! Causing: java.util.concurrent.ExecutionException: java.io.IOException: Failed to retrieve RMIServer stub: javax.naming.ServiceUnavailableException [Root exception is java.rmi.ConnectException: Connection refused to host: 127.0.0.1; nested exception is: 
+! java.net.ConnectException: Connection refused]
+! at java.base/java.util.concurrent.FutureTask.report(FutureTask.java:122)
+! at java.base/java.util.concurrent.FutureTask.get(FutureTask.java:205)
+! at io.cassandrareaper.management.jmx.JmxCassandraManagementProxy.connectWithTimeout(JmxCassandraManagementProxy.java:324)
+! at io.cassandrareaper.management.jmx.JmxCassandraManagementProxy.connect(JmxCassandraManagementProxy.java:239)
+! ... 19 common frames omitted
+! Causing: io.cassandrareaper.ReaperException: Failure when establishing JMX connection to 127.0.0.1:7199 in cluster 
+! at io.cassandrareaper.management.jmx.JmxCassandraManagementProxy.connect(JmxCassandraManagementProxy.java:300)
+! at io.cassandrareaper.management.jmx.JmxCassandraManagementProxy.connect(JmxCassandraManagementProxy.java:178)
+! at io.cassandrareaper.management.jmx.JmxManagementConnectionFactory$JmxConnectionProvider.apply(JmxManagementConnectionFactory.java:293)
+! at java.base/java.util.concurrent.ConcurrentHashMap.computeIfAbsent(ConcurrentHashMap.java:1708)
+! at io.cassandrareaper.management.jmx.JmxManagementConnectionFactory.connectImpl(JmxManagementConnectionFactory.java:158)
+! at io.cassandrareaper.management.jmx.JmxManagementConnectionFactory.connectAny(JmxManagementConnectionFactory.java:200)
+! at io.cassandrareaper.management.jmx.JmxManagementConnectionFactory.connectAny(JmxManagementConnectionFactory.java:49)
+! at io.cassandrareaper.management.ClusterFacade.connectImpl(ClusterFacade.java:944)
+! at io.cassandrareaper.management.ClusterFacade.connect(ClusterFacade.java:912)
+! at io.cassandrareaper.management.ClusterFacade.getClusterName(ClusterFacade.java:243)
+! at io.cassandrareaper.service.MetricsService.<init>(MetricsService.java:71)
+! at io.cassandrareaper.service.MetricsService.create(MetricsService.java:87)
+! at io.cassandrareaper.resources.NodeStatsResource.<init>(NodeStatsResource.java:54)
+! at io.cassandrareaper.ReaperApplication.run(ReaperApplication.java:252)
+! at io.cassandrareaper.ReaperApplication.run(ReaperApplication.java:98)
+! at io.dropwizard.core.cli.EnvironmentCommand.run(EnvironmentCommand.java:66)
+! at io.dropwizard.core.cli.ConfiguredCommand.run(ConfiguredCommand.java:98)
+! at io.dropwizard.core.cli.Cli.run(Cli.java:78)
+! at io.dropwizard.core.Application.run(Application.java:94)
+! at io.cassandrareaper.ReaperApplication.main(ReaperApplication.java:110)
+ERROR [2026-12-28 12:59:44,311] io.cassandrareaper.management.jmx.JmxManagementConnectionFactory: Failed creating a new JMX connection to 127.0.0.1:7199
+! java.net.ConnectException: Connection refused
+! at java.base/sun.nio.ch.Net.connect0(Native Method)
+! at java.base/sun.nio.ch.Net.connect(Net.java:579)
+! at java.base/sun.nio.ch.Net.connect(Net.java:568)
+! at java.base/sun.nio.ch.NioSocketImpl.connect(NioSocketImpl.java:588)
+! at java.base/java.net.SocksSocketImpl.connect(SocksSocketImpl.java:327)
+! at java.base/java.net.Socket.connect(Socket.java:633)
+! at java.base/java.net.Socket.connect(Socket.java:583)
+! at java.base/java.net.Socket.<init>(Socket.java:507)
+! at java.base/java.net.Socket.<init>(Socket.java:287)
+! at java.rmi/sun.rmi.transport.tcp.TCPDirectSocketFactory.createSocket(TCPDirectSocketFactory.java:40)
+! at java.rmi/sun.rmi.transport.tcp.TCPEndpoint.newSocket(TCPEndpoint.java:620)
+! ... 16 common frames omitted
+! Causing: java.rmi.ConnectException: Connection refused to host: 127.0.0.1; nested exception is: 
+! java.net.ConnectException: Connection refused
+! at java.rmi/sun.rmi.transport.tcp.TCPEndpoint.newSocket(TCPEndpoint.java:626)
+! at java.rmi/sun.rmi.transport.tcp.TCPChannel.createConnection(TCPChannel.java:217)
+! at java.rmi/sun.rmi.transport.tcp.TCPChannel.newConnection(TCPChannel.java:204)
+! at java.rmi/sun.rmi.server.UnicastRef.newCall(UnicastRef.java:344)
+! at java.rmi/sun.rmi.registry.RegistryImpl_Stub.lookup(RegistryImpl_Stub.java:116)
+! at jdk.naming.rmi/com.sun.jndi.rmi.registry.RegistryContext.lookup(RegistryContext.java:134)
+! ... 11 common frames omitted
+! Causing: javax.naming.ServiceUnavailableException [Root exception is java.rmi.ConnectException: Connection refused to host: 127.0.0.1; nested exception is: 
+! java.net.ConnectException: Connection refused]
+! at jdk.naming.rmi/com.sun.jndi.rmi.registry.RegistryContext.lookup(RegistryContext.java:138)
+! at java.naming/com.sun.jndi.toolkit.url.GenericURLContext.lookup(GenericURLContext.java:207)
+! at java.naming/javax.naming.InitialContext.lookup(InitialContext.java:409)
+! at java.management.rmi/javax.management.remote.rmi.RMIConnector.findRMIServerJNDI(RMIConnector.java:1839)
+! at java.management.rmi/javax.management.remote.rmi.RMIConnector.findRMIServer(RMIConnector.java:1813)
+! at java.management.rmi/javax.management.remote.rmi.RMIConnector.connect(RMIConnector.java:302)
+! ... 6 common frames omitted
+! Causing: java.io.IOException: Failed to retrieve RMIServer stub: javax.naming.ServiceUnavailableException [Root exception is java.rmi.ConnectException: Connection refused to host: 127.0.0.1; nested exception is: 
+! java.net.ConnectException: Connection refused]
+! at java.management.rmi/javax.management.remote.rmi.RMIConnector.connect(RMIConnector.java:370)
+! at java.management/javax.management.remote.JMXConnectorFactory.connect(JMXConnectorFactory.java:270)
+! at io.cassandrareaper.management.jmx.JmxCassandraManagementProxy.lambda$connectWithTimeout$0(JmxCassandraManagementProxy.java:323)
+! at java.base/java.util.concurrent.FutureTask.run(FutureTask.java:264)
+! at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1136)
+! at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:635)
+! at java.base/java.lang.Thread.run(Thread.java:833)
+! Causing: java.util.concurrent.ExecutionException: java.io.IOException: Failed to retrieve RMIServer stub: javax.naming.ServiceUnavailableException [Root exception is java.rmi.ConnectException: Connection refused to host: 127.0.0.1; nested exception is: 
+! java.net.ConnectException: Connection refused]
+! at java.base/java.util.concurrent.FutureTask.report(FutureTask.java:122)
+! at java.base/java.util.concurrent.FutureTask.get(FutureTask.java:205)
+! at io.cassandrareaper.management.jmx.JmxCassandraManagementProxy.connectWithTimeout(JmxCassandraManagementProxy.java:324)
+! at io.cassandrareaper.management.jmx.JmxCassandraManagementProxy.connect(JmxCassandraManagementProxy.java:239)
+! ... 19 common frames omitted
+! Causing: io.cassandrareaper.ReaperException: Failure when establishing JMX connection to 127.0.0.1:7199 in cluster 
+! at io.cassandrareaper.management.jmx.JmxCassandraManagementProxy.connect(JmxCassandraManagementProxy.java:300)
+! at io.cassandrareaper.management.jmx.JmxCassandraManagementProxy.connect(JmxCassandraManagementProxy.java:178)
+! at io.cassandrareaper.management.jmx.JmxManagementConnectionFactory$JmxConnectionProvider.apply(JmxManagementConnectionFactory.java:293)
+! ... 17 common frames omitted
+! Causing: java.lang.RuntimeException: io.cassandrareaper.ReaperException: Failure when establishing JMX connection to 127.0.0.1:7199 in cluster 
+! at io.cassandrareaper.management.jmx.JmxManagementConnectionFactory$JmxConnectionProvider.apply(JmxManagementConnectionFactory.java:303)
+! at java.base/java.util.concurrent.ConcurrentHashMap.computeIfAbsent(ConcurrentHashMap.java:1708)
+! at io.cassandrareaper.management.jmx.JmxManagementConnectionFactory.connectImpl(JmxManagementConnectionFactory.java:158)
+! at io.cassandrareaper.management.jmx.JmxManagementConnectionFactory.connectAny(JmxManagementConnectionFactory.java:200)
+! at io.cassandrareaper.management.jmx.JmxManagementConnectionFactory.connectAny(JmxManagementConnectionFactory.java:49)
+! at io.cassandrareaper.management.ClusterFacade.connectImpl(ClusterFacade.java:944)
+! at io.cassandrareaper.management.ClusterFacade.connect(ClusterFacade.java:912)
+! at io.cassandrareaper.management.ClusterFacade.getClusterName(ClusterFacade.java:243)
+! at io.cassandrareaper.service.MetricsService.<init>(MetricsService.java:71)
+! at io.cassandrareaper.service.MetricsService.create(MetricsService.java:87)
+! at io.cassandrareaper.resources.NodeStatsResource.<init>(NodeStatsResource.java:54)
+! at io.cassandrareaper.ReaperApplication.run(ReaperApplication.java:252)
+! at io.cassandrareaper.ReaperApplication.run(ReaperApplication.java:98)
+! at io.dropwizard.core.cli.EnvironmentCommand.run(EnvironmentCommand.java:66)
+! at io.dropwizard.core.cli.ConfiguredCommand.run(ConfiguredCommand.java:98)
+! at io.dropwizard.core.cli.Cli.run(Cli.java:78)
+! at io.dropwizard.core.Application.run(Application.java:94)
+! at io.cassandrareaper.ReaperApplication.main(ReaperApplication.java:110)
+INFO  [2026-12-28 12:59:44,312] io.cassandrareaper.management.jmx.JmxManagementConnectionFactory: Unreachable host: 
+! java.net.ConnectException: Connection refused
+! at java.base/sun.nio.ch.Net.connect0(Native Method)
+! at java.base/sun.nio.ch.Net.connect(Net.java:579)
+! at java.base/sun.nio.ch.Net.connect(Net.java:568)
+! at java.base/sun.nio.ch.NioSocketImpl.connect(NioSocketImpl.java:588)
+! at java.base/java.net.SocksSocketImpl.connect(SocksSocketImpl.java:327)
+! at java.base/java.net.Socket.connect(Socket.java:633)
+! at java.base/java.net.Socket.connect(Socket.java:583)
+! at java.base/java.net.Socket.<init>(Socket.java:507)
+! at java.base/java.net.Socket.<init>(Socket.java:287)
+! at java.rmi/sun.rmi.transport.tcp.TCPDirectSocketFactory.createSocket(TCPDirectSocketFactory.java:40)
+! at java.rmi/sun.rmi.transport.tcp.TCPEndpoint.newSocket(TCPEndpoint.java:620)
+! ... 16 common frames omitted
+! Causing: java.rmi.ConnectException: Connection refused to host: 127.0.0.1; nested exception is: 
+! java.net.ConnectException: Connection refused
+! at java.rmi/sun.rmi.transport.tcp.TCPEndpoint.newSocket(TCPEndpoint.java:626)
+! at java.rmi/sun.rmi.transport.tcp.TCPChannel.createConnection(TCPChannel.java:217)
+! at java.rmi/sun.rmi.transport.tcp.TCPChannel.newConnection(TCPChannel.java:204)
+! at java.rmi/sun.rmi.server.UnicastRef.newCall(UnicastRef.java:344)
+! at java.rmi/sun.rmi.registry.RegistryImpl_Stub.lookup(RegistryImpl_Stub.java:116)
+! at jdk.naming.rmi/com.sun.jndi.rmi.registry.RegistryContext.lookup(RegistryContext.java:134)
+! ... 11 common frames omitted
+! Causing: javax.naming.ServiceUnavailableException [Root exception is java.rmi.ConnectException: Connection refused to host: 127.0.0.1; nested exception is: 
+! java.net.ConnectException: Connection refused]
+! at jdk.naming.rmi/com.sun.jndi.rmi.registry.RegistryContext.lookup(RegistryContext.java:138)
+! at java.naming/com.sun.jndi.toolkit.url.GenericURLContext.lookup(GenericURLContext.java:207)
+! at java.naming/javax.naming.InitialContext.lookup(InitialContext.java:409)
+! at java.management.rmi/javax.management.remote.rmi.RMIConnector.findRMIServerJNDI(RMIConnector.java:1839)
+! at java.management.rmi/javax.management.remote.rmi.RMIConnector.findRMIServer(RMIConnector.java:1813)
+! at java.management.rmi/javax.management.remote.rmi.RMIConnector.connect(RMIConnector.java:302)
+! ... 6 common frames omitted
+! Causing: java.io.IOException: Failed to retrieve RMIServer stub: javax.naming.ServiceUnavailableException [Root exception is java.rmi.ConnectException: Connection refused to host: 127.0.0.1; nested exception is: 
+! java.net.ConnectException: Connection refused]
+! at java.management.rmi/javax.management.remote.rmi.RMIConnector.connect(RMIConnector.java:370)
+! at java.management/javax.management.remote.JMXConnectorFactory.connect(JMXConnectorFactory.java:270)
+! at io.cassandrareaper.management.jmx.JmxCassandraManagementProxy.lambda$connectWithTimeout$0(JmxCassandraManagementProxy.java:323)
+! at java.base/java.util.concurrent.FutureTask.run(FutureTask.java:264)
+! at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1136)
+! at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:635)
+! at java.base/java.lang.Thread.run(Thread.java:833)
+! Causing: java.util.concurrent.ExecutionException: java.io.IOException: Failed to retrieve RMIServer stub: javax.naming.ServiceUnavailableException [Root exception is java.rmi.ConnectException: Connection refused to host: 127.0.0.1; nested exception is: 
+! java.net.ConnectException: Connection refused]
+! at java.base/java.util.concurrent.FutureTask.report(FutureTask.java:122)
+! at java.base/java.util.concurrent.FutureTask.get(FutureTask.java:205)
+! at io.cassandrareaper.management.jmx.JmxCassandraManagementProxy.connectWithTimeout(JmxCassandraManagementProxy.java:324)
+! at io.cassandrareaper.management.jmx.JmxCassandraManagementProxy.connect(JmxCassandraManagementProxy.java:239)
+! ... 19 common frames omitted
+! Causing: io.cassandrareaper.ReaperException: Failure when establishing JMX connection to 127.0.0.1:7199 in cluster 
+! at io.cassandrareaper.management.jmx.JmxCassandraManagementProxy.connect(JmxCassandraManagementProxy.java:300)
+! at io.cassandrareaper.management.jmx.JmxCassandraManagementProxy.connect(JmxCassandraManagementProxy.java:178)
+! at io.cassandrareaper.management.jmx.JmxManagementConnectionFactory$JmxConnectionProvider.apply(JmxManagementConnectionFactory.java:293)
+! at java.base/java.util.concurrent.ConcurrentHashMap.computeIfAbsent(ConcurrentHashMap.java:1708)
+! at io.cassandrareaper.management.jmx.JmxManagementConnectionFactory.connectImpl(JmxManagementConnectionFactory.java:158)
+! at io.cassandrareaper.management.jmx.JmxManagementConnectionFactory.connectAny(JmxManagementConnectionFactory.java:200)
+! at io.cassandrareaper.management.jmx.JmxManagementConnectionFactory.connectAny(JmxManagementConnectionFactory.java:49)
+! at io.cassandrareaper.management.ClusterFacade.connectImpl(ClusterFacade.java:944)
+! at io.cassandrareaper.management.ClusterFacade.connect(ClusterFacade.java:912)
+! at io.cassandrareaper.management.ClusterFacade.getClusterName(ClusterFacade.java:243)
+! at io.cassandrareaper.service.MetricsService.<init>(MetricsService.java:71)
+! at io.cassandrareaper.service.MetricsService.create(MetricsService.java:87)
+! at io.cassandrareaper.resources.NodeStatsResource.<init>(NodeStatsResource.java:54)
+! at io.cassandrareaper.ReaperApplication.run(ReaperApplication.java:252)
+! at io.cassandrareaper.ReaperApplication.run(ReaperApplication.java:98)
+! at io.dropwizard.core.cli.EnvironmentCommand.run(EnvironmentCommand.java:66)
+! at io.dropwizard.core.cli.ConfiguredCommand.run(ConfiguredCommand.java:98)
+! at io.dropwizard.core.cli.Cli.run(Cli.java:78)
+! at io.dropwizard.core.Application.run(Application.java:94)
+! at io.cassandrareaper.ReaperApplication.main(ReaperApplication.java:110)
+io.cassandrareaper.ReaperException: no host could be reached through JMX
+	at io.cassandrareaper.management.jmx.JmxManagementConnectionFactory.connectAny(JmxManagementConnectionFactory.java:216)
+	at io.cassandrareaper.management.jmx.JmxManagementConnectionFactory.connectAny(JmxManagementConnectionFactory.java:49)
+	at io.cassandrareaper.management.ClusterFacade.connectImpl(ClusterFacade.java:944)
+	at io.cassandrareaper.management.ClusterFacade.connect(ClusterFacade.java:912)
+	at io.cassandrareaper.management.ClusterFacade.getClusterName(ClusterFacade.java:243)
+	at io.cassandrareaper.service.MetricsService.<init>(MetricsService.java:71)
+	at io.cassandrareaper.service.MetricsService.create(MetricsService.java:87)
+	at io.cassandrareaper.resources.NodeStatsResource.<init>(NodeStatsResource.java:54)
+	at io.cassandrareaper.ReaperApplication.run(ReaperApplication.java:252)
+	at io.cassandrareaper.ReaperApplication.run(ReaperApplication.java:98)
+	at io.dropwizard.core.cli.EnvironmentCommand.run(EnvironmentCommand.java:66)
+	at io.dropwizard.core.cli.ConfiguredCommand.run(ConfiguredCommand.java:98)
+	at io.dropwizard.core.cli.Cli.run(Cli.java:78)
+	at io.dropwizard.core.Application.run(Application.java:94)
+	at io.cassandrareaper.ReaperApplication.main(ReaperApplication.java:110)

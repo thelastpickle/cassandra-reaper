@@ -20,7 +20,7 @@ FUZZTIME ?= 1m
 # How many times `make race-repeat` runs each test.
 RACE_COUNT ?= 5
 
-.PHONY: build test lint vuln image image-equivalence mgmtapi mgmtapi-check e2e operator-dropin mutation mutation-header complexity fuzz race-repeat
+.PHONY: build test lint vuln image image-equivalence mgmtapi mgmtapi-check e2e e2e-multi operator-dropin mutation mutation-header complexity fuzz race-repeat cassandra-up cassandra-down
 
 build:
 	go build -ldflags "-X main.version=$(VERSION)" -o bin/reaper ./cmd/reaper
@@ -28,6 +28,43 @@ build:
 test:
 	go test -race -coverprofile=coverage.out ./...
 	@go run ./internal/tools/covergate -profile coverage.out -owned coverage.owned.out -min $(COVER_MIN)
+
+# The Cassandra node for the storage tests (internal/testutil/cassandratest): one Cassandra 4.1
+# node on 127.0.0.1:9042, then `REAPER_TEST_CASSANDRA=127.0.0.1:9042 make test`. The Docker official
+# image, not the e2e Management API one: the tests only need CQL, and it starts Cassandra by itself.
+# Port 9142 serves CQL over TLS (REAPER_TEST_CASSANDRA_TLS) and requires a client certificate; its
+# stores are tlsstore's test ones. CI starts the same node (go.yml, go-quality.yml).
+CASSANDRA_TEST_IMAGE ?= cassandra:4.1.12@sha256:14f47a2ca3accdf9732342c5da22b53ca083830fcb56b6f5a5ceaec49453b789
+CASSANDRA_TEST_CONTAINER ?= reaper-test-cassandra
+CASSANDRA_TEST_PORT ?= 9042
+CASSANDRA_TEST_TLS_PORT ?= 9142
+CASSANDRA_TEST_CQL = docker exec $(CASSANDRA_TEST_CONTAINER) cqlsh -e 'SELECT release_version FROM system.local'
+
+# Starts the node unless it is running, then waits up to 180 s for CQL to answer.
+cassandra-up:
+	@if [ "$$(docker inspect -f '{{.State.Running}}' $(CASSANDRA_TEST_CONTAINER) 2>/dev/null)" != true ]; then \
+		docker run -d --rm --name $(CASSANDRA_TEST_CONTAINER) -p 127.0.0.1:$(CASSANDRA_TEST_PORT):9042 -p 127.0.0.1:$(CASSANDRA_TEST_TLS_PORT):9142 \
+			-v "$(CURDIR)/internal/management/tlsstore/testdata:/tls:ro" \
+			-v "$(CURDIR)/internal/testutil/cassandratest/node.sh:/node.sh:ro" --entrypoint /node.sh \
+			-e MAX_HEAP_SIZE=1G -e HEAP_NEWSIZE=256M \
+			-e JVM_EXTRA_OPTS=-Dcassandra.skip_wait_for_gossip_to_settle=0 \
+			-e CASSANDRA_DC=dc1 -e CASSANDRA_ENDPOINT_SNITCH=GossipingPropertyFileSnitch \
+			$(CASSANDRA_TEST_IMAGE) >/dev/null || exit 1; \
+	fi; \
+	echo "waiting for CQL on 127.0.0.1:$(CASSANDRA_TEST_PORT)"; \
+	deadline=$$(( $$(date +%s) + 180 )); \
+	until $(CASSANDRA_TEST_CQL) >/dev/null 2>&1; do \
+		if [ $$(date +%s) -ge $$deadline ]; then \
+			echo "cassandra-up: no CQL after 180 s; last log lines:"; \
+			docker logs --tail 50 $(CASSANDRA_TEST_CONTAINER); \
+			exit 1; \
+		fi; \
+		sleep 3; \
+	done; \
+	echo "Cassandra is up: REAPER_TEST_CASSANDRA=127.0.0.1:$(CASSANDRA_TEST_PORT) REAPER_TEST_CASSANDRA_TLS=127.0.0.1:$(CASSANDRA_TEST_TLS_PORT)"
+
+cassandra-down:
+	@docker rm -f $(CASSANDRA_TEST_CONTAINER) >/dev/null 2>&1 || true
 
 # Every test RACE_COUNT times under the race detector, to catch flaky tests and rare races. The order
 # is random, but Go shuffles once per test binary, so all RACE_COUNT rounds of a run use the same one
@@ -98,24 +135,36 @@ e2e:
 ifneq ($(E2E_SKIP_IMAGE),1)
 	$(MAKE) image VERSION=e2e IMAGE=$(E2E_GO_IMAGE)
 endif
-	E2E_GO_IMAGE=$(E2E_GO_IMAGE) go test -tags e2e -count=1 -timeout 60m -v ./e2e/...
+	E2E_GO_IMAGE=$(E2E_GO_IMAGE) go test -tags e2e -count=1 -timeout 60m -v ./e2e
+
+# Several Reapers of that image on Cassandra storage, in each datacenterAvailability: starts four
+# Cassandra nodes in two DCs (e2e/multi/compose.yaml). E2E_RUN picks modes (E2E_RUN=TestEACH).
+# See e2e/multi/README.md.
+E2E_RUN ?= .
+e2e-multi:
+ifneq ($(E2E_SKIP_IMAGE),1)
+	$(MAKE) image VERSION=e2e IMAGE=$(E2E_GO_IMAGE)
+endif
+	E2E_GO_IMAGE=$(E2E_GO_IMAGE) go test -tags e2e -count=1 -timeout 100m -v -run '$(E2E_RUN)' ./e2e/multi
 
 # k8ssandra-operator drop-in test (RGO-49, needs kind, helm, kubectl, jq and docker with about
 # 8 GiB): builds the Go image (skip with OPERATOR_SKIP_IMAGE=1), creates a kind cluster with
 # k8ssandra-operator and a 3-node K8ssandraCluster with the Java Reaper image, checks Java, swaps
-# Java -> Go -> Java, checks Go, then deletes the cluster (KEEP=1 keeps it). See
-# docs/operator-dropin.md.
+# Java -> Go -> Java, checks Go, then deletes the cluster (KEEP=1 keeps it). Reaper's storage is
+# local, or Cassandra with OPERATOR_STORAGE=cassandra. See docs/operator-dropin.md.
+OPERATOR_STORAGE ?= local
 OPERATOR_GO_IMAGE ?= cassandra-reaper:dropin-go
 operator-dropin:
 ifneq ($(OPERATOR_SKIP_IMAGE),1)
 	$(MAKE) image VERSION=dropin IMAGE=$(OPERATOR_GO_IMAGE)
 endif
 	@trap '[ "$(KEEP)" = 1 ] || e2e/operator/down.sh' EXIT; \
-	export GO_IMAGE_LOCAL=$(OPERATOR_GO_IMAGE); \
+	export GO_IMAGE_LOCAL=$(OPERATOR_GO_IMAGE) STORAGE=$(OPERATOR_STORAGE); \
 	e2e/operator/up.sh || exit 1; rc=0; \
 	e2e/operator/check.sh java || rc=1; \
 	e2e/operator/upgrade.sh || rc=1; \
 	e2e/operator/check.sh go || rc=1; \
+	[ $(OPERATOR_STORAGE) != cassandra ] || e2e/operator/fresh.sh || rc=1; \
 	exit $$rc
 
 # Mutation testing of one package: make mutation PKG=internal/core [DIFF=<git ref>]

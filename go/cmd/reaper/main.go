@@ -1,17 +1,20 @@
 // Command reaper is the Go rewrite of Cassandra Reaper. It mirrors io.cassandrareaper.ReaperApplication
 // and the image's entrypoint.sh: with no argument (or cassandra-reaper) it runs the server from
 // the REAPER_* variables (Docker mode), server <file> runs it from a cassandra-reaper.yml (file
-// mode, as ReaperApplication server <file>), schema-migration [<file>] migrates the SQLite
-// storage and exits, and register-clusters registers clusters with a running Reaper.
+// mode, as ReaperApplication server <file>), schema-migration [<file>] migrates the storage
+// (SQLite or Cassandra) and exits, and register-clusters registers clusters with a
+// running Reaper.
 package main
 
 import (
 	"context"
+	"crypto/tls"
 	"fmt"
 	"io"
 	"log/slog"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 	_ "time/tzdata" // the image has no /usr/share/zoneinfo: zone IDs in timeZone and %d load (CFG-15)
@@ -19,6 +22,7 @@ import (
 	"github.com/thelastpickle/cassandra-reaper/go/internal/config"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/logging"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/storage"
+	"github.com/thelastpickle/cassandra-reaper/go/internal/storage/cassandra"
 )
 
 // reaperApplicationLogger is the Java logger of ReaperApplication: the startup, purge and
@@ -135,6 +139,13 @@ func runSchemaMigration(file string, environ []string, stdout, stderr io.Writer)
 		return 1
 	}
 	defer closeLogs(closer, stderr)
+	if strings.EqualFold(cfg.StorageType, "cassandra") {
+		if err := migrateCassandra(*cfg.Cassandra, environ); err != nil {
+			logging.Named(logger, reaperDbMigrationCommandLogger).Error("Schema migration failed", "error", err)
+			return 1
+		}
+		return 0
+	}
 	store, err := storage.NewStorage(cfg.PersistenceStoragePath, storage.Options{})
 	if err != nil {
 		logging.Named(logger, reaperDbMigrationCommandLogger).Error("Schema migration failed", "error", err)
@@ -144,6 +155,43 @@ func runSchemaMigration(file string, environ []string, stdout, stderr io.Writer)
 		return 1
 	}
 	return 0
+}
+
+// migrateCassandra opens Java's "migration-" session, without a keyspace, and brings the
+// keyspace to the schema Go uses.
+//
+// Java: CassandraStorageFacade(...) (REAPER_SKIP_SCHEMA_MIGRATION, MigrationManager)
+func migrateCassandra(cfg config.Cassandra, environ []string) error {
+	tlsConfig, err := cassandraTLS(cfg, environ)
+	if err != nil {
+		return err
+	}
+	return cassandra.MigrateKeyspace(context.Background(), cfg, cassandra.MigrateOptions{SkipMigration: skipSchemaMigration(environ), TLS: tlsConfig})
+}
+
+// cassandraTLS is the TLS configuration of the Cassandra sessions, nil without cassandra.ssl. The
+// stores come from JAVA_OPTS in both modes.
+func cassandraTLS(cfg config.Cassandra, environ []string) (*tls.Config, error) {
+	if !cfg.SSL {
+		return nil, nil
+	}
+	return cassandra.TLSFromJavaOpts(environValue(environ, "JAVA_OPTS"))
+}
+
+// skipSchemaMigration reads REAPER_SKIP_SCHEMA_MIGRATION as Java's Boolean.parseBoolean: only
+// "true", in any case, is true. The variable is read in both modes, as Java reads System.getenv.
+func skipSchemaMigration(environ []string) bool {
+	return strings.EqualFold(environValue(environ, "REAPER_SKIP_SCHEMA_MIGRATION"), "true")
+}
+
+// environValue is name's value in environ, the first entry's as os.Getenv; "" when not set.
+func environValue(environ []string, name string) string {
+	for _, kv := range environ {
+		if v, ok := strings.CutPrefix(kv, name+"="); ok {
+			return v
+		}
+	}
+	return ""
 }
 
 // closeLogs closes the log files, last; an error goes to stderr, the logger being gone.

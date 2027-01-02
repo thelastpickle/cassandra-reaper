@@ -1,0 +1,2 @@
+com.datastax.oss.driver.api.core.InvalidKeyspaceException: Invalid keyspace reaper_java_missing
+com.datastax.oss.driver.api.core.InvalidKeyspaceException: Invalid keyspace missing_ks

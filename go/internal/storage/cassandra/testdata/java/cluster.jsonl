@@ -1,0 +1,2 @@
+{"name": "bare", "last_contact": "2026-01-03 00:00:00.000Z", "namespace": null, "partitioner": "org.apache.cassandra.dht.RandomPartitioner", "properties": "{\"jmxPort\":7199,\"jmxCredentials\":null}", "seed_hosts": ["127.0.0.3"], "state": "UNREACHABLE"}
+{"name": "full", "last_contact": "2026-01-02 00:00:00.000Z", "namespace": null, "partitioner": "org.apache.cassandra.dht.Murmur3Partitioner", "properties": "{\"jmxPort\":7100,\"jmxCredentials\":{\"username\":\"a user\",\"password\":\"a password\"}}", "seed_hosts": ["127.0.0.1", "127.0.0.2"], "state": "ACTIVE"}

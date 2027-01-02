@@ -166,11 +166,12 @@ func TestFromImage_logFormatFallsBack(t *testing.T) {
 // Rule 6: template warnings only for variables the environment sets and IgnoredVarWarnings does
 // not already name.
 func TestFromImage_templateWarnings(t *testing.T) {
-	for _, name := range []string{"operator_local", "operator_cassandra"} {
-		_, w := mustFromImage(t, operatorConfigEnvs(t)[name])
-		if len(w) != 0 {
-			t.Errorf("%s: warnings %v, want none", name, w)
-		}
+	if _, w := mustFromImage(t, operatorConfigEnvs(t)["operator_local"]); len(w) != 0 {
+		t.Errorf("operator_local: warnings %v, want none", w)
+	}
+	// The image always writes cassandra.retryPolicy, which Java warns about too.
+	if _, w := mustFromImage(t, operatorConfigEnvs(t)["operator_cassandra"]); len(w) != 1 || w[0].Var != "cassandra.retryPolicy" {
+		t.Errorf("operator_cassandra: warnings %v, want one on cassandra.retryPolicy", w)
 	}
 	env := map[string]string{"REAPER_HTTP_MANAGEMENT_ENABLE": "true", "REAPER_JMX_PORTS": "{a: 1}"}
 	c, w := mustFromImage(t, env)
@@ -243,7 +244,7 @@ func TestFromImage_sqliteStorageDirectory(t *testing.T) {
 		{"cassandra", "/data", true, ""},
 	}
 	for _, c := range cases {
-		env := map[string]string{"REAPER_STORAGE_TYPE": c.storage}
+		env := cassandraEnv(map[string]string{"REAPER_STORAGE_TYPE": c.storage})
 		if c.setDir {
 			env["REAPER_MEMORY_STORAGE_DIRECTORY"] = c.dir
 		}

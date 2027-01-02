@@ -383,19 +383,6 @@ func TestClusterDAO_addClusterAssertions(t *testing.T) {
 	})
 }
 
-func TestClusterDAO_getMissing(t *testing.T) {
-	forEachStore(t, func(t *testing.T, db *DB) {
-		d, _ := newClusterDAOT(db)
-		_, err := d.GetCluster(context.Background(), "nope")
-		if !errors.Is(err, ErrNotFound) {
-			t.Fatalf("err = %v, want ErrNotFound", err)
-		}
-		if err.Error() != "No cluster found with name: nope" {
-			t.Errorf("message = %q", err.Error())
-		}
-	})
-}
-
 func insertSubscription(t *testing.T, db *DB, cluster string) {
 	t.Helper()
 	if _, err := db.SQL.Exec("INSERT INTO diag_event_subscription (id, cluster) VALUES (?, ?)",

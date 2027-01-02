@@ -16,14 +16,14 @@ package service
 // (repairRunners.putIfAbsent in startRunner) | addRunner               | Registry put for tests.
 // resumeRunningRepairRuns              | ResumeRunningRepairRuns       | Moved here from RGO-30: RepairRunner tests drive it. A runtime error is wrapped in *core.ReaperError, as Java.
 // abortAllRunningSegmentsWithNoLeader, resumeUnknownRunningRepairRuns, abortAllRunningSegmentsInKnownPausedRepairRuns, resumeUnknownPausedRepairRuns | same |
-// abortSegmentsWithNoLeader, repairUnitIsNonSubrangeIncremental, abortSegmentsWithNoLeaderIncremental, abortSegmentsWithNoLeaderNonIncremental, abortSegments | same | Leaders: dropped: distributed-only.
+// abortSegmentsWithNoLeader, repairUnitIsNonSubrangeIncremental, abortSegmentsWithNoLeaderIncremental, abortSegmentsWithNoLeaderNonIncremental, abortSegments | same | An unreadable leader list or lock is an error: nothing is aborted. Go reads the segments again (orphanedSegments).
 // startRepairRun                       | StartRepairRun, startRepairRunLocked | Java's lock is reentrant, Go's is not: the Locked variants run with repairRunnersMu held.
 // startRunner                          | startRunner, startRunnerLocked | checkState → *IllegalStateError, returned. The runner runs in a tracked goroutine.
 // pauseRepairRun, abortRepairRun       | PauseRepairRun, AbortRepairRun |
-// abortSegment                         | AbortSegment                  | takeLead/renewLead/releaseLead dropped: distributed-only. A missing run or segment is a *core.ReaperError "No value present".
+// abortSegment                         | AbortSegment                  | "lead is already taken" as Java with assertions (-ea, its packages); without (its image) Java aborts nothing and says nothing. A missing run or segment is a *core.ReaperError "No value present".
 // updateRepairRunIntensity             | UpdateRepairRunIntensity      | No state check, as Java (the resource checks PAUSED).
 // countRepairRunnersForCluster         | CountRepairRunnersForCluster  | Reads repairRunnersSnapshot.
-// takeLead, renewLead, releaseLead     | (none)                        | dropped: distributed-only, with their timers and counters.
+// takeLead, renewLead, releaseLead     | same                          | True on storage that is not shared. Return the storage error Java throws.
 
 import (
 	"context"
@@ -68,11 +68,13 @@ type RepairManager struct {
 	// ctx is what every goroutine runs under; Close cancels it.
 	ctx    context.Context
 	cancel context.CancelFunc
-	// mu guards closed and timers, and orders wg.Add before Close's wg.Wait.
+	// mu guards closed, timers and running, and orders wg.Add before Close's wg.Wait.
 	mu     sync.Mutex
 	closed bool
 	timers map[*time.Timer]struct{}
-	wg     sync.WaitGroup
+	// running counts the runners of each segment that submitSegment started and that have not returned.
+	running map[core.UUID]int
+	wg      sync.WaitGroup
 	// closeTimeout bounds Close's wait; waitOnce starts the one goroutine that closes waitDone
 	// when wg is done.
 	closeTimeout time.Duration
@@ -100,6 +102,7 @@ func NewRepairManager(appCtx *AppContext, clusterFacade ClusterFacade, retryDela
 		ctx:                ctx,
 		cancel:             cancel,
 		timers:             map[*time.Timer]struct{}{},
+		running:            map[core.UUID]int{},
 		closeTimeout:       defaultRepairManagerCloseTimeout,
 		waitDone:           make(chan struct{}),
 	}
@@ -167,11 +170,26 @@ func (m *RepairManager) submitSegment(runner *SegmentRunner) (<-chan struct{}, e
 		return nil, ErrRepairManagerClosed
 	}
 	done := make(chan struct{})
+	m.running[runner.segmentID]++
 	m.startTrackedLocked(func(ctx context.Context) {
 		defer close(done)
+		defer func() {
+			m.mu.Lock()
+			defer m.mu.Unlock()
+			if m.running[runner.segmentID]--; m.running[runner.segmentID] == 0 {
+				delete(m.running, runner.segmentID)
+			}
+		}()
 		runner.Run(ctx)
 	})
 	return done, nil
+}
+
+// runsHere reports whether a runner of this instance has the segment.
+func (m *RepairManager) runsHere(segmentID core.UUID) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.running[segmentID] > 0
 }
 
 // onSegmentDone runs callback in a goroutine Close waits for, once done closes: Java's
@@ -264,6 +282,23 @@ func (m *RepairManager) ResumeRunningRepairRuns(ctx context.Context) error {
 		return core.WrapReaperError(err) // Java: catch (RuntimeException e) → ReaperException
 	}
 	return err
+}
+
+// AbortOrphanedSegments puts the segments of the running runs that no instance has the lead of back to
+// NOT_STARTED. It is the part of ResumeRunningRepairRuns that an instance which is alone needs too: it
+// may lose a lead while the storage is away, and then may not write to the segment any more. On storage
+// that is not shared it does nothing.
+//
+// Deviation: Java, alone, leaves such a segment RUNNING until it is restarted.
+func (m *RepairManager) AbortOrphanedSegments(ctx context.Context) error {
+	if _, ok := storage.AsDistributed(m.appCtx.Storage); !ok {
+		return nil
+	}
+	runs, err := m.repairRunDao.GetRepairRunsWithState(ctx, core.RunStateRunning)
+	if err != nil {
+		return err
+	}
+	return m.abortAllRunningSegmentsWithNoLeader(ctx, runs)
 }
 
 // runningAndStartedSegments returns the RUNNING then the STARTED segments of run.
@@ -377,20 +412,88 @@ func segmentIDs(segments []core.RepairSegment) []core.UUID {
 	return ids
 }
 
+// lead times call as name, counts it as failed when it answers false, and is true on storage that is
+// not shared.
+func (m *RepairManager) lead(name string, call func(storage.Distributed) (bool, error)) (bool, error) {
+	defer m.appCtx.Metrics.Timer(metrics.Name(repairManagerClass, name)).Time()()
+	distributed, ok := storage.AsDistributed(m.appCtx.Storage)
+	if !ok {
+		return true, nil
+	}
+	result, err := call(distributed)
+	if err == nil && !result {
+		m.appCtx.Metrics.Counter(metrics.Name(repairManagerClass, name, "failed")).Inc()
+	}
+	return result, err
+}
+
+// Java: RepairManager.takeLead
+func (m *RepairManager) takeLead(ctx context.Context, leaderElectionID core.UUID) (bool, error) {
+	return m.lead("takeLead", func(d storage.Distributed) (bool, error) { return d.TakeLead(ctx, leaderElectionID) })
+}
+
+// Java: RepairManager.renewLead
+func (m *RepairManager) renewLead(ctx context.Context, leaderElectionID core.UUID) (bool, error) {
+	return m.lead("renewLead", func(d storage.Distributed) (bool, error) { return d.RenewLead(ctx, leaderElectionID) })
+}
+
+// Java: RepairManager.releaseLead
+func (m *RepairManager) releaseLead(ctx context.Context, leaderElectionID core.UUID) error {
+	_, err := m.lead("releaseLead", func(d storage.Distributed) (bool, error) { return true, d.ReleaseLead(ctx, leaderElectionID) })
+	return err
+}
+
+// orphanedSegments returns the segments without a leader according to hasLeader, whose answers are
+// newer than segments.
+//
+// Deviation: it reads them again, and leaves out those that ended or started anew in between, as
+// whoever ran them gave its lead up. Java aborts them: a repaired segment is then repaired again, or
+// is NOT_STARTED in a run that is DONE. It also leaves out those that a runner of this instance still
+// has: that one finds out that it lost its lead, and cancels its repair. If the segment were started anew
+// before, under this instance's id again, it would not.
+func (m *RepairManager) orphanedSegments(ctx context.Context, segments []core.RepairSegment,
+	hasLeader func(core.RepairSegment) bool) ([]core.RepairSegment, error) {
+	var orphaned []core.RepairSegment
+	for _, segment := range segments {
+		if hasLeader(segment) || m.runsHere(segment.ID) {
+			continue
+		}
+		now, ok, err := m.appCtx.Storage.RepairSegmentDao().GetRepairSegment(ctx, segment.RunID, segment.ID)
+		if err != nil {
+			return nil, err
+		}
+		if ok && now.State == segment.State && now.StartTime.Equal(segment.StartTime) {
+			orphaned = append(orphaned, segment)
+		}
+	}
+	return orphaned, nil
+}
+
 // Java: RepairManager.abortSegmentsWithNoLeaderIncremental
 func (m *RepairManager) abortSegmentsWithNoLeaderIncremental(ctx context.Context, repairRun core.RepairRun, runningSegments []core.RepairSegment) error {
 	log := logging.For(repairManagerLogger)
 	log.Debug(fmt.Sprintf("Checking leadership on the following segments : %s", javaList(segmentIDs(runningSegments))))
 	m.repairRunnersMu.Lock()
 	defer m.repairRunnersMu.Unlock()
-	// dropped: distributed-only (context.storage instanceof IDistributedStorage ||)
-	if _, ok := m.repairRunners[repairRun.ID]; ok {
+	distributed, isDistributed := storage.AsDistributed(m.appCtx.Storage)
+	if _, ok := m.repairRunners[repairRun.ID]; ok && !isDistributed {
 		return nil
 	}
 	// When multiple Reapers are in use, we can get stuck segments when one instance is rebooted
 	// Any segment in RUNNING or STARTED state but with no leader should be killed
-	// dropped: distributed-only (getLeaders): the leader list is empty, every segment is orphaned.
-	orphanedSegments := runningSegments
+	var leaders []core.UUID
+	if isDistributed {
+		var err error
+		if leaders, err = distributed.GetLeaders(ctx); err != nil {
+			return err
+		}
+	}
+	orphanedSegments, err := m.orphanedSegments(ctx, runningSegments, func(segment core.RepairSegment) bool {
+		return slices.Contains(leaders, segment.ID) || slices.Contains(leaders, segment.RunID)
+	})
+	if err != nil {
+		return err
+	}
 	log.Debug(fmt.Sprintf("No leader on the following segments : %s", javaList(segmentIDs(orphanedSegments))))
 	return m.abortSegments(ctx, orphanedSegments, repairRun)
 }
@@ -401,24 +504,28 @@ func (m *RepairManager) abortSegmentsWithNoLeaderNonIncremental(ctx context.Cont
 	log.Debug(fmt.Sprintf("Checking leadership on the following segments : %s", javaList(segmentIDs(runningSegments))))
 	m.repairRunnersMu.Lock()
 	defer m.repairRunnersMu.Unlock()
-	// dropped: distributed-only (context.storage instanceof IDistributedStorage ||)
-	if _, ok := m.repairRunners[repairRun.ID]; ok {
+	_, isDistributed := storage.AsDistributed(m.appCtx.Storage)
+	if _, ok := m.repairRunners[repairRun.ID]; ok && !isDistributed {
 		return nil
 	}
 	// When multiple Reapers are in use, we can get stuck segments when one instance is rebooted
 	// Any segment in RUNNING or STARTED state but with no leader should be killed
-	leaders := m.appCtx.Storage.GetLockedSegmentsForRun(repairRun.ID)
-	var orphanedSegments []core.RepairSegment
-	for _, segment := range runningSegments {
-		if !slices.Contains(leaders, segment.ID) {
-			orphanedSegments = append(orphanedSegments, segment)
-		}
+	leaders, err := m.appCtx.Storage.GetLockedSegmentsForRun(ctx, repairRun.ID)
+	if err != nil {
+		return err
+	}
+	orphanedSegments, err := m.orphanedSegments(ctx, runningSegments, func(segment core.RepairSegment) bool {
+		return slices.Contains(leaders, segment.ID)
+	})
+	if err != nil {
+		return err
 	}
 	log.Debug(fmt.Sprintf("No leader on the following segments : %s", javaList(segmentIDs(orphanedSegments))))
 	return m.abortSegments(ctx, orphanedSegments, repairRun)
 }
 
-// AbortSegment puts segment segmentID of run runID back to NOT_STARTED and returns it as stored.
+// AbortSegment puts segment segmentID of run runID back to NOT_STARTED and returns it as stored. It
+// fails when the segment does not run and another instance has its lead.
 //
 // Java: RepairManager.abortSegment
 func (m *RepairManager) AbortSegment(ctx context.Context, runID, segmentID core.UUID) (core.RepairSegment, error) {
@@ -431,13 +538,7 @@ func (m *RepairManager) AbortSegment(ctx context.Context, runID, segmentID core.
 		return core.RepairSegment{}, &core.ReaperError{Message: "No value present"} // Java: Optional.get()
 	}
 	if segment.CoordinatorHost == "" || segment.State == core.SegmentStateDone {
-		// Java reads the unit for the leader election id; a missing unit is still an error there.
-		if _, err := m.appCtx.Storage.RepairUnitDao().GetRepairUnit(ctx, segment.RepairUnitID); err != nil {
-			return core.RepairSegment{}, err
-		}
-		// dropped: distributed-only (leaderElectionId, takeLead || renewLead, releaseLead): a
-		// single instance always takes the lead.
-		if err := postponeSegment(ctx, m.appCtx, segment); err != nil {
+		if err := m.postponeWithLead(ctx, segment); err != nil {
 			return core.RepairSegment{}, err
 		}
 	} else {
@@ -459,8 +560,35 @@ func (m *RepairManager) AbortSegment(ctx context.Context, runID, segmentID core.
 	if !ok {
 		return core.RepairSegment{}, &core.ReaperError{Message: "No value present"} // Java: Optional.get()
 	}
-	// dropped: distributed-only (catch AssertionError → "lead is already taken on ...")
 	return segment, nil
+}
+
+// postponeWithLead is the part of Java's abortSegment for a segment that does not run.
+func (m *RepairManager) postponeWithLead(ctx context.Context, segment core.RepairSegment) error {
+	repairUnit, err := m.appCtx.Storage.RepairUnitDao().GetRepairUnit(ctx, segment.RepairUnitID)
+	if err != nil {
+		return err
+	}
+	// Incremental non subrange repairs will use the run id as leader election id
+	// to prevent multiple segments to run at once. Subrange incremental will allow multiple
+	// segments.
+	leaderElectionID := segment.ID
+	if repairUnitIsNonSubrangeIncremental(repairUnit) {
+		leaderElectionID = segment.RunID
+	}
+	tookLead, err := m.takeLead(ctx, leaderElectionID)
+	if err == nil && !tookLead {
+		tookLead, err = m.renewLead(ctx, leaderElectionID)
+	}
+	if err != nil {
+		return err
+	}
+	if !tookLead {
+		return &core.ReaperError{Message: fmt.Sprintf("lead is already taken on %s:%s", segment.RunID, segment.ID)}
+	}
+	err = postponeSegment(ctx, m.appCtx, segment)
+	// The lead is given up even when the caller has gone.
+	return errors.Join(err, m.releaseLead(context.WithoutCancel(ctx), leaderElectionID))
 }
 
 // abortSegments puts runningSegments back to NOT_STARTED.
@@ -495,7 +623,11 @@ func (m *RepairManager) startRepairRunLocked(ctx context.Context, runToBeStarted
 
 // updateRepairRun stores run; Java's false answer is a *core.ReaperError.
 func (m *RepairManager) updateRepairRun(ctx context.Context, run core.RepairRun) error {
-	ok, err := m.repairRunDao.UpdateRepairRun(ctx, run)
+	return updateRunWith(ctx, m.repairRunDao.UpdateRepairRun, run)
+}
+
+func updateRunWith(ctx context.Context, update func(context.Context, core.RepairRun) (bool, error), run core.RepairRun) error {
+	ok, err := update(ctx, run)
 	if err != nil {
 		return err
 	}
@@ -547,9 +679,8 @@ func (m *RepairManager) UpdateRepairRunIntensity(ctx context.Context, repairRun 
 	if err != nil {
 		return core.RepairRun{}, err
 	}
-	// Java passes Optional.of(false) (do not update the segments); the Go DAO's UpdateRepairRun
-	// never updates them.
-	if err := m.updateRepairRun(ctx, updatedRun); err != nil {
+	// Java: updateRepairRun(run, Optional.of(false))
+	if err := updateRunWith(ctx, m.repairRunDao.UpdateRepairRunKeepingState, updatedRun); err != nil {
 		return core.RepairRun{}, err
 	}
 	return updatedRun, nil

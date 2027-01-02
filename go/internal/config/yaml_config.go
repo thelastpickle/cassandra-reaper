@@ -317,6 +317,7 @@ func javaDefaults() *Config {
 		RepairThreadCount:                      1,
 		PurgeRecordsAfterInDays:                30,
 		NumberOfRunsToKeepPerUnit:              50,
+		EnableConcurrentMigrations:             true,
 		PercentRepairedCheckIntervalMinutes:    30,
 		ScheduleRetryDelay:                     javaHour,
 		AutoScheduling:                         AutoScheduling{PercentUnrepairedThreshold: -1, ExcludedKeyspaces: []string{}, ExcludedClusters: []string{}},

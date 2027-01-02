@@ -22,6 +22,7 @@ import (
 	"github.com/thelastpickle/cassandra-reaper/go/internal/core"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/logging/loggingtest"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/management"
+	"github.com/thelastpickle/cassandra-reaper/go/internal/storage"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/testutil/enginetest"
 )
 
@@ -94,6 +95,9 @@ func startServerOf(t *testing.T, file string, environ []string, stub func(*engin
 	return startServerDeps(t, file, environ, appDeps{factory: factory})
 }
 
+// startTimeout is long: on a busy CI machine, creating the tables of a keyspace alone has taken 10 s.
+const startTimeout = time.Minute
+
 // startServerDeps is startServerOf with deps (the fake cluster when deps.factory is nil); it
 // sets deps.ready.
 func startServerDeps(t *testing.T, file string, environ []string, deps appDeps) *started {
@@ -113,9 +117,9 @@ func startServerDeps(t *testing.T, file string, environ []string, deps appDeps) 
 		s.app, s.admin = "http://"+addrs[0].String(), "http://"+addrs[1].String()
 	case code := <-s.done:
 		t.Fatalf("runServer returned %d before ready; stderr %q; log %s", code, errOut.String(), s.out)
-	case <-time.After(10 * time.Second):
+	case <-time.After(startTimeout):
 		cancel()
-		t.Fatalf("not ready after 10s; log %s", s.out)
+		t.Fatalf("not ready after %v; log %s", startTimeout, s.out)
 	}
 	t.Cleanup(func() {
 		cancel()
@@ -169,14 +173,16 @@ func do(t *testing.T, method, target string, form url.Values) (int, string, http
 	return resp.StatusCode, string(b), resp.Header
 }
 
-// TestMain sets the process zone to Europe/Paris before any test, standing in for TZ: the
-// first command must switch it to UTC. Setting it here, before any server runs, keeps the race
-// detector quiet; time.Local is never restored, as every command sets UTC. loggingtest.Install
-// checks the records logged before a command sets its own default logger.
+// TestMain sets the process zone to Europe/Paris before any test, standing in for TZ, and runs a
+// command that is refused: it must switch the zone to UTC. Doing both here, before any server or
+// Cassandra session runs, keeps the race detector quiet; time.Local is never restored, as every
+// command sets UTC. loggingtest.Install checks the records logged before a command sets its own
+// default logger.
 func TestMain(m *testing.M) {
 	if paris, err := time.LoadLocation("Europe/Paris"); err == nil {
 		time.Local = paris
 	}
+	run(context.Background(), []string{"server", "/missing.yaml"}, nil, io.Discard, io.Discard)
 	os.Exit(loggingtest.Install(m))
 }
 
@@ -352,16 +358,32 @@ func TestClusterFacadeConfig_fromConfig(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := management.ClusterFacadeConfig{DatacenterAvailability: cfg.DatacenterAvailability, ClusterTimeoutInDays: 7}
-	if got := clusterFacadeConfig(cfg); got != want {
+	if got := clusterFacadeConfig(cfg, nil, core.Node{}); got != want {
 		t.Errorf("env defaults: %+v, want %+v", got, want)
 	}
 	cfg.ClusterTimeoutInDays = 3
 	cfg.DatacenterAvailability = config.DatacenterAvailabilityEach
 	want = management.ClusterFacadeConfig{DatacenterAvailability: config.DatacenterAvailabilityEach, ClusterTimeoutInDays: 3}
-	if got := clusterFacadeConfig(cfg); got != want {
+	if got := clusterFacadeConfig(cfg, nil, core.Node{}); got != want {
 		t.Errorf("configured: %+v, want %+v", got, want)
 	}
+	shared := &sharedStore{}
+	want.Operations = shared
+	cfg.EnforcedLocalNode = "10.0.0.7"
+	want.EnforcedLocalNode, want.LocalNode = "10.0.0.7", "10.0.0.8"
+	if got := clusterFacadeConfig(cfg, shared, core.Node{Hostname: "10.0.0.8"}); got != want {
+		t.Errorf("shared storage: %+v, want %+v", got, want)
+	}
 }
+
+// sharedStore is a storage that several instances share, and its operations DAO.
+type sharedStore struct {
+	storage.Store
+	storage.Distributed
+	storage.OperationsDAO
+}
+
+func (s *sharedStore) OperationsDao() storage.OperationsDAO { return s }
 
 // startServerFile is startServer for reaper server <file>.
 func startServerFile(t *testing.T, file string, environ []string) *started {

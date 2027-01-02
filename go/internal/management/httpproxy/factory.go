@@ -16,6 +16,10 @@ package httpproxy
 //     proxy, registering auto-numbered instrumented-scheduled-executor-service-N.* meters. Not
 //     ported: no dashboard can query auto-numbered names.
 //   - The job pollers stop when the factory's context ends; Java never stops them.
+//   - A connection counts as successful once the node has given its datacenter (decision
+//     2026-12-31). Java counts it before any request, as its getPid is a stub, and asks for the
+//     datacenter only while the counter is positive: the counter of an unreachable node goes back
+//     to 0 after each failure, and connectAny may return such a node as connected.
 //   - A context done during ConnectAny returns ctx.Err() (Java's InterruptedException path,
 //     which neither counts the node as failed nor connects).
 
@@ -166,28 +170,25 @@ func (f *Factory) ConnectAny(ctx context.Context, nodes []core.Node) (management
 	return nil, errors.New("no host could be reached through HTTP")
 }
 
-// tryConnect is the try block of Java's connectAny: connect, count the success, and record the
-// node's datacenter while its counter is positive. An error after the increment is a failure
-// too, so the caller's decrement follows it, as in Java.
+// tryConnect connects to node, asks it for its datacenter, and only then counts the success and
+// records the datacenter (see the deviations at the top of the file).
 func (f *Factory) tryConnect(ctx context.Context, node core.Node) (management.CassandraManagementProxy, error) {
 	proxy, err := f.connect(ctx, node)
 	if err != nil {
 		return nil, err
 	}
-	f.counters.IncrementSuccessfulConnections(node.Hostname)
-	if f.counters.GetSuccessfulConnections(node.Hostname) > 0 {
-		host, err := proxy.GetUntranslatedHost(ctx)
-		if err != nil {
-			return nil, err
-		}
-		dc, err := proxy.GetDatacenter(ctx, host)
-		if err != nil {
-			return nil, err
-		}
-		f.dcMu.Lock()
-		f.accessibleDatacenters[dc] = struct{}{} // "" as Java adds null
-		f.dcMu.Unlock()
+	host, err := proxy.GetUntranslatedHost(ctx)
+	if err != nil {
+		return nil, err
 	}
+	dc, err := proxy.GetDatacenter(ctx, host)
+	if err != nil {
+		return nil, err
+	}
+	f.counters.IncrementSuccessfulConnections(node.Hostname)
+	f.dcMu.Lock()
+	f.accessibleDatacenters[dc] = struct{}{} // "" as Java adds null
+	f.dcMu.Unlock()
 	return proxy, nil
 }
 
@@ -198,8 +199,7 @@ func (f *Factory) GetHostConnectionCounters() *management.HostConnectionCounters
 	return f.counters
 }
 
-// GetAccessibleDatacenters returns, sorted, the datacenters of the nodes ConnectAny connected to
-// while their counter was positive.
+// GetAccessibleDatacenters returns, sorted, the datacenters of the nodes ConnectAny connected to.
 //
 // Java: HttpManagementConnectionFactory.getAccessibleDatacenters
 func (f *Factory) GetAccessibleDatacenters() []string {

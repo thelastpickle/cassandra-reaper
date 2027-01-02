@@ -1,0 +1,12 @@
+# probe: getCassandraFactory().contactPoints[0].host, getCassandraFactory().contactPoints[0].port
+hangingRepairTimeoutMins: 30
+incrementalRepair: false
+repairIntensity: 0.9
+repairParallelism: DATACENTER_AWARE
+repairRunThreadCount: 15
+storageType: cassandra
+cassandra:
+  type: basic
+  contactPoints: [{host: 10, port: 9042}]
+  sessionKeyspaceName: reaper_db
+  loadBalancingPolicy: {type: default, localDataCenter: dc1}

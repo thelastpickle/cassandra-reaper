@@ -48,6 +48,7 @@ func defaultConfig() *Config {
 		PercentRepairedCheckIntervalMinutes:    30,
 		DatacenterAvailability:                 DatacenterAvailabilityAll,
 		PersistenceStoragePath:                 "/var/lib/cassandra-reaper/storage",
+		EnableConcurrentMigrations:             true, // CAS-03: getter default (absent_all), not in the image's YAML
 		AutoScheduling: AutoScheduling{
 			Enabled:                    false,
 			InitialDelayPeriod:         15 * time.Second,
@@ -146,7 +147,6 @@ func TestLoad_eachVariable(t *testing.T) {
 		{"REAPER_MAX_PENDING_COMPACTIONS", "5", func(c *Config) { c.MaxPendingCompactions = 5 }},
 		{"REAPER_SCHEDULE_DAYS_BETWEEN", "1", func(c *Config) { c.ScheduleDaysBetween = 1 }},
 		{"REAPER_HANGING_REPAIR_TIMEOUT_MINS", "90", func(c *Config) { c.HangingRepairTimeoutMins = 90 }},
-		{"REAPER_STORAGE_TYPE", "cassandra", func(c *Config) { c.StorageType = "cassandra"; c.PersistenceStoragePath = "" }},
 		{"REAPER_STORAGE_TYPE", "SQLite", func(c *Config) { c.StorageType = "SQLite" }}, // Go-only alias (RGO-03) keeps the directory
 		{"REAPER_ENABLE_CROSS_ORIGIN", "false", func(c *Config) { c.EnableCrossOrigin = false }},
 		{"REAPER_ENABLE_CROSS_ORIGIN", "TRUE", func(c *Config) { c.EnableCrossOrigin = true }},
@@ -525,5 +525,17 @@ func TestLoad_repairRunThreadCount(t *testing.T) {
 	}
 	if _, _, err := FromImage(envOf(map[string]string{"REAPER_REPAIR_RUN_THREADS": "abc"})); !namesVar(err, "REAPER_REPAIR_RUN_THREADS") {
 		t.Errorf(`REAPER_REPAIR_RUN_THREADS="abc": err = %v`, err)
+	}
+}
+
+// Java: DatacenterAvailability.isInCollocatedMode
+func TestDatacenterAvailability_IsInCollocatedMode(t *testing.T) {
+	for a, want := range map[DatacenterAvailability]bool{
+		DatacenterAvailabilityAll: false, DatacenterAvailabilityLocal: true,
+		DatacenterAvailabilityEach: true, DatacenterAvailabilitySidecar: true,
+	} {
+		if got := a.IsInCollocatedMode(); got != want {
+			t.Errorf("%s: %v, want %v", a, got, want)
+		}
 	}
 }

@@ -1,0 +1,5 @@
+ERROR
+cassandra-options-bogus.yml has an error:
+  * Failed to parse configuration at: cassandra.cassandraOptions.[0]; Could not resolve type id 'bogus' as a subtype of `io.dropwizard.cassandra.options.CassandraOption`: known type ids = [boolean, boolean-list, bytes, bytes-list, class, double, double-list, duration, duration-list, integer, integer-list, long, long-list, string, string-list] (for POJO property 'cassandraOptions')
+ at [Source: UNKNOWN; byte offset: #UNKNOWN] (through reference chain: io.cassandrareaper.ReaperApplicationConfiguration["cassandra"]->io.dropwizard.cassandra.BasicCassandraFactory["cassandraOptions"]->java.util.ArrayList[0])
+

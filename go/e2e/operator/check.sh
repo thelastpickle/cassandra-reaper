@@ -10,9 +10,11 @@
 #   - UI login with the operator's credentials: POST /login, /webui with and without the cookie,
 #     then, for the Go image only, the browser check go/e2e/webui/check.spec.js (Playwright in
 #     Docker; it knows only the Go UI's markup)
+#   - on Cassandra storage: the run is in the keyspace reaper_db, which has 3 replicas, and no
+#     REAPER_CASS_* variable is ignored
 #   - management-API TLS when the config enables it (it does not here: reported as SKIP)
 #   - the Reaper logs hold no error and no refused variable
-# Environment: SKIP_BROWSER=1 skips the Playwright check.
+# Environment: STORAGE=local|cassandra as for up.sh; SKIP_BROWSER=1 skips the Playwright check.
 source "$(dirname "$0")/lib.sh"
 
 MODE=${1:?usage: check.sh java|go}
@@ -21,18 +23,18 @@ KS="dropin_check_${MODE}"
 T0=$SECONDS
 SINCE=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 
-log "== check.sh $MODE"
+log "== check.sh $MODE ($STORAGE storage)"
 KS_AUTO="dropin_auto_${MODE}"
 make_keyspace "$KS_AUTO" >/dev/null
 set_image "$MODE"
 
 # --- pod and probes
 if reaper_pod_is "$WANT"; then pass "Reaper pod runs $WANT and is Ready"; else fail "Reaper pod image $(reaper_image), Ready=$(reaper_ready && echo yes || echo no)"; fi
-probes=$(k get pod "$REAPER_POD" -o json | jq -r '.spec.containers[0] | [.readinessProbe.httpGet.path, .readinessProbe.httpGet.port, .livenessProbe.httpGet.path, .livenessProbe.httpGet.port] | map(tostring) | join(" ")')
+probes=$(k get pod "$(reaper_pod)" -o json | jq -r '.spec.containers[0] | [.readinessProbe.httpGet.path, .readinessProbe.httpGet.port, .livenessProbe.httpGet.path, .livenessProbe.httpGet.port] | map(tostring) | join(" ")')
 if [[ "$probes" == "/healthcheck 8081 /healthcheck 8081" ]]; then pass "readiness and liveness probes GET /healthcheck on 8081 pass"; else fail "probes: $probes"; fi
-init=$(k get pod "$REAPER_POD" -o json | jq -r '.status.initContainerStatuses[]? | "\(.name) \(.state.terminated.reason // "running") \(.state.terminated.exitCode // "")"')
+init=$(k get pod "$(reaper_pod)" -o json | jq -r '.status.initContainerStatuses[]? | "\(.name) \(.state.terminated.reason // "running") \(.state.terminated.exitCode // "")"')
 if [[ "$init" == "reaper-schema-init Completed 0" ]]; then pass "init container reaper-schema-init (args schema-migration) completed"; else fail "init container: $init"; fi
-restarts=$(k get pod "$REAPER_POD" -o jsonpath='{.status.containerStatuses[0].restartCount}')
+restarts=$(k get pod "$(reaper_pod)" -o jsonpath='{.status.containerStatuses[0].restartCount}')
 if [[ "$restarts" == 0 ]]; then pass "Reaper container never restarted"; else fail "Reaper container restarted $restarts times"; fi
 
 # --- operator side
@@ -80,6 +82,15 @@ if [[ -n "$CLUSTER" ]]; then
   fi
 fi
 
+# --- storage
+if [[ "$STORAGE" == cassandra ]]; then
+  rf=$(cql "SELECT replication FROM system_schema.keyspaces WHERE keyspace_name = 'reaper_db'")
+  if grep -q "'$DC': '3'" <<<"$rf"; then pass "keyspace reaper_db has 3 replicas in $DC"; else fail "replication of reaper_db: $rf"; fi
+  row=""
+  [[ -z "${id:-}" ]] || row=$(cql "SELECT DISTINCT id, state FROM reaper_db.repair_run WHERE id = $id")
+  if grep -q DONE <<<"$row"; then pass "run ${id:-?} is DONE in reaper_db.repair_run"; else fail "run ${id:-?} in reaper_db.repair_run: $row"; fi
+fi
+
 # --- UI
 login >/dev/null || true
 ui=$(curl -s -o /dev/null -w '%{http_code}' --cookie "jwtToken=$TOKEN" "$BASE/webui/index.html")
@@ -113,7 +124,7 @@ else
 fi
 
 # --- management-API TLS
-env_json=$(k get statefulset "$REAPER" -o json | jq '.spec.template.spec.containers[0].env')
+env_json=$(k get "$WORKLOAD" "$REAPER" -o json | jq '.spec.template.spec.containers[0].env')
 if jq -e 'any(.[]; .name == "REAPER_HTTP_MANAGEMENT_KEYSTORE_PATH")' <<<"$env_json" >/dev/null; then
   fail "management-API TLS is enabled but this script does not check it"
 else
@@ -121,12 +132,15 @@ else
 fi
 
 # --- logs
-k logs "$REAPER_POD" -c reaper >"$WORK/reaper-$MODE.log"
-k logs "$REAPER_POD" -c reaper-schema-init >"$WORK/reaper-schema-init-$MODE.log"
+k logs "$(reaper_pod)" -c reaper >"$WORK/reaper-$MODE.log"
+k logs "$(reaper_pod)" -c reaper-schema-init >"$WORK/reaper-schema-init-$MODE.log"
 if [[ "$MODE" == go ]]; then
   errors=$(grep -hE '^(time=[^ ]+ )?level=ERROR |^ERROR +\[|^panic: |^fatal error: |^reaper: ' "$WORK/reaper-$MODE.log" "$WORK/reaper-schema-init-$MODE.log" || true)
-  warns=$(grep -h 'is set but ignored by Go Reaper' "$WORK/reaper-$MODE.log" | sed -E 's/.*var=([A-Z_]+).*/\1/' | sort -u | tr '\n' ' ' || true)
+  warns=$(grep -h 'is set but ignored by Go Reaper' "$WORK/reaper-$MODE.log" | sed -nE 's/.*var=([A-Z_]+).*/\1/p' | sort -u | tr '\n' ' ' || true)
   log "ignored-variable warnings (accepted, by design): ${warns:-none}"
+  if [[ "$STORAGE" == cassandra ]]; then
+    if grep -qE 'REAPER_CASS_|REAPER_SKIP_SCHEMA' <<<"$warns"; then fail "Cassandra storage, but ignored: $warns"; else pass "no REAPER_CASS_* variable ignored"; fi
+  fi
 else
   errors=$(grep -hE '^ERROR ' "$WORK/reaper-$MODE.log" "$WORK/reaper-schema-init-$MODE.log" || true)
   # Java 5.1.0 logs this when a run ends: its RepairRunner's Management API call is interrupted
@@ -136,7 +150,8 @@ else
   (( known == 0 )) || log "Java: $known known 'RepairRun FAILURE, scheduling retry' line(s) at the end of DONE runs, not counted"
 fi
 if [[ -z "$errors" ]]; then pass "no error in the Reaper and init container logs"; else fail "errors in the logs:"; echo "$errors" | head -20; fi
-refused=$(grep -hE 'is not supported|refus' "$WORK/reaper-$MODE.log" "$WORK/reaper-schema-init-$MODE.log" | grep -v 'is set but ignored' || true)
+refused=$(grep -hE 'is not supported|refus' "$WORK/reaper-$MODE.log" "$WORK/reaper-schema-init-$MODE.log" |
+  grep -v -e 'is set but ignored' -e "Customization of cassandra's retry policy is not supported" || true) # the latter: Java, always
 if [[ -z "$refused" ]]; then pass "no refused variable"; else fail "refused: $refused"; fi
 
 jq '.' <<<"$env_json" >"$WORK/env-$MODE.json"

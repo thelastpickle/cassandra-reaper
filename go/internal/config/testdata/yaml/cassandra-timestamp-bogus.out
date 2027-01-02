@@ -1,0 +1,5 @@
+ERROR
+cassandra-timestamp-bogus.yml has an error:
+  * Failed to parse configuration at: cassandra.timestampGenerator; Could not resolve type id 'bogus' as a subtype of `io.dropwizard.cassandra.timestamp.TimestampGeneratorFactory`: known type ids = [atomic, server, thread] (for POJO property 'timestampGenerator')
+ at [Source: UNKNOWN; byte offset: #UNKNOWN] (through reference chain: io.cassandrareaper.ReaperApplicationConfiguration["cassandra"]->io.dropwizard.cassandra.BasicCassandraFactory["timestampGenerator"])
+

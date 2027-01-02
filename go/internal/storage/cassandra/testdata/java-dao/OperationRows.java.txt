@@ -1,0 +1,38 @@
+// Stores and lists node operations with Java Reaper's own CassandraOperationsDao (master 86623305).
+// Usage: java -Duser.timezone=<zone> -cp <reaper jar>:. OperationRows <port> <keyspace>
+import com.datastax.oss.driver.api.core.*;
+import com.datastax.oss.driver.api.core.cql.*;
+import io.cassandrareaper.storage.OpType;
+import io.cassandrareaper.storage.operations.CassandraOperationsDao;
+import java.net.InetSocketAddress;
+import java.util.*;
+import org.joda.time.*;
+
+public class OperationRows {
+  static CqlSession s;
+  static String bucket(int ago) { return DateTime.now().minusMinutes(ago).toString("yyyyMMddHHmm"); }
+  static void insert(String host, int ago, String data) {
+    s.execute("INSERT INTO node_operations(cluster, type, time_bucket, host, ts, data) VALUES ('c', 'streaming', '" + bucket(ago) + "', '" + host + "', 0, '" + data + "')");
+  }
+  public static void main(String[] a) throws Exception {
+    s = CqlSession.builder().addContactPoint(new InetSocketAddress("127.0.0.1", Integer.parseInt(a[0]))).withLocalDatacenter("dc1").withKeyspace(a[1]).build();
+    CassandraOperationsDao d = new CassandraOperationsDao(s), other = new CassandraOperationsDao(s);
+    while (DateTime.now().getSecondOfMinute() > 40) Thread.sleep(500);
+    d.storeOperations("c", OpType.OP_STREAMING, "h1", "[1]");
+    d.storeOperations("c", OpType.OP_COMPACTION, "h1", "{2}");
+    Thread.sleep(1000);
+    for (Row r : s.execute("SELECT cluster, type, time_bucket, host, data, ttl(data), ts FROM node_operations"))
+      System.out.println("== row " + r.getString(0) + " " + r.getString(1) + " " + r.getString(3) + " " + r.getString(4) + " bucket is the local minute: " + r.getString(2).equals(bucket(0))
+          + ", UTC minute: " + r.getString(2).equals(DateTime.now(DateTimeZone.UTC).toString("yyyyMMddHHmm")) + ", ttl " + (r.getInt(5) + 5) / 10 * 10 + ", ts is now: " + (Math.abs(r.getInstant(6).toEpochMilli() - System.currentTimeMillis()) < 10000));
+    System.out.println("== streaming: " + other.listOperations("c", OpType.OP_STREAMING, "h1"));
+    System.out.println("== compaction: " + other.listOperations("c", OpType.OP_COMPACTION, "h1"));
+    System.out.println("== other host: '" + other.listOperations("c", OpType.OP_STREAMING, "h2") + "'");
+    d.storeOperations("c", OpType.OP_STREAMING, "h1", "[3]"); Thread.sleep(500);
+    System.out.println("== stored twice: " + other.listOperations("c", OpType.OP_STREAMING, "h1"));
+    insert("h3", 1, "minute 1"); insert("h4", 2, "minute 2"); insert("h5", 0, "minute 0"); insert("h5", 1, "minute 1");
+    for (String h : List.of("h3", "h4", "h5")) System.out.println("== " + h + ": '" + other.listOperations("c", OpType.OP_STREAMING, h) + "'");
+    d.purgeNodeOperations();
+    System.out.println("== rows after the purge: " + s.execute("SELECT count(*) FROM node_operations").one().getLong(0));
+    s.close();
+  }
+}

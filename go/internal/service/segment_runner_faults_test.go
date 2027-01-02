@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"fmt"
 	"math"
 	"strings"
 	"sync"
@@ -16,6 +17,9 @@ import (
 )
 
 var errSegmentFault = errors.New("injected segment fault")
+
+// errLocksLost is the storage's refusal to update a segment whose locks this instance lost.
+var errLocksLost = fmt.Errorf("%w trying to update", storage.ErrNotLeader)
 
 // segmentFaultDao wraps a RepairSegmentDAO: get and update, when set, may fail a call.
 type segmentFaultDao struct {
@@ -43,8 +47,8 @@ func (d *segmentFaultDao) UpdateRepairSegment(ctx context.Context, s core.Repair
 	return d.RepairSegmentDAO.UpdateRepairSegment(ctx, s)
 }
 
-func (f *segmentRunnerFixture) injectSegmentFaults(get func(core.RepairSegment, bool) error, update func(core.RepairSegment) error) {
-	storage.WithFaults(f.ctx.Storage, storage.Faults{RepairSegmentDao: func(real storage.RepairSegmentDAO) storage.RepairSegmentDAO {
+func (f *segmentRunnerFixture) injectSegmentFaults(t *testing.T, get func(core.RepairSegment, bool) error, update func(core.RepairSegment) error) {
+	storage.WithFaults(testStorage(t, f.ctx), storage.Faults{RepairSegmentDao: func(real storage.RepairSegmentDAO) storage.RepairSegmentDAO {
 		return &segmentFaultDao{RepairSegmentDAO: real, get: get, update: update}
 	}})
 }
@@ -72,6 +76,8 @@ func TestSegmentRunner_startNotificationGoExtra(t *testing.T) {
 			wantState: core.SegmentStateStarted, wantFailed: true},
 		{name: "update fails", state: core.SegmentStateStarted, holdLead: true, updateErr: errSegmentFault,
 			wantState: core.SegmentStateStarted, wantErr: true},
+		{name: "locks lost before the update", state: core.SegmentStateStarted, holdLead: true, updateErr: errLocksLost,
+			wantState: core.SegmentStateStarted, wantFailed: true},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -82,11 +88,11 @@ func TestSegmentRunner_startNotificationGoExtra(t *testing.T) {
 				return b.WithState(c.state).WithStartTime(f.ctx.Clock.Now())
 			})
 			if c.updateErr != nil {
-				f.injectSegmentFaults(nil, func(core.RepairSegment) error { return c.updateErr })
+				f.injectSegmentFaults(t, nil, func(core.RepairSegment) error { return c.updateErr })
 			}
 			sr := f.newRunner(t, time.Second, 0.5)
 			seg := f.segment(t)
-			if c.holdLead && !sr.takeLead(seg) {
+			if c.holdLead && !sr.takeLead(context.Background(), seg) {
 				t.Fatal("takeLead failed")
 			}
 			sr.successOrFailedNotified.Store(c.notified)
@@ -110,6 +116,74 @@ func TestSegmentRunner_startNotificationGoExtra(t *testing.T) {
 	}
 }
 
+// A SUCCESS whose locks were lost before the update is a failure: another instance may repair the
+// segment by now. Any other error of the update is returned.
+func TestSegmentRunner_successWithoutLocksGoExtra(t *testing.T) {
+	for _, c := range []struct {
+		err    error
+		failed bool
+	}{{errLocksLost, true}, {errSegmentFault, false}} {
+		t.Run(c.err.Error(), func(t *testing.T) {
+			resetSegmentRunners(t)
+			logs := repairRunnerLogs(t)
+			f := newSegmentRunnerFixture(t)
+			f.setSegment(t, func(b core.RepairSegmentBuilder) core.RepairSegmentBuilder {
+				return b.WithState(core.SegmentStateRunning).WithStartTime(f.ctx.Clock.Now())
+			})
+			f.injectSegmentFaults(t, nil, func(core.RepairSegment) error { return c.err })
+			sr := f.newRunner(t, time.Second, 0.5)
+			seg := f.segment(t)
+			if !sr.takeLead(context.Background(), seg) {
+				t.Fatal("takeLead failed")
+			}
+
+			_, err := sr.handleJmxNotificationForCassandra22(context.Background(), progress(management.ProgressEventSuccess), seg, 1, false, f.proxy)
+
+			if c.failed && err != nil || !c.failed && !errors.Is(err, c.err) {
+				t.Errorf("err = %v", err)
+			}
+			if got := sr.segmentFailed.Load(); got != c.failed {
+				t.Errorf("segmentFailed = %v, want %v", got, c.failed)
+			}
+			if got := strings.Contains(logs.String(), "Failed processing SUCCESS notification for segment "+f.segmentID.String()); got != c.failed {
+				t.Errorf("logged = %v, want %v", got, c.failed)
+			}
+			f.assertState(t, core.SegmentStateRunning, 0)
+		})
+	}
+}
+
+// A runner that finds its locks lost leaves the segment to the instance that has them: it neither
+// repairs nor postpones it.
+func TestSegmentRunner_locksLostBeforeRepairGoExtra(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	resetSegmentRunners(t)
+	shortSleeps(t)
+	logs := repairRunnerLogs(t)
+	f := newSegmentRunnerFixture(t)
+	f.proxy.TriggerRepairFn = func(context.Context, string, core.RepairParallelism, []string, core.RepairType,
+		[]string, management.RepairStatusHandler, []core.RingRange, int) (int, error) {
+		t.Error("repair triggered")
+		return 0, nil
+	}
+	var updates atomic.Int32
+	f.injectSegmentFaults(t, nil, func(core.RepairSegment) error { updates.Add(1); return errLocksLost })
+
+	f.newRunner(t, time.Second, 0.5).Run(context.Background())
+
+	f.assertState(t, core.SegmentStateNotStarted, 0)
+	f.assertLocksReleased(t)
+	if n := updates.Load(); n != 1 {
+		t.Errorf("%d updates tried, want 1", n)
+	}
+	if out := logs.String(); !strings.Contains(out, "Lost the locks of segment "+f.segmentID.String()) || strings.Contains(out, "Failed to connect to a coordinator") {
+		t.Errorf("log:\n%s", out)
+	}
+	if segmentRunnersContains(f.segmentID) {
+		t.Error("the runner is still registered")
+	}
+}
+
 // A repair that has nothing to repair is reported as run; a failing DONE write is not.
 func TestSegmentRunner_nothingToRepairResultGoExtra(t *testing.T) {
 	for _, fail := range []bool{false, true} {
@@ -124,7 +198,7 @@ func TestSegmentRunner_nothingToRepairResultGoExtra(t *testing.T) {
 				return 0, nil
 			}
 			if fail {
-				f.injectSegmentFaults(nil, func(s core.RepairSegment) error {
+				f.injectSegmentFaults(t, nil, func(s core.RepairSegment) error {
 					if s.State == core.SegmentStateDone {
 						return errSegmentFault
 					}
@@ -133,7 +207,7 @@ func TestSegmentRunner_nothingToRepairResultGoExtra(t *testing.T) {
 			}
 			sr := f.newRunner(t, time.Second, 0.5)
 			seg := f.segment(t)
-			if !sr.takeLead(seg) {
+			if !sr.takeLead(context.Background(), seg) {
 				t.Fatal("takeLead failed")
 			}
 
@@ -162,7 +236,7 @@ func TestSegmentRunner_unreachableCoordinatorPostponeLogGoExtra(t *testing.T) {
 			}
 			var reads atomic.Int32
 			if postponeFails {
-				f.injectSegmentFaults(func(core.RepairSegment, bool) error {
+				f.injectSegmentFaults(t, func(core.RepairSegment, bool) error {
 					if reads.Add(1) > 1 {
 						return errSegmentFault
 					}
@@ -197,7 +271,7 @@ func TestSegmentRunner_postponeCurrentSegmentErrorGoExtra(t *testing.T) {
 	}
 	f.assertState(t, core.SegmentStateNotStarted, 1)
 
-	f.injectSegmentFaults(func(core.RepairSegment, bool) error { return errSegmentFault }, nil)
+	f.injectSegmentFaults(t, func(core.RepairSegment, bool) error { return errSegmentFault }, nil)
 	if err := sr.postponeCurrentSegment(context.Background()); !errors.Is(err, errSegmentFault) {
 		t.Fatalf("postponeCurrentSegment = %v, want the injected error", err)
 	}
@@ -262,7 +336,7 @@ func TestSegmentRunner_waitStorageErrorGoExtra(t *testing.T) {
 	logs := repairRunnerLogs(t)
 	f := newSegmentRunnerFixture(t)
 	var failed atomic.Bool
-	f.injectSegmentFaults(func(s core.RepairSegment, ok bool) error {
+	f.injectSegmentFaults(t, func(s core.RepairSegment, ok bool) error {
 		if ok && s.State == core.SegmentStateRunning && failed.CompareAndSwap(false, true) {
 			return errSegmentFault
 		}
@@ -324,7 +398,7 @@ func TestSegmentRunner_abortFailureGoExtra(t *testing.T) {
 			shortSleeps(t)
 			logs := repairRunnerLogs(t)
 			f := newSegmentRunnerFixture(t)
-			f.injectSegmentFaults(nil, func(s core.RepairSegment) error {
+			f.injectSegmentFaults(t, nil, func(s core.RepairSegment) error {
 				if s.State == core.SegmentStateNotStarted {
 					return errSegmentFault
 				}
@@ -371,7 +445,7 @@ func TestSegmentRunner_waitRenewsLeadGoExtra(t *testing.T) {
 		h.Handle(1, progress(management.ProgressEventSuccess), "Repair session succeeded in command 1", f.proxy)
 	})
 	sr := f.newRunner(t, 5*time.Second, 0.5)
-	if !sr.takeLead(f.segment(t)) {
+	if !sr.takeLead(context.Background(), f.segment(t)) {
 		t.Fatal("takeLead failed")
 	}
 
@@ -428,7 +502,7 @@ func TestSegmentRunner_errorSnapshotCleanupLogGoExtra(t *testing.T) {
 			logs := repairRunnerLogs(t)
 			f := newSegmentRunnerFixture(t)
 			if fail {
-				storage.WithFaults(f.ctx.Storage, storage.Faults{ClusterDao: func(real storage.ClusterDAO) storage.ClusterDAO {
+				storage.WithFaults(testStorage(t, f.ctx), storage.Faults{ClusterDao: func(real storage.ClusterDAO) storage.ClusterDAO {
 					return failingClusterDao{real}
 				}})
 			}
@@ -436,7 +510,7 @@ func TestSegmentRunner_errorSnapshotCleanupLogGoExtra(t *testing.T) {
 			f.setSegment(t, func(b core.RepairSegmentBuilder) core.RepairSegmentBuilder {
 				return b.WithState(core.SegmentStateStarted).WithStartTime(f.ctx.Clock.Now())
 			})
-			if !sr.takeLead(f.segment(t)) {
+			if !sr.takeLead(context.Background(), f.segment(t)) {
 				t.Fatal("takeLead failed")
 			}
 
@@ -517,7 +591,7 @@ func TestSegmentRunner_applyIntensityDelayGoExtra(t *testing.T) {
 	})
 	sr := f.newRunner(t, time.Second, 0.5)
 	seg := f.segment(t)
-	if !sr.takeLead(seg) {
+	if !sr.takeLead(context.Background(), seg) {
 		t.Fatal("takeLead failed")
 	}
 	name := "io.cassandrareaper.service.SegmentRunner.renewLead"

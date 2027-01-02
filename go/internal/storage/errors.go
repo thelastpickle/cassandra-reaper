@@ -8,6 +8,10 @@ import (
 // ErrNotFound is matched (errors.Is) by every NotFoundError.
 var ErrNotFound = errors.New("not found")
 
+// ErrNotLeader is matched (errors.Is) by the refusal to update a segment whose locks another
+// instance has, or none.
+var ErrNotLeader = errors.New("non-leader")
+
 // NotFoundError reports a missing row. Msg is Java's exception text where Java has one.
 type NotFoundError struct{ Msg string }
 

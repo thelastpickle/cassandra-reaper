@@ -1,0 +1,142 @@
+// Writes repair runs with Java Reaper's own Cassandra DAOs (master 86623305), prints how they read
+// rows back, and saves the rows. Usage: java -cp <reaper jar>:. RunRows <port> <keyspace> <out dir>
+import com.datastax.oss.driver.api.core.*;
+import com.datastax.oss.driver.api.core.cql.*;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import io.cassandrareaper.core.*;
+import io.cassandrareaper.service.RingRange;
+import io.cassandrareaper.storage.cassandra.CassandraConcurrencyDao;
+import io.cassandrareaper.storage.cluster.CassandraClusterDao;
+import io.cassandrareaper.storage.events.CassandraEventsDao;
+import io.cassandrareaper.storage.repairrun.CassandraRepairRunDao;
+import io.cassandrareaper.storage.repairschedule.CassandraRepairScheduleDao;
+import io.cassandrareaper.storage.repairsegment.CassandraRepairSegmentDao;
+import io.cassandrareaper.storage.repairunit.CassandraRepairUnitDao;
+import java.math.BigInteger;
+import java.net.InetSocketAddress;
+import java.nio.file.*;
+import java.util.*;
+import java.util.stream.*;
+import org.apache.cassandra.repair.RepairParallelism;
+import org.joda.time.*;
+
+public class RunRows {
+  static CqlSession s;
+  static final DateTime T = new DateTime(2026, 1, 2, 3, 4, 5, 678, DateTimeZone.UTC);
+  interface F { Object run() throws Exception; }
+  static void show(String name, F f) {
+    String r;
+    try { r = String.valueOf(f.run()); }
+    catch (Throwable t) { while (t.getCause() != null) t = t.getCause(); r = t.getClass().getName() + ": " + t.getMessage(); }
+    System.out.println("== " + name + ": " + r);
+  }
+  static RepairRun.Builder run(String cluster, UUID unit, String cause) {
+    return RepairRun.builder(cluster, unit).intensity(0.75).segmentCount(42).repairParallelism(RepairParallelism.DATACENTER_AWARE)
+        .cause(cause).owner("an owner").lastEvent("an event").creationTime(T).tables(Set.of("t2", "t1")).adaptiveSchedule(true);
+  }
+  static RepairSegment.Builder seg(UUID unit, int from, int ranges, Map<String, String> replicas) {
+    List<RingRange> l = new ArrayList<>();
+    for (int i = 0; i < ranges; i++) l.add(new RingRange(BigInteger.valueOf(from + 10L * i), BigInteger.valueOf(from + 10L * i + 10)));
+    return RepairSegment.builder(Segment.builder().withTokenRanges(l).withReplicas(replicas).build(), unit);
+  }
+  static void rows(String dir, String file, String q) throws Exception {
+    List<String> l = new ArrayList<>();
+    for (Row r : s.execute(q)) l.add(r.getString(0));
+    Files.write(Path.of(dir, file), l);
+  }
+  static String r(RepairRun r) {
+    return r.getClusterName() + " cause=" + r.getCause() + " owner=" + r.getOwner() + " " + r.getRunState() + " c=" + r.getCreationTime() + " s=" + r.getStartTime() + " e=" + r.getEndTime()
+        + " p=" + r.getPauseTime() + " i=" + r.getIntensity() + " ev=" + r.getLastEvent() + " n=" + r.getSegmentCount() + " " + r.getRepairParallelism() + " t=" + new TreeSet<>(r.getTables()) + " a=" + r.getAdaptiveSchedule();
+  }
+  static String causes(Collection<RepairRun> l) { return l.stream().map(RepairRun::getCause).collect(Collectors.toList()).toString(); }
+  static long n(String from) { return s.execute("SELECT count(*) FROM " + from).one().getLong(0); }
+
+  public static void main(String[] a) throws Exception {
+    s = CqlSession.builder().addContactPoint(new InetSocketAddress("127.0.0.1", Integer.parseInt(a[0]))).withLocalDatacenter("dc1").withKeyspace(a[1]).build();
+    CassandraRepairUnitDao units = new CassandraRepairUnitDao(45, s);
+    CassandraClusterDao clusters = new CassandraClusterDao(new CassandraRepairScheduleDao(units, s), units, new CassandraEventsDao(s), s, new ObjectMapper());
+    CassandraRepairSegmentDao segs = new CassandraRepairSegmentDao(new CassandraConcurrencyDao(Version.parse("4.1.0"), UUID.randomUUID(), s), units, s);
+    CassandraRepairRunDao d = new CassandraRepairRunDao(units, clusters, segs, s, new ObjectMapper());
+    for (String c : List.of("rows", "order", "status"))
+      clusters.addCluster(Cluster.builder().withName(c).withSeedHosts(Set.of("h")).withState(Cluster.State.ACTIVE).withPartitioner("org.apache.cassandra.dht.Murmur3Partitioner").build());
+    UUID unit = units.addRepairUnit(RepairUnit.builder().clusterName("rows").keyspaceName("ks").incrementalRepair(false).subrangeIncrementalRepair(false).repairThreadCount(1).timeout(30)).getId();
+    UUID unit2 = units.addRepairUnit(RepairUnit.builder().clusterName("status").keyspaceName("ks").incrementalRepair(false).subrangeIncrementalRepair(false).repairThreadCount(1).timeout(30)).getId();
+
+    // The rows.
+    UUID host = UUID.fromString("50554d6e-29bb-11e5-b345-feff819cdc9f");
+    d.addRepairRun(run("rows", unit, "segments"), List.of(seg(unit, 0, 2, Map.of("h1", "dc1", "h2", "dc2")), seg(unit, 100, 1, Map.of())));
+    d.addRepairRun(run("rows", unit, "incremental"), List.of(seg(unit, 0, 1, Map.of("h1", "dc1")).withCoordinatorHost("h1").withHostID(host)));
+    d.addRepairRun(run("rows", unit, "paused").runState(RepairRun.RunState.PAUSED).startTime(T.plusHours(1)).pauseTime(T.plusHours(2)).repairParallelism(RepairParallelism.SEQUENTIAL), List.of());
+    d.addRepairRun(run("rows", unit, "done").runState(RepairRun.RunState.DONE).startTime(T.plusHours(1)).endTime(T.plusHours(3)).repairParallelism(RepairParallelism.PARALLEL), List.of());
+    d.addRepairRun(RepairRun.builder("rows", unit).intensity(0).segmentCount(0).repairParallelism(RepairParallelism.PARALLEL).creationTime(T).cause("bare").tables(Set.of()), List.of());
+    RepairRun up = d.addRepairRun(run("rows", unit, "updated"), List.of());
+    show("updateRepairRun", () -> d.updateRepairRun(up.with().runState(RepairRun.RunState.RUNNING).startTime(T.plusHours(1)).lastEvent("started").build(up.getId())));
+    RepairRun keep = d.addRepairRun(run("rows", unit, "state kept").runState(RepairRun.RunState.RUNNING).startTime(T.plusHours(1)), List.of());
+    show("updateRepairRun without state", () -> d.updateRepairRun(keep.with().runState(RepairRun.RunState.ABORTED).endTime(T.plusHours(3)).intensity(0.5).build(keep.getId()), Optional.of(false)));
+    rows(a[2], "repair_run.jsonl", "SELECT JSON * FROM repair_run");
+    rows(a[2], "repair_run_by_cluster_v2.jsonl", "SELECT JSON * FROM repair_run_by_cluster_v2");
+    rows(a[2], "repair_run_by_unit.jsonl", "SELECT JSON * FROM repair_run_by_unit");
+    System.out.println("== rows in repair_run_by_cluster (v1): " + n("repair_run_by_cluster"));
+
+    // Reading.
+    show("getRepairRun missing", () -> d.getRepairRun(UUID.fromString("50554d6e-29bb-11e5-b345-feff819cdc00")));
+    String z = "50554d6e-29bb-11e5-b345-feff819cdc0";
+    s.execute("INSERT INTO repair_run(id, segment_id, segment_state) VALUES (" + z + "1, now(), 0)");
+    show("getRepairRun of a zombie segment", () -> d.getRepairRun(UUID.fromString(z + "1")));
+    s.execute("INSERT INTO repair_run(id, cluster_name, repair_unit_id, state, creation_time) VALUES (" + z + "2, 'zombie', " + unit + ", 'NOT_STARTED', 0)");
+    show("getRepairRun with NULL columns", () -> r(d.getRepairRun(UUID.fromString(z + "2")).get()));
+    s.execute("INSERT INTO repair_run(id, cluster_name, repair_unit_id, state, creation_time) VALUES (" + z + "3, 'zombie', " + unit + ", 'BOGUS', 0)");
+    show("getRepairRun with a bad state", () -> d.getRepairRun(UUID.fromString(z + "3")));
+    s.execute("INSERT INTO repair_run_by_cluster_v2(cluster_name, id, repair_run_state) VALUES ('zombie', " + z + "0, 'DONE')");
+    show("list with a missing run", () -> causes(d.getRepairRunsForCluster("zombie", Optional.empty())));
+    s.execute("INSERT INTO repair_run_by_cluster_v2(cluster_name, id, repair_run_state) VALUES ('zombie', " + z + "1, 'DONE')");
+    show("list with a zombie segment", () -> causes(d.getRepairRunsForCluster("zombie", Optional.empty())));
+
+    // Order and limits: created R0 D1 P2 N3 R4 D5, ids 300 s apart.
+    long base = 1797000000000L;
+    RepairRun.RunState[] st = {RepairRun.RunState.RUNNING, RepairRun.RunState.DONE, RepairRun.RunState.PAUSED, RepairRun.RunState.NOT_STARTED, RepairRun.RunState.RUNNING, RepairRun.RunState.DONE};
+    for (int gap : new int[] {1, 300}) {
+      String c = "order" + gap;
+      for (int i = 0; i < st.length; i++) {
+        UUID id = new UUID(com.datastax.oss.driver.api.core.uuid.Uuids.startOf(base + i * gap * 1000L).getMostSignificantBits(), 0x8000000000000000L + i);
+        RepairRun.Builder b = run(c, unit, st[i].name().charAt(0) + "" + i).runState(st[i]);
+        if (st[i] != RepairRun.RunState.NOT_STARTED) b.startTime(T);
+        if (st[i] == RepairRun.RunState.PAUSED) b.pauseTime(T);
+        if (st[i] == RepairRun.RunState.DONE) b.endTime(T);
+        d.updateRepairRun(b.build(id));
+      }
+      for (Optional<Integer> l : List.of(Optional.<Integer>empty(), Optional.of(1), Optional.of(3), Optional.of(0))) {
+        show(c + " getRepairRunsForCluster " + l, () -> causes(d.getRepairRunsForCluster(c, l)));
+        show(c + " prioritiseRunning " + l, () -> causes(d.getRepairRunsForClusterPrioritiseRunning(c, l)));
+        show(c + " ids " + l, () -> d.getRepairRunIdsForCluster(c, l).stream().map(x -> x.getLeastSignificantBits() & 0xf).collect(Collectors.toList()));
+      }
+    }
+    show("getRepairRunsForCluster in upper case", () -> d.getRepairRunsForCluster("ORDER1", Optional.empty()).size());
+    show("getRepairRunsForUnit", () -> causes(d.getRepairRunsForUnit(unit)));
+    show("getRepairRunsWithState RUNNING (order* are not in the cluster table)", () -> causes(d.getRepairRunsWithState(RepairRun.RunState.RUNNING)));
+
+    // Statuses: 42 is segment_count, 3 segments are stored.
+    RepairRun sr = d.addRepairRun(run("status", unit2, "status"), List.of(seg(unit2, 0, 1, Map.of()), seg(unit2, 10, 1, Map.of()), seg(unit2, 20, 1, Map.of())));
+    UUID first = segs.getRepairSegmentsForRun(sr.getId()).iterator().next().getId();
+    s.execute("INSERT INTO repair_run(id, segment_id, segment_state, segment_start_time, segment_end_time) VALUES (" + sr.getId() + ", " + first + ", 2, 0, 1)");
+    show("getClusterRunStatuses", () -> d.getClusterRunStatuses("status", 10).stream().map(x -> x.getSegmentsRepaired() + "/" + x.getTotalSegments()).collect(Collectors.toList()));
+    show("getClusterRunStatuses limit 0", () -> d.getClusterRunStatuses("status", 0));
+
+    // Update of a missing run, delete.
+    RepairRun ghost = run("ghost", unit, "ghost").build(UUID.fromString(z + "9"));
+    show("updateRepairRun of a missing run", () -> d.updateRepairRun(ghost) + ", then found " + d.getRepairRun(ghost.getId()).isPresent());
+    show("updateRepairRun without state of a missing run", () -> {
+      RepairRun g = run("ghost", unit, "g").build(UUID.fromString(z + "8"));
+      return d.updateRepairRun(g, Optional.of(false)) + ", then found " + d.getRepairRun(g.getId()).isPresent(); });
+    s.execute("INSERT INTO repair_run(id, segment_id, segment_state, segment_start_time) VALUES (" + sr.getId() + ", " + first + ", 1, 0)");
+    show("deleteRepairRun with a running segment", () -> r(d.deleteRepairRun(sr.getId()).get()));
+    for (String t : List.of("repair_run WHERE id = " + sr.getId(), "repair_run_by_cluster_v2 WHERE cluster_name = 'status'", "repair_run_by_unit WHERE repair_unit_id = " + unit2))
+      System.out.println("== left in " + t.split(" ")[0] + ": " + n(t));
+    show("deleteRepairRun missing, with a zombie segment", () -> d.deleteRepairRun(UUID.fromString(z + "1")) + ", left " + n("repair_run WHERE id = " + z + "1"));
+
+    // Batches: 250 segments of one range.
+    System.out.println("== batches from here");
+    d.addRepairRun(run("batch", unit, "batch"), IntStream.range(0, 250).mapToObj(i -> seg(unit, i * 10, 1, Map.of())).collect(Collectors.toList()));
+    s.close();
+  }
+}

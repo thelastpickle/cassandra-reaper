@@ -1,0 +1,6 @@
+OK
+getCassandraFactory().requestOptionsFactory.requestTimeout=null
+getCassandraFactory().requestOptionsFactory.requestDefaultIdempotence=null
+getCassandraFactory().requestOptionsFactory.requestConsistency=QUORUM
+getCassandraFactory().requestOptionsFactory.requestPageSize=null
+getCassandraFactory().requestOptionsFactory.requestSerialConsistency=null

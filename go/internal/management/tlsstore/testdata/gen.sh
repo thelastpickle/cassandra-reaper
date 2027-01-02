@@ -10,6 +10,8 @@
 #   other-truststore.jks                 trusted other-ca only (reload test)
 #   server.pem/server-key.pem            server cert for 127.0.0.1, signed by ca
 #   wrong.pem/wrong-key.pem              server cert for wrong.example, signed by ca
+#   wrong.p12                            the same key and chain, the keystore of the Cassandra test
+#                                        node (make cassandra-up)
 #   other-server.pem/other-server-key.pem  server cert for 127.0.0.1, signed by other-ca
 #   client.pem/client-key.pem            the client key entry as PEM (cert-manager-style stores are
 #                                        built from it in certmanager_test.go)
@@ -66,6 +68,8 @@ make_leaf client reaper-client ca eku=clientAuth
 export_pem server server
 export_pem wrong wrong
 export_pem other-server other-server
+openssl pkcs12 -export -name node -in wrong.pem -inkey wrong-key.pem -certfile ca.pem \
+  -passout "pass:$PW" -out wrong.p12
 export_pem client client
 
 # Keystores: the client key entry (alias client) plus the CA as a trusted entry (alias ca).

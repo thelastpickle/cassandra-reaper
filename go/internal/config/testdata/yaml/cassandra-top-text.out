@@ -1,0 +1,4 @@
+ERROR
+cassandra-top-text.yml has an error:
+  * Incorrect type of value at: enableConcurrentMigrations; is of type: String, expected: boolean
+

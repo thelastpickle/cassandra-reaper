@@ -5,6 +5,7 @@ import (
 	"errors"
 	"math/big"
 	"reflect"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -126,7 +127,14 @@ func segment(t *testing.T, ranges ...core.RingRange) core.Segment {
 // ---- Ported ClusterFacadeTest ----
 
 func TestClusterFacade_nodeIsAccessibleThroughJmxSidecarTest(t *testing.T) {
-	t.Skip("dropped: SIDECAR is refused at startup (RGO-03)")
+	f := NewClusterFacade(ClusterFacadeConfig{DatacenterAvailability: config.DatacenterAvailabilitySidecar, LocalNode: "127.0.0.1"},
+		&fakeFactory{dcs: []string{"dc1"}}, &recordingClusterDAO{}, nil)
+	if !f.NodeIsDirectlyAccessible("dc1", "127.0.0.1") {
+		t.Error("the local node is not accessible under SIDECAR")
+	}
+	if f.NodeIsDirectlyAccessible("dc1", "127.0.0.2") {
+		t.Error("another node is accessible under SIDECAR")
+	}
 }
 
 func TestClusterFacade_nodeIsAccessibleThroughJmxAllTest(t *testing.T) {
@@ -159,27 +167,80 @@ func TestClusterFacade_nodeIsAccessibleThroughJmxEachTest(t *testing.T) {
 	}
 }
 
-func TestClusterFacade_nodeIsAccessibleSidecarNeverDirect(t *testing.T) {
-	f := newFixture(config.DatacenterAvailabilitySidecar, nil, "dc1").f
-	if f.NodeIsDirectlyAccessible("dc1", "127.0.0.1") {
-		t.Fatal("SIDECAR branch is dropped; nothing is directly accessible")
+// Only SIDECAR looks at the local node.
+func TestClusterFacade_nodeIsAccessibleLocalNodeOtherModes(t *testing.T) {
+	f := NewClusterFacade(ClusterFacadeConfig{DatacenterAvailability: config.DatacenterAvailabilityLocal, LocalNode: "127.0.0.1"},
+		&fakeFactory{dcs: []string{"dc1"}}, &recordingClusterDAO{}, nil)
+	if f.NodeIsDirectlyAccessible("dc2", "127.0.0.1") {
+		t.Error("dc2 accessible under LOCAL")
 	}
 }
 
+// javaCompaction is the compaction of the Java tests, as Java writes it.
+const javaCompaction = `{"id":"foo","type":"Validation","keyspace":"ks","table":"t","progress":64,"total":128,"unit":"unit"}`
+
+var storedCompaction = core.Compaction{ID: "foo", Type: "Validation", Keyspace: "ks", Table: "t", Progress: 64, Total: 128, Unit: "unit"}
+
 func TestClusterFacade_parseListCompactionTest(t *testing.T) {
-	t.Skip("dropped: distributed-only")
+	stats, err := parseCompactionStats("[" + javaCompaction + "]")
+	if err != nil || stats.PendingCompactions != nil || !slices.Equal(stats.ActiveCompactions, []core.Compaction{storedCompaction}) {
+		t.Fatalf("stats = %+v, %v", stats, err)
+	}
 }
 
 func TestClusterFacade_parseCompactionStatsTest(t *testing.T) {
-	t.Skip("dropped: distributed-only")
+	stats, err := parseCompactionStats(`{"pendingCompactions":42,"activeCompactions":[` + javaCompaction + `]}`)
+	if err != nil || stats.PendingCompactions == nil || *stats.PendingCompactions != 42 || !slices.Equal(stats.ActiveCompactions, []core.Compaction{storedCompaction}) {
+		t.Fatalf("stats = %+v, %v", stats, err)
+	}
 }
 
 func TestClusterFacade_parseCompactionStatsErrorTest(t *testing.T) {
-	t.Skip("dropped: distributed-only")
+	for _, text := range []string{`{"json": "thats_not_compactionstats"}`, `[{"json": 1}]`, `{"pendingCompactions":`} {
+		if stats, err := parseCompactionStats(text); err == nil {
+			t.Errorf("%s: %+v, want an error", text, stats)
+		}
+	}
 }
 
 func TestClusterFacade_parseEmptyCompactionStats(t *testing.T) {
-	t.Skip("dropped: distributed-only")
+	stats, err := parseCompactionStats("")
+	if err != nil || stats.PendingCompactions != nil || stats.ActiveCompactions == nil || len(stats.ActiveCompactions) != 0 {
+		t.Fatalf("stats = %+v, %v", stats, err)
+	}
+}
+
+// storedOperations answers ListOperations.
+type storedOperations struct {
+	storage.OperationsDAO
+	json  string
+	err   error
+	calls []string
+}
+
+func (o *storedOperations) ListOperations(_ context.Context, cluster string, opType storage.OpType, host string) (string, error) {
+	o.calls = append(o.calls, cluster+" "+string(opType)+" "+host)
+	return o.json, o.err
+}
+
+// The compactions of a node in another datacenter are those that an instance there stored.
+func TestClusterFacade_ListActiveCompactionsStored(t *testing.T) {
+	down := errors.New("storage down")
+	for _, avail := range []config.DatacenterAvailability{config.DatacenterAvailabilityEach, config.DatacenterAvailabilityLocal} {
+		for _, err := range []error{nil, down} {
+			proxy := &scriptedProxy{datacenters: map[string]string{"10.0.0.2": "dc2"}}
+			fx := newFixture(avail, proxy, "dc1")
+			stored := &storedOperations{json: `{"pendingCompactions":42,"activeCompactions":[` + javaCompaction + `]}`, err: err}
+			fx.f.cfg.Operations = stored
+			stats, got := fx.f.ListActiveCompactions(context.Background(), testCluster(), core.Node{ClusterName: "test", Hostname: "10.0.0.2"})
+			if !errors.Is(got, err) || err == nil && (stats.PendingCompactions == nil || *stats.PendingCompactions != 42 || len(stats.ActiveCompactions) != 1) {
+				t.Errorf("%s: %+v, %v; want 42 pending, %v", avail, stats, got, err)
+			}
+			if want := []string{"test " + string(storage.OpCompaction) + " 10.0.0.2"}; !slices.Equal(stored.calls, want) || proxy.callCount("GetCompactions") != 0 {
+				t.Errorf("%s: read %v, want %v and nothing from the node", avail, stored.calls, want)
+			}
+		}
+	}
 }
 
 func threeNodeClusterWithIps() RangeToEndpoints {
@@ -705,6 +766,82 @@ func TestClusterFacade_ConnectEndpoints(t *testing.T) {
 				t.Fatalf("connected to %v; want %v", got, tc.want)
 			}
 		})
+	}
+}
+
+// In SIDECAR every connection goes to the local node, whatever the endpoints: enforcedLocalNode, else
+// 127.0.0.1. Java: ClusterFacade.enforceLocalNodeForSidecar
+func TestClusterFacade_SidecarConnectsToLocalNode(t *testing.T) {
+	ctx, others := context.Background(), []string{"10.0.0.1", "10.0.0.2"}
+	c := testCluster()
+	c.SeedHosts = others
+	node := core.Node{ClusterName: "test", Hostname: "10.0.0.1"}
+	for enforced, want := range map[string]string{"": "127.0.0.1", "10.0.0.9": "10.0.0.9"} {
+		factory := &fakeFactory{proxy: &scriptedProxy{}}
+		f := NewClusterFacade(ClusterFacadeConfig{DatacenterAvailability: config.DatacenterAvailabilitySidecar, EnforcedLocalNode: enforced},
+			factory, &recordingClusterDAO{}, testutil.NewFakeClock(localNoon))
+		for name, connect := range map[string]func() (CassandraManagementProxy, error){
+			"Connect":              func() (CassandraManagementProxy, error) { return f.Connect(ctx, c) },
+			"ConnectEndpoints":     func() (CassandraManagementProxy, error) { return f.ConnectEndpoints(ctx, c, others) },
+			"ConnectNode":          func() (CassandraManagementProxy, error) { return f.ConnectNode(ctx, node) },
+			"ConnectNodeEndpoints": func() (CassandraManagementProxy, error) { return f.ConnectNodeEndpoints(ctx, node, others) },
+		} {
+			if _, err := connect(); err != nil {
+				t.Fatalf("%s: %v", name, err)
+			}
+			if got := factory.lastConnect(); !reflect.DeepEqual(got, []core.Node{{ClusterName: "test", Hostname: want}}) {
+				t.Errorf("enforcedLocalNode %q: %s connected to %v, want %s", enforced, name, got, want)
+			}
+		}
+		// Java: Preconditions.checkArgument(!context.config.isInSidecarMode())
+		before := factory.connectCount()
+		if _, err := f.ConnectToManagementMechanism(ctx, c, others); err == nil || factory.connectCount() != before {
+			t.Errorf("ConnectToManagementMechanism = %v after %d connections, want an error and none", err, factory.connectCount()-before)
+		}
+	}
+}
+
+// Java: ClusterFacade.getRangesForLocalEndpoint
+func TestClusterFacade_GetRangesForLocalEndpoint(t *testing.T) {
+	ctx, boom := context.Background(), errors.New("boom")
+	ring := RangeToEndpoints{
+		{Range: []string{"0", "100"}, Endpoints: []string{"10.0.0.1", "10.0.0.2"}},
+		{Range: []string{"100", "200"}, Endpoints: []string{"10.0.0.2", "10.0.0.3"}},
+		{Range: []string{"200", "0"}, Endpoints: []string{"10.0.0.3", "10.0.0.1"}},
+	}
+	get := func(mode config.DatacenterAvailability, p *scriptedProxy) ([]core.RingRange, error) {
+		return newFixture(mode, p).f.GetRangesForLocalEndpoint(ctx, testCluster(), "ks")
+	}
+	sidecar := config.DatacenterAvailabilitySidecar
+	got, err := get(sidecar, &scriptedProxy{localEndpoint: "10.0.0.1", rangeMap: ring})
+	if want := []core.RingRange{rng(0, 100), rng(200, 0)}; err != nil || !reflect.DeepEqual(got, want) {
+		t.Errorf("got %v, %v; want %v", got, err, want)
+	}
+	if got, err := get(sidecar, &scriptedProxy{localEndpoint: "10.0.0.4", rangeMap: ring}); err != nil || len(got) != 0 {
+		t.Errorf("not a replica: got %v, %v; want none", got, err)
+	}
+	if _, err := get(config.DatacenterAvailabilityEach, &scriptedProxy{localEndpoint: "10.0.0.1", rangeMap: ring}); err == nil ||
+		err.Error() != "This method is only allowed in sidecar mode" {
+		t.Errorf("EACH: %v", err)
+	}
+	if _, err := get(sidecar, &scriptedProxy{localEndpoint: "10.0.0.1", rangeMapErr: boom}); !errors.Is(err, boom) {
+		t.Errorf("range map error: %v", err)
+	}
+	if _, err := get(sidecar, &scriptedProxy{localEndpointErr: boom, rangeMap: ring}); !errors.Is(err, boom) {
+		t.Errorf("local endpoint error: %v", err)
+	}
+	for _, bad := range [][]string{{"1", "2", "3"}, {"x", "2"}} {
+		if _, err := get(sidecar, &scriptedProxy{localEndpoint: "h", rangeMap: RangeToEndpoints{{Range: bad, Endpoints: []string{"h"}}}}); err == nil {
+			t.Errorf("range %v: no error", bad)
+		}
+	}
+	fx := newFixture(sidecar, &scriptedProxy{localEndpoint: "h", rangeMap: ring})
+	if _, err := fx.f.GetRangeToEndpointMap(ctx, testCluster(), "ks"); err != nil { // cached
+		t.Fatal(err)
+	}
+	fx.factory.err = boom
+	if _, err := fx.f.GetRangesForLocalEndpoint(ctx, testCluster(), "ks"); !errors.Is(err, boom) {
+		t.Errorf("connection error: %v", err)
 	}
 }
 

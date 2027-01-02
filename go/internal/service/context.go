@@ -5,14 +5,14 @@ package service
 // Java member                          | Go member                    | Notes
 // reaperInstanceId (Uuids.timeBased()) | ReaperInstanceID             | core.NewTimeUUID().
 // isRunning (AtomicBoolean, true)      | IsRunning                    | atomic.Bool, set true by NewAppContext.
-// isDistributed                        | (none)                       | dropped: distributed-only.
-// storage                              | Storage                      | *storage.Storage.
+// isDistributed                        | IsDistributed                | atomic.Bool. Set in SIDECAR mode at startup, else by Heart; never unset.
+// storage                              | Storage                      | storage.Store.
 // repairManager                        | RepairManager                | *RepairManager; RGO-25 ports the part RepairRunner calls, RGO-30 the rest.
 // schedulingManager                    | SchedulingManager            | RepairRunCompletionListener, what the engine calls; *SchedulingManager satisfies it. Nil: calls skipped.
 // managementConnectionFactory          | ManagementConnectionFactory  |
 // config                               | Config                       |
 // metricRegistry (new MetricRegistry)  | Metrics                      | metrics.NewNoop() until RGO-41's registry.
-// localNodeAddress, getLocalNodeAddress| (none)                       | dropped: SIDECAR only, refused at startup (RGO-03).
+// localNodeAddress, getLocalNodeAddress| LocalNode                    | With the cluster, MetricsService.localClusterName in Java. The zero Node outside SIDECAR.
 // REAPER_INSTANCE_ADDRESS              | (none yet)                   | Added with its first user.
 // (ClusterFacade.create(context))      | ClusterFacade                | One facade built at wiring; Java creates one per use.
 // (DateTime.now())                     | Clock                        | Injected so tests control time (porting rule 4).
@@ -48,12 +48,14 @@ func (wallClock) Now() time.Time { return time.Now() }
 type AppContext struct {
 	ReaperInstanceID            core.UUID
 	IsRunning                   atomic.Bool
+	IsDistributed               atomic.Bool // several instances share Storage
 	Config                      *config.Config
-	Storage                     *storage.Storage
+	Storage                     storage.Store
 	ManagementConnectionFactory management.ConnectionFactory
 	ClusterFacade               ClusterFacade
 	Metrics                     metrics.Registry
 	Clock                       Clock
+	LocalNode                   core.Node // the local node and its cluster, in SIDECAR only
 	RepairManager               *RepairManager
 	SchedulingManager           RepairRunCompletionListener
 }
@@ -101,6 +103,7 @@ type ClusterFacade interface {
 	GetKeyspaces(ctx context.Context, cluster core.Cluster) ([]string, error)
 	GetEndpointToHostID(ctx context.Context, cluster core.Cluster) (map[string]string, error)
 	TokenRangeToEndpoint(ctx context.Context, cluster core.Cluster, keyspace string, segment core.Segment) []string
+	GetRangesForLocalEndpoint(ctx context.Context, cluster core.Cluster, keyspace string) ([]core.RingRange, error)
 	GetDatacenter(ctx context.Context, cluster core.Cluster, endpoint string) (string, error)
 	GetDatacenterForNode(ctx context.Context, node core.Node) (string, error)
 	GetLocalEndpoint(ctx context.Context, node core.Node) (string, error)

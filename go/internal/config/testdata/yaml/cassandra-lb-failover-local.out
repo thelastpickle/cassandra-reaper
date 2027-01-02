@@ -1,0 +1,6 @@
+OK
+getCassandraFactory().loadBalancingPolicy@class=DefaultPolicyFactory
+getCassandraFactory().loadBalancingPolicy.localDataCenter=null
+getCassandraFactory().loadBalancingPolicy.slowAvoidance=null
+getCassandraFactory().loadBalancingPolicy.dataCenterFailoverAllowLocalConsistencyLevels=true
+getCassandraFactory().loadBalancingPolicy.dcFailoverMaxNodesPerRemoteDc=null

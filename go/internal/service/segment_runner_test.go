@@ -135,10 +135,10 @@ func (f *segmentRunnerFixture) assertState(t *testing.T, state core.SegmentState
 // assertLocksReleased checks no replica lock of the run is left (Review Focus 4).
 func (f *segmentRunnerFixture) assertLocksReleased(t *testing.T) {
 	t.Helper()
-	if got := f.ctx.Storage.GetLockedSegmentsForRun(f.runID); len(got) != 0 {
-		t.Fatalf("locked segments after run: %v", got)
+	if got, err := f.ctx.Storage.GetLockedSegmentsForRun(context.Background(), f.runID); err != nil || len(got) != 0 {
+		t.Fatalf("locked segments after run: %v, %v", got, err)
 	}
-	if got := f.ctx.Storage.GetLockedNodesForRun(f.runID); len(got) != 0 {
+	if got := testStorage(t, f.ctx).GetLockedNodesForRun(f.runID); len(got) != 0 {
 		t.Fatalf("locked nodes after run: %v", got)
 	}
 }
@@ -926,7 +926,7 @@ func (c segmentNotificationCase) run(t *testing.T, failOutside bool) {
 	resetSegmentRunners(t)
 	f := newSegmentRunnerFixture(t)
 	trace := traceEvents(t)
-	f.injectSegmentFaults(nil, func(s core.RepairSegment) error {
+	f.injectSegmentFaults(t, nil, func(s core.RepairSegment) error {
 		trace.add("UpdateRepairSegment " + s.State.String())
 		return c.updateErr
 	})
@@ -939,7 +939,7 @@ func (c segmentNotificationCase) run(t *testing.T, failOutside bool) {
 	if !c.noStartTime {
 		segment.StartTime = f.ctx.Clock.Now()
 	}
-	if !c.noLead && !sr.takeLead(segment) {
+	if !c.noLead && !sr.takeLead(context.Background(), segment) {
 		t.Fatal("takeLead failed")
 	}
 	sr.successOrFailedNotified.Store(c.resultNotified)

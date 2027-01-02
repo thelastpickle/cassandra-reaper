@@ -1,0 +1,79 @@
+== read: [(0,10], (10,20]] NOT_STARTED host=null s=null e=null f=0 r={h1=dc1, h2=dc2} id=null
+== read: [(100,110]] NOT_STARTED host=null s=null e=null f=0 r={} id=null
+== read: [(200,210]] NOT_STARTED host=null s=null e=null f=3 r={h1=dc1} id=50554d6e-29bb-11e5-b345-feff819cdc9f
+== read: [(300,310]] STARTED host=h1 s=2026-01-02T03:04:05.678Z e=null f=0 r={h1=dc1} id=50554d6e-29bb-11e5-b345-feff819cdc9f
+== read: [(400,410]] RUNNING host=h1 s=2026-01-02T03:04:05.678Z e=null f=1 r={h1=dc1} id=null
+== read: [(500,510]] DONE host=h1 s=2026-01-02T03:04:05.678Z e=2026-01-02T04:04:05.678Z f=0 r={h1=dc1} id=null
+== read: [(600,610]] NOT_STARTED host=null s=null e=null f=1 r={h1=dc1} id=null
+== updateRepairSegment without a lock, assertions off: true
+== updateRepairSegmentUnsafe of a missing segment: java.lang.NullPointerException: null
+== DONE, then RUNNING keeps the end time: {"segment_state": 1, "coordinator_host": null, "segment_start_time": "2026-01-02 03:04:05.678Z", "segment_end_time": "2026-01-02 04:04:05.678Z", "fail_count": 0, "host_id": null}
+== then read: java.lang.IllegalStateException: endTime can only be set if segment is DONE
+== getRepairSegment missing: Optional.empty
+== count of a run without segments: 1
+== count NOT_STARTED of a run without segments: 0
+== getRepairSegmentsForRun of a run without segments: java.lang.NullPointerException: null
+== getSegmentsWithState NOT_STARTED of a run without segments: []
+== getNextFreeSegments of a run without segments: java.lang.NullPointerException: null
+== count of a missing run: 0
+== getRepairSegmentsForRun of a missing run: []
+== NULL token_ranges: [(1,2]] NOT_STARTED host=null s=null e=null f=0 r={} id=null
+== NULL token_ranges, list: 1
+== NULL token_ranges, with replicas: [(1,2]] NOT_STARTED host=null s=null e=null f=0 r={h1=dc1} id=null
+== NULL token_ranges, with replicas, list: 1
+== empty token_ranges: [(1,2]] NOT_STARTED host=null s=null e=null f=0 r={} id=null
+== empty token_ranges, list: 1
+== NULL state: [(1,2]] NOT_STARTED host=null s=null e=null f=0 r={} id=null
+== NULL state, list: 1
+== NULL tokens: java.lang.NullPointerException: null
+== NULL tokens, list: java.lang.NullPointerException: null
+== NULL unit: java.lang.NullPointerException: null
+== NULL unit, list: java.lang.NullPointerException: null
+== bad state: java.lang.ArrayIndexOutOfBoundsException: Index 9 out of bounds for length 4
+== bad state, list: java.lang.ArrayIndexOutOfBoundsException: Index 9 out of bounds for length 4
+== bad token_ranges: com.fasterxml.jackson.core.JsonParseException: Unrecognized token 'x': was expecting (JSON String, Number, Array, Object or token 'null', 'true' or 'false')
+== bad token_ranges, list: com.fasterxml.jackson.core.JsonParseException: Unrecognized token 'x': was expecting (JSON String, Number, Array, Object or token 'null', 'true' or 'false')
+== RUNNING without a start time: java.lang.IllegalStateException: startTime must be set if segment is RUNNING or DONE
+== RUNNING without a start time, list: java.lang.IllegalStateException: startTime must be set if segment is RUNNING or DONE
+== NOT_STARTED with a start time: [(1,2]] NOT_STARTED host=null s=1970-01-01T00:00:00.000Z e=null f=0 r={} id=null
+== NOT_STARTED with a start time, list: 1
+== count: 5
+== with state NOT_STARTED: [0, 100, 200, 300] count 4
+== with state RUNNING: [400] count 1
+== with state DONE: [] count 0
+== with state STARTED: [] count 0
+== by token range 0 20: false
+== by token range 0 10: true
+== by token range, other unit: false
+== free, no lock: [0, 100, 200, 300]
+== lock h2: true
+== free, h2 locked: [200, 300]
+== free for range 0 10: []
+== free for range 0 20: []
+== free for range 0 15: []
+== free for range 0 310: [200, 300]
+== free for range 150 250: [200]
+== free for range 250 5: [300]
+== free for range 300 310: [300]
+== free for no range: []
+== release h2: true
+== free, h2 released: [0, 100, 200, 300]
+== free for ranges 0 10 and 200 210: [0, 200]
+== conditional NOT_STARTED to NOT_STARTED: true {"segment_state": 0, "coordinator_host": null, "segment_start_time": null, "segment_end_time": null, "fail_count": 0, "host_id": null}
+== conditional NOT_STARTED to RUNNING: true {"segment_state": 1, "coordinator_host": null, "segment_start_time": "NOW", "segment_end_time": null, "fail_count": 0, "host_id": null}
+== conditional NOT_STARTED to DONE: true {"segment_state": 2, "coordinator_host": null, "segment_start_time": "NOW", "segment_end_time": "NOW", "fail_count": 0, "host_id": null}
+== conditional NOT_STARTED to STARTED: true {"segment_state": 3, "coordinator_host": null, "segment_start_time": null, "segment_end_time": null, "fail_count": 0, "host_id": null}
+== conditional RUNNING to NOT_STARTED: true {"segment_state": 0, "coordinator_host": "h1", "segment_start_time": "2026-01-02 03:04:05.678Z", "segment_end_time": null, "fail_count": 0, "host_id": null}
+== conditional RUNNING to RUNNING: true {"segment_state": 1, "coordinator_host": "h1", "segment_start_time": "2026-01-02 03:04:05.678Z", "segment_end_time": null, "fail_count": 0, "host_id": null}
+== conditional RUNNING to DONE: true {"segment_state": 2, "coordinator_host": "h1", "segment_start_time": "2026-01-02 03:04:05.678Z", "segment_end_time": "NOW", "fail_count": 0, "host_id": null}
+== conditional RUNNING to STARTED: true {"segment_state": 3, "coordinator_host": "h1", "segment_start_time": "2026-01-02 03:04:05.678Z", "segment_end_time": null, "fail_count": 0, "host_id": null}
+== conditional DONE to NOT_STARTED: true {"segment_state": 0, "coordinator_host": "h1", "segment_start_time": "2026-01-02 03:04:05.678Z", "segment_end_time": "2026-01-02 04:04:05.678Z", "fail_count": 0, "host_id": null}
+== conditional DONE to RUNNING: true {"segment_state": 1, "coordinator_host": "h1", "segment_start_time": "2026-01-02 03:04:05.678Z", "segment_end_time": "2026-01-02 04:04:05.678Z", "fail_count": 0, "host_id": null}
+== conditional DONE to DONE: true {"segment_state": 2, "coordinator_host": "h1", "segment_start_time": "2026-01-02 03:04:05.678Z", "segment_end_time": "2026-01-02 04:04:05.678Z", "fail_count": 0, "host_id": null}
+== conditional DONE to STARTED: true {"segment_state": 3, "coordinator_host": "h1", "segment_start_time": "2026-01-02 03:04:05.678Z", "segment_end_time": "2026-01-02 04:04:05.678Z", "fail_count": 0, "host_id": null}
+== conditional STARTED to NOT_STARTED: true {"segment_state": 0, "coordinator_host": "h1", "segment_start_time": "2026-01-02 03:04:05.678Z", "segment_end_time": null, "fail_count": 0, "host_id": null}
+== conditional STARTED to RUNNING: true {"segment_state": 1, "coordinator_host": "h1", "segment_start_time": "2026-01-02 03:04:05.678Z", "segment_end_time": null, "fail_count": 0, "host_id": null}
+== conditional STARTED to DONE: true {"segment_state": 2, "coordinator_host": "h1", "segment_start_time": "2026-01-02 03:04:05.678Z", "segment_end_time": "NOW", "fail_count": 0, "host_id": null}
+== conditional STARTED to STARTED: true {"segment_state": 3, "coordinator_host": "h1", "segment_start_time": "2026-01-02 03:04:05.678Z", "segment_end_time": null, "fail_count": 0, "host_id": null}
+== conditional, other state: false
+== conditional, missing: false

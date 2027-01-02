@@ -1,0 +1,7 @@
+ERROR
+cassandra-cp-unknown.yml has an error:
+  * Unrecognized field at: cassandra.contactPoints.[0].fooBar
+    Did you mean?:
+      - host
+      - port
+

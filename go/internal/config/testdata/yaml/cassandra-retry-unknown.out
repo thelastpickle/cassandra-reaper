@@ -1,0 +1,4 @@
+ERROR
+cassandra-retry-unknown.yml has an error:
+  * Unrecognized field at: cassandra.retryPolicy.fooBar
+

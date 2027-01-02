@@ -453,7 +453,7 @@ func TestRepairRunnerTopologyChangeFailure_testCreateMissingReplacementSegments_
 		f.topologyFailureTopology(map[string]string{"127.0.0.1": "dc1"})
 		countBefore := f.topologyFailureRunSegmentCount(t, runID)
 		calls := &topologyFailureCalls{}
-		storage.WithFaults(f.ctx.Storage, storage.Faults{RepairSegmentDao: func(real storage.RepairSegmentDAO) storage.RepairSegmentDAO {
+		storage.WithFaults(testStorage(t, f.ctx), storage.Faults{RepairSegmentDao: func(real storage.RepairSegmentDAO) storage.RepairSegmentDAO {
 			return topologyFailureSecondAddFails{RepairSegmentDAO: real, calls: calls}
 		}})
 
@@ -973,7 +973,7 @@ func (f *topologyFailureFixture) topologyFailureSetUpLostRetire(t *testing.T, ru
 	concurrentState core.SegmentState) (*RepairRunner, core.UUID) {
 	t.Helper()
 	originalID := f.topologyFailureAddSegment(t, runID, f.unitID, nil, topologyRange(0, 100)).ID
-	storage.WithFaults(f.ctx.Storage, storage.Faults{RepairSegmentDao: func(real storage.RepairSegmentDAO) storage.RepairSegmentDAO {
+	storage.WithFaults(testStorage(t, f.ctx), storage.Faults{RepairSegmentDao: func(real storage.RepairSegmentDAO) storage.RepairSegmentDAO {
 		return topologyFailureLostRetire{RepairSegmentDAO: real, runID: runID, originalID: originalID,
 			concurrent: concurrentState, apply: true}
 	}})
@@ -1060,7 +1060,7 @@ func TestRepairRunnerTopologyChangeFailure_lostRetireNotFoundGoExtra(t *testing.
 	runID := f.topologyFailureCreateRun(t, f.unitID)
 	originalID := f.topologyFailureAddSegment(t, runID, f.unitID, nil, topologyRange(0, 100)).ID
 	lost := &topologyFailureCalls{}
-	storage.WithFaults(f.ctx.Storage, storage.Faults{RepairSegmentDao: func(real storage.RepairSegmentDAO) storage.RepairSegmentDAO {
+	storage.WithFaults(testStorage(t, f.ctx), storage.Faults{RepairSegmentDao: func(real storage.RepairSegmentDAO) storage.RepairSegmentDAO {
 		return topologyFailureGoneAfterLostRetire{RepairSegmentDAO: real, originalID: originalID, lost: lost}
 	}})
 	runner := f.topologyFailureRunner(t, runID)
@@ -1201,7 +1201,7 @@ func TestRepairRunnerTopologyChangeFailure_testRunSegmentCountIdempotentOnLostLw
 
 	// Second recovery: LWT fails, re-read shows DONE (already retired). The wrapped DAO simulates
 	// the lost-LWT path without touching the already-DONE original.
-	storage.WithFaults(f.ctx.Storage, storage.Faults{RepairSegmentDao: func(real storage.RepairSegmentDAO) storage.RepairSegmentDAO {
+	storage.WithFaults(testStorage(t, f.ctx), storage.Faults{RepairSegmentDao: func(real storage.RepairSegmentDAO) storage.RepairSegmentDAO {
 		return topologyFailureLostRetire{RepairSegmentDAO: real, runID: runID, originalID: originalID}
 	}})
 	runDao := &topologyFailureCountingRunDao{RepairRunDAO: f.ctx.Storage.RepairRunDao()}

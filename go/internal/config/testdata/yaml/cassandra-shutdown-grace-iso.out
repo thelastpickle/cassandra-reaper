@@ -1,0 +1,5 @@
+ERROR
+cassandra-shutdown-grace-iso.yml has an error:
+  * Failed to parse configuration at: cassandra.shutdownGracePeriod; Cannot construct instance of `io.dropwizard.util.Duration`, problem: Invalid duration: PT5S
+ at [Source: UNKNOWN; byte offset: #UNKNOWN] (through reference chain: io.cassandrareaper.ReaperApplicationConfiguration["cassandra"]->io.dropwizard.cassandra.BasicCassandraFactory["shutdownGracePeriod"])
+

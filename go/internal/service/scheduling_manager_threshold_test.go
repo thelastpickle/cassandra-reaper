@@ -2,11 +2,13 @@ package service
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/thelastpickle/cassandra-reaper/go/internal/core"
+	"github.com/thelastpickle/cassandra-reaper/go/internal/storage"
 )
 
 // schedulingStoreNodePercent stores one node's percent repaired metric for the schedule.
@@ -136,5 +138,32 @@ func TestSchedulingManager_runWithoutSchedulesGoExtra(t *testing.T) {
 
 	if strings.Contains(logs.String(), schedulingNotYetMessage) || strings.Contains(logs.String(), "Failed") {
 		t.Errorf("unexpected log for an empty pass:\n%s", logs)
+	}
+}
+
+// schedulingSinceStore records the `since` of the percent-repaired reads.
+type schedulingSinceStore struct {
+	storage.Store
+	since []int64
+}
+
+func (s *schedulingSinceStore) GetPercentRepairedMetrics(clusterName string, scheduleID core.UUID, since int64) []core.PercentRepairedMetric {
+	s.since = append(s.since, since)
+	return s.Store.GetPercentRepairedMetrics(clusterName, scheduleID, since)
+}
+
+// The metrics are asked for the check interval and one minute, as in Java: Cassandra storage reads
+// every ten minutes since then.
+func TestSchedulingManager_percentRepairedSinceGoExtra(t *testing.T) {
+	checkNoGoroutineLeak(t)
+	f := newSchedulingFixture(t, schedulingIncremental()...)
+	f.ctx.Config.PercentRepairedCheckIntervalMinutes = 30
+	now := time.Date(2026, 12, 30, 12, 0, 0, 0, time.UTC)
+	testClock(t, f.ctx).Set(now)
+	store := &schedulingSinceStore{Store: f.ctx.Storage}
+	f.ctx.Storage = store
+	f.sm.isOverUnrepairedThreshold(core.RepairUnit{ClusterName: "test", IncrementalRepair: true}, core.RepairSchedule{PercentUnrepairedThreshold: 5})
+	if want := []int64{now.Add(-31 * time.Minute).UnixMilli()}; !slices.Equal(store.since, want) {
+		t.Errorf("since = %v, want %v", store.since, want)
 	}
 }

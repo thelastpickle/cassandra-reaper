@@ -131,51 +131,6 @@ func TestRepairUnitDAO_addCreatesNewWhenFlagsDiffer(t *testing.T) {
 	})
 }
 
-func TestRepairUnitDAO_findMatchingRules(t *testing.T) {
-	cases := []struct {
-		name  string
-		b     core.RepairUnitBuilder
-		match bool
-	}{
-		{"same", unitBuilder(), true},
-		{"sets reordered", unitBuilder().WithColumnFamilies([]string{"t1", "t2"}).WithNodes([]string{"n2", "n1"}), true},
-		{"sets with duplicates", func() core.RepairUnitBuilder {
-			b := unitBuilder()
-			b.ColumnFamilies = []string{"t2", "t1", "t2"} // bypass the builder's dedup
-			b.Nodes = []string{"n2", "n1", "n1"}
-			return b
-		}(), true},
-		{"other column families", unitBuilder().WithColumnFamilies([]string{"t1"}), false},
-		{"other nodes", unitBuilder().WithNodes([]string{"n1"}), false},
-		{"other datacenters", unitBuilder().WithDatacenters([]string{"dc2"}), false},
-		{"other keyspace", unitBuilder().WithKeyspaceName("ks2"), false},
-		{"other cluster", unitBuilder().WithClusterName("c2"), false},
-		{"other blacklisted tables", unitBuilder().WithBlacklistedTables([]string{"x"}), true},
-		{"other thread count", unitBuilder().WithRepairThreadCount(7), true},
-		{"other timeout", unitBuilder().WithTimeout(99), true},
-		{"other incremental flags", unitBuilder().WithIncrementalRepair(true).WithSubrangeIncrementalRepair(true), true},
-	}
-	forEachStore(t, func(t *testing.T, db *DB) {
-		ctx := context.Background()
-		d := NewRepairUnitDAO(db)
-		stored := mustAddUnit(t, d, unitBuilder())
-		for _, tc := range cases {
-			t.Run(tc.name, func(t *testing.T) {
-				got, ok, err := d.FindRepairUnit(ctx, tc.b)
-				if err != nil {
-					t.Fatal(err)
-				}
-				if ok != tc.match {
-					t.Fatalf("found = %v, want %v", ok, tc.match)
-				}
-				if ok && got.ID != stored.ID {
-					t.Errorf("found %v, want %v", got.ID, stored.ID)
-				}
-			})
-		}
-	})
-}
-
 func TestRepairUnitDAO_findMatchesUnsortedJavaJSON(t *testing.T) {
 	forEachStore(t, func(t *testing.T, db *DB) {
 		ctx := context.Background()
@@ -200,23 +155,6 @@ func TestRepairUnitDAO_findMatchesUnsortedJavaJSON(t *testing.T) {
 		}
 		if n := countRows(t, db, "SELECT count(*) FROM repair_unit"); n != 1 {
 			t.Errorf("rows = %d, want 1", n)
-		}
-	})
-}
-
-func TestRepairUnitDAO_getMissing(t *testing.T) {
-	forEachStore(t, func(t *testing.T, db *DB) {
-		id := core.MustParseUUID("00000000-0000-0000-0000-000000000042")
-		_, err := NewRepairUnitDAO(db).GetRepairUnit(context.Background(), id)
-		if !errors.Is(err, ErrNotFound) {
-			t.Fatalf("err = %v, want ErrNotFound", err)
-		}
-		if err.Error() != "No repair unit found with id: 00000000-0000-0000-0000-000000000042" {
-			t.Errorf("message = %q", err.Error())
-		}
-		var nf NotFoundError
-		if !errors.As(err, &nf) {
-			t.Errorf("err is not a NotFoundError")
 		}
 	})
 }

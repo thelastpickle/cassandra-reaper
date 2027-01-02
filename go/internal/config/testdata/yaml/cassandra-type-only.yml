@@ -1,0 +1,12 @@
+# probe: getCassandraFactory()@class, getCassandraFactory().sessionName, getCassandraFactory().sessionKeyspaceName, getCassandraFactory().contactPoints[0].host, getCassandraFactory().loadBalancingPolicy@class, getCassandraFactory().retryPolicy, getCassandraFactory().schemaOptions, getCassandraFactory().requestOptionsFactory, getCassandraFactory().authProvider, getCassandraFactory().ssl, getCassandraFactory().addressTranslator, getCassandraFactory().metricsEnabled, getCassandraFactory().validationQuery, getCassandraFactory().compression, getCassandraFactory().protocolVersion, getCassandraFactory().shutdownGracePeriod, getCassandraFactory().healthCheckTimeout, getCassandraFactory().timestampGenerator@class, getCassandraFactory().reconnectionPolicyFactory@class, getCassandraFactory().reconnectionPolicyFactory.baseConnectionDelay, getCassandraFactory().reconnectionPolicyFactory.maxReconnectionDelay, getCassandraFactory().speculativeExecutionPolicy, getCassandraFactory().poolingOptions, getCassandraFactory().cassandraOptions, getCassandraFactory().sessionMetrics, getCassandraFactory().nodeMetrics
+hangingRepairTimeoutMins: 30
+incrementalRepair: false
+repairIntensity: 0.9
+repairParallelism: DATACENTER_AWARE
+repairRunThreadCount: 15
+storageType: cassandra
+cassandra:
+  type: basic
+  sessionKeyspaceName: reaper_db
+  contactPoints: [{host: 127.0.0.1, port: 9042}]
+  loadBalancingPolicy: {type: default, localDataCenter: dc1}

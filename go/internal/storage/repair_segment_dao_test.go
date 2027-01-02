@@ -633,17 +633,7 @@ func TestCassandraRepairSegmentDaoConditionalUpdate_testStateMismatch_returnsFal
 	})
 }
 
-func TestCassandraRepairSegmentDaoConditionalUpdate_testLwtAppliedTrue_returnsTrue(t *testing.T) {
-	t.Skip("dropped: Cassandra storage (LWT result handling)")
-}
-
-func TestCassandraRepairSegmentDaoConditionalUpdate_testLwtAppliedFalse_returnsFalse(t *testing.T) {
-	t.Skip("dropped: Cassandra storage (LWT result handling)")
-}
-
-func TestCassandraRepairSegmentDaoConditionalUpdate_testNullLwtRow_returnsFalse(t *testing.T) {
-	t.Skip("dropped: Cassandra storage (LWT result handling)")
-}
+// The tests of the lightweight transactions run on Cassandra (internal/storage/cassandra).
 
 // DONE over a segment that already has both times keeps them.
 func TestRepairSegmentDAO_conditionalDoneKeepsBothTimes(t *testing.T) {

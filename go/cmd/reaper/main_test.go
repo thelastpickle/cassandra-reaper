@@ -204,7 +204,6 @@ func TestRun_schemaMigrationFromFile(t *testing.T) {
 	}
 }
 
-// A refused file prints Dropwizard's header (javacli/one-violation) and exits 1.
 // The default appender's timeZone is UTC, whatever the host's zone (Java: AbstractAppenderFactory),
 // and timeZone: system is the host's, although startup sets time.Local to UTC.
 func TestStartup_logTimeZone(t *testing.T) {
@@ -261,6 +260,7 @@ func TestStartup_logTimeZoneChild(t *testing.T) {
 	}
 }
 
+// A refused file prints Dropwizard's header (javacli/one-violation) and exits 1.
 func TestRun_serverRefusedFile(t *testing.T) {
 	path := configFile(t, "")
 	b, err := os.ReadFile(path)

@@ -1,0 +1,49 @@
+getClusters empty: 0
+addCluster without partitioner: java.util.NoSuchElementException: No value present
+addCluster UNKNOWN: true
+getClusters within 10 s: 0
+getClusters fresh DAO: 4
+getCluster full: full Optional[org.apache.cassandra.dht.Murmur3Partitioner] [10.0.0.1, 10.0.0.2] ACTIVE 2026-12-14 jmx=7199,false
+getCluster mycluster: mycluster Optional[org.apache.cassandra.dht.Murmur3Partitioner] [10.0.0.1, 10.0.0.2] UNREACHABLE 2026-12-14 jmx=7100,true
+getCluster nocontact: nocontact Optional[org.apache.cassandra.dht.Murmur3Partitioner] [10.0.0.1, 10.0.0.2] ACTIVE 2026-12-30 jmx=7199,false
+getCluster unknown: unknown Optional[org.apache.cassandra.dht.Murmur3Partitioner] [10.0.0.1, 10.0.0.2] UNKNOWN 2026-12-14 jmx=7199,false
+getCluster FULL: java.lang.IllegalArgumentException: no such cluster: FULL
+getCluster My Cluster!: java.lang.IllegalArgumentException: no such cluster: My Cluster!
+getCluster nope: java.lang.IllegalArgumentException: no such cluster: nope
+MIN written as now: true
+getCluster null columns: java.time.DateTimeException: Invalid value for EpochDay (valid values -365243219162 - 365241780471): -365243219528
+getClusters with null last_contact: java.time.DateTimeException: Invalid value for EpochDay (valid values -365243219162 - 365241780471): -365243219528
+getCluster null state, properties, partitioner: bare Optional.empty [h] UNREACHABLE 2026-12-14 jmx=7199,false
+getCluster before 1970: bare Optional.empty [h] UNREACHABLE 1969-12-31 jmx=7199,false
+getCluster bad properties: java.lang.IllegalStateException: com.fasterxml.jackson.core.JsonParseException: Unrecognized token 'not': was expecting (JSON String, Number, Array, Object or token 'null', 'true' or 'false')
+getClusters bad properties: 4
+getCluster unknown property: java.lang.IllegalStateException: com.fasterxml.jackson.databind.exc.UnrecognizedPropertyException: Unrecognized field "other" (class io.cassandrareaper.core.ClusterProperties$Builder), not marked as ignorable (2 known properties: "jmxPort", "jmxCredentials")
+getCluster empty properties: java.lang.IllegalStateException: com.fasterxml.jackson.databind.exc.MismatchedInputException: No content to map due to end-of-input
+getCluster bad state: java.lang.IllegalArgumentException: No enum constant io.cassandrareaper.core.Cluster.State.BOGUS
+getClusters bad state: java.lang.IllegalArgumentException: No enum constant io.cassandrareaper.core.Cluster.State.BOGUS
+getCluster no seeds: java.lang.IllegalArgumentException: null
+getClusters no seeds: java.lang.IllegalArgumentException: null
+addRepairUnit twice gives the same id: false
+getRepairUnit other DAO: 2a779240-042f-11f2-bbb3-8dc3c4831a35 full/ks cf=[t1, t2] inc=false,false n=[n1, n2] dc=[dc1] bl=[bt] t=2,30
+getRepairUnit other DAO: 2a7b89e0-042f-11f2-bbb3-8dc3c4831a35 full/empty cf=[] inc=true,true n=[] dc=[] bl=[] t=0,0
+getRepairUnit timeout after update, same DAO: 30
+getRepairUnit timeout after update, other DAO: 30
+getRepairUnit timeout after update, new DAO: 99
+getRepairUnit missing: com.google.common.util.concurrent.UncheckedExecutionException: java.lang.IllegalArgumentException: No repair unit exists for 50554d6e-29bb-11e5-b345-feff819cdc00
+getRepairUnit null columns: 50554d6e-29bb-11e5-b345-feff819cdc9f bare/ks cf=[] inc=false,false n=[] dc=[] bl=[] t=0,45
+find same: Optional[true]
+find other blacklist: false
+find other threads: false
+find other timeout: false
+find other incremental: false
+find subrange only: false
+find null columns with default timeout: true
+deleteCluster: full Optional[org.apache.cassandra.dht.Murmur3Partitioner] [10.0.0.1, 10.0.0.2] ACTIVE 2026-12-14 jmx=7199,false
+deleteCluster missing: java.lang.IllegalArgumentException: no such cluster: nope
+after missing delete, units of nope: 0
+deleteCluster by unnormalised name: java.lang.IllegalArgumentException: no such cluster: My Cluster!
+cached unit after deleteCluster: true
+left in cluster: 3
+left in repair_unit_v1: 1
+left in repair_run_by_cluster_v2: 0
+left in diagnostic_event_subscription: 1

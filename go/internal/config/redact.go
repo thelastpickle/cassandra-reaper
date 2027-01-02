@@ -7,7 +7,7 @@ import (
 )
 
 // Redacted returns a copy of c with the JWT secret replaced by Java's
-// "[REDACTED - length: N]" and every user and store password by "[REDACTED]", for logging. An
+// "[REDACTED - length: N]" and every user, store and Cassandra password by "[REDACTED]", for logging. An
 // empty value stays empty. c is not changed.
 func (c *Config) Redacted() Config {
 	r := *c
@@ -20,6 +20,12 @@ func (c *Config) Redacted() Config {
 		if r.AccessControl.Users[i].Password != "" {
 			r.AccessControl.Users[i].Password = "[REDACTED]"
 		}
+	}
+	if c.Cassandra != nil && c.Cassandra.Auth != nil && c.Cassandra.Auth.Password != "" {
+		cs, auth := *c.Cassandra, *c.Cassandra.Auth
+		auth.Password = "[REDACTED]"
+		cs.Auth = &auth
+		r.Cassandra = &cs
 	}
 	r.Server.ApplicationConnectors = redactConnectors(c.Server.ApplicationConnectors)
 	r.Server.AdminConnectors = redactConnectors(c.Server.AdminConnectors)

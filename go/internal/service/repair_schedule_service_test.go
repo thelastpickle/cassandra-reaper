@@ -653,7 +653,7 @@ func TestRepairScheduleService_scheduleLookupPathsGoExtra(t *testing.T) {
 						want = append(want, "unit "+name)
 					}
 				}
-				storage.WithFaults(ctx.Storage, storage.Faults{
+				storage.WithFaults(testStorage(t, ctx), storage.Faults{
 					RepairScheduleDao: func(real storage.RepairScheduleDAO) storage.RepairScheduleDAO {
 						reads.RepairScheduleDAO = real
 						return reads

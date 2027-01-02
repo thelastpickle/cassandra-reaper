@@ -1,0 +1,13 @@
+# probe: getCassandraFactory().schemaOptions.agreementIntervalMilliseconds, getCassandraFactory().schemaOptions.agreementTimeoutSeconds, getCassandraFactory().schemaOptions.agreementWarnOnFailure
+hangingRepairTimeoutMins: 30
+incrementalRepair: false
+repairIntensity: 0.9
+repairParallelism: DATACENTER_AWARE
+repairRunThreadCount: 15
+storageType: cassandra
+cassandra:
+  type: basic
+  schemaOptions: {agreementIntervalMilliseconds: ~, agreementTimeoutSeconds: ~, agreementWarnOnFailure: ~}
+  sessionKeyspaceName: reaper_db
+  contactPoints: [{host: 127.0.0.1, port: 9042}]
+  loadBalancingPolicy: {type: default, localDataCenter: dc1}

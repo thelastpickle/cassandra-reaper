@@ -554,7 +554,7 @@ func TestRepairRunnerTopology_retireLostGoExtra(t *testing.T) {
 	logs := repairRunnerLogs(t)
 	f, r, original := topologyFixture(t, &topologyReplicaService{fn: topologyAllReplicas},
 		topologyTokens(0, 50, 100, 200), nil, topologyRange(0, 100))
-	storage.WithFaults(f.ctx.Storage, storage.Faults{RepairSegmentDao: func(real storage.RepairSegmentDAO) storage.RepairSegmentDAO {
+	storage.WithFaults(testStorage(t, f.ctx), storage.Faults{RepairSegmentDao: func(real storage.RepairSegmentDAO) storage.RepairSegmentDAO {
 		return topologyLostLWT{real}
 	}})
 	if err := r.failRepairDueToOutdatedSegment(context.Background(), original.ID, original.TokenRange); err != nil {
@@ -669,7 +669,7 @@ func TestRepairRunnerTopology_detectBranchesGoExtra(t *testing.T) {
 	tokens := topologyTokens(0, 50, 100, 200)
 	faults := func(wrap func(storage.RepairSegmentDAO) storage.RepairSegmentDAO) func(f *repairRunnerFixture) {
 		return func(f *repairRunnerFixture) {
-			storage.WithFaults(f.ctx.Storage, storage.Faults{RepairSegmentDao: wrap})
+			storage.WithFaults(testStorage(t, f.ctx), storage.Faults{RepairSegmentDao: wrap})
 		}
 	}
 	cases := []struct {

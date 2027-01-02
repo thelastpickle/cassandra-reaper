@@ -1,0 +1,5 @@
+ERROR
+cassandra-at-bogus.yml has an error:
+  * Failed to parse configuration at: cassandra.addressTranslator; Could not resolve type id 'bogus' as a subtype of `io.dropwizard.cassandra.network.AddressTranslatorFactory`: known type ids = [ec2-multi-region] (for POJO property 'addressTranslator')
+ at [Source: UNKNOWN; byte offset: #UNKNOWN] (through reference chain: io.cassandrareaper.ReaperApplicationConfiguration["cassandra"]->io.dropwizard.cassandra.BasicCassandraFactory["addressTranslator"])
+

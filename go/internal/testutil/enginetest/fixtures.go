@@ -15,13 +15,15 @@ import (
 // what was stored.
 
 // AddCluster stores an ACTIVE cluster named name with seeds (default 127.0.0.1), as Java's
-// Cluster.builder().withName(..).withSeedHosts(..).withState(ACTIVE) then addCluster.
-func AddCluster(t testing.TB, s *storage.Storage, name string, seeds ...string) core.Cluster {
+// Cluster.builder().withName(..).withSeedHosts(..).withState(ACTIVE) then addCluster. It has a
+// partitioner, which the Cassandra storage asks for.
+func AddCluster(t testing.TB, s storage.Store, name string, seeds ...string) core.Cluster {
 	t.Helper()
 	if len(seeds) == 0 {
 		seeds = []string{"127.0.0.1"}
 	}
-	c, err := core.NewClusterBuilder().WithName(name).WithSeedHosts(seeds).WithState(core.ClusterStateActive).Build()
+	c, err := core.NewClusterBuilder().WithName(name).WithSeedHosts(seeds).WithState(core.ClusterStateActive).
+		WithPartitioner("org.apache.cassandra.dht.Murmur3Partitioner").Build()
 	if err != nil {
 		t.Fatalf("AddCluster(%q): %v", name, err)
 	}
@@ -81,7 +83,7 @@ func UnitTimeout(minutes int) UnitOption {
 
 // AddRepairUnit stores a repair unit of keyspace on cluster: tables {table1}, full repair, no
 // node, datacenter or blacklist restriction, 1 repair thread, 30 minute timeout, then opts.
-func AddRepairUnit(t testing.TB, s *storage.Storage, cluster core.Cluster, keyspace string, opts ...UnitOption) core.RepairUnit {
+func AddRepairUnit(t testing.TB, s storage.Store, cluster core.Cluster, keyspace string, opts ...UnitOption) core.RepairUnit {
 	t.Helper()
 	incremental, subrange, threads, timeout := false, false, 1, 30
 	b := core.RepairUnitBuilder{
@@ -107,7 +109,7 @@ func AddRepairUnit(t testing.TB, s *storage.Storage, cluster core.Cluster, keysp
 // tables) with n NOT_STARTED segments. With tokens, segment i is (tokens[i], tokens[i+1]] and
 // len(tokens) must be n+1; without, the segments split [0, 100n) into ranges of 100. It returns
 // the stored run and its segments ordered by start token.
-func AddRunWithSegments(t testing.TB, s *storage.Storage, unit core.RepairUnit, n int, tokens ...*big.Int) (core.RepairRun, []core.RepairSegment) {
+func AddRunWithSegments(t testing.TB, s storage.Store, unit core.RepairUnit, n int, tokens ...*big.Int) (core.RepairRun, []core.RepairSegment) {
 	t.Helper()
 	if len(tokens) == 0 {
 		for i := range n + 1 {

@@ -588,6 +588,9 @@ func TestMetricsProxy_metricsURL(t *testing.T) {
 // and GetPendingCompactions wraps it.
 func TestMetricsProxy_serverErrors(t *testing.T) {
 	failing := newMetricsServer(t, false, http.StatusInternalServerError, "boom").proxy(t)
+	// Every server this test needs starts before the refused port is freed: a server started
+	// after it could be given that port, and would then answer the "connection refused" proxy.
+	apis := map[string]*fakeAPI{"500": newFakeAPI(t), "connection refused": newFakeAPI(t)}
 
 	l, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -604,7 +607,7 @@ func TestMetricsProxy_serverErrors(t *testing.T) {
 		if got, err := p.CollectPercentRepairedMetrics(ctx, "ks"); err == nil {
 			t.Errorf("%s: CollectPercentRepairedMetrics = %v, nil; want an error", desc, got)
 		}
-		_, err := New("localhost", newFakeAPI(t).client(), p).GetPendingCompactions(ctx)
+		_, err := New("localhost", apis[desc].client(), p).GetPendingCompactions(ctx)
 		if err == nil || !strings.HasPrefix(err.Error(), "Failed to retrieve pending compactions: Error collecting metrics") {
 			t.Errorf("%s: GetPendingCompactions err = %v", desc, err)
 		}

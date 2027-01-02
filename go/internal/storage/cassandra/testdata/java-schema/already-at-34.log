@@ -1,0 +1,1 @@
+INFO  [2026-12-28 18:42:47,504] io.cassandrareaper.storage.cassandra.MigrationManager: Keyspace Optional[reaper_java_init] already at schema version 34

@@ -447,7 +447,7 @@ func TestRepairRunnerSegmentSplitting_testCreateMissingReplacementSegments_Throw
 	checkNoGoroutineLeak(t)
 	f, runner := splittingFixture(t)
 	f.topologyFailureCreateRun(t, f.unitID)
-	storage.WithFaults(f.ctx.Storage, storage.Faults{RepairSegmentDao: func(real storage.RepairSegmentDAO) storage.RepairSegmentDAO {
+	storage.WithFaults(testStorage(t, f.ctx), storage.Faults{RepairSegmentDao: func(real storage.RepairSegmentDAO) storage.RepairSegmentDAO {
 		return topologyMissingAfterWrite{RepairSegmentDAO: real}
 	}})
 

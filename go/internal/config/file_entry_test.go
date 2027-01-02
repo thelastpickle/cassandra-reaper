@@ -170,12 +170,12 @@ func TestFromFile_validateNamesPaths(t *testing.T) {
 		name, old, new, path, message string
 		setup                         func(t *testing.T)
 	}{
-		{name: "storage", old: "storageType: memory", new: "storageType: cassandra\ncassandra:\n  contactPoints: [x]", path: "storageType",
-			message: `storage type "cassandra" is not supported: Go Reaper supports only local SQLite storage. Set storageType: memory and persistenceStoragePath to a persistent directory.`},
+		{name: "storage", old: "storageType: memory", new: "storageType: postgres", path: "storageType",
+			message: `storage type "postgres" is not supported: Go Reaper supports memory (SQLite) and cassandra storage. Set storageType: memory and persistenceStoragePath to a persistent directory, or storageType: cassandra.`},
 		{name: "jmx", old: "  enabled: true\nlogging", new: "  enabled: false\nlogging", path: "httpManagement.enabled",
 			message: "JMX is not supported by Go Reaper. Enable the Management API with httpManagement.enabled: true."},
 		{name: "each", old: "datacenterAvailability: ALL", new: "datacenterAvailability: EACH", path: "datacenterAvailability",
-			message: "datacenter availability EACH needs several Reaper instances, which Go Reaper does not support. Use ALL or LOCAL."},
+			message: "Cassandra backend storage is the only one allowing EACH datacenter availability modes."},
 		{name: "no directory", old: "persistenceStoragePath: db\n", new: "", path: "persistenceStoragePath",
 			message: `no storage directory is configured; Java refuses this too ("persistenceStoragePath is required for memory storage type"). Set persistenceStoragePath to a persistent directory.`},
 		{name: "eclipsestore", old: "", path: "persistenceStoragePath",

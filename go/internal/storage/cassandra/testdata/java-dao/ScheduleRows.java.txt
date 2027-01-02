@@ -1,0 +1,103 @@
+// Writes repair schedules and percent-repaired metrics with Java Reaper's own Cassandra DAOs (master
+// 86623305), prints how they read rows back, and saves the rows.
+// Usage: java -cp <reaper jar>:. ScheduleRows <port> <keyspace> <out dir>
+import com.datastax.oss.driver.api.core.*;
+import com.datastax.oss.driver.api.core.cql.*;
+import io.cassandrareaper.core.*;
+import io.cassandrareaper.storage.metrics.CassandraMetricsDao;
+import io.cassandrareaper.storage.repairschedule.CassandraRepairScheduleDao;
+import io.cassandrareaper.storage.repairunit.CassandraRepairUnitDao;
+import java.net.InetSocketAddress;
+import java.nio.file.*;
+import java.util.*;
+import java.util.stream.*;
+import org.apache.cassandra.repair.RepairParallelism;
+import org.joda.time.*;
+
+public class ScheduleRows {
+  static CqlSession s;
+  static final DateTime T = new DateTime(2026, 1, 2, 3, 4, 5, 678, DateTimeZone.UTC);
+  interface F { Object run() throws Exception; }
+  static void show(String name, F f) {
+    String r;
+    try { r = String.valueOf(f.run()); }
+    catch (Throwable t) { while (t.getCause() != null) t = t.getCause(); r = t.getClass().getName() + ": " + t.getMessage(); }
+    System.out.println("== " + name + ": " + r);
+  }
+  static RepairUnit.Builder un(String c, String ks, boolean inc) {
+    return RepairUnit.builder().clusterName(c).keyspaceName(ks).incrementalRepair(inc).subrangeIncrementalRepair(false).repairThreadCount(1).timeout(30);
+  }
+  static RepairSchedule.Builder sc(UUID unit, String owner) {
+    return RepairSchedule.builder(unit).daysBetween(7).nextActivation(T.plusDays(1)).repairParallelism(RepairParallelism.DATACENTER_AWARE).intensity(0.75)
+        .creationTime(T).owner(owner).segmentCountPerNode(16);
+  }
+  static void rows(String dir, String file, String q) throws Exception {
+    List<String> l = new ArrayList<>();
+    for (Row r : s.execute(q)) l.add(r.getString(0));
+    Files.write(Path.of(dir, file), l);
+  }
+  static String o(Collection<RepairSchedule> l) { return l.stream().map(RepairSchedule::getOwner).collect(Collectors.toList()).toString(); }
+  static String d(RepairSchedule x) {
+    return x.getOwner() + " " + x.getState() + " d=" + x.getDaysBetween() + " n=" + x.getNextActivation() + " h=" + x.getRunHistory().size() + " " + x.getRepairParallelism() + " i=" + x.getIntensity()
+        + " c=" + x.getCreationTime() + " p=" + x.getPauseTime() + " s=" + x.getSegmentCountPerNode() + " a=" + x.getAdaptive() + " u=" + x.getPercentUnrepairedThreshold() + " l=" + (x.getLastRun() != null);
+  }
+  static String m(List<PercentRepairedMetric> l) {
+    return l.stream().map(x -> x.getCluster() + "/" + x.getKeyspaceName() + "/" + x.getTableName() + "/" + x.getNode() + "=" + x.getPercentRepaired()).collect(Collectors.toList()).toString();
+  }
+  static long n(String from) { return s.execute("SELECT count(*) FROM " + from).one().getLong(0); }
+
+  public static void main(String[] a) throws Exception {
+    s = CqlSession.builder().addContactPoint(new InetSocketAddress("127.0.0.1", Integer.parseInt(a[0]))).withLocalDatacenter("dc1").withKeyspace(a[1]).build();
+    CassandraRepairUnitDao units = new CassandraRepairUnitDao(45, s);
+    CassandraRepairScheduleDao d = new CassandraRepairScheduleDao(units, s);
+    UUID u1 = units.addRepairUnit(un("c1", "ks1", false)).getId(), u2 = units.addRepairUnit(un("c1", "ks2", true)).getId(), u3 = units.addRepairUnit(un("c2", "ks1", true)).getId();
+    UUID last = UUID.fromString("50554d6e-29bb-11e5-b345-feff819cdc9f");
+    RepairSchedule plain = d.addRepairSchedule(sc(u1, "plain"));
+    RepairSchedule full = d.addRepairSchedule(sc(u2, "full").state(RepairSchedule.State.PAUSED).pauseTime(T.plusHours(1)).adaptive(true).percentUnrepairedThreshold(15).lastRun(last).runHistory(com.google.common.collect.ImmutableList.of(last)));
+    RepairSchedule other = d.addRepairSchedule(sc(u3, "other").repairParallelism(RepairParallelism.PARALLEL).percentUnrepairedThreshold(0));
+    rows(a[2], "repair_schedule_v1.jsonl", "SELECT JSON * FROM repair_schedule_v1");
+    rows(a[2], "repair_schedule_by_cluster_and_keyspace.jsonl", "SELECT JSON * FROM repair_schedule_by_cluster_and_keyspace");
+    for (RepairSchedule x : List.of(plain, full, other)) show("getRepairSchedule", () -> d(d.getRepairSchedule(x.getId()).get()));
+    show("getRepairSchedule missing", () -> d.getRepairSchedule(last));
+    show("for cluster c1", () -> o(d.getRepairSchedulesForCluster("c1")));
+    show("for cluster C1", () -> o(d.getRepairSchedulesForCluster("C1")));
+    show("for cluster c1, incremental", () -> o(d.getRepairSchedulesForCluster("c1", true)));
+    show("for cluster c1, not incremental", () -> o(d.getRepairSchedulesForCluster("c1", false)));
+    show("for keyspace ks1", () -> o(d.getRepairSchedulesForKeyspace("ks1")));
+    show("for c1 and ks2", () -> o(d.getRepairSchedulesForClusterAndKeyspace("c1", "ks2")));
+    show("all", () -> new TreeSet<>(d.getAllRepairSchedules().stream().map(RepairSchedule::getOwner).collect(Collectors.toList())));
+    show("statuses of c1", () -> d.getClusterScheduleStatuses("c1").size());
+    RepairSchedule ghost = sc(u1, "ghost").build(UUID.fromString("50554d6e-29bb-11e5-b345-feff819cdc00"));
+    show("update of a missing schedule", () -> d.updateRepairSchedule(ghost) + ", then found " + d.getRepairSchedule(ghost.getId()).isPresent());
+    show("delete", () -> d(d.deleteRepairSchedule(full.getId()).get()) + ", left " + n("repair_schedule_by_cluster_and_keyspace WHERE repair_schedule_id = " + full.getId() + " ALLOW FILTERING") + " index rows, found " + d.getRepairSchedule(full.getId()).isPresent());
+    show("delete missing", () -> d.deleteRepairSchedule(full.getId()));
+    show("update without its unit", () -> d.updateRepairSchedule(sc(last, "x").build(UUID.fromString("50554d6e-29bb-11e5-b345-feff819cdc01"))));
+    s.execute("INSERT INTO repair_schedule_v1(id, repair_unit_id, state, next_activation, owner) VALUES (50554d6e-29bb-11e5-b345-feff819cdc02, " + last + ", 'ACTIVE', 0, 'bare')");
+    show("NULL columns", () -> d(d.getRepairSchedule(UUID.fromString("50554d6e-29bb-11e5-b345-feff819cdc02")).get()));
+    show("delete without its unit", () -> d.deleteRepairSchedule(UUID.fromString("50554d6e-29bb-11e5-b345-feff819cdc02")));
+    s.execute("INSERT INTO repair_schedule_v1(id, repair_unit_id, state) VALUES (50554d6e-29bb-11e5-b345-feff819cdc03, " + u1 + ", 'BOGUS')");
+    show("bad state", () -> d.getRepairSchedule(UUID.fromString("50554d6e-29bb-11e5-b345-feff819cdc03")));
+    s.execute("INSERT INTO repair_schedule_v1(id, repair_unit_id, state) VALUES (50554d6e-29bb-11e5-b345-feff819cdc03, " + u1 + ", 'ACTIVE')");
+    show("no next activation", () -> d.getRepairSchedule(UUID.fromString("50554d6e-29bb-11e5-b345-feff819cdc03")));
+    show("all, with a bad row", () -> d.getAllRepairSchedules().size());
+
+    // Percent repaired. The clock is fixed: 2026-01-02 03:04:05.678 UTC.
+    CassandraMetricsDao md = new CassandraMetricsDao(s);
+    String[][] at = {{"0", "n2", "20"}, {"0", "n1", "10"}, {"7", "n1", "11"}, {"26", "n1", "12"}};
+    for (String[] x : at) {
+      DateTimeUtils.setCurrentMillisFixed(T.plusMinutes(Integer.parseInt(x[0])).getMillis());
+      md.storePercentRepairedMetric(PercentRepairedMetric.builder().withCluster("c1").withRepairScheduleId(last).withNode(x[1]).withKeyspaceName("ks").withTableName("t").withPercentRepaired(Integer.parseInt(x[2])).build());
+    }
+    rows(a[2], "percent_repaired_by_schedule.jsonl", "SELECT JSON cluster_name, repair_schedule_id, time_bucket, node, keyspace_name, percent_repaired, table_name FROM percent_repaired_by_schedule");
+    long ttl = s.execute("SELECT ttl(percent_repaired) FROM percent_repaired_by_schedule").one().getInt(0);
+    System.out.println("== ttl near an hour: " + (ttl > 3500 && ttl <= 3600));
+    int[][] reads = {{0, 0}, {5, 5}, {6, 6}, {7, 1}, {7, 11}, {25, 61}, {26, 11}, {40, 5}, {40, 60}}; // minutes after T, minutes back
+    for (int[] x : reads) {
+      DateTime now = T.plusMinutes(x[0]);
+      DateTimeUtils.setCurrentMillisFixed(now.getMillis());
+      show("percent repaired at +" + x[0] + " since " + x[1] + " min", () -> m(md.getPercentRepairedMetrics("c1", last, now.minusMinutes(x[1]).getMillis())));
+    }
+    show("percent repaired of another cluster", () -> m(md.getPercentRepairedMetrics("c2", last, T.getMillis())));
+    s.close();
+  }
+}

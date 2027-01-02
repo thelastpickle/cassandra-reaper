@@ -1,0 +1,5 @@
+ERROR
+cassandra-session-metrics-scalar.yml has an error:
+  * Failed to parse configuration at: cassandra.sessionMetrics; Cannot construct instance of `java.util.ArrayList` (although at least one Creator exists): no String-argument constructor/factory method to deserialize from String value ('cql-requests')
+ at [Source: UNKNOWN; byte offset: #UNKNOWN] (through reference chain: io.cassandrareaper.ReaperApplicationConfiguration["cassandra"]->io.dropwizard.cassandra.BasicCassandraFactory["sessionMetrics"])
+

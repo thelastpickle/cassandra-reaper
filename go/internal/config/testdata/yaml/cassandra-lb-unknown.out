@@ -1,0 +1,9 @@
+ERROR
+cassandra-lb-unknown.yml has an error:
+  * Unrecognized field at: cassandra.loadBalancingPolicy.fooBar
+    Did you mean?:
+      - slowAvoidance
+      - localDataCenter
+      - dcFailoverMaxNodesPerRemoteDc
+      - dataCenterFailoverAllowLocalConsistencyLevels
+

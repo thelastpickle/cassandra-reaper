@@ -22,7 +22,7 @@ func TestHeart_percentRepairedTieKeepsFirstTableGoExtra(t *testing.T) {
 	})
 
 	heart := NewHeart(ctx)
-	heart.Beat()
+	heartBeat(t, heart)
 	heart.Close()
 
 	want := []core.PercentRepairedMetric{heartWant(sched, "127.0.0.1", "t2", 50)}
@@ -50,13 +50,13 @@ func TestHeart_percentRepairedStorageFailureLogGoExtra(t *testing.T) {
 			want := 0
 			if failing {
 				want = 2
-				storage.WithFaults(ctx.Storage, storage.Faults{RepairScheduleDao: func(real storage.RepairScheduleDAO) storage.RepairScheduleDAO {
+				storage.WithFaults(testStorage(t, ctx), storage.Faults{RepairScheduleDao: func(real storage.RepairScheduleDAO) storage.RepairScheduleDAO {
 					return heartFailingScheduleDao{real}
 				}})
 			}
 
 			heart := NewHeart(ctx)
-			heart.Beat()
+			heartBeat(t, heart)
 			heart.Close()
 
 			if n := logs.Count("Couldn't extract metrics for node"); n != want {

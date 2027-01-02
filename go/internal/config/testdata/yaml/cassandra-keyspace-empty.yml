@@ -1,0 +1,12 @@
+# probe: getCassandraFactory().sessionKeyspaceName
+hangingRepairTimeoutMins: 30
+incrementalRepair: false
+repairIntensity: 0.9
+repairParallelism: DATACENTER_AWARE
+repairRunThreadCount: 15
+storageType: cassandra
+cassandra:
+  type: basic
+  sessionKeyspaceName: ''
+  contactPoints: [{host: 127.0.0.1, port: 9042}]
+  loadBalancingPolicy: {type: default, localDataCenter: dc1}

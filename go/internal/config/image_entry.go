@@ -25,7 +25,10 @@ import (
 //   - A template warning is kept only when env sets the variable its path comes from to a value
 //     other than the Dockerfile's, under that variable's name, and not when IgnoredVarWarnings
 //     names the variable already. A warning at a path no placeholder holds (a template of one's
-//     own) is kept as it is.
+//     own, or cassandra.retryPolicy, which the image always writes and Java warns about) is kept
+//     as it is.
+//   - A REAPER_STORAGE_TYPE that is cassandra in another case is refused by name: the scripts
+//     write the cassandra block for the lower-case spelling only.
 //   - REAPER_SERVER_TLS_ENABLE other than true is warned about: any non-empty value enables TLS.
 //   - Storage type sqlite (any case, Go only) keeps REAPER_MEMORY_STORAGE_DIRECTORY, which the
 //     image writes only for memory.
@@ -65,9 +68,9 @@ func fromImage(template []byte, env func(string) (string, bool)) (*Config, []War
 			" is set but ignored by Go Reaper (" + refusal.Message + "; the image default pattern is used)"}}, warnings...), nil
 	}
 	if err != nil {
-		return nil, nil, nameVariables(err)
+		return nil, nil, nameVariables(storageTypeCase(err, env))
 	}
-	out := imageWarnings(warnings, env)
+	out := imageWarnings(warnings, env, cfg)
 	if v, ok := env(envServerTLSEnable); ok && v != "" && !strings.EqualFold(strings.TrimSpace(v), "true") {
 		out = append(out, Warning{Var: envServerTLSEnable,
 			Message: fmt.Sprintf("value %q enables server TLS: the Java image enables it for any non-empty value", v)})
@@ -79,6 +82,18 @@ func fromImage(template []byte, env func(string) (string, bool)) (*Config, []War
 		cfg.PersistenceStoragePath = strings.TrimSpace(dir)
 	}
 	return cfg, out, nil
+}
+
+// storageTypeCase is err, or, when the cassandra block is missing because REAPER_STORAGE_TYPE is
+// not in lower case, a refusal that says so: configure-persistence.sh writes the block for
+// "cassandra" only, while Java and Go read the storage type in any case.
+func storageTypeCase(err error, env func(string) (string, bool)) error {
+	var se *StartupError
+	if v, _ := env(envStorageType); errors.As(err, &se) && se.Var == "cassandra" && v != "cassandra" && isSet(env, envStorageType) {
+		return &StartupError{Var: envStorageType, Message: "must be cassandra, in lower case: the image writes its cassandra " +
+			"block for that spelling only, and Java Reaper fails to start without the block."}
+	}
+	return err
 }
 
 // renderImage is the render, substitute and parse steps of Docker mode.
@@ -95,8 +110,9 @@ func renderImage(template []byte, env func(string) (string, bool)) (*yamldoc.Nod
 }
 
 // nameCulprits names the variables env sets that the template or the scripts read and without
-// which the render parses, one at a time; with none, cause is returned unchanged.
+// which the render parses, one at a time; with none, cause is returned as hideValue leaves it.
 func nameCulprits(template []byte, env func(string) (string, bool), cause error) error {
+	cause = hideValue(template, cause)
 	var names []string
 	for _, name := range imageVarCandidates(template) {
 		if !isSet(env, name) {
@@ -110,6 +126,16 @@ func nameCulprits(template []byte, env func(string) (string, bool), cause error)
 		return cause
 	}
 	return fmt.Errorf("%s: the value makes the image configuration invalid: %w", strings.Join(names, ", "), cause)
+}
+
+// hideValue is cause, or, when it names a variable neither the template nor the scripts read, an
+// error without that name: the ${...} then comes from a value, which may be a password.
+func hideValue(template []byte, cause error) error {
+	var se *SubstitutionError
+	if errors.As(cause, &se) && !slices.Contains(imageVarCandidates(template), se.Name) {
+		return errors.New("a value holds a ${...} that names no variable")
+	}
+	return cause
 }
 
 // imageScriptVars are the variables the image scripts test without pasting them (see
@@ -143,7 +169,7 @@ func nameVariables(err error) error {
 	if errors.As(err, &ve) {
 		d := &decoder{}
 		for _, v := range ve.Violations {
-			if name, ok := TemplateVarFor(strings.ReplaceAll(v.Path, "[", ".[")); ok {
+			if name, ok := TemplateVarFor(jacksonPath(v.Path)); ok {
 				v.Path = name
 			}
 			d.violations = append(d.violations, v)
@@ -152,7 +178,7 @@ func nameVariables(err error) error {
 	}
 	var se *StartupError
 	if errors.As(err, &se) {
-		if name, ok := TemplateVarFor(se.Var); ok {
+		if name, ok := TemplateVarFor(jacksonPath(se.Var)); ok {
 			return &StartupError{Var: name, Message: se.Message}
 		}
 		return err
@@ -166,6 +192,12 @@ func nameVariables(err error) error {
 	return err
 }
 
+// jacksonPath turns a path in Bean Validation's form ("a.b[0].c") into Jackson's ("a.b.[0].c"),
+// which it leaves as it is.
+func jacksonPath(path string) string {
+	return strings.ReplaceAll(strings.ReplaceAll(path, ".[", "["), "[", ".[")
+}
+
 // varError is an error about the value of the variable Var.
 type varError struct {
 	Var string
@@ -177,15 +209,15 @@ func (e *varError) Error() string { return e.Var + ": " + e.Err.Error() }
 func (e *varError) Unwrap() error { return e.Err }
 
 // imageWarnings keeps the template warnings Docker mode logs (see FromImage), named after their
-// variables.
-func imageWarnings(warnings []Warning, env func(string) (string, bool)) []Warning {
+// variables. Cassandra storage reads REAPER_CASS_*: IgnoredVarWarnings names none of them then.
+func imageWarnings(warnings []Warning, env func(string) (string, bool), cfg *Config) []Warning {
 	var out []Warning
 	for _, w := range warnings {
 		name, ok := TemplateVarFor(w.Var)
 		switch {
 		case !ok:
 			out = append(out, w)
-		case !setOffDefault(env, name) || ignoredVar(name):
+		case !setOffDefault(env, name) || (ignoredVar(name) && !readByCassandra(name, cfg)):
 		default:
 			out = append(out, Warning{Var: name, Message: name + strings.TrimPrefix(w.Message, w.Var)})
 		}

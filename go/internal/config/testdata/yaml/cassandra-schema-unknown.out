@@ -1,0 +1,8 @@
+ERROR
+cassandra-schema-unknown.yml has an error:
+  * Unrecognized field at: cassandra.schemaOptions.fooBar
+    Did you mean?:
+      - agreementWarnOnFailure
+      - agreementTimeoutSeconds
+      - agreementIntervalMilliseconds
+

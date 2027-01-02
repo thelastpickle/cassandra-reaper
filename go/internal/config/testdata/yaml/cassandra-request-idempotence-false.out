@@ -1,0 +1,6 @@
+OK
+getCassandraFactory().requestOptionsFactory.requestTimeout=null
+getCassandraFactory().requestOptionsFactory.requestDefaultIdempotence=false
+getCassandraFactory().requestOptionsFactory.requestConsistency=null
+getCassandraFactory().requestOptionsFactory.requestPageSize=null
+getCassandraFactory().requestOptionsFactory.requestSerialConsistency=null

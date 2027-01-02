@@ -1,0 +1,10 @@
+== row c streaming h1 [1] bucket is the local minute: true, UTC minute: false, ttl 300, ts is now: true
+== row c compaction h1 {2} bucket is the local minute: true, UTC minute: false, ttl 300, ts is now: true
+== streaming: [1]
+== compaction: {2}
+== other host: ''
+== stored twice: [3]
+== h3: 'minute 1'
+== h4: ''
+== h5: 'minute 0'
+== rows after the purge: 6

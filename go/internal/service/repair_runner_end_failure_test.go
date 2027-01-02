@@ -49,7 +49,7 @@ func TestSegmentRunner_resetSegmentAbortFailureGoExtra(t *testing.T) {
 	logs := repairRunnerLogs(t)
 	f := newSegmentRunnerFixture(t)
 	var armed atomic.Bool
-	f.injectSegmentFaults(nil, func(s core.RepairSegment) error {
+	f.injectSegmentFaults(t, nil, func(s core.RepairSegment) error {
 		if armed.Load() && s.State == core.SegmentStateNotStarted {
 			return errSegmentFault
 		}

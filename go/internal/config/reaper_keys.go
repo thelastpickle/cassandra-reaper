@@ -94,6 +94,10 @@ func (d *decoder) shaped(s *shape) func(*yamldoc.Node) {
 // decodeReaper binds ReaperApplicationConfiguration and Dropwizard's Configuration.
 func decodeReaper(d *decoder, root *yamldoc.Node, c *Config) {
 	var crossOrigin string
+	cassandra := cassandraStorage(root)
+	optional := func(dst *string) func(*yamldoc.Node) { // Optional<String>: null is Optional.empty()
+		return func(n *yamldoc.Node) { *dst, _ = d.str(n) }
+	}
 	d.object(root, fields{
 		"server":  func(n *yamldoc.Node) { decodeServer(d, n, c) },
 		"logging": func(n *yamldoc.Node) { decodeLogging(d, n, c) },
@@ -132,7 +136,7 @@ func decodeReaper(d *decoder, root *yamldoc.Node, c *Config) {
 		"autoScheduling":                         func(n *yamldoc.Node) { decodeAutoScheduling(d, n, &c.AutoScheduling) },
 		"enableDynamicSeedList":                  d.primBool(&c.EnableDynamicSeedList),
 		"repairManagerSchedulingIntervalSeconds": d.primInt(&c.RepairManagerSchedulingIntervalSeconds),
-		"activateQueryLogger":                    d.shaped(&shape{read: "bool"}),
+		"activateQueryLogger":                    d.primBool(&c.ActivateQueryLogger),
 		"jmxConnectionTimeoutInSeconds":          d.shaped(&shape{read: "int"}),
 		"clusterTimeoutInDays":                   d.primInt(&c.ClusterTimeoutInDays),
 		"datacenterAvailability": func(n *yamldoc.Node) {
@@ -140,14 +144,18 @@ func decodeReaper(d *decoder, root *yamldoc.Node, c *Config) {
 				c.DatacenterAvailability = DatacenterAvailability(datacenterNames[i])
 			}
 		},
-		"repairThreadCount":                   d.wrapInt(&c.RepairThreadCount),
-		"purgeRecordsAfterInDays":             d.wrapInt(&c.PurgeRecordsAfterInDays),
-		"numberOfRunsToKeepPerUnit":           d.wrapInt(&c.NumberOfRunsToKeepPerUnit),
-		"cassandra":                           func(*yamldoc.Node) {}, // any shape: project 2 decodes it
-		"enforcedLocalNode":                   d.shaped(&shape{read: "str"}),
-		"enforcedLocalClusterName":            d.shaped(&shape{read: "str"}),
-		"enforcedLocalDatacenter":             d.shaped(&shape{read: "str"}),
-		"enableConcurrentMigrations":          d.shaped(&shape{read: "bool"}),
+		"repairThreadCount":         d.wrapInt(&c.RepairThreadCount),
+		"purgeRecordsAfterInDays":   d.wrapInt(&c.PurgeRecordsAfterInDays),
+		"numberOfRunsToKeepPerUnit": d.wrapInt(&c.NumberOfRunsToKeepPerUnit),
+		"cassandra": func(n *yamldoc.Node) {
+			if cassandra { // any shape with another storage (warned), or in Docker mode until it renders REAPER_CASS_*
+				decodeCassandra(d, n, c)
+			}
+		},
+		"enforcedLocalNode":                   optional(&c.EnforcedLocalNode),
+		"enforcedLocalClusterName":            optional(&c.EnforcedLocalClusterName),
+		"enforcedLocalDatacenter":             optional(&c.EnforcedLocalDatacenter),
+		"enableConcurrentMigrations":          d.primBool(&c.EnableConcurrentMigrations),
 		"percentRepairedCheckIntervalMinutes": d.wrapInt(&c.PercentRepairedCheckIntervalMinutes),
 		"httpClientConfiguration":             d.shaped(httpClientShape),
 		"cryptograph":                         d.shaped(cryptographShape),
@@ -159,6 +167,9 @@ func decodeReaper(d *decoder, root *yamldoc.Node, c *Config) {
 	c.EnableCrossOrigin = strings.EqualFold(crossOrigin, "true") // isEnableCrossOrigin
 	if d.err != nil {
 		return
+	}
+	if cassandra {
+		checkCassandraBlock(d, root, c)
 	}
 	validateReaper(d, root, c)
 	classify(d, root, c)

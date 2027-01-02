@@ -13,7 +13,7 @@ package service
 // metricNameForMillisSinceLastRepair(PerKeyspace) | same                   |
 // cluster, repairUnit, repairRunDao    | same                              |
 // repairProgress, segmentsDone, segmentsTotal (float) | same (atomic.Uint32) | float32 bits: the gauges read them from other goroutines.
-// localEndpointRanges                  | (none)                            | dropped: SIDECAR only, refused at startup (RGO-03).
+// localEndpointRanges                  | localEndpointRanges               | SIDECAR only. Not used for non-subrange incremental repair (deviation: nextFreeSegmentsOfLocalNode).
 // isRunning (AtomicBoolean)            | isRunning (atomic.Bool)           |
 // synchronized (this)                  | mu                                | Not reentrant: UpdateLastEvent must not be called holding it.
 // (the thread running run())           | cancelRun                         | killAndCleanupRunner cancels the current Run's context (Java interrupts its thread).
@@ -25,7 +25,7 @@ package service
 // endRepairRun, maybeScheduleRetryOnError, maybeAdaptRepairSchedule, tuneAdaptiveRepair | same |
 // reduceSegmentsPerNodeToScheduleForUnit, raiseTimeoutOfUnit, addSegmentsPerNodeToScheduleForUnit, getScheduleForRun | same |
 // updateRunSegmentCount                | updateRunSegmentCount             | Ported here: endRepairRun needs it.
-// handleResult, updateLastEvent, killAndCleanupRunner, updateScheduleMetricsIfScheduled | handleResult, UpdateLastEvent, killAndCleanupRunner, updateScheduleMetricsIfScheduled |
+// handleResult, updateLastEvent, killAndCleanupRunner, updateScheduleMetricsIfScheduled | handleResult, UpdateLastEvent, killAndCleanupRunner, updateScheduleMetricsIfScheduled | UpdateLastEvent writes only last_event (deviation, decision 2026-12-16: the lost-abort race).
 // (Thread.currentThread().setName)     | (none)                            | Logs carry repairRun and cluster attributes instead.
 // startNextSegment, getNodeMetrics, nodesReadyForNewRepair, getNodesInvolvedInSegment, repairSegment | same | getNodeMetrics returns (node, func); its error is Java's absent result.
 // failRepairDueToOutdatedSegment, filterPotentialCoordinatorsByDatacenters, getNodeDatacenterPair, fixMissingRepairRunTables | same |
@@ -90,13 +90,13 @@ type RepairRunner struct {
 	metricNameForMillisSinceLastRepairPerKeyspace string
 	metricNameForMillisSinceLastRepair            string
 	cluster                                       core.Cluster
-	repairProgress                                atomic.Uint32 // float32 bits
-	segmentsDone                                  atomic.Uint32 // float32 bits
-	segmentsTotal                                 atomic.Uint32 // float32 bits
-	// dropped: SIDECAR only, refused at startup (RGO-03) (localEndpointRanges)
-	repairUnit   core.RepairUnit
-	isRunning    atomic.Bool
-	repairRunDao storage.RepairRunDAO
+	repairProgress                                atomic.Uint32    // float32 bits
+	segmentsDone                                  atomic.Uint32    // float32 bits
+	segmentsTotal                                 atomic.Uint32    // float32 bits
+	localEndpointRanges                           []core.RingRange // what the local node replicates; SIDECAR only
+	repairUnit                                    core.RepairUnit
+	isRunning                                     atomic.Bool
+	repairRunDao                                  storage.RepairRunDAO
 
 	// mu is Java's synchronized (this). Not reentrant.
 	mu sync.Mutex
@@ -165,7 +165,11 @@ func newRepairRunnerWithService(ctx context.Context, appCtx *AppContext, repairR
 	r.clusterName = r.cluster.Name
 	r.repairRunDao = repairRunDao
 
-	// dropped: SIDECAR only, refused at startup (RGO-03) (localEndpointRanges)
+	if appCtx.Config.DatacenterAvailability == config.DatacenterAvailabilitySidecar {
+		if r.localEndpointRanges, err = clusterFacade.GetRangesForLocalEndpoint(ctx, r.cluster, r.repairUnit.KeyspaceName); err != nil {
+			return nil, err
+		}
+	}
 
 	repairUnitClusterName := r.repairUnit.ClusterName
 	repairUnitKeyspaceName := r.repairUnit.KeyspaceName
@@ -771,8 +775,7 @@ func (r *RepairRunner) startNextSegment(ctx context.Context) error {
 
 	// We have an empty slot, so let's start new segment runner if possible.
 	log.Info("Attempting to run new segment...")
-	// dropped: SIDECAR only, refused at startup (RGO-03) (getNextFreeSegmentsForRanges)
-	nextRepairSegments, err := segmentDao.GetNextFreeSegments(ctx, r.repairRunID)
+	nextRepairSegments, err := r.nextFreeSegments(ctx)
 	if err != nil {
 		return err
 	}
@@ -827,6 +830,62 @@ func (r *RepairRunner) startNextSegment(ctx context.Context) error {
 	return nil
 }
 
+// nextFreeSegments returns the run's segments that may start: in SIDECAR only those within the ranges
+// that the local node replicates, or the local node's own for non-subrange incremental repair.
+func (r *RepairRunner) nextFreeSegments(ctx context.Context) ([]core.RepairSegment, error) {
+	if r.appCtx.Config.DatacenterAvailability != config.DatacenterAvailabilitySidecar {
+		return r.appCtx.Storage.RepairSegmentDao().GetNextFreeSegments(ctx, r.repairRunID)
+	}
+	distributed, ok := storage.AsDistributed(r.appCtx.Storage)
+	if !ok {
+		return nil, errors.New("SIDECAR needs storage that several instances share") // Java: ClassCastException
+	}
+	if isIncrementalNonSubrange(r.repairUnit) {
+		return r.nextFreeSegmentsOfLocalNode(ctx)
+	}
+	return distributed.GetNextFreeSegmentsForRanges(ctx, r.repairRunID, r.localEndpointRanges)
+}
+
+// nextFreeSegmentsOfLocalNode returns the segments that may start of a non-subrange incremental run
+// in SIDECAR. Such a segment is all of one node, named by its host ID, and this instance can only
+// repair the local node. Without a segment of the local node, it returns those of nodes that left
+// the cluster: no other instance would take them, and they fail the run.
+//
+// deviation: Java takes any segment whose base range the local node replicates, and repairs the
+// local node for it: some nodes are repaired twice, others never, and the run is DONE.
+func (r *RepairRunner) nextFreeSegmentsOfLocalNode(ctx context.Context) ([]core.RepairSegment, error) {
+	localEndpoint, err := r.clusterFacade.GetLocalEndpoint(ctx, r.appCtx.LocalNode)
+	if err != nil {
+		return nil, err
+	}
+	endpointToHostID, err := r.clusterFacade.GetEndpointToHostID(ctx, r.cluster)
+	if err != nil {
+		return nil, err
+	}
+	localHostID, ok := endpointToHostID[localEndpoint]
+	if !ok { // the map is empty when the node did not answer
+		return nil, core.NewReaperError("no host ID for the local node " + localEndpoint)
+	}
+	segments, err := r.appCtx.Storage.RepairSegmentDao().GetNextFreeSegments(ctx, r.repairRunID)
+	if err != nil {
+		return nil, err
+	}
+	var own, orphans []core.RepairSegment
+	hostIDs := slices.Collect(maps.Values(endpointToHostID))
+	for _, s := range segments {
+		switch id := s.HostID.String(); {
+		case id == localHostID:
+			own = append(own, s)
+		case !slices.Contains(hostIDs, id):
+			orphans = append(orphans, s)
+		}
+	}
+	if len(own) > 0 {
+		return own, nil
+	}
+	return orphans, nil
+}
+
 // chooseSegmentReadyForRepair returns the first of candidates whose nodes are ready for a repair,
 // or nil when there is none, and the potential replicas of the candidates it looked at.
 func (r *RepairRunner) chooseSegmentReadyForRepair(ctx context.Context, candidates []core.RepairSegment) (*core.RepairSegment, map[string]bool, error) {
@@ -875,7 +934,10 @@ func (r *RepairRunner) segmentReadyForRepair(ctx context.Context, segment core.R
 		return true, nil
 	}
 	log.Debug(fmt.Sprintf("Not ready for segment %s: %s", segment.ID, javaList(replicas)))
-	lockedSegments := r.appCtx.Storage.GetLockedSegmentsForRun(r.repairRunID)
+	lockedSegments, err := r.appCtx.Storage.GetLockedSegmentsForRun(ctx, r.repairRunID)
+	if err != nil {
+		return false, err
+	}
 	log.Debug(fmt.Sprintf("Locked segments for run %s: %s", r.repairRunID, javaList(lockedSegments)))
 	return false, nil
 }
@@ -1252,8 +1314,8 @@ func (r *RepairRunner) fixMissingRepairRunTables(ctx context.Context, run core.R
 	if err != nil {
 		return core.RepairRun{}, err
 	}
-	// Java: updateRepairRun(run, Optional.of(false)), which the DAO treats as updateRepairRun.
-	if _, err := r.repairRunDao.UpdateRepairRun(ctx, newRepairRun); err != nil {
+	// Java: updateRepairRun(run, Optional.of(false))
+	if _, err := r.repairRunDao.UpdateRepairRunKeepingState(ctx, newRepairRun); err != nil {
 		return core.RepairRun{}, err
 	}
 	return newRepairRun, nil
@@ -1317,12 +1379,18 @@ func (r *RepairRunner) UpdateLastEvent(newEvent string) {
 			newEvent))
 		return
 	}
-	updated, err := repairRun.With().WithLastEvent(newEvent).Build(r.repairRunID)
-	if err == nil {
-		_, err = r.repairRunDao.UpdateRepairRun(ctx, updated)
-	}
+	// Deviation (decision 2026-12-16): Java writes the whole run it read
+	// (updateRepairRun(run.with().lastEvent(newEvent))), which overwrote an abort or pause made
+	// by RepairManager between the read and the write. Only last_event is written, and not on a
+	// run that terminated meanwhile.
+	updated, err := r.repairRunDao.UpdateRepairRunLastEvent(ctx, r.repairRunID, newEvent)
 	if err != nil {
 		log.Error(fmt.Sprintf("Failed to update lastEvent of repair run %s", r.repairRunID), "error", err)
+		return
+	}
+	if !updated {
+		log.Warn(fmt.Sprintf("Will not update lastEvent of run that has already terminated. The message was: \"%s\"",
+			newEvent))
 		return
 	}
 	log.Info(newEvent)

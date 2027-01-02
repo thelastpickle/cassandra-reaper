@@ -1,0 +1,117 @@
+// Writes clusters and repair units with Java Reaper's own Cassandra DAOs (master 86623305) and
+// prints how they read rows back. Usage: java -cp <reaper jar>:. DaoRows <port> <keyspace>
+import com.datastax.oss.driver.api.core.*;
+import com.datastax.oss.driver.api.core.cql.*;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import io.cassandrareaper.core.*;
+import io.cassandrareaper.storage.cluster.CassandraClusterDao;
+import io.cassandrareaper.storage.events.CassandraEventsDao;
+import io.cassandrareaper.storage.repairschedule.CassandraRepairScheduleDao;
+import io.cassandrareaper.storage.repairunit.CassandraRepairUnitDao;
+import java.net.InetSocketAddress;
+import java.time.*;
+import java.util.*;
+
+public class DaoRows {
+  static CqlSession s;
+  interface F { Object run() throws Exception; }
+  static void show(String name, F f) {
+    String r;
+    try { r = String.valueOf(f.run()); }
+    catch (Throwable t) { r = t.getClass().getName() + ": " + t.getMessage(); }
+    System.out.println("== " + name + ": " + r);
+  }
+  static String c(Cluster c) {
+    return c.getName() + " " + c.getPartitioner() + " " + new TreeSet<>(c.getSeedHosts()) + " " + c.getState() + " " + c.getLastContact() + " jmx=" + c.getJmxPort() + "," + c.getJmxCredentials().isPresent();
+  }
+  static String u(RepairUnit u) {
+    return u.getId() + " " + u.getClusterName() + "/" + u.getKeyspaceName() + " cf=" + new TreeSet<>(u.getColumnFamilies()) + " inc=" + u.getIncrementalRepair() + "," + u.getSubrangeIncrementalRepair() + " n=" + new TreeSet<>(u.getNodes()) + " dc=" + new TreeSet<>(u.getDatacenters()) + " bl=" + new TreeSet<>(u.getBlacklistedTables()) + " t=" + u.getRepairThreadCount() + "," + u.getTimeout();
+  }
+  static void rows(String q) { for (Row r : s.execute(q)) System.out.println("row " + r.getString(0)); }
+  static Cluster.Builder cl(String n) { return Cluster.builder().withName(n).withSeedHosts(new HashSet<>(List.of("10.0.0.2", "10.0.0.1"))).withState(Cluster.State.ACTIVE); }
+  static RepairUnit.Builder un(String cluster, String ks) {
+    return RepairUnit.builder().clusterName(cluster).keyspaceName(ks).columnFamilies(Set.of("t1", "t2")).incrementalRepair(false).subrangeIncrementalRepair(false)
+        .nodes(Set.of("n1", "n2")).datacenters(Set.of("dc1")).blacklistedTables(Set.of("bt")).repairThreadCount(2).timeout(30);
+  }
+  public static void main(String[] a) throws Exception {
+    s = CqlSession.builder().addContactPoint(new InetSocketAddress("127.0.0.1", Integer.parseInt(a[0]))).withLocalDatacenter("dc1").withKeyspace(a[1]).build();
+    CassandraRepairUnitDao units = new CassandraRepairUnitDao(45, s);
+    CassandraEventsDao events = new CassandraEventsDao(s);
+    CassandraRepairScheduleDao schedules = new CassandraRepairScheduleDao(units, s);
+    F2 fresh = () -> new CassandraClusterDao(schedules, units, events, s, new ObjectMapper());
+    CassandraClusterDao d = fresh.get();
+    String p = "org.apache.cassandra.dht.Murmur3Partitioner";
+    show("getClusters empty", () -> d.getClusters().size());
+    d.addCluster(cl("full").withPartitioner(p).withLastContact(LocalDate.of(2026, 12, 14)).build());
+    d.addCluster(cl("My Cluster!").withPartitioner(p).withState(Cluster.State.UNREACHABLE).withLastContact(LocalDate.of(2026, 12, 14)).withJmxPort(7100)
+        .withJmxCredentials(JmxCredentials.builder().withUsername("us\"er").withPassword("p\u00e9\u20ac<>&/\\").build()).build());
+    long before = System.currentTimeMillis();
+    d.addCluster(cl("nocontact").withPartitioner(p).build());
+    show("addCluster without partitioner", () -> d.addCluster(cl("nopart").build()));
+    show("addCluster UNKNOWN", () -> d.addCluster(cl("unknown").withPartitioner(p).withState(Cluster.State.UNKNOWN).withLastContact(LocalDate.of(2026, 12, 14)).build()));
+    show("getClusters within 10 s", () -> d.getClusters().size());
+    show("getClusters fresh DAO", () -> fresh.get().getClusters().size());
+    for (String n : List.of("full", "mycluster", "nocontact", "unknown", "FULL", "My Cluster!", "nope")) show("getCluster " + n, () -> c(d.getCluster(n)));
+    Row nc = s.execute("SELECT last_contact FROM cluster WHERE name='nocontact'").one();
+    System.out.println("== MIN written as now: " + (Math.abs(nc.getInstant(0).toEpochMilli() - before) < 5000));
+    rows("SELECT JSON * FROM cluster");
+    s.execute("INSERT INTO cluster(name, seed_hosts) VALUES ('bare', {'h'})");
+    show("getCluster null columns", () -> c(d.getCluster("bare")));
+    show("getClusters with null last_contact", () -> fresh.get().getClusters().size());
+    s.execute("INSERT INTO cluster(name, seed_hosts, last_contact) VALUES ('bare', {'h'}, 1797206400000)");
+    show("getCluster null state, properties, partitioner", () -> c(d.getCluster("bare")));
+    s.execute("INSERT INTO cluster(name, seed_hosts, last_contact) VALUES ('bare', {'h'}, -86400000)");
+    show("getCluster before 1970", () -> c(d.getCluster("bare")));
+    s.execute("INSERT INTO cluster(name, seed_hosts, last_contact, properties) VALUES ('bare', {'h'}, 0, 'not json')");
+    show("getCluster bad properties", () -> c(d.getCluster("bare")));
+    show("getClusters bad properties", () -> fresh.get().getClusters().size());
+    s.execute("INSERT INTO cluster(name, seed_hosts, last_contact, properties) VALUES ('bare', {'h'}, 0, '{\"jmxPort\":1,\"other\":2}')");
+    show("getCluster unknown property", () -> c(d.getCluster("bare")));
+    s.execute("INSERT INTO cluster(name, seed_hosts, last_contact, properties) VALUES ('bare', {'h'}, 0, '')");
+    show("getCluster empty properties", () -> c(d.getCluster("bare")));
+    s.execute("INSERT INTO cluster(name, seed_hosts, last_contact, properties, state) VALUES ('bare', {'h'}, 0, null, 'BOGUS')");
+    show("getCluster bad state", () -> c(d.getCluster("bare")));
+    show("getClusters bad state", () -> fresh.get().getClusters().size());
+    s.execute("INSERT INTO cluster(name, seed_hosts, last_contact, state) VALUES ('bare', {}, 0, 'ACTIVE')");
+    show("getCluster no seeds", () -> c(d.getCluster("bare")));
+    show("getClusters no seeds", () -> fresh.get().getClusters().size());
+    s.execute("DELETE FROM cluster WHERE name='bare'");
+
+    RepairUnit u1 = units.addRepairUnit(un("full", "ks"));
+    RepairUnit u2 = units.addRepairUnit(un("full", "ks"));
+    show("addRepairUnit twice gives the same id", () -> u1.getId().equals(u2.getId()));
+    RepairUnit u3 = units.addRepairUnit(RepairUnit.builder().clusterName("full").keyspaceName("empty").incrementalRepair(false).subrangeIncrementalRepair(true).repairThreadCount(0).timeout(0));
+    rows("SELECT JSON * FROM repair_unit_v1");
+    CassandraRepairUnitDao other = new CassandraRepairUnitDao(45, s);
+    for (RepairUnit x : List.of(u1, u3)) show("getRepairUnit other DAO", () -> u(other.getRepairUnit(x.getId())));
+    units.updateRepairUnit(u1.with().timeout(99).build(u1.getId()));
+    show("getRepairUnit timeout after update, same DAO", () -> units.getRepairUnit(u1.getId()).getTimeout());
+    show("getRepairUnit timeout after update, other DAO", () -> other.getRepairUnit(u1.getId()).getTimeout());
+    show("getRepairUnit timeout after update, new DAO", () -> new CassandraRepairUnitDao(45, s).getRepairUnit(u1.getId()).getTimeout());
+    show("getRepairUnit missing", () -> units.getRepairUnit(UUID.fromString("50554d6e-29bb-11e5-b345-feff819cdc00")));
+    s.execute("INSERT INTO repair_unit_v1(id, cluster_name, keyspace_name) VALUES (50554d6e-29bb-11e5-b345-feff819cdc9f, 'bare', 'ks')");
+    show("getRepairUnit null columns", () -> u(units.getRepairUnit(UUID.fromString("50554d6e-29bb-11e5-b345-feff819cdc9f"))));
+    show("find same", () -> units.getRepairUnit(un("full", "ks")).map(x -> x.getId().equals(u2.getId())));
+    show("find other blacklist", () -> units.getRepairUnit(un("full", "ks").blacklistedTables(Set.of("x"))).isPresent());
+    show("find other threads", () -> units.getRepairUnit(un("full", "ks").repairThreadCount(7)).isPresent());
+    show("find other timeout", () -> units.getRepairUnit(un("full", "ks").timeout(7)).isPresent());
+    show("find other incremental", () -> units.getRepairUnit(un("full", "ks").incrementalRepair(true)).isPresent());
+    show("find subrange only", () -> units.getRepairUnit(RepairUnit.builder().clusterName("full").keyspaceName("empty").incrementalRepair(false).subrangeIncrementalRepair(true).repairThreadCount(0).timeout(0)).isPresent());
+    show("find null columns with default timeout", () -> units.getRepairUnit(RepairUnit.builder().clusterName("bare").keyspaceName("ks").incrementalRepair(false).subrangeIncrementalRepair(false).repairThreadCount(0).timeout(45)).isPresent());
+
+    s.execute("INSERT INTO repair_run_by_cluster_v2(cluster_name, id, repair_run_state) VALUES ('full', now(), 'DONE')");
+    s.execute("INSERT INTO diagnostic_event_subscription(id, cluster, description, nodes, events, export_sse) VALUES (uuid(), 'full', 'd', {'n'}, {'e'}, true)");
+    s.execute("INSERT INTO diagnostic_event_subscription(id, cluster, description, nodes, events, export_sse) VALUES (uuid(), 'other', 'd', {'n'}, {'e'}, true)");
+    s.execute("INSERT INTO repair_unit_v1(id, cluster_name, keyspace_name) VALUES (now(), 'nope', 'ks')");
+    show("deleteCluster", () -> c(d.deleteCluster("full")));
+    show("deleteCluster missing", () -> d.deleteCluster("nope"));
+    System.out.println("== after missing delete, units of nope: " + s.execute("SELECT count(*) FROM repair_unit_v1 WHERE cluster_name = 'nope' ALLOW FILTERING").one().getLong(0));
+    show("deleteCluster by unnormalised name", () -> d.deleteCluster("My Cluster!"));
+    Thread.sleep(1000);
+    show("cached unit after deleteCluster", () -> units.getRepairUnit(u1.getId()).getId().equals(u1.getId()));
+    for (String t : List.of("cluster", "repair_unit_v1", "repair_run_by_cluster_v2", "diagnostic_event_subscription"))
+      System.out.println("== left in " + t + ": " + s.execute("SELECT count(*) FROM " + t).one().getLong(0));
+    s.close();
+  }
+  interface F2 { CassandraClusterDao get(); }
+}

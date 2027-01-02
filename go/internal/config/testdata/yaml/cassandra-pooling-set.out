@@ -1,0 +1,3 @@
+OK
+getCassandraFactory().poolingOptions.maxRequestsPerConnection=10
+getCassandraFactory().poolingOptions.heartbeatInterval=30 seconds

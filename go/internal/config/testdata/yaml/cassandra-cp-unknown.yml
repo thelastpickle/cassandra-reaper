@@ -1,0 +1,12 @@
+# probe: 
+hangingRepairTimeoutMins: 30
+incrementalRepair: false
+repairIntensity: 0.9
+repairParallelism: DATACENTER_AWARE
+repairRunThreadCount: 15
+storageType: cassandra
+cassandra:
+  type: basic
+  contactPoints: [{host: h, port: 9042, fooBar: 1}]
+  sessionKeyspaceName: reaper_db
+  loadBalancingPolicy: {type: default, localDataCenter: dc1}

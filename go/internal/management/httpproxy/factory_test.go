@@ -164,15 +164,14 @@ func TestConnectAny(t *testing.T) {
 			wantDCs:   []string{"dc-b"},
 		},
 		{
-			// Review focus 1: A is skipped in the first pass and only tried in the second; its
-			// count stays negative after success, so its DC is not added.
+			// Review focus 1: A is skipped in the first pass and only tried in the second.
 			name:      "counter state decides the pick",
 			hosts:     []host{{name: "a", initial: -3}, {name: "b", down: true}, {name: "c", initial: 2, down: true}},
 			order:     []string{"a", "b", "c"},
 			wantCalls: []string{"b", "c", "a"},
 			wantHost:  "a",
 			wantCount: map[string]int{"a": -2, "b": -1, "c": 1},
-			wantDCs:   []string{},
+			wantDCs:   []string{"dc-a"},
 		},
 		{
 			name:      "all unreachable",
@@ -189,8 +188,18 @@ func TestConnectAny(t *testing.T) {
 			order:     []string{"a", "b"},
 			wantCalls: []string{"a", "b"},
 			wantHost:  "b",
-			wantCount: map[string]int{"a": 0, "b": 1},
+			wantCount: map[string]int{"a": -1, "b": 1},
 			wantDCs:   []string{"dc-b"},
+		},
+		{
+			// Java returns such a node without a request while its counter is negative.
+			name:      "datacenter lookup of a node with failed connections",
+			hosts:     []host{{name: "a", initial: -1, dcErr: true}},
+			order:     []string{"a"},
+			wantCalls: []string{"a"},
+			wantErr:   unreachableText,
+			wantCount: map[string]int{"a": -2},
+			wantDCs:   []string{},
 		},
 		{
 			name:      "datacenter lookup always fails",
@@ -198,7 +207,7 @@ func TestConnectAny(t *testing.T) {
 			order:     []string{"a"},
 			wantCalls: []string{"a", "a"},
 			wantErr:   unreachableText,
-			wantCount: map[string]int{"a": 0},
+			wantCount: map[string]int{"a": -2},
 			wantDCs:   []string{},
 		},
 	} {
@@ -253,12 +262,11 @@ func TestConnectAny(t *testing.T) {
 					t.Errorf("counter %s = %d, want %d", n, c, want)
 				}
 				// The Dropwizard counter moves once per attempt, capped or not.
-				// A failed datacenter lookup moves it +1 then -1.
 				wantMoves := 0
 				for _, c := range calls {
 					switch h := byName[n]; {
-					case c != n, h.dcErr:
-					case h.down:
+					case c != n:
+					case h.down, h.dcErr:
 						wantMoves--
 					default:
 						wantMoves++
@@ -668,9 +676,7 @@ func TestFactory_perClusterTLS(t *testing.T) {
 	if _, err := f.ConnectAny(t.Context(), []core.Node{{ClusterName: "staging", Hostname: "staging.invalid"}}); err == nil {
 		t.Error("staging: connected without stores")
 	}
-	// "other" builds its proxy, so each attempt counts +1 then -1, as Java increments before
-	// the datacenter lookup; only a store error (no proxy) moves a counter below 0.
-	for host, want := range map[string]int{"127.0.0.1": 1, "localhost": 0, "staging.invalid": -2} {
+	for host, want := range map[string]int{"127.0.0.1": 1, "localhost": -2, "staging.invalid": -2} {
 		if n := counters.GetSuccessfulConnections(host); n != want {
 			t.Errorf("counter %s = %d, want %d", host, n, want)
 		}

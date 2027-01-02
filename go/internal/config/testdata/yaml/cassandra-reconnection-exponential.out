@@ -1,0 +1,4 @@
+OK
+getCassandraFactory().reconnectionPolicyFactory@class=ExponentialReconnectionPolicyFactory
+getCassandraFactory().reconnectionPolicyFactory.baseConnectionDelay=1 second
+getCassandraFactory().reconnectionPolicyFactory.maxReconnectionDelay=60 seconds

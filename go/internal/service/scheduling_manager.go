@@ -20,7 +20,7 @@ package service
 // manageSchedule                       | ManageSchedule                    | AssertionError and RuntimeExceptions → returned errors; ReaperException logged, as Java.
 // repairRunAlreadyScheduled            | repairRunAlreadyScheduled         | Deviation (2026-12-18): checked before the following activation is stored; a postponed trigger stays due.
 // createNewRunForUnit                  | createNewRunForUnit               |
-// currentReaperIsSchedulingLeader      | currentReaperIsSchedulingLeader   | Always true: the distributed branch is dropped.
+// currentReaperIsSchedulingLeader      | currentReaperIsSchedulingLeader   | Returns the storage error Java throws.
 // lastRepairRunIsOldEnough             | lastRepairRunIsOldEnough          | A last run without end time is an error (Java's NullPointerException).
 // maybeRegisterRepairRunCompleted      | MaybeRegisterRepairRunCompleted   | RepairRunCompletionListener; DAO errors returned.
 
@@ -229,7 +229,11 @@ func (m *SchedulingManager) Run(ctx context.Context) {
 		// Cleanup metric registry from deleted schedules
 		m.cleanupMetricsRegistry(schedules)
 		// Start repairs for schedules that require it
-		if m.currentReaperIsSchedulingLeader() {
+		leads, err := m.currentReaperIsSchedulingLeader(ctx)
+		if err != nil {
+			return err
+		}
+		if leads {
 			anyRunStarted := false
 			for _, schedule := range schedules {
 				lastID = schedule.ID
@@ -332,9 +336,8 @@ func (m *SchedulingManager) ManageSchedule(ctx context.Context, schdle core.Repa
 func (m *SchedulingManager) isOverUnrepairedThreshold(unit core.RepairUnit, schdle core.RepairSchedule) bool {
 	// Java: if (unit.getIncrementalRepair() && schdle.getPercentUnrepairedThreshold() > 0)
 	if unit.IncrementalRepair && schdle.PercentUnrepairedThreshold > 0 {
-		// Java passes now minus (PercentRepairedCheckIntervalMinutes + 1) minutes as `since`; the
-		// only storage, PercentRepairedStore, ignores it, as in Java, so 0 is the same answer.
-		percentRepairedMetrics := m.appCtx.Storage.GetPercentRepairedMetrics(unit.ClusterName, schdle.ID, 0)
+		since := m.appCtx.Clock.Now().Add(-time.Duration(m.appCtx.Config.PercentRepairedCheckIntervalMinutes+1) * time.Minute)
+		percentRepairedMetrics := m.appCtx.Storage.GetPercentRepairedMetrics(unit.ClusterName, schdle.ID, since.UnixMilli())
 		maxRepaired := 100 // Java: .max().orElse(100)
 		if len(percentRepairedMetrics) > 0 {
 			maxRepaired = percentRepairedMetrics[0].PercentRepaired
@@ -450,13 +453,29 @@ func (m *SchedulingManager) createNewRunForUnit(ctx context.Context, schedule co
 		schedule.Adaptive)
 }
 
-// currentReaperIsSchedulingLeader tells whether this Reaper may start schedules. When multiple
-// Reapers are running, only the older one can start schedules; single instance, so always true.
+// currentReaperIsSchedulingLeader tells whether this Reaper may start schedules: when several are
+// running only the first of them, by Java's order of their ids, which Java calls the eldest.
 //
 // Java: SchedulingManager.currentReaperIsSchedulingLeader
-func (m *SchedulingManager) currentReaperIsSchedulingLeader() bool {
-	// dropped: distributed-only (the eldest of getRunningReapers() leads; none → false)
-	return true
+func (m *SchedulingManager) currentReaperIsSchedulingLeader(ctx context.Context) (bool, error) {
+	if !m.appCtx.IsDistributed.Load() {
+		return true, nil
+	}
+	distributed, ok := storage.AsDistributed(m.appCtx.Storage)
+	if !ok {
+		return true, nil
+	}
+	runningReapers, err := distributed.GetRunningReapers(ctx)
+	if err != nil {
+		return false, err
+	}
+	if len(runningReapers) == 0 {
+		// this should never happen, but if it does, we don't want to start a repair run
+		logging.For(schedulingManagerLogger).Warn("No running reapers found but running in distributed mode." +
+			" No scheduling leader can be elected and no scheduled run will start.")
+		return false, nil
+	}
+	return m.appCtx.ReaperInstanceID == slices.MinFunc(runningReapers, core.UUID.Compare), nil
 }
 
 // lastRepairRunIsOldEnough tells whether a schedule triggered by percent repaired metrics may

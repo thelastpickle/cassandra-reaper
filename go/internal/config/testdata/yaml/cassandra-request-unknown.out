@@ -1,0 +1,10 @@
+ERROR
+cassandra-request-unknown.yml has an error:
+  * Unrecognized field at: cassandra.requestOptionsFactory.fooBar
+    Did you mean?:
+      - requestTimeout
+      - requestPageSize
+      - requestConsistency
+      - requestDefaultIdempotence
+      - requestSerialConsistency
+

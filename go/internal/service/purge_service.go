@@ -7,12 +7,13 @@ package service
 // purgeDatabase                   | PurgeDatabase                  | Returns the storage error Java would throw. Java bug fixed (2026-12-16): depth runs on the runs the date pass left, and only runs actually deleted are counted.
 // purgeRepairRunsByHistoryDepth   | purgeRepairRunsByHistoryDepth  | A terminated run without end time sorts last (Java: NullPointerException; only reachable with hand-edited data).
 // purgeRepairRunsByDate           | purgeRepairRunsByDate          | A terminated run without end time counts as before any date (Java: NullPointerException).
-// purgeMetrics                    | (none)                         | dropped: distributed-only (IDistributedStorage in sidecar mode).
+// purgeMetrics                    | purgeMetrics                   |
 
 import (
 	"context"
 	"slices"
 
+	"github.com/thelastpickle/cassandra-reaper/go/internal/config"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/core"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/storage"
 )
@@ -80,8 +81,22 @@ func (s *PurgeService) PurgeDatabase(ctx context.Context) (int, error) {
 			}
 		}
 	}
-	// dropped: distributed-only (purgeMetrics: IDistributedStorage in sidecar mode only)
-	return purgedRuns, nil
+	return purgedRuns, s.purgeMetrics(ctx)
+}
+
+// purgeMetrics deletes the expired metrics and node operations from storage in SIDECAR mode. The
+// Cassandra storage has nothing to do: they expire.
+//
+// Java: PurgeService.purgeMetrics
+func (s *PurgeService) purgeMetrics(ctx context.Context) error {
+	distributed, ok := storage.AsDistributed(s.appCtx.Storage)
+	if !ok || s.appCtx.Config.DatacenterAvailability != config.DatacenterAvailabilitySidecar {
+		return nil
+	}
+	if err := distributed.PurgeMetrics(ctx); err != nil {
+		return err
+	}
+	return distributed.OperationsDao().PurgeNodeOperations(ctx)
 }
 
 // purgeRepairRunsByHistoryDepth deletes, per repair unit, the terminated runs beyond the

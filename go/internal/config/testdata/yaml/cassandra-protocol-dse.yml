@@ -1,0 +1,13 @@
+# probe: getCassandraFactory().protocolVersion@class, getCassandraFactory().protocolVersion.version
+hangingRepairTimeoutMins: 30
+incrementalRepair: false
+repairIntensity: 0.9
+repairParallelism: DATACENTER_AWARE
+repairRunThreadCount: 15
+storageType: cassandra
+cassandra:
+  type: basic
+  protocolVersion: {type: dse, version: DSE_V2}
+  sessionKeyspaceName: reaper_db
+  contactPoints: [{host: 127.0.0.1, port: 9042}]
+  loadBalancingPolicy: {type: default, localDataCenter: dc1}

@@ -1,0 +1,5 @@
+ERROR
+cassandra-request-timeout-bare.yml has an error:
+  * Failed to parse configuration at: cassandra.requestOptionsFactory.requestTimeout; Cannot construct instance of `io.dropwizard.util.Duration` (although at least one Creator exists): no int/Int-argument constructor/factory method to deserialize from Number value (10)
+ at [Source: UNKNOWN; byte offset: #UNKNOWN] (through reference chain: io.cassandrareaper.ReaperApplicationConfiguration["cassandra"]->io.dropwizard.cassandra.BasicCassandraFactory["requestOptionsFactory"]->io.dropwizard.cassandra.request.RequestOptionsFactory["requestTimeout"])
+

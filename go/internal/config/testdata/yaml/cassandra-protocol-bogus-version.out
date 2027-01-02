@@ -1,0 +1,4 @@
+ERROR
+cassandra-protocol-bogus-version.yml has an error:
+  * Incorrect type of value at: cassandra.protocolVersion.version; is of type: String, expected: DefaultProtocolVersion
+

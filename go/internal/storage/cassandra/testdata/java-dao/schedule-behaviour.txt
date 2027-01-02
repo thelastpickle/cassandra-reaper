@@ -1,0 +1,32 @@
+== getRepairSchedule: plain ACTIVE d=7 n=2026-01-03T03:04:05.678Z h=0 dc_parallel i=0.75 c=2026-01-02T03:04:05.678Z p=null s=16 a=false u=-1 l=false
+== getRepairSchedule: full PAUSED d=7 n=2026-01-03T03:04:05.678Z h=0 dc_parallel i=0.75 c=2026-01-02T03:04:05.678Z p=2026-01-02T04:04:05.678Z s=16 a=true u=15 l=true
+== getRepairSchedule: other ACTIVE d=7 n=2026-01-03T03:04:05.678Z h=0 parallel i=0.75 c=2026-01-02T03:04:05.678Z p=null s=16 a=false u=0 l=false
+== getRepairSchedule missing: Optional.empty
+== for cluster c1: [plain, full]
+== for cluster C1: []
+== for cluster c1, incremental: [full]
+== for cluster c1, not incremental: [plain]
+== for keyspace ks1: [plain, other]
+== for c1 and ks2: [full]
+== all: [full, other, plain]
+== statuses of c1: 2
+== update of a missing schedule: true, then found true
+== delete: full PAUSED d=7 n=2026-01-03T03:04:05.678Z h=0 dc_parallel i=0.75 c=2026-01-02T03:04:05.678Z p=2026-01-02T04:04:05.678Z s=16 a=true u=15 l=true, left 0 index rows, found false
+== delete missing: Optional.empty
+== update without its unit: java.lang.IllegalArgumentException: No repair unit exists for 50554d6e-29bb-11e5-b345-feff819cdc9f
+== NULL columns: bare ACTIVE d=0 n=1970-01-01T00:00:00.000Z h=0 sequential i=0.0 c=null p=null s=0 a=false u=-1 l=false
+== delete without its unit: java.lang.IllegalArgumentException: No repair unit exists for 50554d6e-29bb-11e5-b345-feff819cdc9f
+== bad state: java.lang.IllegalArgumentException: No enum constant io.cassandrareaper.core.RepairSchedule.State.BOGUS
+== no next activation: java.lang.IllegalStateException: nextActivation(..) must be called before build(..)
+== all, with a bad row: java.lang.IllegalStateException: nextActivation(..) must be called before build(..)
+== ttl near an hour: true
+== percent repaired at +0 since 0 min: [c1/ks/t/n1=10, c1/ks/t/n2=20]
+== percent repaired at +5 since 5 min: [c1/ks/t/n1=10, c1/ks/t/n2=20]
+== percent repaired at +6 since 6 min: [c1/ks/t/n1=10, c1/ks/t/n2=20]
+== percent repaired at +7 since 1 min: [c1/ks/t/n1=11]
+== percent repaired at +7 since 11 min: [c1/ks/t/n1=11]
+== percent repaired at +25 since 61 min: [c1/ks/t/n1=11]
+== percent repaired at +26 since 11 min: [c1/ks/t/n1=11]
+== percent repaired at +40 since 5 min: [c1/ks/t/n1=12]
+== percent repaired at +40 since 60 min: [c1/ks/t/n1=12]
+== percent repaired of another cluster: []

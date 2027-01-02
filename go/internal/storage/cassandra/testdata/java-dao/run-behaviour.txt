@@ -1,0 +1,46 @@
+== updateRepairRun: true
+== updateRepairRun without state: true
+== rows in repair_run_by_cluster (v1): 0
+== getRepairRun missing: Optional.empty
+== getRepairRun of a zombie segment: Optional.empty
+== getRepairRun with NULL columns: zombie cause=null owner=null NOT_STARTED c=1970-01-01T00:00:00.000Z s=null e=null p=null i=0.0 ev=null n=0 sequential t=[] a=false
+== getRepairRun with a bad state: Optional.empty
+== list with a missing run: []
+== list with a zombie segment: java.lang.NullPointerException: Cannot invoke "java.time.Instant.toEpochMilli()" because the return value of "com.datastax.oss.driver.api.core.cql.Row.getInstant(String)" is null
+== order1 getRepairRunsForCluster Optional.empty: [R0, D1, P2, N3, R4, D5]
+== order1 prioritiseRunning Optional.empty: [R4, R0, P2, N3, D5, D1]
+== order1 ids Optional.empty: [0, 1, 2, 3, 4, 5]
+== order1 getRepairRunsForCluster Optional[1]: [D5]
+== order1 prioritiseRunning Optional[1]: [R4, P2, N3]
+== order1 ids Optional[1]: [5]
+== order1 getRepairRunsForCluster Optional[3]: [N3, R4, D5]
+== order1 prioritiseRunning Optional[3]: [R4, R0, P2, N3]
+== order1 ids Optional[3]: [3, 4, 5]
+== order1 getRepairRunsForCluster Optional[0]: com.datastax.oss.driver.api.core.servererrors.InvalidQueryException: LIMIT must be strictly positive
+== order1 prioritiseRunning Optional[0]: com.datastax.oss.driver.api.core.servererrors.InvalidQueryException: LIMIT must be strictly positive
+== order1 ids Optional[0]: com.datastax.oss.driver.api.core.servererrors.InvalidQueryException: LIMIT must be strictly positive
+== order300 getRepairRunsForCluster Optional.empty: [R0, N3, P2, D5, D1, R4]
+== order300 prioritiseRunning Optional.empty: [R4, R0, P2, N3, D5, D1]
+== order300 ids Optional.empty: [0, 3, 2, 5, 1, 4]
+== order300 getRepairRunsForCluster Optional[1]: [D5]
+== order300 prioritiseRunning Optional[1]: [R4, P2, N3]
+== order300 ids Optional[1]: [5]
+== order300 getRepairRunsForCluster Optional[3]: [N3, D5, R4]
+== order300 prioritiseRunning Optional[3]: [R4, R0, P2, N3]
+== order300 ids Optional[3]: [3, 5, 4]
+== order300 getRepairRunsForCluster Optional[0]: com.datastax.oss.driver.api.core.servererrors.InvalidQueryException: LIMIT must be strictly positive
+== order300 prioritiseRunning Optional[0]: com.datastax.oss.driver.api.core.servererrors.InvalidQueryException: LIMIT must be strictly positive
+== order300 ids Optional[0]: com.datastax.oss.driver.api.core.servererrors.InvalidQueryException: LIMIT must be strictly positive
+== getRepairRunsForCluster in upper case: 0
+== getRepairRunsForUnit: [segments, incremental, paused, done, bare, updated, state kept]
+== getRepairRunsWithState RUNNING (order* are not in the cluster table): [updated, state kept]
+== getClusterRunStatuses: [1/42]
+== getClusterRunStatuses limit 0: com.datastax.oss.driver.api.core.servererrors.InvalidQueryException: LIMIT must be strictly positive
+== updateRepairRun of a missing run: true, then found true
+== updateRepairRun without state of a missing run: true, then found false
+== deleteRepairRun with a running segment: status cause=status owner=an owner NOT_STARTED c=2026-01-02T03:04:05.678Z s=null e=null p=null i=0.75 ev=an event n=42 dc_parallel t=[t1, t2] a=true
+== left in repair_run: 0
+== left in repair_run_by_cluster_v2: 0
+== left in repair_run_by_unit: 0
+== deleteRepairRun missing, with a zombie segment: Optional.empty, left 0
+== batches from here

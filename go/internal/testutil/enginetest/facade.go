@@ -44,6 +44,7 @@ type FakeClusterFacade struct {
 	GetKeyspacesFn                  func(ctx context.Context, cluster core.Cluster) ([]string, error)
 	GetEndpointToHostIDFn           func(ctx context.Context, cluster core.Cluster) (map[string]string, error)
 	TokenRangeToEndpointFn          func(ctx context.Context, cluster core.Cluster, keyspace string, segment core.Segment) []string
+	GetRangesForLocalEndpointFn     func(ctx context.Context, cluster core.Cluster, keyspace string) ([]core.RingRange, error)
 	GetDatacenterFn                 func(ctx context.Context, cluster core.Cluster, endpoint string) (string, error)
 	GetDatacenterForNodeFn          func(ctx context.Context, node core.Node) (string, error)
 	GetLocalEndpointFn              func(ctx context.Context, node core.Node) (string, error)
@@ -339,6 +340,20 @@ func (f *FakeClusterFacade) TokenRangeToEndpoint(ctx context.Context, cluster co
 		return r.TokenRangeToEndpoint(ctx, cluster, keyspace, segment)
 	}
 	return nil
+}
+
+// GetRangesForLocalEndpoint answers GetRangesForLocalEndpointFn, else Real.GetRangesForLocalEndpoint, else nil, nil.
+func (f *FakeClusterFacade) GetRangesForLocalEndpoint(ctx context.Context, cluster core.Cluster, keyspace string) ([]core.RingRange, error) {
+	f.begin("GetRangesForLocalEndpoint", cluster, keyspace)
+	fn, r := f.GetRangesForLocalEndpointFn, f.Real
+	f.mu.Unlock()
+	switch {
+	case fn != nil:
+		return fn(ctx, cluster, keyspace)
+	case r != nil:
+		return r.GetRangesForLocalEndpoint(ctx, cluster, keyspace)
+	}
+	return nil, nil
 }
 
 // GetDatacenter answers GetDatacenterFn, else Real.GetDatacenter, else "", nil.

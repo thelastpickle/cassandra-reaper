@@ -89,6 +89,8 @@ func TestTemplateVarFor_coverage(t *testing.T) {
 	for _, s := range SupportedVars {
 		names[s.Name] = true
 	}
+	// configure-persistence.sh splits it: no placeholder holds it.
+	names["REAPER_CASS_ADDRESS_TRANSLATOR_MAPPING"] = true
 	mapped := map[string]bool{}
 	for _, v := range templateVarPaths() {
 		mapped[v] = true

@@ -24,12 +24,27 @@ make fuzz                  # every fuzz target for 1 minute each (FUZZTIME=2m to
 make race-repeat           # every test 5 times, in one random order, with -race (RACE_COUNT=1 to change it)
 make mutation PKG=internal/core   # mutation testing of one package (needs jq)
 make e2e                   # end-to-end repairs on three Cassandra nodes (needs docker)
+make e2e-multi             # several Reapers on Cassandra storage, in two DCs (needs docker)
 make image-equivalence     # Docker mode's rendered config against the Java image's scripts (needs docker)
 go run ./cmd/reaper        # run without building
 ```
 
 `make lint` downloads and builds golangci-lint the first time, so its first run is slow. The gates
 behind these targets are described under [CI gates](#ci-gates).
+
+### Tests against Cassandra
+
+Tests that need a real Cassandra node (Cassandra storage) use `internal/testutil/cassandratest`
+and are skipped unless `REAPER_TEST_CASSANDRA` names one, as `host:port`; the TLS ones need
+`REAPER_TEST_CASSANDRA_TLS`, the same node's TLS port. CI always sets both. To run them locally (needs docker):
+
+```sh
+make cassandra-up      # one Cassandra 4.1 node on 127.0.0.1:9042, with TLS on 9142; waits for CQL
+REAPER_TEST_CASSANDRA=127.0.0.1:9042 REAPER_TEST_CASSANDRA_TLS=127.0.0.1:9142 make test
+make cassandra-down    # removes the node
+```
+
+A set but unreachable `REAPER_TEST_CASSANDRA` fails those tests rather than skipping them.
 
 `make image` builds the container image; see [Container image](#container-image).
 
@@ -58,7 +73,7 @@ Commands, as the Java image's `entrypoint.sh` took them:
 | Command | What it does |
 |---|---|
 | none, or `cassandra-reaper` | runs the server |
-| `schema-migration` | creates or migrates `reaper.db` in `REAPER_MEMORY_STORAGE_DIRECTORY`, then exits 0 |
+| `schema-migration` | creates or migrates `reaper.db` in `REAPER_MEMORY_STORAGE_DIRECTORY`, or initialises the keyspace on Cassandra storage, then exits 0 |
 | `register-clusters <host:port,...> <reaperHost> [reaperPort]` | waits for Reaper and each seed, logs in with `REAPER_AUTH_USER`/`REAPER_AUTH_PASSWORD` (default `admin`/`admin`) and registers each seed's cluster |
 | `--version`, `version` | prints `reaper <version>` |
 
@@ -75,8 +90,9 @@ does:
 ```
 
 - **What Go needs in the file**, besides what Java needs: `httpManagement.enabled: true` (Go has
-  no JMX), `persistenceStoragePath` (the directory of `reaper.db`), and `storageType: memory`
-  (or `sqlite`). Cassandra storage, `EACH` and `SIDECAR` are refused at startup, naming the key.
+  no JMX) and, with `storageType: memory` (or `sqlite`), `persistenceStoragePath` (the directory of
+  `reaper.db`). `EACH` and `SIDECAR` are refused at startup on that storage, naming the key. On
+  `storageType: cassandra` several instances may share the keyspace (see `docs/release-notes.md`).
 - **The environment counts only through `${…}`**, as in Dropwizard: `password:
   "${REAPER_AUTH_PASSWORD}"` takes the variable, and `REAPER_*` variables the file does not name
   do nothing. Substitution also runs in comments, so every `${X}` in the file must be set (Java's
@@ -98,6 +114,52 @@ In the image, Docker mode renders `/etc/cassandra-reaper/cassandra-reaper.yml` f
 run the image from a plain file instead, pass the command: `docker run -v
 $PWD/reaper.yml:/etc/reaper.yml:ro <image> server /etc/reaper.yml`.
 
+## Cassandra storage
+
+Reaper keeps its data in SQLite by default. On Cassandra storage it keeps it in a keyspace, which
+several instances can share. The storage cluster needs Cassandra 4.0 or later. Create the
+keyspace first, replicated in each DC that has a Reaper:
+
+```sh
+cqlsh -e "CREATE KEYSPACE reaper_db WITH replication = {'class': 'NetworkTopologyStrategy', 'dc1': 3}"
+docker run -p 8080:8080 -p 8081:8081 \
+  -e REAPER_HTTP_MANAGEMENT_ENABLE=true \
+  -e REAPER_AUTH_USER=admin -e REAPER_AUTH_PASSWORD=admin \
+  -e REAPER_STORAGE_TYPE=cassandra \
+  -e REAPER_CASS_CONTACT_POINTS='[{"host": "10.0.0.1", "port": 9042}, {"host": "10.0.0.2", "port": 9042}]' \
+  -e REAPER_CASS_LOCAL_DC=dc1 \
+  -e REAPER_CASS_KEYSPACE=reaper_db \
+  -e REAPER_CASS_AUTH_ENABLED=true -e REAPER_CASS_AUTH_USERNAME=reaper -e REAPER_CASS_AUTH_PASSWORD=... \
+  cassandra-reaper:dev-go
+```
+
+- `REAPER_STORAGE_TYPE` is `cassandra` in lower case. The contact points and the local DC are required.
+- For TLS, set `REAPER_CASS_NATIVE_PROTOCOL_SSL_ENCRYPTION_ENABLED=true` and name the stores (JKS or
+  PKCS12) in `JAVA_OPTS`, as for Java: `-Djavax.net.ssl.trustStore=/stores/truststore.jks
+  -Djavax.net.ssl.trustStorePassword=...`, and `keyStore` and `keyStorePassword` for a client certificate.
+  The server's chain is checked, not its host name.
+- With several instances, `REAPER_DATACENTER_AVAILABILITY` says which nodes each one reaches: `ALL`,
+  `LOCAL`, `EACH` or `SIDECAR`.
+- Every key: [docs/configuration.md](docs/configuration.md#the-cassandra-block).
+
+### Switching from Java Reaper
+
+Go Reaper uses the keyspace of Java Reaper as it is, at schema version 34 (Java Reaper 4.2.6 to 5.2.1). Java and
+Go instances must never run on the same keyspace at the same time.
+
+1. Check the schema version: `SELECT max(version) FROM reaper_db.schema_migration`. Below 34, start
+   the latest Java Reaper once: Go does not migrate an older keyspace, and refuses to start on it.
+2. Check that Java Reaper reaches the nodes through the Management API (`REAPER_HTTP_MANAGEMENT_ENABLE=true`):
+   Go has no JMX.
+3. Stop **every** Java instance on the keyspace. Runs may stay `RUNNING`.
+   With k8ssandra-operator, do not change only the image, which runs both for a while:
+   [stop Java first](docs/operator-dropin.md#switching-on-cassandra-storage).
+4. Start the Go instances with the same settings. They take over the runs, the schedules and the
+   clusters. The segments that Java was repairing are repaired again.
+
+To go back, do the same in reverse: stop every Go instance, then start Java. Go changes nothing in the
+schema.
+
 ## Container image
 
 [`Dockerfile`](Dockerfile) builds a drop-in for the Java image (same variables, ports, user and
@@ -112,7 +174,8 @@ docker run -p 8080:8080 -p 8081:8081 \
   -e REAPER_HTTP_MANAGEMENT_ENABLE=true \
   -e REAPER_AUTH_USER=admin -e REAPER_AUTH_PASSWORD=admin \
   cassandra-reaper:dev-go
-internal/tools/imagecheck/smoke.sh cassandra-reaper:dev-go   # the CI smoke test
+internal/tools/imagecheck/smoke.sh cassandra-reaper:dev-go             # the CI smoke test
+internal/tools/imagecheck/smoke-cassandra.sh cassandra-reaper:dev-go   # on Cassandra storage, also in CI
 ```
 
 What it keeps from the Java image:
@@ -127,7 +190,7 @@ What it keeps from the Java image:
 - **`CMD ["cassandra-reaper"]`**, with `ENTRYPOINT ["/usr/local/bin/reaper"]`. The commands of the
   table above can be passed as arguments (`docker run <image> schema-migration`).
 - **The `ENV` block**, variable for variable and value for value, minus `JAVA_OPTS`. Every value
-  is also the Go default, and the variables Go ignores (`REAPER_CASS_*`, `REAPER_JMX_*`, ...) sit
+  is also the Go default, and the variables Go ignores (`REAPER_JMX_*`, and `REAPER_CASS_*` on SQLite) sit
   at their image defaults, which Go accepts without a warning.
   [`internal/config/dockerfile_test.go`](internal/config/dockerfile_test.go) fails if the block
   drifts from the Go defaults.
@@ -160,7 +223,8 @@ From `pkg/reaper/deployment.go` of `k8ssandra/k8ssandra-operator` (`main`, 2026-
 ### CI
 
 The `image` job in [`go.yml`](../.github/workflows/go.yml) builds the image for linux/amd64, runs
-the smoke test, and scans it with Trivy: a HIGH or CRITICAL finding with a fixed version fails the
+the smoke tests (`smoke.sh`, then `smoke-cassandra.sh` with a Cassandra node: a password, TLS with
+JKS and PKCS12 stores, and what must be refused), and scans it with Trivy: a HIGH or CRITICAL finding with a fixed version fails the
 build (`ignore-unfixed`, since an unfixed one can't be acted on). On a push to `master`, the `go`
 branch or a release tag in `thelastpickle/cassandra-reaper`, and only when the `DOCKERHUB_USER` secret
 is set, it pushes linux/amd64 and linux/arm64 to `thelastpickle/cassandra-reaper`: `<version>-go` for
@@ -247,7 +311,9 @@ master change to those scripts, copy them and recapture with
 `go run ./internal/config/testdata/java-image/capture`.
 
 [`.github/workflows/go-e2e.yml`](../.github/workflows/go-e2e.yml) runs `make e2e` (see
-[e2e/README.md](e2e/README.md)) nightly, by hand, and on pushes to `go` touching `go/e2e/**`.
+[e2e/README.md](e2e/README.md)) nightly, by hand, and on pushes to `go` touching `go/e2e/**`. It
+runs `make e2e-multi` too, one job per `datacenterAvailability` (see
+[e2e/multi/README.md](e2e/multi/README.md)).
 
 [`.github/workflows/go-quality.yml`](../.github/workflows/go-quality.yml) runs the slower gates
 nightly, by hand, and on pushes to `go` and pull requests touching `go/**`. The nightly run starts

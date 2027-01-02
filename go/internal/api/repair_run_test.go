@@ -1324,7 +1324,7 @@ func TestRepairRunResource_checkRequestForAddRepairOrderGoExtra(t *testing.T) {
 			trace := &addRepairTrace{}
 			e := newResourceServer(t)
 			e.addCluster(t, "testcluster", core.ClusterStateActive, "127.0.0.1")
-			storage.WithFaults(e.app.Storage, storage.Faults{ClusterDao: func(real storage.ClusterDAO) storage.ClusterDAO {
+			storage.WithFaults(e.store, storage.Faults{ClusterDao: func(real storage.ClusterDAO) storage.ClusterDAO {
 				return tracedAddRepairClusters{ClusterDAO: real, trace: trace, err: tc.storageErr}
 			}})
 			e.facade.GetCassandraVersionFn = func(_ context.Context, c core.Cluster) (string, error) {

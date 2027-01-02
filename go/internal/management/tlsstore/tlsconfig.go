@@ -58,20 +58,26 @@ func ClientTLSConfig(s Settings, clusterName string) (*tls.Config, error) {
 		// Go cannot skip only the host name check, so the built-in verification is off and
 		// VerifyConnection checks the chain against the truststore without a DNS name.
 		InsecureSkipVerify: true, //nolint:gosec // chain verified in VerifyConnection
-		VerifyConnection: func(cs tls.ConnectionState) error {
-			if len(cs.PeerCertificates) == 0 {
-				return errors.New("tls: server sent no certificate")
-			}
-			intermediates := x509.NewCertPool()
-			for _, c := range cs.PeerCertificates[1:] {
-				intermediates.AddCert(c)
-			}
-			_, err := cs.PeerCertificates[0].Verify(x509.VerifyOptions{
-				Roots:         roots,
-				Intermediates: intermediates,
-				KeyUsages:     []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
-			})
-			return err
-		},
+		VerifyConnection:   VerifyServerChain(roots),
 	}, nil
+}
+
+// VerifyServerChain returns a tls.Config.VerifyConnection that checks the server's certificate
+// chain against roots (nil: the system's CAs) and not its host name.
+func VerifyServerChain(roots *x509.CertPool) func(tls.ConnectionState) error {
+	return func(cs tls.ConnectionState) error {
+		if len(cs.PeerCertificates) == 0 {
+			return errors.New("tls: server sent no certificate")
+		}
+		intermediates := x509.NewCertPool()
+		for _, c := range cs.PeerCertificates[1:] {
+			intermediates.AddCert(c)
+		}
+		_, err := cs.PeerCertificates[0].Verify(x509.VerifyOptions{
+			Roots:         roots,
+			Intermediates: intermediates,
+			KeyUsages:     []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
+		})
+		return err
+	}
 }

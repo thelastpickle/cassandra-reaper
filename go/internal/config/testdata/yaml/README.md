@@ -24,6 +24,18 @@ The cases (`cases.sh`):
   `@additive`, `@appenders`). `logging-routing.yaml` is a whole Reaper config run with
   `java -jar <jar> server`; `logging-routing.log` is its console output (each appender prints a
   prefix naming it).
+- `cassandra-*` (CAS-03): dropwizard-cassandra 4.0.0's `cassandra` block with
+  `storageType: cassandra`: every key Reaper honors set, null and absent; Java's defaults; each
+  sub-block's shapes; every polymorphic block with each type id dropwizard-cassandra registers
+  and an unknown one (`addressTranslator: {type: multiIpPerNode}` does not bind: Reaper
+  registers it under another interface's service file); the keys Go does not honor; the five
+  storage-related top-level keys; `storageType`'s case. `ReaperApplicationConfiguration` has no
+  `@Valid` on `cassandra`, so Java checks no constraint inside the block: what it cannot use
+  fails at startup instead. `cassandra-dc-each-memory.yaml` and `cassandra-dc-sidecar-memory.yaml`
+  are whole configs run with `java -jar <jar> server` (memory storage, `EACH` and `SIDECAR`); the
+  `.log` files are their console output, the working directory shown as `<cwd>`. Without a
+  reachable node, the `SIDECAR` run fails first in sidecar initialisation; its precondition
+  message is `ReaperApplication.run`'s, next to the `EACH` one.
 
 Source: Reaper master commit `86623305` (Dropwizard 5.0.2), Java 17.
 

@@ -1,0 +1,5 @@
+ERROR
+cassandra-lb-bogus.yml has an error:
+  * Failed to parse configuration at: cassandra.loadBalancingPolicy; Could not resolve type id 'bogus' as a subtype of `io.dropwizard.cassandra.loadbalancing.LoadBalancingPolicyFactory`: known type ids = [basic, data-center-inferring, default] (for POJO property 'loadBalancingPolicy')
+ at [Source: UNKNOWN; byte offset: #UNKNOWN] (through reference chain: io.cassandrareaper.ReaperApplicationConfiguration["cassandra"]->io.dropwizard.cassandra.BasicCassandraFactory["loadBalancingPolicy"])
+

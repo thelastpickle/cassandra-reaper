@@ -75,35 +75,35 @@ Every YAML file in Java Reaper's master (`86623305`), the five packaged samples 
 acceptance-test configurations, goes through Go's file mode in
 `internal/config/java_samples_test.go`, beside Java's own `check` result
 (`internal/config/testdata/java-samples`). Go reads each file as Java does: the two Java refuses
-(an unknown key), Go refuses with the same message; the sixteen it accepts, Go reads too. None
-starts in Go as shipped, for the reasons below; `check` does not show the last one, since Java
-refuses it only when the storage starts.
+(an unknown key), Go refuses with the same message; the sixteen it accepts, Go reads too. Go's
+validation refuses most of them as shipped, for the reasons below; `check` does not show the
+last one, since Java refuses it only when the storage starts. Go starts on the two Cassandra files
+that its validation accepts (`cassandra-reaper-http-at.yaml`, `cassandra-reaper-https-at.yaml`).
 
-- **Cassandra storage**: not supported (project 2).
 - **JMX**: `httpManagement.enabled` is false or absent; Go Reaper needs the Management API.
-- **Several instances**: `datacenterAvailability` `EACH` or `SIDECAR`.
-- **No storage directory**: `persistenceStoragePath` absent or `""`, which Java's memory storage
-  also refuses at startup.
+- **No storage directory**: `persistenceStoragePath` absent or `""` with memory storage, which
+  Java's memory storage also refuses at startup.
 
 | File | Java `check` | Go: refused at, in order |
 |---|---|---|
 | `packaging/cassandra-reaper.yaml` | OK | `httpManagement.enabled` (JMX), `persistenceStoragePath` |
 | `packaging/cassandra-reaper-memory.yaml` | OK | `httpManagement.enabled` (JMX), `persistenceStoragePath` |
 | `packaging/cassandra-reaper-cassandra.yaml` | Unrecognized field at: `accessControl.jwt.tokenExpirationTime` | the same error |
-| `packaging/cassandra-reaper-cassandra-ssl.yaml` | OK | `storageType` (Cassandra), `httpManagement.enabled`, `persistenceStoragePath` |
-| `packaging/cassandra-reaper-cassandra-sidecar.yaml` | OK | `storageType` (Cassandra), `httpManagement.enabled`, `datacenterAvailability` (`SIDECAR`), `persistenceStoragePath` |
+| `packaging/cassandra-reaper-cassandra-ssl.yaml` | OK | `httpManagement.enabled` (JMX) |
+| `packaging/cassandra-reaper-cassandra-sidecar.yaml` | OK | `httpManagement.enabled` (JMX) |
 | `test/cassandra-reaper.yaml`, `cassandra-reaper-at.yaml`, `cassandra-reaper-access-control-enabled-at.yaml`, `cassandra-reaper-metrics-test.yaml` | OK | `httpManagement.enabled` (JMX), `persistenceStoragePath` (`""`) |
-| `test/cassandra-reaper-cassandra-at.yaml` | OK | `storageType` (Cassandra), `httpManagement.enabled`, `persistenceStoragePath` |
-| `test/cassandra-reaper-http-at.yaml`, `cassandra-reaper-https-at.yaml` | OK | `storageType` (Cassandra), `persistenceStoragePath` |
-| `test/reaper-cassandra-each1-at.yaml`, `each2-at.yaml` | OK | `storageType` (Cassandra), `httpManagement.enabled`, `datacenterAvailability` (`EACH`), `persistenceStoragePath` |
-| `test/reaper-cassandra-sidecar1-at.yaml`, `sidecar2-at.yaml`, `sidecar4-at.yaml` | OK | `storageType` (Cassandra), `httpManagement.enabled`, `datacenterAvailability` (`SIDECAR`), `persistenceStoragePath` |
+| `test/cassandra-reaper-cassandra-at.yaml` | OK | `httpManagement.enabled` (JMX) |
+| `test/cassandra-reaper-http-at.yaml`, `cassandra-reaper-https-at.yaml` | OK | none |
+| `test/reaper-cassandra-each1-at.yaml`, `each2-at.yaml` | OK | `httpManagement.enabled` (JMX) |
+| `test/reaper-cassandra-sidecar1-at.yaml`, `sidecar2-at.yaml`, `sidecar4-at.yaml` | OK | `httpManagement.enabled` (JMX) |
 | `test/reaper-cassandra-sidecar3-at.yaml` | Unrecognized field at: `ccassandra` | the same error |
 
 Go only prints the first refusal; the others show once it is fixed. The packaged files'
 `${REAPER_AUTH_USER}`, `${REAPER_AUTH_PASSWORD}`, and, in a comment, `${REAPER_READ_USER}` and
 `${REAPER_READ_USER_PASSWORD}` must be set, in Java as in Go. Warnings given on the way:
-`activateQueryLogger` (packaged `cassandra-reaper.yaml`), `metrics.reporters`, the JMX keys
-when `httpManagement.enabled` is true, and the sidecar keys `enforcedLocal*`.
+`activateQueryLogger` (packaged `cassandra-reaper.yaml`, memory storage), `metrics.reporters`,
+the JMX keys when `httpManagement.enabled` is true, and, with Cassandra storage,
+`cassandra.sessionName` and `cassandra.retryPolicy` (Java replaces both).
 
 ## Reaper's keys
 
@@ -122,13 +122,13 @@ when `httpManagement.enabled` is true, and the sidecar keys `enforcedLocal*`.
 | `repairThreadCount` | Integer | 1 | — | supported | the thread count of a repair unit when `POST /repair_run` or `POST /repair_schedule` omits `repairThreadCount`, and of auto-scheduled units. `~` is 1. As in Java, an existing unit for the same keyspace, tables, nodes and datacenters is reused with its own count |
 | `maxParallelRepairs` | Integer (int setter) | 2 | `REAPER_MAX_PARALLEL_REPAIRS` | supported | |
 | `hangingRepairTimeoutMins` | Integer, `@NotNull` | required | `REAPER_HANGING_REPAIR_TIMEOUT_MINS` | supported | `~` is 0 |
-| `storageType` | String, `@NotEmpty` | required | `REAPER_STORAGE_TYPE` | supported | only `memory` and `sqlite`. Any other value is refused by Validate |
+| `storageType` | String, `@NotEmpty` | required | `REAPER_STORAGE_TYPE` | supported | `memory`, `sqlite` and `cassandra`, in any case (Java's `equalsIgnoreCase`). Any other value is refused by Validate. With `cassandra`, several instances can share the work (see the README) |
 | `persistenceStoragePath` | String | null | `REAPER_MEMORY_STORAGE_DIRECTORY` | supported | required for SQLite storage |
 | `enableCrossOrigin` | String | null | `REAPER_ENABLE_CROSS_ORIGIN` | supported | on only when it is `true` in any case |
 | `enableDynamicSeedList` | Boolean | true | `REAPER_ENABLE_DYNAMIC_SEED_LIST` | supported | `~` is false |
 | `repairManagerSchedulingIntervalSeconds` | Integer (int setter) | 30 | `REAPER_REPAIR_MANAGER_SCHEDULING_INTERVAL_SECONDS` | supported | |
 | `clusterTimeoutInDays` | Integer (int setter) | 7 | — | supported | how many days an ACTIVE cluster may go without contact before a failed connection marks it UNREACHABLE. **Deviation:** 0 (or `~`) means 7, where Java marks the cluster UNREACHABLE on the first failed contact after the day of the last one |
-| `datacenterAvailability` | enum | `ALL` | `REAPER_DATACENTER_AVAILABILITY` | supported | `EACH` and `SIDECAR` are refused by Validate |
+| `datacenterAvailability` | enum | `ALL` | `REAPER_DATACENTER_AVAILABILITY` | supported | `EACH` and `SIDECAR` need Cassandra storage: with SQLite they are refused with Java's message ("Cassandra backend storage is the only one allowing EACH datacenter availability modes.") |
 | `purgeRecordsAfterInDays` | Integer | 30 | `REAPER_PURGE_RECORDS_AFTER_IN_DAYS` | supported | |
 | `numberOfRunsToKeepPerUnit` | Integer | 50 | — | supported | read by the purge service |
 | `percentRepairedCheckIntervalMinutes` | Integer | 30 | — | supported | read by the percent-repaired check and the scheduler |
@@ -156,10 +156,74 @@ when `httpManagement.enabled` is true, and the sidecar keys `enforcedLocal*`.
 | `accessControl.users[].username`, `password`, `roles` | strings, list | — | `REAPER_AUTH_USER`, `REAPER_READ_USER`, … | supported | users are checked at startup as Java does (name, password and roles required). A null user is refused at startup (Java: a NullPointerException) |
 | `jmxPorts`, `jmxCredentials`, `jmxAuth`, `jmxConnectionTimeoutInSeconds`, `useAddressTranslator`, `cryptograph` | various | — | `REAPER_JMX_*`, `REAPER_USE_ADDRESS_TRANSLATOR` | warned | warned when `httpManagement.enabled` is true. Otherwise Validate refuses JMX |
 | `jmxAddressTranslator` | `Optional<AddressTranslator>` | empty | — | refused unless null | any value other than null fails in Java, because the type is abstract. Go refuses it at the same path. Docker mode ignores `JMX_ADDRESS_TRANSLATOR_*` with a warning and never writes the key |
-| `enforcedLocalNode`, `enforcedLocalClusterName`, `enforcedLocalDatacenter` | Optional String | empty | — | warned | only used in sidecar mode, which is refused |
-| `cassandra` | `CassandraFactory` | basic | `REAPER_CASS_*` | warned | warned when storage is SQLite. Accepted in any shape until Cassandra storage is built (Java checks it) |
-| `activateQueryLogger`, `enableConcurrentMigrations` | Boolean | false, true | — | warned | warned when storage is SQLite |
+| `enforcedLocalNode`, `enforcedLocalClusterName`, `enforcedLocalDatacenter` | Optional String | empty | — | supported with Cassandra storage, warned with SQLite | `enforcedLocalNode` is the node a `SIDECAR` instance connects to, 127.0.0.1 without it. Java and Go read the other two and do not use them. `~` and `''` read as empty (Java holds an empty string for `''`) |
+| `cassandra` | `CassandraFactory` | basic | `REAPER_CASS_*` | supported with Cassandra storage, warned with SQLite; some keys refused | with Cassandra storage, read as Java reads it: see [the `cassandra` block](#the-cassandra-block). With SQLite, accepted in any shape and warned about (Java checks its shape) |
+| `activateQueryLogger`, `enableConcurrentMigrations` | Boolean (boolean setter) | false, true | — | supported with Cassandra storage, warned with SQLite | `~` is false |
 | `httpClientConfiguration` | Dropwizard `HttpClientConfiguration` | defaults | — | warned | Java uses it only for diagnostic events. There is no `httpClient` key: Java refuses it as unknown |
+
+### The `cassandra` block
+
+With `storageType: cassandra` (file mode), the block is read as dropwizard-cassandra 4.0.0 binds
+it: `type` must be `basic`, and each polymorphic block needs its own `type`, as in Java. Java
+checks no constraint inside the block (Reaper's configuration has no `@Valid` on it), so what it
+binds and cannot use fails at startup, where Java retries the storage forever: Go refuses those
+values by name ("refused: Java fails to start"). Docker mode reads the block that the image's
+scripts write from `REAPER_CASS_*`.
+Without a `cassandra` block, Cassandra storage is refused (Java's default has no contact points).
+
+| Key | Default | Treatment | Note |
+|---|---|---|---|
+| `cassandra.type` | required | supported | only `basic` |
+| `cassandra.sessionKeyspaceName` | null | supported | refused when null or `''`: Java fails to start |
+| `cassandra.contactPoints` | null | supported | a list of `{host, port}`; `[]` is the driver's default, `127.0.0.1:9042`. Refused when null, or with a null item, host or port, or a port out of 0 to 65535: Java fails to start |
+| `cassandra.loadBalancingPolicy` | null (the driver's default policy) | supported, refused for other types | only `type: default`; `basic` and `data-center-inferring` are refused |
+| `cassandra.loadBalancingPolicy.localDataCenter` | null | supported | refused when null with contact points: Java's driver fails to start ("the local DC must be explicitly set") |
+| `cassandra.loadBalancingPolicy.slowAvoidance`, `dataCenterFailoverAllowLocalConsistencyLevels`, `dcFailoverMaxNodesPerRemoteDc` | the driver's (true, false, 0) | refused when not the default | |
+| `cassandra.schemaOptions.agreementTimeoutSeconds`, `agreementIntervalMilliseconds`, `agreementWarnOnFailure` | 10, 200, true | supported | seconds and milliseconds, as Java passes them since 5.2.1 |
+| `cassandra.requestOptionsFactory.requestTimeout`, `requestDefaultIdempotence` | null (the driver's) | supported | a Dropwizard duration (`10s`) |
+| `cassandra.requestOptionsFactory.requestConsistency`, `requestSerialConsistency`, `requestPageSize` | null | refused when set | |
+| `cassandra.authProvider` | null | supported | `type: plain-text`, `username`, `password`. The password is never logged |
+| `cassandra.ssl` | null | supported, refused for other types | only `type: jdk`, with the stores that `JAVA_OPTS` names ([below](#cassandra-tls-java_opts)); `default` and `sni` are refused |
+| `cassandra.addressTranslator` | null | refused unless null | Java knows only `ec2-multi-region`, which Go does not support. `multiIpPerNode`, which the image writes, does not bind in Java: Go refuses it at the same path |
+| `cassandra.sessionName` | null | warned | Java replaces it with a session name of its own |
+| `cassandra.retryPolicy` | null | warned | Java replaces it with Reaper's retry policy and logs a warning |
+| `cassandra.metricsEnabled`, `sessionMetrics`, `nodeMetrics` | true, null, null | warned | Go reports no driver metrics |
+| `cassandra.validationQuery`, `healthCheckTimeout` | `SELECT key FROM system.local;`, `5 seconds` | warned | Go registers no Cassandra health check |
+| `cassandra.shutdownGracePeriod` | `10 seconds` | warned | |
+| `cassandra.compression` | `lz4` | warned | Go sets no driver compression |
+| `cassandra.protocolVersion` | null | refused unless null | Go negotiates the protocol version |
+| `cassandra.cassandraOptions` | null | refused when not empty | Java driver options |
+| `cassandra.speculativeExecutionPolicy` | null | supported for `none`, refused for `constant` | Go never speculates |
+| `cassandra.poolingOptions` | null | refused when a value is set | |
+| `cassandra.timestampGenerator` | `atomic` | supported for `atomic`, refused for `server` and `thread` | client-side timestamps |
+| `cassandra.reconnectionPolicyFactory` | `exponential`, 1 second to 60 seconds | supported at the default, refused otherwise | |
+
+#### Cassandra TLS (`JAVA_OPTS`)
+
+`cassandra.ssl: {type: jdk}` (Docker mode: `REAPER_CASS_NATIVE_PROTOCOL_SSL_ENCRYPTION_ENABLED=true`)
+stands for the JVM's default SSL context, which operators set through `JAVA_OPTS`. Java master (5.3.0-SNAPSHOT)
+fails to start with this type (`Expected class ...JdkSslHandlerFactory ... to be a subtype of
+...SslEngineFactory`). Go connects, and reads the JVM's flags from the `JAVA_OPTS` environment
+variable, in both modes, once at startup. "Java" below is what the JDK 17 does with them:
+
+| Flag | Go |
+|---|---|
+| `-Djavax.net.ssl.trustStore` | the certificates that the server's chain must lead to. Not set or empty: the system's CA certificates (Java: the JDK's own `cacerts`) |
+| `-Djavax.net.ssl.trustStorePassword` | a JKS store opens without it, unchecked, as in Java; a PKCS12 store needs it |
+| `-Djavax.net.ssl.keyStore` | the client certificate, for `require_client_auth`. Not set: none |
+| `-Djavax.net.ssl.keyStorePassword` | required with a key store, as in Java |
+| `-Djavax.net.ssl.trustStoreType`, `keyStoreType` | `JKS` or `PKCS12`, in any case. Either reads both formats, as in Java; other types are refused |
+
+- `JAVA_OPTS` is split as the Java image's `entrypoint.sh` splits it: on blanks, with quotes kept as
+  plain characters. A path or password with a blank cannot be given, in Java either. When a flag is
+  repeated, the last one counts.
+- The server's certificate chain is always checked. Its host name is not, and no setting turns
+  that on.
+- A trust store that cannot be read is refused. Java falls back to the JDK's certificates without a
+  word. A trust store without certificates is refused too; Java starts and fails every handshake.
+- In Docker mode, the ignored-variable warning for `JAVA_OPTS` then names only the flags Go does not
+  read (`-Xmx1g`, `-Djavax.net.debug`, ...). Without Cassandra TLS, `JAVA_OPTS` is ignored as a
+  whole. Passwords are never logged.
 
 ## Dropwizard's `metrics`, `admin` and `health`
 
@@ -513,10 +577,14 @@ by name or documented in the row of its key above.
   (an equal word elsewhere in the message is hidden too). Malformed YAML is reported with Go's
   parser text under Dropwizard's header, without the exception class, the stack trace or the
   "Did you mean" list.
-- **Reaper's keys (CFG-05, CFG-06).** `cassandra:` is accepted in any shape. A null user is
+- **Reaper's keys (CFG-05, CFG-06).** With SQLite storage, `cassandra:` is accepted in any shape. A null user is
   refused at startup (Java: a NullPointerException). A metrics reporter's own `frequency`
   minimum is not checked. `clusterTimeoutInDays: 0` (or `~`) means 7 days, where Java uses a
   zero-day timeout (file mode).
+- **The `cassandra` block (CAS-03).** Values Java binds and then fails to start with (no
+  contact points, a null host or port, a port out of range, no local datacenter with contact
+  points, no keyspace, a null or absent block) are refused at load time; Java retries the
+  storage forever. `enforcedLocal*: ''` reads as empty, where Java holds an empty string.
 - **The server block (CFG-07).** A null connector item and `shutdownGracePeriod: ~` are refused
   at load time, where Java loads them and fails at startup; `keyStoreType: ~` is refused with
   another message; a request-log appender's content is refused before it is checked.

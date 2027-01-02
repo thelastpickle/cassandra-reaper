@@ -1,0 +1,13 @@
+# probe: getCassandraFactory().requestOptionsFactory.requestTimeout, getCassandraFactory().requestOptionsFactory.requestDefaultIdempotence, getCassandraFactory().requestOptionsFactory.requestConsistency, getCassandraFactory().requestOptionsFactory.requestPageSize, getCassandraFactory().requestOptionsFactory.requestSerialConsistency
+hangingRepairTimeoutMins: 30
+incrementalRepair: false
+repairIntensity: 0.9
+repairParallelism: DATACENTER_AWARE
+repairRunThreadCount: 15
+storageType: cassandra
+cassandra:
+  type: basic
+  requestOptionsFactory: {requestDefaultIdempotence: false}
+  sessionKeyspaceName: reaper_db
+  contactPoints: [{host: 127.0.0.1, port: 9042}]
+  loadBalancingPolicy: {type: default, localDataCenter: dc1}

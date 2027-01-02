@@ -1,0 +1,4 @@
+OK
+getCassandraFactory().authProvider@class=PlainTextAuthProviderFactory
+getCassandraFactory().authProvider.username=null
+getCassandraFactory().authProvider.password=s3cr3t-sentinel

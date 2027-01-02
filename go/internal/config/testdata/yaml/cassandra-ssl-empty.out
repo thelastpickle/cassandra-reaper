@@ -1,0 +1,5 @@
+ERROR
+cassandra-ssl-empty.yml has an error:
+  * Failed to parse configuration at: cassandra.ssl; Could not resolve subtype of [simple type, class io.dropwizard.cassandra.ssl.SSLOptionsFactory]: missing type id property 'type' (for POJO property 'ssl')
+ at [Source: UNKNOWN; byte offset: #UNKNOWN] (through reference chain: io.cassandrareaper.ReaperApplicationConfiguration["cassandra"]->io.dropwizard.cassandra.BasicCassandraFactory["ssl"])
+

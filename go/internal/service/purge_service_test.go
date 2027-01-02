@@ -2,10 +2,13 @@ package service
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"slices"
 	"testing"
 	"time"
 
+	"github.com/thelastpickle/cassandra-reaper/go/internal/config"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/core"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/testutil/enginetest"
 )
@@ -189,4 +192,36 @@ func TestPurgeService_depthAfterDateGoExtra(t *testing.T) {
 	// By date: ended 3 and 4 days ago (2). By depth (keep 1): of the 3 left, the 2 oldest.
 	purgeRun(t, ctx, 4)
 	purgeAssertStored(t, ctx, runs, func(i int) bool { return i == 0 })
+}
+
+// Only a SIDECAR instance on shared storage purges the metrics and the nodes' operations.
+//
+// Java: PurgeService.purgeMetrics
+func TestPurgeService_metricsGoExtra(t *testing.T) {
+	down := errors.New("storage down")
+	for _, c := range []struct {
+		mode   config.DatacenterAvailability
+		shared bool
+		err    error
+		want   []string
+	}{
+		{config.DatacenterAvailabilitySidecar, true, nil, []string{"metrics", "operations"}},
+		{config.DatacenterAvailabilitySidecar, true, down, []string{"metrics"}},
+		{config.DatacenterAvailabilityEach, true, nil, nil},
+		{config.DatacenterAvailabilitySidecar, false, nil, nil},
+	} {
+		ctx, _ := purgeFixture(t, 0, 0)
+		ctx.Config.DatacenterAvailability = c.mode
+		var d fakeDistributed
+		if c.shared {
+			d.Store, d.purgeErr = ctx.Storage, c.err
+			ctx.Storage = &d
+		}
+		if _, err := NewPurgeService(ctx, ctx.Storage.RepairRunDao()).PurgeDatabase(context.Background()); !errors.Is(err, c.err) {
+			t.Errorf("%s: err = %v, want %v", c.mode, err, c.err)
+		}
+		if !slices.Equal(d.purges, c.want) {
+			t.Errorf("%s, shared %v: purged %v, want %v", c.mode, c.shared, d.purges, c.want)
+		}
+	}
 }

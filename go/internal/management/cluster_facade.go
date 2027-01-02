@@ -6,8 +6,8 @@ package management
 // create(context)                                     | NewClusterFacade                     | ported: one facade built at wiring and shared; the caches are instance fields, not static.
 // clearCaches()                                       | ClearCaches                          | ported; also empties the datacenter cache (Java never clears it).
 // maybeCleanupEndpointFromScylla(map) (protected)     | maybeCleanupEndpointFromScylla       | ported: keeps input order and appends the merged [first, last] entry last.
-// parseCompactionStats(json)                          | (none)                               | dropped (distributed-only: it only parses the operations DAO payload of the IDistributedStorage branch of listActiveCompactions).
-// connectToManagementMechanism(cluster, endpoints)    | ConnectToManagementMechanism         | ported, without checkArgument(!sidecar): SIDECAR is refused at startup (RGO-03).
+// parseCompactionStats(json)                          | parseCompactionStats                 | ported: the current format, else the old one (a list of compactions).
+// connectToManagementMechanism(cluster, endpoints)    | ConnectToManagementMechanism         | ported; an error in SIDECAR (Java: IllegalArgumentException).
 // getClusterName(cluster, endpoints)                  | GetClusterName                       | ported.
 // getClusterName(node)                                | GetClusterNameForNode                | ported.
 // getPartitioner(cluster, endpoints)                  | GetPartitioner                       | ported.
@@ -23,14 +23,14 @@ package management
 // getKeyspaces(cluster)                               | GetKeyspaces                         | ported.
 // getEndpointToHostId(cluster)                        | GetEndpointToHostID                  | ported.
 // tokenRangeToEndpoint(cluster, keyspace, segment)    | TokenRangeToEndpoint                 | ported; ring entries in response order.
-// getRangesForLocalEndpoint(cluster, keyspace)        | (none)                               | dropped (sidecar-only: checkArgument(isInSidecarMode); SIDECAR is refused at startup, RGO-03).
+// getRangesForLocalEndpoint(cluster, keyspace)        | GetRangesForLocalEndpoint            | ported.
 // getDatacenter(cluster, endpoint)                    | GetDatacenter                        | ported.
 // getDatacenter(node)                                 | GetDatacenterForNode                 | ported.
 // getLocalEndpoint(node)                              | GetLocalEndpoint                     | ported.
 // getTokensByNode(cluster)                            | GetTokensByNode                      | ported; each node's tokens sorted numerically (Java: HashMap order).
-// listActiveCompactions(node)                         | ListActiveCompactions(ctx, cluster, node) | ported; takes the cluster (core.Node has none). The IDistributedStorage branch is dropped (distributed-only) and returns an error.
+// listActiveCompactions(node)                         | ListActiveCompactions(ctx, cluster, node) | ported; takes the cluster (core.Node has none). A node that is not accessible is an error on storage that is not shared (Java: ClassCastException).
 // listCompactionStatsDirect(node)                     | ListCompactionStatsDirect            | ported (with CompactionProxy.listActiveCompactions and getPendingCompactions).
-// nodeIsDirectlyAccessible(nodeDc, node)              | NodeIsDirectlyAccessible             | ported without the SIDECAR disjunct (refused at startup, RGO-03).
+// nodeIsDirectlyAccessible(nodeDc, node)              | NodeIsDirectlyAccessible             | ported; the local node is ClusterFacadeConfig.LocalNode.
 // collectGenericMetrics(node)                         | (none)                               | dropped (generic metric storage is distributed-only; the HTTP proxy returns an empty list).
 // collectPercentRepairedMetrics(node, keyspace)       | CollectPercentRepairedMetrics        | ported (Heart).
 // getClientRequestLatencies(node)                     | (none)                               | dropped (latency endpoint dropped).
@@ -48,16 +48,18 @@ package management
 // connect(node, endpoints)                            | ConnectNodeEndpoints                 | ported.
 //
 // Deviations: the three TTLs are 60 s constants (Java reads io.cassandrareaper.management.*_ttl_seconds
-// JVM system properties); enforceLocalNodeForSidecar is the identity (SIDECAR refused at startup);
-// a canceled context does not mark the cluster unreachable.
+// JVM system properties); a canceled context does not mark the cluster unreachable.
 
 import (
+	"cmp"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"math/big"
 	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -82,12 +84,24 @@ const (
 	defaultClusterTimeoutInDays = 7 // Java: ReaperApplicationConfiguration.getClusterTimeoutInDays
 )
 
+// Localhost is the local node in SIDECAR unless enforcedLocalNode names it.
+//
+// Java: ClusterFacade.LOCALHOST
+const Localhost = "127.0.0.1"
+
 // ClusterFacadeConfig is the part of the configuration the facade reads.
 type ClusterFacadeConfig struct {
 	DatacenterAvailability config.DatacenterAvailability
 	// ClusterTimeoutInDays is how long an ACTIVE cluster may go uncontacted before a failed
 	// connection marks it UNREACHABLE. 0 means Java's default, 7.
 	ClusterTimeoutInDays int
+	// EnforcedLocalNode is the node every connection goes to in SIDECAR; "" means 127.0.0.1.
+	EnforcedLocalNode string
+	// LocalNode is the address of the local node in SIDECAR, the only one directly accessible there.
+	LocalNode string
+	// Operations has what the other instances stored about the nodes they reach; nil when the
+	// storage is not shared.
+	Operations storage.OperationsDAO
 }
 
 // clusterKey is Java's Pair<Cluster, String>; Cluster.equals compares names.
@@ -194,7 +208,9 @@ func maybeCleanupEndpointFromScylla(endpointMap RangeToEndpoints) RangeToEndpoin
 //
 // Java: ClusterFacade.connectToManagementMechanism
 func (f *ClusterFacade) ConnectToManagementMechanism(ctx context.Context, cluster core.Cluster, endpoints []string) (CassandraManagementProxy, error) {
-	// dropped: SIDECAR is refused at startup (RGO-03) — Preconditions.checkArgument(!isInSidecarMode)
+	if f.isInSidecarMode() {
+		return nil, errors.New("connectToManagementMechanism is not allowed in sidecar mode")
+	}
 	return f.connectImpl(ctx, cluster, endpoints)
 }
 
@@ -439,6 +455,43 @@ func sameSet(a, b []string) bool {
 	return true
 }
 
+// GetRangesForLocalEndpoint returns the token ranges of keyspace that the local node replicates. In
+// SIDECAR only.
+//
+// Java: ClusterFacade.getRangesForLocalEndpoint
+func (f *ClusterFacade) GetRangesForLocalEndpoint(ctx context.Context, cluster core.Cluster, keyspace string) ([]core.RingRange, error) {
+	if !f.isInSidecarMode() {
+		return nil, errors.New("This method is only allowed in sidecar mode") //lint:ignore ST1005 Java's exception message
+	}
+	entries, err := f.GetRangeToEndpointMap(ctx, cluster, keyspace)
+	if err != nil {
+		return nil, err
+	}
+	proxy, err := f.Connect(ctx, cluster)
+	if err != nil {
+		return nil, err
+	}
+	localEndpoint, err := proxy.GetLocalEndpoint(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var localRanges []core.RingRange
+	for _, entry := range entries {
+		if !slices.Contains(entry.Endpoints, localEndpoint) {
+			continue
+		}
+		if len(entry.Range) != 2 {
+			return nil, fmt.Errorf("malformed ring entry %v", entry.Range)
+		}
+		r, err := core.ParseRingRange(entry.Range[0], entry.Range[1])
+		if err != nil {
+			return nil, err
+		}
+		localRanges = append(localRanges, r)
+	}
+	return localRanges, nil
+}
+
 // GetDatacenter returns the datacenter of endpoint.
 //
 // Java: ClusterFacade.getDatacenter(Cluster, String)
@@ -484,8 +537,8 @@ func (f *ClusterFacade) GetTokensByNode(ctx context.Context, cluster core.Cluste
 	return getTokensByNode(ctx, proxy)
 }
 
-// ListActiveCompactions returns node's pending and running compactions when it is directly
-// accessible. cluster is node's cluster (Java reads node.getCluster()).
+// ListActiveCompactions returns node's pending and running compactions: from the node when it is
+// directly accessible, else as another instance stored them. cluster is node's cluster (Java reads node.getCluster()).
 //
 // Java: ClusterFacade.listActiveCompactions
 func (f *ClusterFacade) ListActiveCompactions(ctx context.Context, cluster core.Cluster, node core.Node) (core.CompactionStats, error) {
@@ -501,9 +554,42 @@ func (f *ClusterFacade) ListActiveCompactions(ctx context.Context, cluster core.
 		return f.ListCompactionStatsDirect(ctx, node)
 	}
 	log.Debug("Node is not accessible through jmx/http", "node", node.Hostname, "dc", nodeDc)
-	// dropped: distributed-only — Java reads the operations DAO of IDistributedStorage, which a
-	// SQLite store is not (ClassCastException).
+	if f.cfg.Operations != nil {
+		// We don't have access to the node, so we'll get data from the database
+		text, err := f.cfg.Operations.ListOperations(ctx, node.ClusterName, storage.OpCompaction, node.Hostname)
+		if err != nil {
+			return core.CompactionStats{}, err
+		}
+		return parseCompactionStats(text)
+	}
 	return core.CompactionStats{}, fmt.Errorf("node %s in DC %s is not accessible through the management API", node.Hostname, nodeDc)
+}
+
+// parseCompactionStats reads the JSON that an instance stored for a node; "" is no figures.
+//
+// Java: ClusterFacade.parseCompactionStats
+func parseCompactionStats(text string) (core.CompactionStats, error) {
+	stats := core.CompactionStats{ActiveCompactions: []core.Compaction{}}
+	if text == "" {
+		return stats, nil
+	}
+	if err := unmarshalStrictly(text, &stats); err == nil {
+		return stats, nil
+	}
+	// it can be that the storage had old format of compaction info, so we try to parse that
+	stats = core.CompactionStats{}
+	if err := unmarshalStrictly(text, &stats.ActiveCompactions); err != nil {
+		logging.For(clusterFacadeLogger).Error("Error parsing json", "error", err)
+		return core.CompactionStats{}, fmt.Errorf("parse the stored compactions: %w", err)
+	}
+	return stats, nil
+}
+
+// unmarshalStrictly is Jackson's readValue: an unknown field is an error.
+func unmarshalStrictly(text string, v any) error {
+	d := json.NewDecoder(strings.NewReader(text))
+	d.DisallowUnknownFields()
+	return d.Decode(v)
 }
 
 // ListCompactionStatsDirect connects to node and returns its pending (-1 when unreadable) and
@@ -559,15 +645,16 @@ func getPendingCompactions(ctx context.Context, proxy CassandraManagementProxy) 
 }
 
 // NodeIsDirectlyAccessible reports whether Reaper may reach node through the Management API:
-// always under ALL, under LOCAL (and EACH) only when nodeDc is an accessible datacenter.
+// always under ALL, under LOCAL and EACH only when nodeDc is an accessible datacenter,
+// under SIDECAR only when it is the local node.
 //
 // Java: ClusterFacade.nodeIsDirectlyAccessible
 func (f *ClusterFacade) NodeIsDirectlyAccessible(nodeDc, node string) bool {
 	avail := f.cfg.DatacenterAvailability
 	return avail == config.DatacenterAvailabilityAll ||
 		((avail == config.DatacenterAvailabilityEach || avail == config.DatacenterAvailabilityLocal) &&
-			slices.Contains(f.factory.GetAccessibleDatacenters(), nodeDc))
-	// dropped: SIDECAR is refused at startup (RGO-03) — || (SIDECAR && node == localNodeAddress)
+			slices.Contains(f.factory.GetAccessibleDatacenters(), nodeDc)) ||
+		(f.isInSidecarMode() && node == f.cfg.LocalNode)
 }
 
 // CollectPercentRepairedMetrics returns the percent repaired of each table of keyspaceName on
@@ -617,29 +704,42 @@ func (f *ClusterFacade) getRangeToEndpointMapImpl(ctx context.Context, cluster c
 //
 // Java: ClusterFacade.connect(Cluster)
 func (f *ClusterFacade) Connect(ctx context.Context, cluster core.Cluster) (CassandraManagementProxy, error) {
-	// dropped: SIDECAR is refused at startup (RGO-03) — enforceLocalNodeForSidecar is the identity.
-	return f.connectImpl(ctx, cluster, cluster.SeedHosts)
+	return f.connectImpl(ctx, cluster, f.enforceLocalNodeForSidecar(cluster.SeedHosts))
 }
 
 // ConnectEndpoints connects to any of endpoints of cluster.
 //
 // Java: ClusterFacade.connect(Cluster, Collection)
 func (f *ClusterFacade) ConnectEndpoints(ctx context.Context, cluster core.Cluster, endpoints []string) (CassandraManagementProxy, error) {
-	return f.connectImpl(ctx, cluster, endpoints)
+	return f.connectImpl(ctx, cluster, f.enforceLocalNodeForSidecar(endpoints))
 }
 
 // ConnectNode connects to node.
 //
 // Java: ClusterFacade.connect(Node)
 func (f *ClusterFacade) ConnectNode(ctx context.Context, node core.Node) (CassandraManagementProxy, error) {
-	return f.connectNodeImpl(ctx, node, []string{node.Hostname})
+	return f.connectNodeImpl(ctx, node, f.enforceLocalNodeForSidecar([]string{node.Hostname}))
 }
 
 // ConnectNodeEndpoints connects to any of endpoints, as nodes of node's cluster.
 //
 // Java: ClusterFacade.connect(Node, Collection)
 func (f *ClusterFacade) ConnectNodeEndpoints(ctx context.Context, node core.Node, endpoints []string) (CassandraManagementProxy, error) {
-	return f.connectNodeImpl(ctx, node, endpoints)
+	return f.connectNodeImpl(ctx, node, f.enforceLocalNodeForSidecar(endpoints))
+}
+
+// enforceLocalNodeForSidecar returns the local node in SIDECAR, whatever endpoints are, else endpoints.
+//
+// Java: ClusterFacade.enforceLocalNodeForSidecar
+func (f *ClusterFacade) enforceLocalNodeForSidecar(endpoints []string) []string {
+	if f.isInSidecarMode() {
+		return []string{cmp.Or(f.cfg.EnforcedLocalNode, Localhost)}
+	}
+	return endpoints
+}
+
+func (f *ClusterFacade) isInSidecarMode() bool {
+	return f.cfg.DatacenterAvailability == config.DatacenterAvailabilitySidecar
 }
 
 // connectImpl connects to any of endpoints, then marks the cluster active, or unreachable when

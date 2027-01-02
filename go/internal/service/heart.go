@@ -1,29 +1,27 @@
 package service
 
-// Only Heart's single-instance path is ported: percent-repaired collection for incremental
-// schedules.
-//
 // Java member                          | Go member                        | Notes
-// GAUGES_REGISTERED, registerGauges    | (none)                           | dropped: distributed-only. The ForkJoinPool gauges (runningThreadCount, activeThreadCount, queuedTaskCount, queuedSubmissionCount) describe a pool Go does not have.
+// GAUGES_REGISTERED, registerGauges    | (none)                           | Dropped: the ForkJoinPool gauges (runningThreadCount, activeThreadCount, queuedTaskCount, queuedSubmissionCount) describe a pool Go does not have.
 // LOG                                  | logging.For(heartLogger)         | Java's message texts.
-// DEFAULT_MAX_FREQUENCY, maxBeatFrequencyMillis | (none)                  | dropped: distributed-only (heartbeat saving and generic metrics).
-// lastBeat, lastMetricBeat             | (none)                           | dropped: distributed-only.
+// DEFAULT_MAX_FREQUENCY, maxBeatFrequencyMillis | maxBeatFrequency        |
+// lastBeat                             | lastBeat                         | time.Time, guarded by mu.
+// lastMetricBeat                       | (none)                           | Dropped with the generic metrics (see MetricsService).
 // lastPercentRepairedBeat              | lastPercentRepairedBeat          | atomic.Int64 of epoch millis from appCtx.Clock.
 // forkJoinPool (ForkJoinPool(64))      | ctx, cancel, wg, closed          | No pool (concurrency-caps decision, 2026-12-15): the beat runs in a tracked goroutine, clusters and nodes in plain goroutines.
 // context, metricsService              | appCtx, metricsService           |
 // updatingNodeMetrics                  | updatingNodeMetrics              | atomic.Bool.
 // create(context)                      | NewHeart                         |
-// create(context, maxBeatFrequencyMillis) | (none)                        | dropped: distributed-only (only the max frequency differs).
+// create(context, maxBeatFrequencyMillis) | (none)                        | Tests only: Go's move the clock.
 // timer                                | (inline)                         | appCtx.Metrics.Timer(metrics.Name(heartClass, ...)).
-// beat (synchronized)                  | Beat                             | mu. After Close: does nothing (Java: RejectedExecutionException out of beat). A GetClusters error is logged (Go-only line; Java's is lost in the swallowed ForkJoinTask).
+// beat (synchronized)                  | Beat                             | mu. Returns the storage's error, for the caller to log; ctx bounds the storage calls only. After Close: does nothing (Java: RejectedExecutionException out of beat). A GetClusters error is logged (Go-only line; Java's is lost in the swallowed ForkJoinTask).
 // isCurrentlyUpdatingNodeMetrics       | isCurrentlyUpdatingNodeMetrics   | Returns a bool (Java: a fresh AtomicBoolean copy).
 // close                                | Close                            | Waits for the beat at most closeTimeout (10 s, awaitTermination), then cancels its context (shutdownNow). Idempotent.
-// updateMetricsForCollocatedModes      | (none)                           | dropped: distributed-only.
+// updateMetricsForCollocatedModes      | Beat, updateMetricsForLocalNode  | SIDECAR reads the local node only; the other modes' task stores the compactions too. Deviation: SIDECAR takes the schedules of the local node's cluster (Java: of the storage's first cluster).
 // updateMetricsForClusters             | updateMetricsForClusters         | parallelStream → one goroutine per cluster and per node, waited for.
-// updatePercentRepairedForNode         | updatePercentRepairedForNode     | The node is always given (the empty Optional is SIDECAR only: dropped). Java bug fixed (2026-12-16): the interval check and timestamp move to updateMetricsForClusters, once per beat.
-// updateMetricsForNode                 | (none)                           | dropped: distributed-only.
+// updatePercentRepairedForNode         | updatePercentRepairedForNode     | The node is always given (SIDECAR: AppContext.LocalNode). Java bug fixed (2026-12-16): the interval check and timestamp move to updateMetricsForClusters, once per beat.
+// updateMetricsForNode                 | updateMetricsForNode             | Compaction stats only (see lastMetricBeat).
 // canPerformBeat                       | canPerformBeat                   |
-// isDistributedAndCollocated           | (none)                           | Always false with one instance: its branches are dropped.
+// isDistributedAndCollocated           | isDistributedAndCollocated       |
 
 import (
 	"context"
@@ -33,9 +31,11 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/thelastpickle/cassandra-reaper/go/internal/config"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/core"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/logging"
 	"github.com/thelastpickle/cassandra-reaper/go/internal/metrics"
+	"github.com/thelastpickle/cassandra-reaper/go/internal/storage"
 )
 
 // heartLogger is the Java logger name of the code ported from Heart.
@@ -46,8 +46,13 @@ const heartClass = "io.cassandrareaper.service.Heart"
 // heartCloseTimeout is how long Close waits for a running beat: Java's awaitTermination(10s).
 const heartCloseTimeout = 10 * time.Second
 
-// Heart collects, on each beat, the percent-repaired metrics of the incremental schedules of
-// every ACTIVE cluster, from every live node.
+// maxBeatFrequency is the least time between two heartbeats.
+const maxBeatFrequency = 60 * time.Second
+
+// Heart tells the other instances that share the storage that this one runs, and finds out whether
+// there are others. It also collects, on each beat, the percent-repaired metrics of the incremental
+// schedules of every ACTIVE cluster, from every live node (in SIDECAR, from the local node only), and those nodes' compactions when other
+// instances may not reach them.
 //
 // Java: Heart
 type Heart struct {
@@ -56,7 +61,8 @@ type Heart struct {
 	lastPercentRepairedBeat atomic.Int64 // epoch millis
 	updatingNodeMetrics     atomic.Bool
 
-	mu           sync.Mutex // Java's synchronized beat; guards closed and wg.Add
+	mu           sync.Mutex // Java's synchronized beat; guards lastBeat, closed and wg.Add
+	lastBeat     time.Time
 	closed       bool
 	wg           sync.WaitGroup
 	ctx          context.Context
@@ -67,11 +73,11 @@ type Heart struct {
 	waitDone     chan struct{}
 }
 
-// NewHeart returns a Heart whose percent-repaired beat is due at once.
+// NewHeart returns a Heart whose heartbeat and percent-repaired beat are due at once.
 //
 // Java: Heart.create(context)
 func NewHeart(appCtx *AppContext) *Heart {
-	ctx, cancel := context.WithCancel(context.Background()) //nolint:gosec // G118: cancel is kept in h.cancel and Close calls it
+	ctx, cancel := context.WithCancel(context.Background())
 	h := &Heart{
 		appCtx:         appCtx,
 		metricsService: NewMetricsService(appCtx),
@@ -79,25 +85,25 @@ func NewHeart(appCtx *AppContext) *Heart {
 		cancel:         cancel,
 		closeTimeout:   heartCloseTimeout,
 		waitDone:       make(chan struct{}),
+		lastBeat:       appCtx.Clock.Now().Add(-time.Hour),
 	}
 	h.lastPercentRepairedBeat.Store(appCtx.Clock.Now().Add(-time.Hour).UnixMilli())
 	return h
 }
 
-// Beat starts collecting percent-repaired metrics in the background unless a collection is
-// already running.
+// Beat saves a heartbeat, when the storage is shared and the last one is old enough, then starts
+// collecting the metrics in the background unless a collection is already running. When the
+// heartbeat fails it returns the error and collects nothing.
 //
 // Java: Heart.beat
-func (h *Heart) Beat() {
+func (h *Heart) Beat(ctx context.Context) error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	// dropped: distributed-only (saveHeartbeat and isDistributed detection)
-	// dropped: distributed-only (updateMetricsForCollocatedModes when distributed and collocated)
-
-	// In standalone/non collocated Reaper mode, only percent repaired metrics
-	// are collected for incremental repair schedules
 	if h.closed {
-		return
+		return nil
+	}
+	if err := h.saveHeartbeat(ctx); err != nil {
+		return err
 	}
 	if !h.updatingNodeMetrics.Swap(true) {
 		h.wg.Add(1)
@@ -108,6 +114,12 @@ func (h *Heart) Beat() {
 				stop()
 				h.updatingNodeMetrics.Store(false)
 			}()
+			if distributed, ok := storage.AsDistributed(h.appCtx.Storage); ok && h.appCtx.Config.DatacenterAvailability == config.DatacenterAvailabilitySidecar {
+				if err := h.updateMetricsForLocalNode(h.ctx, distributed); err != nil {
+					logging.For(heartLogger).Warn("Failed metric collection during heartbeat", "error", err)
+				}
+				return
+			}
 			clusters, err := h.appCtx.Storage.ClusterDao().GetClusters(h.ctx)
 			if err != nil {
 				logging.For(heartLogger).Error("Failed listing clusters for heartbeat", "error", err)
@@ -116,6 +128,34 @@ func (h *Heart) Beat() {
 			h.updateMetricsForClusters(h.ctx, h.appCtx.ClusterFacade, clusters)
 		}()
 	}
+	return nil
+}
+
+// saveHeartbeat tells the other instances that this one runs, at most once per maxBeatFrequency, and
+// makes it distributed once it sees another.
+//
+// Java: the first part of Heart.beat
+func (h *Heart) saveHeartbeat(ctx context.Context) error {
+	distributed, ok := storage.AsDistributed(h.appCtx.Storage)
+	now := h.appCtx.Clock.Now()
+	if !ok || !h.lastBeat.Add(maxBeatFrequency).Before(now) {
+		return nil
+	}
+	h.lastBeat = now
+	if err := distributed.SaveHeartbeat(ctx); err != nil {
+		return err
+	}
+	if h.appCtx.IsDistributed.Load() {
+		return nil
+	}
+	running, err := distributed.CountRunningReapers(ctx)
+	if err != nil {
+		return err
+	}
+	if running > 1 {
+		h.appCtx.IsDistributed.Store(true)
+	}
+	return nil
 }
 
 // isCurrentlyUpdatingNodeMetrics reports whether a beat is collecting metrics.
@@ -149,19 +189,43 @@ func (h *Heart) Close() {
 	h.closeOnce.Do(h.cancel)
 }
 
-// updateMetricsForClusters collects percent-repaired metrics from every live node of every
-// ACTIVE cluster, one goroutine per cluster and per node, and returns when all are done. It does
-// so at most once per PercentRepairedCheckIntervalMinutes.
+// updateMetricsForLocalNode collects the local node's percent repaired, when due, and its compactions.
+//
+// Java: the SIDECAR branch of Heart.updateMetricsForCollocatedModes
+func (h *Heart) updateMetricsForLocalNode(ctx context.Context, distributed storage.Distributed) error {
+	node := h.appCtx.LocalNode
+	if h.percentRepairedDue() {
+		if err := h.updatePercentRepairedForNode(ctx, node, core.Cluster{Name: node.ClusterName}); err != nil {
+			return err
+		}
+		h.lastPercentRepairedBeat.Store(h.appCtx.Clock.Now().UnixMilli())
+	}
+	return h.metricsService.GrabAndStoreCompactionStats(ctx, distributed, node)
+}
+
+// percentRepairedDue reports whether PercentRepairedCheckIntervalMinutes have passed since the last check.
+func (h *Heart) percentRepairedDue() bool {
+	interval := time.Duration(h.appCtx.Config.PercentRepairedCheckIntervalMinutes) * time.Minute
+	return h.canPerformBeat(&h.lastPercentRepairedBeat, interval.Milliseconds())
+}
+
+// updateMetricsForClusters collects the metrics of every live node of every ACTIVE cluster, one
+// goroutine per cluster and per node, and returns when all are done: the compactions each time,
+// percent repaired at most once per PercentRepairedCheckIntervalMinutes.
 //
 // Deviation (decision 2026-12-16): Java checks and sets the Heart-wide timestamp in each node's
 // task, without synchronisation, so a node whose check comes after another node finished is
 // skipped until the next interval. Go decides once per beat whether the check is due, collects
 // every node, and sets the timestamp when all are done.
 //
+// Deviation (decision 2026-12-31): a node with more failed than successful connections is skipped,
+// except when the check is due. Over HTTP Java's counters never get there (see httpproxy.Factory),
+// so it tries every node at each beat; without the exception, a node that is back could stay
+// skipped.
+//
 // Java: Heart.updateMetricsForClusters
 func (h *Heart) updateMetricsForClusters(ctx context.Context, clusterFacade ClusterFacade, clusters []core.Cluster) {
-	interval := time.Duration(h.appCtx.Config.PercentRepairedCheckIntervalMinutes) * time.Minute
-	percentRepairedDue := h.canPerformBeat(&h.lastPercentRepairedBeat, interval.Milliseconds())
+	percentRepairedDue := h.percentRepairedDue()
 	var clustersWG sync.WaitGroup
 	for _, cluster := range clusters {
 		if cluster.State != core.ClusterStateActive {
@@ -175,16 +239,17 @@ func (h *Heart) updateMetricsForClusters(ctx context.Context, clusterFacade Clus
 			}
 			var nodesWG sync.WaitGroup
 			for _, hostname := range liveNodes {
-				if h.appCtx.ManagementConnectionFactory.GetHostConnectionCounters().GetSuccessfulConnections(hostname) < 0 {
+				if !percentRepairedDue &&
+					h.appCtx.ManagementConnectionFactory.GetHostConnectionCounters().GetSuccessfulConnections(hostname) < 0 {
 					continue
 				}
 				node := core.Node{ClusterName: cluster.Name, Hostname: hostname}
 				nodesWG.Go(func() {
-					// dropped: distributed-only (updateMetricsForNode when distributed and collocated)
-					if !percentRepairedDue {
-						return
+					err := h.updateMetricsForNode(ctx, node)
+					if err == nil && percentRepairedDue {
+						err = h.updatePercentRepairedForNode(ctx, node, cluster)
 					}
-					if err := h.updatePercentRepairedForNode(ctx, node, cluster); err != nil {
+					if err != nil {
 						logging.For(heartLogger).Error(fmt.Sprintf("Couldn't extract metrics for node %s in cluster %s",
 							node.Hostname, cluster.Name), "error", err)
 					}
@@ -197,6 +262,18 @@ func (h *Heart) updateMetricsForClusters(ctx context.Context, clusterFacade Clus
 	if percentRepairedDue {
 		h.lastPercentRepairedBeat.Store(h.appCtx.Clock.Now().UnixMilli())
 	}
+}
+
+// updateMetricsForNode stores node's compactions for the instances that cannot reach it, if there may
+// be any.
+//
+// Java: Heart.updateMetricsForNode
+func (h *Heart) updateMetricsForNode(ctx context.Context, node core.Node) error {
+	distributed, ok := storage.AsDistributed(h.appCtx.Storage)
+	if !ok || !h.isDistributedAndCollocated() {
+		return nil
+	}
+	return h.metricsService.GrabAndStoreCompactionStats(ctx, distributed, node)
 }
 
 // updatePercentRepairedForNode stores node's percent-repaired metrics for each incremental
@@ -227,4 +304,9 @@ func (h *Heart) updatePercentRepairedForNode(ctx context.Context, node core.Node
 // Java: Heart.canPerformBeat
 func (h *Heart) canPerformBeat(lastBeat *atomic.Int64, interval int64) bool {
 	return lastBeat.Load()+interval <= h.appCtx.Clock.Now().UnixMilli()
+}
+
+// Java: Heart.isDistributedAndCollocated
+func (h *Heart) isDistributedAndCollocated() bool {
+	return h.appCtx.IsDistributed.Load() && h.appCtx.Config.DatacenterAvailability.IsInCollocatedMode()
 }

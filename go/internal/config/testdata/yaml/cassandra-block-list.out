@@ -1,0 +1,5 @@
+ERROR
+cassandra-block-list.yml has an error:
+  * Failed to parse configuration at: cassandra; Could not resolve type id '1' as a subtype of `io.dropwizard.cassandra.CassandraFactory`: known type ids = [basic] (for POJO property 'cassandra')
+ at [Source: UNKNOWN; byte offset: #UNKNOWN] (through reference chain: io.cassandrareaper.ReaperApplicationConfiguration["cassandra"])
+

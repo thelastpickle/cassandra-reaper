@@ -47,9 +47,8 @@ func TestNewHTTPClient_timeouts(t *testing.T) {
 	}
 }
 
-// The datacenter is recorded while the counter is positive after the increment: a counter at -1
-// is 0 after a success, and is not positive.
-func TestConnectAny_counterAtZeroRecordsNoDatacenter(t *testing.T) {
+// A node that answers makes its datacenter accessible, whatever failed before.
+func TestConnectAny_counterAtZeroRecordsDatacenter(t *testing.T) {
 	f := NewFactory(t.Context(), config.HTTPManagement{}, newFactoryRegistry())
 	f.counters.DecrementSuccessfulConnections("a")
 	f.connect = func(context.Context, core.Node) (management.CassandraManagementProxy, error) {
@@ -61,8 +60,8 @@ func TestConnectAny_counterAtZeroRecordsNoDatacenter(t *testing.T) {
 	if c := f.counters.GetSuccessfulConnections("a"); c != 0 {
 		t.Fatalf("counter = %d, want 0", c)
 	}
-	if dcs := f.GetAccessibleDatacenters(); len(dcs) != 0 {
-		t.Errorf("datacenters = %v, want none", dcs)
+	if dcs := f.GetAccessibleDatacenters(); !slices.Equal(dcs, []string{"dc-a"}) {
+		t.Errorf("datacenters = %v, want [dc-a]", dcs)
 	}
 }
 

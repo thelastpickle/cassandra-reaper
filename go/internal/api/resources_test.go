@@ -26,6 +26,7 @@ type resourceEnv struct {
 	app    *service.AppContext
 	facade *enginetest.FakeClusterFacade
 	clock  *testutil.FakeClock
+	store  *storage.Storage // app.Storage, concrete for WithFaults
 }
 
 // newResourceServer builds a resourceEnv; each opt may change the Options (e.g. Auth) before New.
@@ -55,7 +56,7 @@ func newResourceServer(t *testing.T, opts ...func(*Options)) *resourceEnv {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &resourceEnv{server: s, app: app, facade: facade, clock: clock}
+	return &resourceEnv{server: s, app: app, facade: facade, clock: clock, store: store}
 }
 
 // do sends a request with an optional body through the app handler.

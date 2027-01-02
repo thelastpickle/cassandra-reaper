@@ -76,6 +76,10 @@ jobs:
     name: Race repetition
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    # The Cassandra node of the storage tests (make cassandra-up).
+    env:
+      REAPER_TEST_CASSANDRA: 127.0.0.1:9042
+      REAPER_TEST_CASSANDRA_TLS: 127.0.0.1:9142
     defaults:
       run:
         working-directory: go
@@ -88,6 +92,9 @@ jobs:
         with:
           go-version-file: go/go.mod
           cache-dependency-path: go/go.mod
+
+      - name: Start Cassandra
+        run: make cassandra-up
 
       - name: Every test several times with the race detector
         run: make race-repeat
@@ -107,6 +114,11 @@ jobs:
           - internal/service
           - internal/storage
           - internal/management/httpproxy
+    # The Cassandra node (make cassandra-up), only for internal/storage (Cassandra storage lives under
+    # it): without it those mutants count as not covered.
+    env:
+      REAPER_TEST_CASSANDRA: ${{ matrix.pkg == 'internal/storage' && '127.0.0.1:9042' || '' }}
+      REAPER_TEST_CASSANDRA_TLS: ${{ matrix.pkg == 'internal/storage' && '127.0.0.1:9142' || '' }}
     defaults:
       run:
         working-directory: go
@@ -131,6 +143,10 @@ jobs:
         run: |
           sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc
           df -h /
+
+      - name: Start Cassandra
+        if: matrix.pkg == 'internal/storage'
+        run: make cassandra-up
 
       # A pull request only tests the mutants on the lines it changes.
       - name: Mutation testing

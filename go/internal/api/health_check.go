@@ -29,12 +29,14 @@ type wallClock struct{}
 
 func (wallClock) Now() time.Time { return time.Now() }
 
-// HealthStorage is what the health check reads; *storage.Storage satisfies it.
+// HealthStorage is what the health check reads; every storage.Store satisfies it.
 type HealthStorage interface {
 	IsStorageConnected() bool
 	ClusterDao() storage.ClusterDAO
 	RepairScheduleDao() storage.RepairScheduleDAO
 }
+
+var _ HealthStorage = storage.Store(nil)
 
 // HealthResult is a health check result.
 //

@@ -1,0 +1,4 @@
+ERROR
+cassandra-at-ec2-unknown.yml has an error:
+  * Unrecognized field at: cassandra.addressTranslator.fooBar
+

@@ -1,0 +1,23 @@
+# probe: activateQueryLogger, enableConcurrentMigrations, enforcedLocalNode, enforcedLocalClusterName, enforcedLocalDatacenter
+hangingRepairTimeoutMins: 30
+incrementalRepair: false
+repairIntensity: 0.9
+repairParallelism: DATACENTER_AWARE
+repairRunThreadCount: 15
+storageType: cassandra
+activateQueryLogger: true
+enableConcurrentMigrations: false
+enforcedLocalNode: n1
+enforcedLocalClusterName: c1
+enforcedLocalDatacenter: dc1
+cassandra:
+  type: basic
+  sessionName: s
+  sessionKeyspaceName: reaper_db
+  contactPoints: [{host: h1, port: 9042}, {host: h2, port: 9043}]
+  loadBalancingPolicy: {type: default, localDataCenter: dc1}
+  retryPolicy: {type: default}
+  schemaOptions: {agreementIntervalMilliseconds: 2000, agreementTimeoutSeconds: 20, agreementWarnOnFailure: false}
+  requestOptionsFactory: {requestTimeout: 10s, requestDefaultIdempotence: true}
+  authProvider: {type: plain-text, username: u, password: p}
+  ssl: {type: jdk}

@@ -1,0 +1,17 @@
+# probe: getCassandraFactory()@class, getCassandraFactory().sessionName, getCassandraFactory().sessionKeyspaceName, getCassandraFactory().contactPoints[0].host, getCassandraFactory().contactPoints[0].port, getCassandraFactory().contactPoints[1].host, getCassandraFactory().contactPoints[1].port, getCassandraFactory().contactPoints[2].host, getCassandraFactory().loadBalancingPolicy@class, getCassandraFactory().loadBalancingPolicy.localDataCenter, getCassandraFactory().retryPolicy@class, getCassandraFactory().schemaOptions.agreementIntervalMilliseconds, getCassandraFactory().schemaOptions.agreementTimeoutSeconds, getCassandraFactory().schemaOptions.agreementWarnOnFailure, getCassandraFactory().requestOptionsFactory.requestTimeout, getCassandraFactory().requestOptionsFactory.requestDefaultIdempotence, getCassandraFactory().authProvider@class, getCassandraFactory().authProvider.username, getCassandraFactory().authProvider.password, getCassandraFactory().ssl@class, getCassandraFactory().addressTranslator@class
+hangingRepairTimeoutMins: 30
+incrementalRepair: false
+repairIntensity: 0.9
+repairParallelism: DATACENTER_AWARE
+repairRunThreadCount: 15
+storageType: cassandra
+cassandra:
+  type: basic
+  sessionName: s
+  sessionKeyspaceName: reaper_db
+  contactPoints: [{host: h1, port: 9042}, {host: h2, port: 9043}]
+  loadBalancingPolicy: {type: default, localDataCenter: dc1}
+  retryPolicy: {type: default}
+  schemaOptions: {agreementIntervalMilliseconds: 2000, agreementTimeoutSeconds: 20, agreementWarnOnFailure: false}
+  authProvider: {type: plain-text, username: u, password: p}
+  ssl: {type: jdk}

@@ -1,0 +1,12 @@
+# probe: getCassandraFactory().loadBalancingPolicy@class, getCassandraFactory().loadBalancingPolicy.localDataCenter, getCassandraFactory().loadBalancingPolicy.slowAvoidance, getCassandraFactory().loadBalancingPolicy.dataCenterFailoverAllowLocalConsistencyLevels, getCassandraFactory().loadBalancingPolicy.dcFailoverMaxNodesPerRemoteDc
+hangingRepairTimeoutMins: 30
+incrementalRepair: false
+repairIntensity: 0.9
+repairParallelism: DATACENTER_AWARE
+repairRunThreadCount: 15
+storageType: cassandra
+cassandra:
+  type: basic
+  loadBalancingPolicy: {type: default, dcFailoverMaxNodesPerRemoteDc: 2}
+  sessionKeyspaceName: reaper_db
+  contactPoints: [{host: 127.0.0.1, port: 9042}]
