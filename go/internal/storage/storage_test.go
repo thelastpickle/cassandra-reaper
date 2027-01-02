@@ -310,7 +310,7 @@ func TestStorage_noDeadlockUnderLoad(t *testing.T) {
 					switch g % 4 {
 					case 0:
 						if s.LockRunningRepairsForNodes(sd.run.ID, seg.ID, reps) {
-							s.RenewRunningRepairsForNodes(sd.run.ID, seg.ID, reps)
+							_, _ = s.RenewRunningRepairsForNodes(ctx, sd.run.ID, seg.ID, reps)
 							s.ReleaseRunningRepairsForNodes(sd.run.ID, seg.ID, reps)
 						}
 					case 1:

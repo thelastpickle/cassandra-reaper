@@ -138,8 +138,8 @@ func (s *Storage) LockRunningRepairsForNodes(runID, segmentID core.UUID, replica
 // unexpired lock of runID.
 //
 // Java: MemoryStorageFacade.renewRunningRepairsForNodes
-func (s *Storage) RenewRunningRepairsForNodes(runID, segmentID core.UUID, replicas []string) bool {
-	return s.locks.RenewRunningRepairsForNodes(runID, segmentID, replicas)
+func (s *Storage) RenewRunningRepairsForNodes(_ context.Context, runID, segmentID core.UUID, replicas []string) (bool, error) {
+	return s.locks.RenewRunningRepairsForNodes(runID, segmentID, replicas), nil
 }
 
 // ReleaseRunningRepairsForNodes releases the locks of replicas. It always returns true.

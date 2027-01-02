@@ -8,7 +8,8 @@ package cassandra
 // (MemoryStorageFacade.clearDatabase)      | Storage.ClearDatabase         | Java has none on Cassandra: it empties the counterparts of the tables that SQLite's empties.
 // getClusterDao, getRepairUnitDao, getRepairRunDao, getRepairScheduleDao, getRepairSegmentDao | storage.DAOs |
 // getOperationsDao                         | Storage.OperationsDao         |
-// lockRunningRepairsForNodes, renewRunningRepairsForNodes, releaseRunningRepairsForNodes | the same | An error is logged and gives false (storage.Store; Java throws).
+// lockRunningRepairsForNodes, releaseRunningRepairsForNodes | the same | An error is logged and gives false (storage.Store; Java throws).
+// renewRunningRepairsForNodes              | ConcurrencyDAO, embedded      | Returns the error, as Java throws: the locks may still be held.
 // takeLead … getLockedSegmentsForRun, saveHeartbeat, countRunningReapers, getRunningReapers | ConcurrencyDAO, embedded |
 // getNextFreeSegmentsForRanges             | the same                      |
 // getPercentRepairedMetrics, storePercentRepairedMetric | MetricsDAO, embedded |
@@ -130,13 +131,6 @@ func (s *Storage) setLocks(action string, call func(context.Context, core.UUID, 
 // Java: CassandraStorageFacade.lockRunningRepairsForNodes
 func (s *Storage) LockRunningRepairsForNodes(runID, segmentID core.UUID, nodes []string) bool {
 	return s.setLocks("lock", s.concurrency.LockRunningRepairsForNodes, runID, segmentID, nodes)
-}
-
-// RenewRunningRepairsForNodes keeps the locks of nodes; false unless this instance has them all.
-//
-// Java: CassandraStorageFacade.renewRunningRepairsForNodes
-func (s *Storage) RenewRunningRepairsForNodes(runID, segmentID core.UUID, nodes []string) bool {
-	return s.setLocks("renew the locks of", s.concurrency.RenewRunningRepairsForNodes, runID, segmentID, nodes)
 }
 
 // ReleaseRunningRepairsForNodes releases the locks of nodes; false unless this instance has them all.

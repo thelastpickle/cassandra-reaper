@@ -110,12 +110,12 @@ func TestServer_cassandraHeartbeatFails(t *testing.T) {
 	}
 }
 
-// A distributed instance resumes the runs again and again, and logs a failure; one that is alone does
-// not.
+// A distributed instance resumes the runs again and again, and logs a failure; one that is alone
+// only looks for segments that lost their lead.
 //
 // Java: ReaperApplication.scheduleRepairManager
 func TestServer_cassandraResumesRuns(t *testing.T) {
-	const failed = "Couldn't resume running repair runs"
+	const failed, orphansFailed = "Couldn't resume running repair runs", "Couldn't abort the segments that lost their lead"
 	start := func(keyspace, mode string, period time.Duration) *started {
 		path := rewriteFile(t, cassandraConfigFile(t, keyspace), "datacenterAvailability: ALL", "datacenterAvailability: "+mode)
 		return startServerDeps(t, path, nil, appDeps{resumePeriod: period})
@@ -125,7 +125,7 @@ func TestServer_cassandraResumesRuns(t *testing.T) {
 		if code, body, _ := do(t, "PUT", s.app+"/cluster/testcluster?seedHost="+seed, nil); code != 201 {
 			t.Fatalf("PUT /cluster = %d %s, want 201", code, body)
 		}
-		if strings.Contains(s.out.String(), failed) {
+		if log := s.out.String(); strings.Contains(log, failed) || strings.Contains(log, orphansFailed) {
 			t.Errorf("resuming fails: %s", s.out)
 		}
 		if err := cassandratest.Session(t).Query("DROP TABLE " + keyspace + ".repair_run_by_cluster_v2").Exec(); err != nil {
@@ -152,6 +152,7 @@ func TestServer_cassandraResumesRuns(t *testing.T) {
 		if strings.Contains(each.out.String(), failed) {
 			t.Error("an instance that is alone resumes the runs")
 		}
+		waitForLog(t, each.out, orphansFailed, 2) // it looks for them, though
 	})
 }
 

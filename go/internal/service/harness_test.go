@@ -152,10 +152,11 @@ type fakeDistributed struct {
 	storeErr   error
 	operations []string // cluster, type, host and JSON of each StoreOperations
 
-	leads     map[core.UUID]bool // the leads that an instance has: true for this one
-	leadErr   error              // answer of every lead call
-	leadCalls []string           // name and id of each lead call but GetLeaders
-	onLeaders func()             // called before the leads or locks are listed
+	leads     map[core.UUID]bool   // the leads that an instance has: true for this one
+	leadErr   error                // answer of every lead call
+	leadCalls []string             // name and id of each lead call but GetLeaders
+	onLeaders func()               // called before the leads or locks are listed
+	onRenew   func() (bool, error) // what a renewal of the lead or the locks gives instead, unless true
 }
 
 // distribute makes ctx's storage a fakeDistributed that counts reapers instances.
@@ -220,12 +221,26 @@ func (f *fakeDistributed) TakeLead(_ context.Context, id core.UUID) (bool, error
 }
 
 func (f *fakeDistributed) RenewLead(_ context.Context, id core.UUID) (bool, error) {
+	if f.onRenew != nil {
+		if ok, err := f.onRenew(); !ok {
+			return false, err
+		}
+	}
 	return f.lead("renew", id, func(mine, _ bool) bool { return mine }, func() {})
 }
 
 func (f *fakeDistributed) ReleaseLead(_ context.Context, id core.UUID) error {
 	_, err := f.lead("release", id, func(mine, _ bool) bool { return mine }, func() { delete(f.leads, id) })
 	return err
+}
+
+func (f *fakeDistributed) RenewRunningRepairsForNodes(ctx context.Context, runID, segmentID core.UUID, replicas []string) (bool, error) {
+	if f.onRenew != nil {
+		if ok, err := f.onRenew(); !ok {
+			return false, err
+		}
+	}
+	return f.Store.RenewRunningRepairsForNodes(ctx, runID, segmentID, replicas)
 }
 
 func (f *fakeDistributed) GetLockedSegmentsForRun(ctx context.Context, runID core.UUID) ([]core.UUID, error) {

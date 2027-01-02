@@ -29,7 +29,8 @@ type Store interface {
 	// Java: IStorageDao.lockRunningRepairsForNodes
 	LockRunningRepairsForNodes(runID, segmentID core.UUID, replicas []string) bool
 	// Java: IStorageDao.renewRunningRepairsForNodes
-	RenewRunningRepairsForNodes(runID, segmentID core.UUID, replicas []string) bool
+	// An error is not "lost": the locks may still be held, and renewed by the next call.
+	RenewRunningRepairsForNodes(ctx context.Context, runID, segmentID core.UUID, replicas []string) (bool, error)
 	// Java: IStorageDao.releaseRunningRepairsForNodes
 	ReleaseRunningRepairsForNodes(runID, segmentID core.UUID, replicas []string) bool
 	// Java: IStorageDao.getLockedSegmentsForRun

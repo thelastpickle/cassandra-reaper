@@ -122,7 +122,7 @@ the JMX keys when `httpManagement.enabled` is true, and, with Cassandra storage,
 | `repairThreadCount` | Integer | 1 | — | supported | the thread count of a repair unit when `POST /repair_run` or `POST /repair_schedule` omits `repairThreadCount`, and of auto-scheduled units. `~` is 1. As in Java, an existing unit for the same keyspace, tables, nodes and datacenters is reused with its own count |
 | `maxParallelRepairs` | Integer (int setter) | 2 | `REAPER_MAX_PARALLEL_REPAIRS` | supported | |
 | `hangingRepairTimeoutMins` | Integer, `@NotNull` | required | `REAPER_HANGING_REPAIR_TIMEOUT_MINS` | supported | `~` is 0 |
-| `storageType` | String, `@NotEmpty` | required | `REAPER_STORAGE_TYPE` | supported | `memory`, `sqlite` and `cassandra`, in any case (Java's `equalsIgnoreCase`). Any other value is refused by Validate. With `cassandra`, run a single Reaper instance for now (see the release notes) |
+| `storageType` | String, `@NotEmpty` | required | `REAPER_STORAGE_TYPE` | supported | `memory`, `sqlite` and `cassandra`, in any case (Java's `equalsIgnoreCase`). Any other value is refused by Validate. With `cassandra`, several instances can share the work (see the README) |
 | `persistenceStoragePath` | String | null | `REAPER_MEMORY_STORAGE_DIRECTORY` | supported | required for SQLite storage |
 | `enableCrossOrigin` | String | null | `REAPER_ENABLE_CROSS_ORIGIN` | supported | on only when it is `true` in any case |
 | `enableDynamicSeedList` | Boolean | true | `REAPER_ENABLE_DYNAMIC_SEED_LIST` | supported | `~` is false |

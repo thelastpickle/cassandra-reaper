@@ -66,8 +66,11 @@ func TestStorage(t *testing.T) {
 		if !a.LockRunningRepairsForNodes(run, segment, nodes) || b.LockRunningRepairsForNodes(run, segment, nodes) {
 			t.Error("a does not have the locks to itself")
 		}
-		if !a.RenewRunningRepairsForNodes(run, segment, nodes) || b.RenewRunningRepairsForNodes(run, segment, nodes) {
-			t.Error("not a renews the locks")
+		if ok, err := a.RenewRunningRepairsForNodes(ctx, run, segment, nodes); err != nil || !ok {
+			t.Errorf("a renews the locks: %v, %v; want true", ok, err)
+		}
+		if ok, err := b.RenewRunningRepairsForNodes(ctx, run, segment, nodes); err != nil || ok {
+			t.Errorf("b renews a's locks: %v, %v; want false", ok, err)
 		}
 		if got, err := b.GetLockedSegmentsForRun(ctx, run); err != nil || !reflect.DeepEqual(got, []core.UUID{segment}) {
 			t.Errorf("GetLockedSegmentsForRun = %v, %v", got, err)
@@ -210,7 +213,7 @@ func closeStorage(ctx context.Context, t *testing.T, a, b *Storage) {
 
 	run, segment := core.NewTimeUUID(), core.NewTimeUUID()
 	for name, call := range map[string]func(core.UUID, core.UUID, []string) bool{"lock": a.LockRunningRepairsForNodes,
-		"renew": a.RenewRunningRepairsForNodes, "release": a.ReleaseRunningRepairsForNodes} {
+		"release": a.ReleaseRunningRepairsForNodes} {
 		log.Reset()
 		if call(run, segment, []string{"n1"}) {
 			t.Errorf("%s: true without a session", name)
@@ -218,6 +221,9 @@ func closeStorage(ctx context.Context, t *testing.T, a, b *Storage) {
 		if text := log.String(); !strings.Contains(text, "level=ERROR") || !strings.Contains(text, run.String()) {
 			t.Errorf("%s: logged %q", name, text)
 		}
+	}
+	if ok, err := a.RenewRunningRepairsForNodes(ctx, run, segment, []string{"n1"}); err == nil || ok {
+		t.Errorf("renew without a session: %v, %v; want an error, which is not \"lost\"", ok, err)
 	}
 	if _, err := a.GetLockedSegmentsForRun(ctx, run); err == nil {
 		t.Error("GetLockedSegmentsForRun answers without a session")

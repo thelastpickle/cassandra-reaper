@@ -314,7 +314,8 @@ func (a *app) openStorage(clock service.Clock) (storage.Store, error) {
 }
 
 // resumeLoop, while this instance is distributed, takes part in the runs that others started and takes
-// over what an instance that died left behind, resumePeriod after the last time, until ctx ends.
+// over what an instance that died left behind, resumePeriod after the last time, until ctx ends. One that
+// is alone on Cassandra storage only looks for segments that lost their lead.
 //
 // Java: ReaperApplication.scheduleRepairManager
 func (a *app) resumeLoop(ctx context.Context) {
@@ -325,6 +326,9 @@ func (a *app) resumeLoop(ctx context.Context) {
 		case <-time.After(cmp.Or(a.deps.resumePeriod, resumePeriod)):
 		}
 		if !a.appCtx.IsDistributed.Load() {
+			if err := a.repairManager.AbortOrphanedSegments(ctx); err != nil && ctx.Err() == nil {
+				a.logger.Error("Couldn't abort the segments that lost their lead", "error", err)
+			}
 			continue
 		}
 		if err := a.repairManager.ResumeRunningRepairRuns(ctx); err != nil && ctx.Err() == nil {

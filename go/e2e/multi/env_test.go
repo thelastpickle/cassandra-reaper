@@ -234,8 +234,8 @@ var expected = []*regexp.Regexp{
 	regexp.MustCompile(`received (START|SUCCESS|COMPLETE) on unstarted segment`),
 	regexp.MustCompile(`Failed to (read|postpone) segment \S+ *\n\s*No value present`),
 	regexp.MustCompile(`segment \S+ of repair run \S+: no repair unit`),
-	// Cassandra, under load, could not tell whether a lock was renewed. As in Java, such a statement
-	// is not sent again: the segment is stopped, postponed and repaired later.
+	// Cassandra, under load, could not tell whether a lock was renewed. The runner keeps its locks and
+	// tries again; only when that goes on until they end is the repair cancelled and the segment postponed.
 	regexp.MustCompile(`the nodes of segment \S+ of repair run \S+: CAS operation result is unknown`),
 }
 

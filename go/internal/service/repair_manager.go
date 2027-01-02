@@ -68,11 +68,13 @@ type RepairManager struct {
 	// ctx is what every goroutine runs under; Close cancels it.
 	ctx    context.Context
 	cancel context.CancelFunc
-	// mu guards closed and timers, and orders wg.Add before Close's wg.Wait.
+	// mu guards closed, timers and running, and orders wg.Add before Close's wg.Wait.
 	mu     sync.Mutex
 	closed bool
 	timers map[*time.Timer]struct{}
-	wg     sync.WaitGroup
+	// running counts the runners of each segment that submitSegment started and that have not returned.
+	running map[core.UUID]int
+	wg      sync.WaitGroup
 	// closeTimeout bounds Close's wait; waitOnce starts the one goroutine that closes waitDone
 	// when wg is done.
 	closeTimeout time.Duration
@@ -100,6 +102,7 @@ func NewRepairManager(appCtx *AppContext, clusterFacade ClusterFacade, retryDela
 		ctx:                ctx,
 		cancel:             cancel,
 		timers:             map[*time.Timer]struct{}{},
+		running:            map[core.UUID]int{},
 		closeTimeout:       defaultRepairManagerCloseTimeout,
 		waitDone:           make(chan struct{}),
 	}
@@ -167,11 +170,26 @@ func (m *RepairManager) submitSegment(runner *SegmentRunner) (<-chan struct{}, e
 		return nil, ErrRepairManagerClosed
 	}
 	done := make(chan struct{})
+	m.running[runner.segmentID]++
 	m.startTrackedLocked(func(ctx context.Context) {
 		defer close(done)
+		defer func() {
+			m.mu.Lock()
+			defer m.mu.Unlock()
+			if m.running[runner.segmentID]--; m.running[runner.segmentID] == 0 {
+				delete(m.running, runner.segmentID)
+			}
+		}()
 		runner.Run(ctx)
 	})
 	return done, nil
+}
+
+// runsHere reports whether a runner of this instance has the segment.
+func (m *RepairManager) runsHere(segmentID core.UUID) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.running[segmentID] > 0
 }
 
 // onSegmentDone runs callback in a goroutine Close waits for, once done closes: Java's
@@ -264,6 +282,23 @@ func (m *RepairManager) ResumeRunningRepairRuns(ctx context.Context) error {
 		return core.WrapReaperError(err) // Java: catch (RuntimeException e) → ReaperException
 	}
 	return err
+}
+
+// AbortOrphanedSegments puts the segments of the running runs that no instance has the lead of back to
+// NOT_STARTED. It is the part of ResumeRunningRepairRuns that an instance which is alone needs too: it
+// may lose a lead while the storage is away, and then may not write to the segment any more. On storage
+// that is not shared it does nothing.
+//
+// Deviation: Java, alone, leaves such a segment RUNNING until it is restarted.
+func (m *RepairManager) AbortOrphanedSegments(ctx context.Context) error {
+	if _, ok := storage.AsDistributed(m.appCtx.Storage); !ok {
+		return nil
+	}
+	runs, err := m.repairRunDao.GetRepairRunsWithState(ctx, core.RunStateRunning)
+	if err != nil {
+		return err
+	}
+	return m.abortAllRunningSegmentsWithNoLeader(ctx, runs)
 }
 
 // runningAndStartedSegments returns the RUNNING then the STARTED segments of run.
@@ -413,12 +448,14 @@ func (m *RepairManager) releaseLead(ctx context.Context, leaderElectionID core.U
 //
 // Deviation: it reads them again, and leaves out those that ended or started anew in between, as
 // whoever ran them gave its lead up. Java aborts them: a repaired segment is then repaired again, or
-// is NOT_STARTED in a run that is DONE.
+// is NOT_STARTED in a run that is DONE. It also leaves out those that a runner of this instance still
+// has: that one finds out that it lost its lead, and cancels its repair. If the segment were started anew
+// before, under this instance's id again, it would not.
 func (m *RepairManager) orphanedSegments(ctx context.Context, segments []core.RepairSegment,
 	hasLeader func(core.RepairSegment) bool) ([]core.RepairSegment, error) {
 	var orphaned []core.RepairSegment
 	for _, segment := range segments {
-		if hasLeader(segment) {
+		if hasLeader(segment) || m.runsHere(segment.ID) {
 			continue
 		}
 		now, ok, err := m.appCtx.Storage.RepairSegmentDao().GetRepairSegment(ctx, segment.RunID, segment.ID)

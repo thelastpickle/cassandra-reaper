@@ -41,6 +41,9 @@
   Reaper does not reach, whatever `nodes` and `datacenters` say. Use subrange incremental repair.
 - An instance updates a segment only while it has the locks of the segment's nodes. Java checks so in
   its packages, not in its Docker image.
+- A renewal of those locks that fails is tried again for as long as they hold. An instance that loses
+  them, or can't reach the storage, cancels the repairs on the segment's coordinator, and the segment is
+  repaired again. Unlike Java, an instance that runs alone finds such a segment without a restart.
 - Go Reaper opens the keyspace of Java Reaper 4.2.6 to 5.2.1 (schema version 34) as it is, and Java
   Reaper can take it back. An empty keyspace is initialised. An older one is refused: start the
   latest Java Reaper on it first. The storage cluster needs Cassandra 4.0 or later.
