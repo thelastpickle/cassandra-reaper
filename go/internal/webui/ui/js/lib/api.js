@@ -31,12 +31,14 @@ export async function api(method, path, opts = {}) {
     headers['Content-Type'] = 'application/json';
     body = JSON.stringify(opts.json);
   }
+  // onStatus gets the status of a successful call, where 201 and 204 mean different things.
   const res = await fetch(url(path) + query(opts.query), { method, headers, body });
   if (res.status === 401) {
     toLogin();
     throw new ApiError(401, await res.text());
   }
   if (!res.ok) throw new ApiError(res.status, await res.text());
+  if (opts.onStatus) opts.onStatus(res.status);
   if (res.status === 204) return null;
   const text = await res.text();
   if (!text) return null;

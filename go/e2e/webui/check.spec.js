@@ -35,7 +35,7 @@ async function login(page) {
   await page.fill('#in_password', PASSWORD);
   await Promise.all([
     page.waitForURL(u => !String(u).includes('login.html'), { timeout: 15000 }).catch(() => {}),
-    page.click('button:has-text("Login")'),
+    page.click('button[type=submit]'),
   ]);
 }
 
@@ -99,7 +99,7 @@ async function main() {
 
     await page.goto(BASE + '/webui/login.html?next=https%3A%2F%2Fevil.example');
     await login(page);
-    check('login ignores an unsafe next', page.url().endsWith('#/clusters') && page.url().startsWith(BASE), page.url());
+    check('login ignores an unsafe next', page.url().endsWith('#/overview') && page.url().startsWith(BASE), page.url());
 
     // A token that turns invalid mid-session: the next polled API call answers 401 and the
     // client sends the user to login exactly once, keeping the route. Then log in again.
@@ -118,8 +118,16 @@ async function main() {
 
   // /webui without the trailing slash renders the UI (logged in when auth is on).
   await page.goto(`${BASE}/webui`);
-  await page.locator('nav.sidebar').first().waitFor({ timeout: 15000 }).catch(() => {});
-  check('/webui renders the UI', (await page.locator('nav.sidebar').count()) > 0, page.url());
+  await page.locator('nav.nav').first().waitFor({ timeout: 15000 }).catch(() => {});
+  check('/webui renders the UI', (await page.locator('nav.nav').count()) > 0, page.url());
+
+  // Overview: the start page, with a timeline row for the schedule.
+  await page.goto(`${BASE}/webui/index.html#/overview`);
+  const tlRow = page.locator('.tl-row', { hasText: LIST_TEXT });
+  await tlRow.first().waitFor({ timeout: 15000 }).catch(() => {});
+  check(`overview shows the ${LIST_TEXT} schedule and a headline`, (await tlRow.count()) > 0
+    && /(attention|on schedule)/.test(await page.locator('h1').innerText()), await page.locator('h1').innerText());
+  await shot('overview');
 
   // Cluster list.
   await page.goto(`${BASE}/webui/index.html?currentCluster=${CLUSTER}`);
@@ -130,16 +138,28 @@ async function main() {
   await page.waitForTimeout(1500); // the node status loads after the list
   await shot('clusters');
 
-  const sidebar = page.locator('nav.sidebar');
-  check('sidebar is rendered', (await sidebar.locator('a:has-text("Repairs")').count()) > 0);
-  const snapshots = await sidebar.locator('a:has-text("Snapshots")').count();
-  const diag = await sidebar.locator('a:has-text("Live Diagnostic")').count();
-  check('sidebar has no Snapshots and no Live Diagnostic', snapshots === 0 && diag === 0, `snapshots=${snapshots} diag=${diag}`);
+  const nav = page.locator('nav.nav');
+  check('navigation is rendered', (await nav.locator('a:has-text("Repairs")').count()) > 0);
+  const snapshots = await nav.locator('a:has-text("Snapshots")').count();
+  const diag = await nav.locator('a:has-text("Live Diagnostic")').count();
+  check('navigation has no Snapshots and no Live Diagnostic', snapshots === 0 && diag === 0, `snapshots=${snapshots} diag=${diag}`);
 
   await page.locator('button:has-text("Add cluster")').first().click({ timeout: 5000 }).catch(() => {});
   const jmx = await page.locator('#in_jmx_port, #in_jmx_username').count();
   const seedField = await page.locator('#in_seed_node').count();
   check('add-cluster form has no JMX fields', seedField === 1 && jmx === 0, `seed=${seedField} jmx=${jmx}`);
+  await page.keyboard.press('Escape');
+
+  // Forgetting a cluster needs its name typed.
+  await page.locator('.cluster-card button.more').first().click({ timeout: 5000 }).catch(() => {});
+  await page.locator('.menu:popover-open button:has-text("Forget cluster")').click({ timeout: 5000 }).catch(() => {});
+  const forget = page.locator('dialog.confirm-dialog[open]');
+  const forgetButton = forget.locator('button[type=submit]');
+  const guarded = await forgetButton.isDisabled({ timeout: 5000 }).catch(() => false);
+  await forget.locator('#in_confirm').fill(CLUSTER, { timeout: 5000 }).catch(() => {});
+  const ready = await forgetButton.isEnabled({ timeout: 5000 }).catch(() => false);
+  check('forget cluster asks for the name', guarded && ready, `guarded=${guarded} ready=${ready}`);
+  await page.keyboard.press('Escape');
 
   // Node popup: the first node button of the cluster's racks.
   const nodeButton = page.locator('button.node').first();
@@ -178,7 +198,7 @@ async function main() {
   await page.waitForLoadState('networkidle');
 
   // Version dialog, opened from the brand.
-  await page.locator('nav.sidebar .brand').click({ timeout: 5000 }).catch(() => {});
+  await page.locator('.topbar .brand').click({ timeout: 5000 }).catch(() => {});
   const versionDialog = page.locator(`dialog[open]:has-text("Version ${VERSION}")`);
   await versionDialog.waitFor({ state: 'visible', timeout: 5000 }).catch(() => {});
   check('version dialog', (await versionDialog.count()) > 0);
@@ -217,15 +237,6 @@ async function main() {
   await page.waitForLoadState('networkidle');
   const runRow = page.locator('table.runs tbody tr', { hasText: LIST_TEXT });
   await runRow.first().waitFor({ timeout: 15000 }).catch(() => {});
-  // A finished run (the operator drop-in's) is listed under "Done", which starts collapsed:
-  // open it, then look again. The row must still be in one of the two sections.
-  if ((await runRow.count()) === 0) {
-    const doneToggle = page.locator('button.section-toggle', { hasText: 'Done' });
-    if ((await doneToggle.getAttribute('aria-expanded', { timeout: 5000 }).catch(() => null)) === 'false') {
-      await doneToggle.click();
-      await runRow.first().waitFor({ timeout: 15000 }).catch(() => {});
-    }
-  }
   const runText = (await runRow.count()) > 0 ? (await runRow.first().innerText()).replace(/\s+/g, ' ') : '';
   check(`repair run list shows the ${LIST_TEXT} entry`, runText.includes(LIST_TEXT) && runText.includes(CLUSTER), runText);
   await shot('repairs');
@@ -234,7 +245,7 @@ async function main() {
   let segHash = '';
   let segRow = '';
   try {
-    await runRow.first().locator('button:has-text("View segments")').click({ timeout: 5000 });
+    await runRow.first().locator('a.row-link').click({ timeout: 5000 });
     await page.waitForSelector('table.segments tbody tr', { timeout: 15000 });
     segHash = new URL(page.url()).hash;
     segRow = (await page.locator('table.segments tbody tr').first().innerText()).replace(/\s+/g, ' ').trim();
@@ -247,7 +258,7 @@ async function main() {
   const listBehind = await page.locator('table.runs').count();
   check('segments modal lists segments over the run list', /^#\/repairs\/.+\/segments/.test(segHash) && segCount > 0 && segRow.length > 0
     && segInModal > 0 && listBehind > 0
-    && /Start token/.test(segHeads) && /(NOT_STARTED|RUNNING|STARTED|DONE)/.test(segRow), `${segHash} rows=${segCount} modal=${segInModal} runs=${listBehind} heads=${segHeads} first=${segRow}`);
+    && /Start token/.test(segHeads) && /(Not started|Running|Done)/.test(segRow), `${segHash} rows=${segCount} modal=${segInModal} runs=${listBehind} heads=${segHeads} first=${segRow}`);
   await shot('segments');
 
   // Sorting, filtering and a segment's details (token ranges with every digit).
@@ -256,7 +267,7 @@ async function main() {
     const modal = page.locator('dialog.segments-dialog');
     await modal.locator('th button:has-text("Start token")').click();
     const sorted = await modal.locator('th[aria-sort="ascending"]').innerText();
-    const firstId = (await modal.locator('table.segments tbody tr').first().locator('td').first().innerText()).trim();
+    const firstId = await modal.locator('table.segments tbody tr td span[title]').first().getAttribute('title');
     await modal.locator('#in_segmentFilter').fill(firstId);
     const filtered = await modal.locator('table.segments tbody tr').count();
     await modal.locator('table.segments tbody tr').first().click();
@@ -310,10 +321,10 @@ async function main() {
     await page.selectOption('#in_repairType', 'incremental');
     await shot('repair-form');
     await page.click('form.repair-form button[type=submit]');
-    const conflict = page.locator('dialog[open]:has-text("Scheduling conflict detected")');
+    const conflict = page.locator('dialog[open]:has-text("Overlaps another repair")');
     await conflict.waitFor({ state: 'visible', timeout: 5000 });
     conflictShown = (await conflict.locator('text=An existing repair unit conflicts').count()) > 0;
-    await conflict.locator('button:has-text("Force")').click();
+    await conflict.locator('button:has-text("Create anyway")').click();
     for (let i = 0; i < 50 && posts.length < 2; i++) await page.waitForTimeout(100);
   } catch (e) {
     console.log(`repair form: ${e.message.split('\n')[0]}`);
@@ -330,7 +341,7 @@ async function main() {
   check("new repair form posts today's parameters", keyspace !== '' && posts.length >= 1 && bad.length === 0,
     bad.length ? bad.join(', ') : first.toString());
   const second = posts[1] || new URLSearchParams();
-  check('repair form conflict offers Force and resubmits with force=true',
+  check('repair form conflict can be overridden and resubmits with force=true',
     conflictShown && second.get('force') === 'true' && second.get('keyspace') === keyspace && second.get('incrementalRepair') === 'true',
     `conflict=${conflictShown} posts=${posts.length} second=${second.toString()}`);
 
@@ -343,7 +354,7 @@ async function main() {
   const schedText = (await schedRow.count()) > 0 ? (await schedRow.first().innerText()).replace(/\s+/g, ' ') : '';
   const schedHeads = (await page.locator('table.schedules th').allInnerTexts()).join(',');
   check(`repair schedule list shows the ${LIST_TEXT} entry`, schedText.includes(LIST_TEXT) && schedText.includes(CLUSTER)
-    && /State,Cluster,Keyspace,Tables,Blacklist,Repair Type,Interval,Next run/.test(schedHeads), `${schedHeads} | ${schedText}`);
+    && /State,Keyspace,Covers,Repeats,Last repair,Next run/.test(schedHeads), `${schedHeads} | ${schedText}`);
   await shot('schedules');
 
   const patches = [];
@@ -354,10 +365,10 @@ async function main() {
     return r.fulfill({ status: 200, json: {} });
   });
   try {
-    await schedRow.first().locator('button:has-text("Edit")').click({ timeout: 5000 });
-    const editDialog = page.locator('dialog[open]:has-text("Edit Schedule")');
+    await schedRow.first().locator('button.more').click({ timeout: 5000 });
+    await page.locator('.menu:popover-open button:has-text("Edit")').click({ timeout: 5000 });
+    const editDialog = page.locator('dialog.schedule-edit[open]');
     await editDialog.waitFor({ state: 'visible', timeout: 5000 });
-    await editDialog.locator('text=Advanced settings').click();
     await editDialog.locator('#in_intensity').fill('0');
     await shot('schedule-edit');
     await editDialog.locator('button:has-text("Save")').click();

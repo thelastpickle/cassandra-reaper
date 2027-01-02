@@ -5,7 +5,7 @@ export function parseHash(hash) {
   const h = hash.replace(/^#/, '');
   const i = h.indexOf('?');
   const path = i < 0 ? h : h.slice(0, i);
-  return { path: path || '/clusters', params: new URLSearchParams(i < 0 ? '' : h.slice(i + 1)) };
+  return { path: path || '/overview', params: new URLSearchParams(i < 0 ? '' : h.slice(i + 1)) };
 }
 
 // hashFor builds '#<path>?<params>', leaving out empty values.

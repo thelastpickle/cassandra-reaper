@@ -1,6 +1,6 @@
-// The app chrome: sidebar (brand, nav, report-a-bug), header (title, cluster selector, theme
-// toggle, logout), the server-down banner and the version dialog.
-import { html, useState } from '../vendor/preact-htm.js';
+// The app chrome: the top bar (brand, navigation, cluster scope, theme, log out), the server-down
+// banner and the About dialog.
+import { html, useEffect, useState } from '../vendor/preact-htm.js';
 import { api } from '../lib/api.js';
 import { usePoll } from '../lib/poll.js';
 import { url } from '../lib/prefix.js';
@@ -8,17 +8,16 @@ import { useRoute, hashFor, navigate } from '../lib/router.js';
 import { getToken, clearToken } from '../lib/session.js';
 import { getTheme, toggleTheme } from '../lib/theme.js';
 import { Dialog } from './dialog.js';
-import {
-  LogoIcon, ClustersIcon, RepairsIcon, SchedulesIcon, SunIcon, MoonIcon, LogoutIcon, BugIcon,
-} from './icons.js';
+import { LogoIcon, SunIcon, MoonIcon } from './icons.js';
 
 const REPO = 'https://github.com/thelastpickle/cassandra-reaper';
 const POLL_MS = 2000;
 
 const NAV = [
-  { id: 'clusters', label: 'Clusters', path: '/clusters', Icon: ClustersIcon },
-  { id: 'repairs', label: 'Repairs', path: '/repairs', Icon: RepairsIcon },
-  { id: 'schedules', label: 'Schedules', path: '/schedules', Icon: SchedulesIcon },
+  { id: 'overview', label: 'Overview', path: '/overview' },
+  { id: 'clusters', label: 'Clusters', path: '/clusters' },
+  { id: 'repairs', label: 'Repairs', path: '/repairs' },
+  { id: 'schedules', label: 'Schedules', path: '/schedules' },
 ];
 
 function meta(name) {
@@ -35,16 +34,17 @@ function bugUrl() {
 function VersionDialog({ open, onClose }) {
   return html`
     <${Dialog} open=${open} title=${'Version ' + (BUILD.version || 'unknown')} onClose=${onClose} className="version-dialog">
-      ${BUILD.sha && html`
-        <h3>Git commit</h3>
-        <p><a href=${`${REPO}/commit/${BUILD.sha}`} target="_blank" rel="noopener noreferrer">${`${REPO}/commit/${BUILD.sha}`}</a></p>`}
-      ${BUILD.date && html`<h3>Build date</h3><p>${BUILD.date}</p>`}
+      <dl class="facts">
+        ${BUILD.sha && html`<div><dt>Git commit</dt><dd><a href=${`${REPO}/commit/${BUILD.sha}`} target="_blank" rel="noopener noreferrer">${BUILD.sha.slice(0, 12)}</a></dd></div>`}
+        ${BUILD.date && html`<div><dt>Build date</dt><dd>${BUILD.date}</dd></div>`}
+      </dl>
+      <p><a href=${bugUrl()} target="_blank" rel="noopener noreferrer">Report a bug</a></p>
     <//>`;
 }
 
 function ServerBanner() {
   const { error } = usePoll(() => api('GET', '/ping'), POLL_MS, []);
-  return error ? html`<div class="banner banner-error" role="alert">Reaper server is not available</div>` : null;
+  return error ? html`<div class="banner" role="alert">Reaper server is not available. This page shows the last data it received and keeps retrying.</div>` : null;
 }
 
 function ClusterSelect({ path, params }) {
@@ -58,22 +58,18 @@ function ClusterSelect({ path, params }) {
     navigate(hashFor(path, next));
   };
   return html`
-    <label class="cluster-select">
-      <span class="muted">Cluster</span>
-      <select value=${current} onChange=${onChange}>
-        <option value="">All clusters</option>
-        ${names.map(n => html`<option key=${n} value=${n}>${n}</option>`)}
-        ${current && !names.includes(current) && html`<option value=${current}>${current}</option>`}
-      </select>
-    </label>`;
+    <select class="cluster-select" aria-label="Cluster" value=${current} onChange=${onChange}>
+      <option value="">All clusters</option>
+      ${names.map(n => html`<option key=${n} value=${n}>${n}</option>`)}
+      ${current && !names.includes(current) && html`<option value=${current}>${current}</option>`}
+    </select>`;
 }
 
 function ThemeToggle() {
   const [theme, setTheme] = useState(getTheme);
-  const other = theme === 'light' ? 'dark' : 'light';
+  const label = `Switch to ${theme === 'light' ? 'dark' : 'light'} theme`;
   return html`
-    <button type="button" class="icon-button theme-toggle" title=${`Switch to ${other} theme`}
-      aria-label=${`Switch to ${other} theme`} onClick=${() => setTheme(toggleTheme())}>
+    <button type="button" class="icon-button theme-toggle" title=${label} aria-label=${label} onClick=${() => setTheme(toggleTheme())}>
       ${theme === 'light' ? html`<${MoonIcon} />` : html`<${SunIcon} />`}
     </button>`;
 }
@@ -88,37 +84,24 @@ export function Shell({ active, children }) {
   const [versionOpen, setVersionOpen] = useState(false);
   const cluster = params.get('currentCluster');
   const keep = cluster ? { currentCluster: cluster } : {};
-  const title = (NAV.find(n => n.id === active) || {}).label || '';
+  useEffect(() => { document.title = `${NAV.find(n => n.id === active).label} - Reaper`; }, [active]);
   return html`
-    <div class="layout">
-      <nav class="sidebar">
-        <button type="button" class="brand" title="Version" onClick=${() => setVersionOpen(true)}>
-          <${LogoIcon} /><span>Reaper</span>${BUILD.version && html`<small>${BUILD.version}</small>`}
-        </button>
-        <ul class="nav">
-          ${NAV.map(n => html`
-            <li key=${n.id}>
-              <a href=${hashFor(n.path, keep)} class=${n.id === active ? 'active' : ''}
-                aria-current=${n.id === active ? 'page' : undefined}><${n.Icon} /> ${n.label}</a>
-            </li>`)}
-        </ul>
-        <div class="sidebar-footer">
-          <a href=${bugUrl()} target="_blank" rel="noopener noreferrer"><${BugIcon} /> Report a bug</a>
-        </div>
+    <header class="topbar">
+      <button type="button" class="brand" title="Version and build" onClick=${() => setVersionOpen(true)}>
+        <${LogoIcon} /><span>Reaper</span>
+      </button>
+      <nav class="nav" aria-label="Main">
+        ${NAV.map(n => html`
+          <a key=${n.id} href=${hashFor(n.path, keep)} class=${n.id === active ? 'active' : ''}
+            aria-current=${n.id === active ? 'page' : undefined}>${n.label}</a>`)}
       </nav>
-      <div class="main">
-        <${ServerBanner} />
-        <header class="topbar">
-          <h1>${title}</h1>
-          <div class="topbar-actions">
-            <${ClusterSelect} path=${path} params=${params} />
-            <${ThemeToggle} />
-            ${getToken() && html`
-              <button type="button" class="button button-ghost logout" onClick=${logout}><${LogoutIcon} /> Logout</button>`}
-          </div>
-        </header>
-        <main class="content">${children}</main>
+      <div class="topbar-actions">
+        <${ClusterSelect} path=${path} params=${params} />
+        <${ThemeToggle} />
+        ${getToken() && html`<button type="button" class="button logout" onClick=${logout}>Log out</button>`}
       </div>
-    </div>
+    </header>
+    <${ServerBanner} />
+    <main class="content">${children}</main>
     <${VersionDialog} open=${versionOpen} onClose=${() => setVersionOpen(false)} />`;
 }

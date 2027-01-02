@@ -118,9 +118,17 @@ The full list, with the reason for each change: [metrics.md](metrics.md).
 ## Web UI
 
 - New UI: a Preact + htm app committed as plain source and
-  embedded in the binary, with one vendored file and no node build. Same pages and API calls,
-  hash routes (`#/clusters`, `#/repairs`, `#/schedules`), dark and light themes. The old page
+  embedded in the binary, with one vendored file and no node build. It uses the same API, with
+  hash routes (`#/overview`, `#/clusters`, `#/repairs`, `#/schedules`), dark and light themes. The old page
   names (`repair.html`, `schedules.html`, ...) redirect to the new routes.
+- It opens on a new **Overview**: failed and overdue repairs and nodes that are down, each with its
+  fix, then a timeline of each schedule's runs, two weeks back and one week ahead.
+- Differences from Java's UI in what buttons do: a new repair starts at once (**Create without
+  starting** keeps the old behaviour); a failed repair has **Retry**; aborting and deleting ask
+  first; deleting an active schedule pauses it, then deletes it; **Forget cluster** asks for the
+  cluster's name, then also deletes its schedules and repair history (Java's UI is refused when it
+  has any).
+- The UI needs a browser from 2024 or later (it uses the popover API).
 - Login and session fixes: the token is read from the `jwtToken` cookie, a 401 from any call
   clears it and sends the user to login once, keeping the route to come back to (only to a route
   of the UI, never to another site), and all redirects honour a URL prefix. With access control
