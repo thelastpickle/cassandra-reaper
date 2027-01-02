@@ -122,7 +122,9 @@ The full list, with the reason for each change: [metrics.md](metrics.md).
   hash routes (`#/overview`, `#/clusters`, `#/repairs`, `#/schedules`), dark and light themes. The old page
   names (`repair.html`, `schedules.html`, ...) redirect to the new routes.
 - It opens on a new **Overview**: failed and overdue repairs and nodes that are down, each with its
-  fix, then a timeline of each schedule's runs, two weeks back and one week ahead.
+  fix, then a timeline of each schedule's runs, two weeks back and one week ahead. The same timeline
+  is under each schedule on the Schedules page. An alert can be dismissed: this is kept in the
+  browser, not on the server, and ends when the problem is solved, so that it shows if it comes back.
 - Differences from Java's UI in what buttons do: a new repair starts at once (**Create without
   starting** keeps the old behaviour); a failed repair has **Retry**; aborting and deleting ask
   first; deleting an active schedule pauses it, then deletes it; **Forget cluster** asks for the

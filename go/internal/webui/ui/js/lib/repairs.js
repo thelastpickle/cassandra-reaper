@@ -74,6 +74,12 @@ export function historyStart(runs, limit) {
   return runs.length < limit ? 0 : Math.min(...runs.filter(r => !ACTIVE.includes(r.state)).map(r => millis(r.creation_time)));
 }
 
+// serverNow is the server's clock when a run carries it: the browser's may be off.
+export function serverNow(runs) {
+  const stamped = (runs || []).find(r => r.current_time);
+  return stamped ? millis(stamped.current_time) : Date.now();
+}
+
 // scheduleHealth judges a schedule by the runs of its repair unit:
 //   running | held    a run is under way, or paused halfway
 //   paused            the schedule is paused

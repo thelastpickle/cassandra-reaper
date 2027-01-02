@@ -129,6 +129,29 @@ async function main() {
     && /(attention|on schedule)/.test(await page.locator('h1').innerText()), await page.locator('h1').innerText());
   await shot('overview');
 
+  // Dismissing an alert: with no schedule, the Overview always has one. It stays dismissed over a
+  // reload, and can be restored.
+  await page.route('**/repair_schedule', r => r.request().method() === 'GET' ? r.fulfill({ json: [] }) : r.continue());
+  await page.reload();
+  const unscheduled = `Nothing is scheduled on ${CLUSTER}`;
+  const openAlert = page.locator('ul.problems li', { has: page.locator(`button[aria-label="Dismiss: ${unscheduled}"]`) });
+  const showDismissed = page.locator('.dismissed > button');
+  let dismissDetail = 'dismissed, kept, restored';
+  try {
+    await openAlert.locator('button[aria-label^="Dismiss"]').click({ timeout: 15000 });
+    await openAlert.waitFor({ state: 'detached', timeout: 5000 });
+    await page.reload();
+    await showDismissed.waitFor({ timeout: 15000 });
+    if (await openAlert.count()) throw new Error('back after a reload');
+    await showDismissed.click();
+    await page.locator(`button[aria-label="Restore: ${unscheduled}"]`).click({ timeout: 5000 });
+    await openAlert.waitFor({ timeout: 5000 });
+    check('an overview alert can be dismissed and restored', true, dismissDetail);
+  } catch (e) {
+    check('an overview alert can be dismissed and restored', false, e.message.split('\n')[0]);
+  }
+  await page.unroute('**/repair_schedule');
+
   // Cluster list.
   await page.goto(`${BASE}/webui/index.html?currentCluster=${CLUSTER}`);
   await page.waitForLoadState('networkidle');
@@ -355,6 +378,8 @@ async function main() {
   const schedHeads = (await page.locator('table.schedules th').allInnerTexts()).join(',');
   check(`repair schedule list shows the ${LIST_TEXT} entry`, schedText.includes(LIST_TEXT) && schedText.includes(CLUSTER)
     && /State,Keyspace,Covers,Repeats,Last repair,Next run/.test(schedHeads), `${schedHeads} | ${schedText}`);
+  const strips = await page.locator('table.schedules .tl-under .tl-now').first().waitFor({ timeout: 15000 }).then(() => true, () => false);
+  check('each schedule has its timeline', strips && (await page.locator('.tl-under .tl-now').count()) === (await page.locator('table.schedules tbody').count()));
   await shot('schedules');
 
   const patches = [];

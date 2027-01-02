@@ -147,6 +147,10 @@ td.actions > * { vertical-align: middle; }
 .problems li.notice { box-shadow: inset 3px 0 var(--muted); }
 .problems p { color: var(--muted); overflow-wrap: anywhere; }
 .problem-actions { display: flex; gap: 8px; justify-content: flex-end; }
+.dismissed { margin-top: 8px; font-size: 14px; }
+.dismissed .problems { margin-top: 8px; }
+.link-button.muted { color: var(--muted); font-weight: 400; }
+.link-button.muted:hover { color: var(--ink); }
 .underway li { display: grid; grid-template-columns: 240px 90px minmax(80px, 1fr) minmax(250px, auto) 84px; align-items: center; gap: 4px 24px; padding: 10px 0; border-bottom: 1px solid var(--line); }
 .underway li:first-child, .timeline li:first-child { border-top: 1px solid var(--line); }
 .underway a { font-weight: 600; }
@@ -161,6 +165,12 @@ td.actions > * { vertical-align: middle; }
 .tl-axis .tl-track { height: 24px; background: none; overflow: visible; }
 .tl-axis span { transform: translateX(-50%); color: var(--muted); font-size: 13px; white-space: nowrap; }
 .tl-axis .start { transform: none; }
+.schedules .tl-axis { display: block; }
+.schedules .tl-track { height: 32px; min-height: 0; }
+.schedules .tl-axis .tl-track { height: 20px; }
+.schedules tbody tr:first-child td { border-bottom: 0; padding-bottom: 4px; }
+.tl-under td { padding: 0 0 14px; }
+.tl-scale td { padding: 8px 0 0; }
 .tl-now { top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--ink); }
 .tl-run { top: calc(50% - 10px); height: 20px; min-width: 6px; border-radius: 2px; background: var(--muted); }
 .tl-run:hover, .tl-run:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; z-index: 1; }
@@ -289,6 +299,7 @@ fieldset > .hint { margin: -6px 0 14px; }
   .tl-row { padding: 10px 0; }
   .tl-track { grid-column: 1 / -1; min-height: 32px; }
   .tl-row .tl-track { grid-row: 2; }
+  .tl-axis .end { transform: translateX(-80%); }
 }
 @media (max-width: 560px) {
   .problems li { grid-template-columns: minmax(0, 1fr); }
@@ -299,6 +310,8 @@ fieldset > .hint { margin: -6px 0 14px; }
   .run-summary > div:not(.menu) { flex-basis: 60%; }
   th, td { padding-right: 10px; }
   td.actions .button { padding: 0 9px; }
+  .schedules tr > :not(:last-child) { padding-right: 6px; }
+  .schedules .actions .button { padding: 0 6px; }
   .filters > label { margin-left: 0; }
   td .progress { min-width: 60px; }
   table.details th { width: 110px; }

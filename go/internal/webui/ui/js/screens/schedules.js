@@ -5,12 +5,12 @@ import { usePoll } from '../lib/poll.js';
 import { fmtDate, fmtRelative } from '../lib/format.js';
 import { hashFor, navigate } from '../lib/router.js';
 import { activateSchedule, deleteSchedule, pauseSchedule, runNow } from '../lib/actions.js';
-import { historyStart, loadRuns, parallelism, plural, repairType, scheduleHealth, scopeText } from '../lib/repairs.js';
+import { historyStart, loadRuns, parallelism, plural, repairType, scheduleHealth, scopeText, serverNow } from '../lib/repairs.js';
 import { Confirm } from '../components/confirm.js';
 import { Dialog } from '../components/dialog.js';
 import { Menu } from '../components/menu.js';
 import { Pill } from '../components/pill.js';
-import { healthStatus } from '../components/timeline.js';
+import { Axis, healthStatus, Legend, Track } from '../components/timeline.js';
 import { toast } from '../components/toast.js';
 import { RepairForm } from './repair-form.js';
 import { EditSchedule } from './schedule-edit.js';
@@ -56,10 +56,12 @@ function ScheduleDetails({ schedule: s, onClose, onEdit }) {
     <//>`;
 }
 
-function ScheduleRow({ schedule: s, status, href, act, onDelete, onEdit }) {
+// A schedule and, under it, its timeline once the runs are read.
+function ScheduleRow({ schedule: s, status, track, href, act, onDelete, onEdit }) {
   const [every, threshold] = interval(s);
   const active = s.state === 'ACTIVE';
   return html`
+    <tbody>
     <tr>
       <td><${Pill} state=${s.state} /></td>
       <td><a class="row-link" href=${href}>${s.keyspace_name}</a><span class="sub">${s.cluster_name}</span></td>
@@ -75,7 +77,9 @@ function ScheduleRow({ schedule: s, status, href, act, onDelete, onEdit }) {
           { label: 'Delete', danger: true, onSelect: () => onDelete(s) },
         ]} />
       </td>
-    </tr>`;
+    </tr>
+    <tr class="tl-under"><td colspan="7">${track ? html`<${Track} ...${track} />` : html`<div class="tl-track"></div>`}</td></tr>
+    </tbody>`;
 }
 
 // The hash parameter open holds the id of the schedule whose details show.
@@ -95,10 +99,17 @@ export function Schedules({ params }) {
   const shown = all && all.filter(s => !current || s.cluster_name === current);
   const details = openId && all && all.find(s => s.id === openId);
   const editing = editId && all && all.find(s => s.id === editId);
-  const now = Date.now();
+  const now = serverNow(runs);
+  const byCluster = name => runs.filter(r => r.cluster_name === name);
+  const track = s => {
+    if (!runs) return null;
+    const mine = byCluster(s.cluster_name);
+    const since = historyStart(mine, RUNS);
+    return { s, since, now, keep, health: scheduleHealth(s, mine, now, since) };
+  };
   const status = s => {
     if (!runs) return null;
-    const mine = runs.filter(r => r.cluster_name === s.cluster_name);
+    const mine = byCluster(s.cluster_name);
     const health = scheduleHealth({ ...s, state: 'ACTIVE' }, mine, now, historyStart(mine, RUNS));
     // A paused schedule is not late, and its pause has its own column.
     if (health.kind === 'new' || (s.state !== 'ACTIVE' && health.kind === 'overdue')) {
@@ -120,10 +131,11 @@ export function Schedules({ params }) {
         <thead><tr>
           <th>State</th><th>Keyspace</th><th class="wide-only">Covers</th><th class="wide-only">Repeats</th>
           <th>Last repair</th><th class="wide-only">Next run</th><th><span class="sr-only">Actions</span></th>
-        </tr></thead>
-        <tbody>${shown.map(s => html`<${ScheduleRow} key=${s.id} schedule=${s} status=${status(s)} act=${act}
-          href=${hashFor('/schedules', { ...keep, open: s.id })} onDelete=${setDeleting} onEdit=${setEditId} />`)}</tbody>
-      </table></div>`}
+        </tr><tr class="tl-scale" aria-hidden="true"><td colspan="7"><${Axis} /></td></tr></thead>
+        ${shown.map(s => html`<${ScheduleRow} key=${s.id} schedule=${s} status=${status(s)} track=${track(s)} act=${act}
+          href=${hashFor('/schedules', { ...keep, open: s.id })} onDelete=${setDeleting} onEdit=${setEditId} />`)}
+      </table></div>
+      <${Legend} />`}
     ${formOpen && html`<${RepairForm} formType="schedule" cluster=${current}
       onDone=${() => { setFormOpen(false); refresh(); }} onCancel=${() => setFormOpen(false)} />`}
     ${details && html`<${ScheduleDetails} key=${details.id} schedule=${details} onClose=${() => navigate(hashFor('/schedules', keep))}
